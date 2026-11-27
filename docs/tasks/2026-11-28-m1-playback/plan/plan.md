@@ -604,7 +604,7 @@ gh pr create --title "feat: add storage foundation (T02)" --body-file tmp/pr-bod
 - `New-DecodeSamples.ps1` 生成某个 AV1 样片超过 10 分钟：改为 `-cpu-used 8 -row-mt 1`、时长 3 秒后重跑；仍失败时该项记为“未验证（T07 用户用真实 AV1 片源）”，继续。
 - 本机显示器 HDR 关闭：步骤 10 只核对 `target-peak=auto` 的路径，HDR 开启的路径记为“未验证（T07 用户检查）”，继续。
 
-**结果：** 未完成
+**结果：** PR #9 已合并（`8fe20c0`），CI 通过。开启 HDR 后的画面、峰值匹配和高 DPI 清晰度留到 T07。
 
 ### 实施步骤
 
@@ -754,7 +754,7 @@ HDR 判据：
 - 日志 `display.hdr enabled=True` 时，HDR10 样片的 `video.target` 应为 `trc=pq`，`peak` 与 `display.hdr` 的 `peak` 一致；
 - `enabled=False` 时 `peak=auto`，HDR 项记为“未验证（T07）”。
 
-- [ ] **步骤 12：登记验收、更新 architecture-player，提交、开 PR、合并**
+- [x] **步骤 12：登记验收、更新 architecture-player，提交、开 PR、合并**
 
 在 `acceptance.md` 登记 A03～A06。把截图结论写成依据，不链接 `tmp/`。
 
@@ -833,11 +833,11 @@ PR 描述列出未验证项：HDR 画面、杜比视界 P5、4K 真实片源、1
   - 仍不行就保留指针可见，在结果行写偏差，在 `record.md` 写建议，继续后面的步骤。
 - 其余为本地代码问题，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 本地构建、定向测试和窗口主流程通过。按预案保留指针可见。
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支，建 Presentation.Tests 项目**
+- [x] **步骤 1：开分支，建 Presentation.Tests 项目**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/player-page
@@ -845,7 +845,7 @@ git switch main; git pull --ff-only; git switch -c m1/player-page
 
 csproj：`net10.0`，引用 `xunit.v3`、`CineGloss.Presentation`、`CineGloss.Core`；加进 `CineGloss.slnx`。
 
-- [ ] **步骤 2：写键盘绑定测试（Core）**
+- [x] **步骤 2：写键盘绑定测试（Core）**
 
 ```csharp
 [Theory]
@@ -868,7 +868,7 @@ public void Default_bindings_follow_keyboard_table(InputKey key, bool ctrl, Inpu
 [Fact] public void Bare_O_is_not_bound() => Assert.False(KeyboardBindings.Default.ContainsKey(new KeyChord(InputKey.O)));
 ```
 
-- [ ] **步骤 3：写淡出测试**
+- [x] **步骤 3：写淡出测试**
 
 `ControlsAutoHideTests`（`ManualTimerFactory`）：
 
@@ -882,7 +882,7 @@ public void Default_bindings_follow_keyboard_table(InputKey key, bool ctrl, Inpu
 | `Never_hides_while_menu_open_or_pointer_over_controls` | 两种条件分别推进 10 秒仍可见；条件解除后 3 秒隐藏 |
 | `Pausing_while_hidden_shows_controls` | 隐藏后 `SetPaused(true)` 立即可见 |
 
-- [ ] **步骤 4：写 ViewModel 与文字格式测试**
+- [x] **步骤 4：写 ViewModel 与文字格式测试**
 
 `PlayerViewModelTests`（`FakePlaybackEngine`、`ImmediateDispatcher`、`ManualTimerFactory`），状态里时长 600 秒、音轨两条：
 
@@ -906,13 +906,13 @@ public void Default_bindings_follow_keyboard_table(InputKey key, bool ctrl, Inpu
 - 无标题无语言、id 3、dts、`codec-profile` `DTS-HD MA`、8 声道 → `音轨 3 · DTS-HD MA 7.1`；
 - truehd 声道未知 → `音轨 1 · TrueHD`。
 
-- [ ] **步骤 5：运行测试，确认因类型未实现而编译失败**
+- [x] **步骤 5：运行测试，确认因类型未实现而编译失败**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
 ```
 
-- [ ] **步骤 6：实现 Core.Input、Presentation 类型**
+- [x] **步骤 6：实现 Core.Input、Presentation 类型**
 
 - `PlayerViewModel` 继承 `ObservableObject`，用 `[ObservableProperty]` 部分属性。
 - 订阅 `engine.State`，经 `IUiDispatcher.Post` 更新属性，并把 `IsPaused` 转给 `ControlsAutoHide.SetPaused`。
@@ -920,7 +920,7 @@ dotnet build source/CineGloss.slnx -c Debug
 - `Handle` 只处理 `TogglePlay`、`SeekBack`、`SeekForward`、`RaiseVolume`、`LowerVolume`、`ToggleFullScreen`、`Back`，其余返回 `None`。
 - `DisposeAsync` 取消订阅、释放定时器；引擎由播放页释放。
 
-- [ ] **步骤 7：实现播放页界面**
+- [x] **步骤 7：实现播放页界面**
 
 - 布局（UX-PLY-01、02）：
   - 视频面板铺满，背景黑色；
@@ -940,7 +940,7 @@ dotnet build source/CineGloss.slnx -c Debug
   - `ExitPlayer`：恢复窗口模式；`RootFrame.CanGoBack` 时 `GoBack()`，否则导航到 `StartPage`。
 - 指针隐藏按“失败与回滚”第一段实现。
 
-- [ ] **步骤 8：运行测试**
+- [x] **步骤 8：运行测试**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -950,7 +950,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 预期：全部通过。
 
-- [ ] **步骤 9：界面检查（PLY-05、淡出、指针、全屏）**
+- [x] **步骤 9：界面检查（PLY-05、淡出、指针、全屏）**
 
 1. `Start-App.ps1 -File tmp/samples/sample.mkv`。
 2. 截图 `t04-controls.png`：读图可见顶部返回按钮和片名 `sample`，底部控制栏按“规格依据”只有 M1 的按钮。

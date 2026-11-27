@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.2（WinUI 播放页嵌入 D3D11 交换链，读取显示器 HDR 状态和峰值亮度）。
+更新：2026-11-28，v1.3（播放页键盘动作、跳转与音量步长）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -168,7 +168,7 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 ### 5.1 统一动作
 
-鼠标、键盘、手柄都先转成 `InputAction`，再由当前页面的状态机决定效果。动作清单沿用 T03 的草案：`Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
+输入由 `InputCommand` 携带动作及数值，页面按当前状态处理。跳转的数值为秒数，音量的数值为步长。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
 
 ### 5.2 手柄
 

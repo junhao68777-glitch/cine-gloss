@@ -1,0 +1,151 @@
+using System.Globalization;
+using CineGloss.Core.Input;
+using CineGloss.Core.Playback;
+using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Text;
+using CineGloss.Presentation.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ITimer = CineGloss.Presentation.Threading.ITimer;
+
+namespace CineGloss.Presentation.Player;
+
+public sealed partial class PlayerViewModel : ObservableObject, IObserver<PlaybackState>, IAsyncDisposable
+{
+    private readonly PlayerSession session;
+    private readonly IPlaybackEngine engine;
+    private readonly IUiDispatcher dispatcher;
+    private readonly ControlsAutoHide controls;
+    private readonly ITimer toastTimer;
+    private readonly IDisposable subscription;
+    private IReadOnlyList<MediaTrack>? lastTracks;
+    private string? lastAudioId;
+    private bool menuOpen;
+    private bool disposed;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PositionText))]
+    public partial TimeSpan Position { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DurationText))]
+    public partial TimeSpan Duration { get; private set; }
+    [ObservableProperty] public partial bool IsPaused { get; private set; }
+    [ObservableProperty] public partial double Volume { get; private set; }
+    [ObservableProperty] public partial double Speed { get; private set; }
+    [ObservableProperty] public partial IReadOnlyList<AudioTrackItem> AudioTracks { get; private set; }
+    [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
+    [ObservableProperty] public partial string? Toast { get; private set; }
+
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers)
+    {
+        this.session = session;
+        this.engine = engine;
+        this.dispatcher = dispatcher;
+        AudioTracks = [];
+        controls = new ControlsAutoHide(timers);
+        AreControlsVisible = controls.IsVisible;
+        controls.Changed += OnControlsChanged;
+        toastTimer = timers.Create(TimeSpan.FromSeconds(2), repeating: false);
+        toastTimer.Tick += OnToastTick;
+        subscription = engine.State.Subscribe(this);
+    }
+
+    public string Title => session.Title;
+    public string PositionText => TimeText.Format(Position);
+    public string DurationText => TimeText.Format(Duration);
+    public IReadOnlyList<double> Speeds { get; } = Array.AsReadOnly(new[] { 0.75, 1, 1.25, 1.5 });
+
+    public Task OpenAsync(CancellationToken ct) => engine.OpenAsync(session.Source, session.StartAt, ct).AsTask();
+
+    public PlayerViewAction Handle(InputCommand command)
+    {
+        ReportActivity();
+        switch (command.Action)
+        {
+            case InputAction.TogglePlay: engine.SetPaused(!IsPaused); break;
+            case InputAction.SeekBack: SeekTo(Position - TimeSpan.FromSeconds(command.Amount)); break;
+            case InputAction.SeekForward: SeekTo(Position + TimeSpan.FromSeconds(command.Amount)); break;
+            case InputAction.RaiseVolume: SetVolume(Volume + command.Amount); break;
+            case InputAction.LowerVolume: SetVolume(Volume - command.Amount); break;
+            case InputAction.ToggleFullScreen: return PlayerViewAction.ToggleFullScreen;
+            case InputAction.Back: return Back();
+        }
+        return PlayerViewAction.None;
+    }
+
+    public PlayerViewAction Back() => menuOpen ? PlayerViewAction.CloseMenu : PlayerViewAction.ExitPlayer;
+    public void SeekTo(TimeSpan position) => engine.Seek(TimeSpan.FromTicks(Math.Clamp(position.Ticks, 0, Duration.Ticks)));
+
+    public void SelectAudioTrack(string id)
+    {
+        if (AudioTracks.FirstOrDefault(track => track.Id == id) is not { } track)
+            return;
+        engine.SelectAudioTrack(id);
+        ShowToast($"音轨：{track.Label}");
+    }
+
+    public void SetSpeed(double speed)
+    {
+        engine.SetSpeed(speed);
+        ShowToast($"倍速 {speed.ToString("0.0#", CultureInfo.InvariantCulture)}×");
+    }
+
+    public void SetVolume(double volume)
+    {
+        volume = Math.Clamp(volume, 0, 100);
+        engine.SetVolume(volume);
+        Volume = volume;
+        ShowToast(FormattableString.Invariant($"音量 {volume:0}"));
+    }
+
+    public void ReportActivity() => controls.ReportActivity();
+    public void SetPointerOverControls(bool over) => controls.SetPointerOverControls(over);
+    public void SetMenuOpen(bool open)
+    {
+        menuOpen = open;
+        controls.SetMenuOpen(open);
+    }
+
+    void IObserver<PlaybackState>.OnNext(PlaybackState state) => dispatcher.Post(() => ApplyState(state));
+    void IObserver<PlaybackState>.OnError(Exception error) { }
+    void IObserver<PlaybackState>.OnCompleted() { }
+
+    private void ApplyState(PlaybackState state)
+    {
+        if (disposed)
+            return;
+        Position = state.Position;
+        Duration = state.Duration ?? TimeSpan.Zero;
+        IsPaused = state.IsPaused;
+        Speed = state.Speed;
+        Volume = state.Volume;
+        controls.SetPaused(state.IsPaused);
+        if (ReferenceEquals(lastTracks, state.Tracks) && lastAudioId == state.SelectedAudioTrackId)
+            return;
+        lastTracks = state.Tracks;
+        lastAudioId = state.SelectedAudioTrackId;
+        AudioTracks = state.Tracks.Where(track => track.Kind == MediaTrackKind.Audio)
+            .Select(track => new AudioTrackItem(track.Id, AudioTrackLabel.Format(track), track.Id == lastAudioId)).ToArray();
+    }
+
+    private void ShowToast(string message)
+    {
+        toastTimer.Stop();
+        Toast = message;
+        toastTimer.Start();
+    }
+
+    private void OnToastTick(object? sender, EventArgs args) => Toast = null;
+    private void OnControlsChanged(object? sender, EventArgs args) => AreControlsVisible = controls.IsVisible;
+
+    public ValueTask DisposeAsync()
+    {
+        if (!disposed)
+        {
+            disposed = true;
+            subscription.Dispose();
+            controls.Changed -= OnControlsChanged;
+            controls.Dispose();
+            toastTimer.Tick -= OnToastTick;
+            toastTimer.Dispose();
+        }
+        return ValueTask.CompletedTask;
+    }
+}

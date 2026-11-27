@@ -1,0 +1,82 @@
+using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Tests.Fakes;
+
+namespace CineGloss.Presentation.Tests.Player;
+
+public sealed class ControlsAutoHideTests
+{
+    private readonly ManualTimerFactory timers = new();
+
+    [Fact]
+    public void Starts_visible()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Assert.True(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Hides_after_three_seconds_without_activity()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        var changes = 0;
+        controls.Changed += (_, _) => changes++;
+        Advance(2.9);
+        Assert.True(controls.IsVisible);
+        Advance(0.1);
+        Assert.False(controls.IsVisible);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Activity_restarts_the_countdown()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(2);
+        controls.ReportActivity();
+        Advance(2);
+        Assert.True(controls.IsVisible);
+        Advance(1);
+        Assert.False(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Activity_while_hidden_shows_again()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        controls.ReportActivity();
+        Assert.True(controls.IsVisible);
+    }
+
+    [Theory]
+    [InlineData("paused")]
+    [InlineData("menu")]
+    [InlineData("pointer")]
+    public void Inhibitors_keep_controls_visible_then_restart_the_countdown(string inhibitor)
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Action<bool> change = inhibitor switch
+        {
+            "paused" => controls.SetPaused,
+            "menu" => controls.SetMenuOpen,
+            _ => controls.SetPointerOverControls,
+        };
+        change(true);
+        Advance(10);
+        Assert.True(controls.IsVisible);
+        change(false);
+        Advance(3);
+        Assert.False(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Pausing_while_hidden_shows_controls()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        controls.SetPaused(true);
+        Assert.True(controls.IsVisible);
+    }
+
+    private void Advance(double seconds) => timers.Advance(TimeSpan.FromSeconds(seconds));
+}

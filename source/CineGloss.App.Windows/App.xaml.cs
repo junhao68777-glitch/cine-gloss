@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Playback;
@@ -15,7 +16,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Services = new AppServices();
+        Services = new AppServices(DispatcherQueue.GetForCurrentThread());
         var provider = Services.Provider;
         provider.GetRequiredService<IAppLog>().Write("app.started", $"version={typeof(App).Assembly.GetName().Version}");
         MainWindow = new MainWindow();

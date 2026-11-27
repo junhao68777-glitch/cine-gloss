@@ -26,3 +26,7 @@
 规划时核实的技术事实（libmpv 0.42 实测、WinAppSDK 1.8 接口、NuGet 版本、ffmpeg 编码器）写在计划“规格依据”节。本机没有 HDMI 音频端点，PLY-03 预计记为未验证。
 
 ## 执行中的决定和问题
+
+## T04 指针隐藏偏差
+
+淡出后前台仍是 CineGloss，`GetCursorInfo` 仍返回 `showing=True`，光标句柄在淡出前后相同。试过平衡调用 `ShowCursor`、WinUI `ProtectedCursor` 和 `WM_SETCURSOR` 子类绑定透明光标，均未通过。按计划保留指针可见。后续可用 Windows App SDK 的 `IInputCursorStaticsInterop.CreateFromHCursor` 将透明光标直接交给 WinUI 命中区域，再验证指针恢复和窗口失焦行为。
