@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
     <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</RepoRoot>
+    <DepsDir Condition="'$(CINEGLOSS_DEPS_DIR)' != ''">$(CINEGLOSS_DEPS_DIR)</DepsDir>
+    <DepsDir Condition="'$(CINEGLOSS_DEPS_DIR)' == ''">$(RepoRoot)tmp\deps\</DepsDir>
+    <DepsDir>$([MSBuild]::EnsureTrailingSlash('$(DepsDir)'))</DepsDir>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

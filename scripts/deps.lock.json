@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "deps": [
+    {
+      "name": "libmpv",
+      "version": "v0.42.0",
+      "purpose": "runtime",
+      "url": "https://github.com/mpv-player/mpv/releases/download/v0.42.0/libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip",
+      "size": 56277779,
+      "sha256": "8e5f77430efc53ef175804ba6618527e3af0448a0dcabf04d3cc72659d1a6fce",
+      "archive": "zip",
+      "license": "LGPL-3.0-or-later"
+    },
+    {
+      "name": "ecdict",
+      "version": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
+      "purpose": "data",
+      "url": "https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/ecdict.csv",
+      "size": 66009548,
+      "sha256": "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc",
+      "archive": "none",
+      "license": "MIT"
+    },
+    {
+      "name": "britfone",
+      "version": "3.0.1@1062be14adc96c358f2087ac5449d72130c7a6f4",
+      "purpose": "data",
+      "url": "https://raw.githubusercontent.com/JoseLlarena/Britfone/1062be14adc96c358f2087ac5449d72130c7a6f4/britfone.main.3.0.1.csv",
+      "size": 433285,
+      "sha256": "59f197e98520856d1cc88e380beb54e4314d8712efc4d588b6778819c502d920",
+      "archive": "none",
+      "license": "MIT"
+    },
+    {
+      "name": "cmudict",
+      "version": "74790861f652b15e4ac49015a90074ad62a27690",
+      "purpose": "data",
+      "url": "https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict",
+      "size": 3618488,
+      "sha256": "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+      "archive": "none",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "name": "ffmpeg",
+      "version": "9.1",
+      "purpose": "devtool",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+      "size": 119467219,
+      "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+      "archive": "zip",
+      "bin": "ffmpeg-9.1-essentials_build/bin",
+      "license": "GPL-3.0-or-later"
+    },
+    {
+      "name": "mkvtoolnix",
+      "version": "103.0",
+      "purpose": "devtool",
+      "url": "https://mkvtoolnix.download/windows/releases/103.0/mkvtoolnix-64-bit-103.0.zip",
+      "size": 103859301,
+      "sha256": "c860a10c707cb1ee587d1464f6171842f2ada3bb6f031dfff55fec75542f0417",
+      "archive": "zip",
+      "bin": "mkvtoolnix",
+      "license": "GPL-2.0-or-later"
+    }
+  ]
+}

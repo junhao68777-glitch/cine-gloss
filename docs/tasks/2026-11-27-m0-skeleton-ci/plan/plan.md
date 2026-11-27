@@ -336,7 +336,7 @@ PR 描述：做了什么（roadmap `m0/solution-skeleton`、T01）；实际验�
 
 **失败与回滚：** 工作流语法错误或运行失败时，读 `gh run view <id> --log-failed`，修复后推送到同一分支重跑。是本地代码问题就修代码，不放宽检查。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #2 合并为 `432f86c`。A05、A06 通过，A07 待 T05。
 
 ### 实施步骤
 
@@ -405,7 +405,7 @@ gh run list --branch m0/ci --workflow ci --limit 2 --json conclusion,headSha --j
 
 `acceptance.md` 填 A05 的 PR 部分和 A06；A07 写“待 T05 收尾验证”。提交 `docs: record T02 acceptance` 并推送到同一 PR，等这次运行结束后再读一次 `gh pr checks`，判据仍为 `pass`。
 
-- [ ] **步骤 7：合并并收尾**
+- [x] **步骤 7：合并并收尾**
 
 执行“执行授权”第 3 项。等 `main` 上的运行结束后：
 
@@ -453,9 +453,9 @@ gh run list --branch main --workflow ci --limit 1 --json conclusion --jq '.[0].c
 
 ### 实施步骤
 
-- [ ] **步骤 1：拉分支** `git switch -c m0/pinned-deps`。
+- [x] **步骤 1：拉分支** `git switch -c m0/pinned-deps`。
 
-- [ ] **步骤 2：写 `scripts/deps.lock.json`**
+- [x] **步骤 2：写 `scripts/deps.lock.json`**
 
 按“共享接口”的结构，6 项按“规格依据”表的顺序写，`schemaVersion` 为 1。
 
@@ -470,7 +470,7 @@ gh run list --branch main --workflow ci --limit 1 --json conclusion --jq '.[0].c
 
 两项 devtool 的 `bin` 值按“共享接口”填写。
 
-- [ ] **步骤 3：写 `scripts/Get-Deps.ps1`**
+- [x] **步骤 3：写 `scripts/Get-Deps.ps1`**
 
 参数：`[string[]] $Name`；`[ValidateSet('runtime','data','devtool')] [string[]] $Purpose`；`[string] $LockFile`，默认 `$PSScriptRoot/deps.lock.json`；`[string] $OutDir`，默认取环境变量 `CINEGLOSS_DEPS_DIR`，未设置时为 `$PSScriptRoot/../tmp/deps`。
 
@@ -486,7 +486,7 @@ gh run list --branch main --workflow ci --limit 1 --json conclusion --jq '.[0].c
 4. **解压**：`archive` 为 `zip` 时解压到 `<OutDir>/<name>/extracted/`。如果 `extracted/.sha256` 的内容等于锁定的哈希，就跳过；否则删掉整个 `extracted/` 重新 `Expand-Archive`，然后写入 `.sha256`。
 5. **出错**：错误信息写到标准错误，然后 `exit 1`；全部成功时 `exit 0`。
 
-- [ ] **步骤 4：下载全部，确认缓存和目录结构**
+- [x] **步骤 4：下载全部，确认缓存和目录结构**
 
 ```powershell
 pwsh scripts/Get-Deps.ps1; "exit=$LASTEXITCODE"
@@ -496,7 +496,7 @@ Test-Path tmp/deps/ffmpeg/extracted/ffmpeg-9.1-essentials_build/bin/ffprobe.exe,
 
 前提：执行环境没有设 `CINEGLOSS_DEPS_DIR`（设了就把路径里的 `tmp/deps` 换成它的值）。判据：第一次 6 行都是 `downloaded`，`exit=0`；第二次 6 行都是 `cached`，`exit=0`；最后输出三个 `True`。
 
-- [ ] **步骤 5：确认改错哈希时中止，环境变量生效**
+- [x] **步骤 5：确认改错哈希时中止，环境变量生效**
 
 ```powershell
 New-Item -ItemType Directory -Force tmp/deps-test | Out-Null
@@ -517,13 +517,13 @@ Test-Path tmp/deps-test/env/britfone/britfone.main.3.0.1.csv
 - `nosuch` 那次的错误输出含 `Unknown dependency: nosuch`，并输出 `exit=1`；
 - 设了 `CINEGLOSS_DEPS_DIR` 的那次输出 `exit=0`，最后输出 `True`。
 
-- [ ] **步骤 6：App.Windows 复制 libmpv**
+- [x] **步骤 6：App.Windows 复制 libmpv**
 
 先在 `source/Directory.Build.props` 的 `RepoRoot` 之后按“共享接口”定义 `DepsDir`。再在 App.Windows csproj 里加两处：
 - 一个 `None` 项：`Include="$(DepsDir)libmpv\extracted\libmpv-2.dll"`，`Link="libmpv-2.dll"`，`CopyToOutputDirectory` 和 `CopyToPublishDirectory` 都为 `PreserveNewest`，`Visible="false"`；
 - 一个目标 `CheckLibmpv`：`BeforeTargets="PrepareForBuild"`，条件为上述文件不存在，内容是 `<Error Text="libmpv-2.dll not found. Run: pwsh scripts/Get-Deps.ps1 -Purpose runtime" />`。
 
-- [ ] **步骤 7：确认复制和缺失报错**
+- [x] **步骤 7：确认复制和缺失报错**
 
 ```powershell
 dotnet build source/CineGloss.slnx
@@ -537,13 +537,13 @@ Test-Path tmp/deps/libmpv/extracted/libmpv-2.dll
 
 判据：第一次构建 0 警告、0 错误；哈希比较输出 `True`；第二次构建失败，输出含 `libmpv-2.dll not found`，`exit` 不为 0；最后输出 `True`。
 
-- [ ] **步骤 8：CI 先下载 runtime 项**
+- [x] **步骤 8：CI 先下载 runtime 项**
 
 在 `ci.yml` 的 `setup-dotnet` 之后、`Build` 之前插入两步：
 - `actions/cache@v6`：`path: tmp/deps/libmpv`，`key: deps-runtime-${{ hashFiles('scripts/deps.lock.json') }}`；
 - `name: Get runtime deps`：`run: ./scripts/Get-Deps.ps1 -Purpose runtime`，`shell: pwsh`。
 
-- [ ] **步骤 9：同步文档**
+- [x] **步骤 9：同步文档**
 
 - `architecture.md` 第 6 节开头的标注行改为：“CI 与固定的外部输入已实现（M0）；打包、发布流程和自动更新仍是目标规则，尚未实现。”
 - 删除 `scripts/.gitkeep`。

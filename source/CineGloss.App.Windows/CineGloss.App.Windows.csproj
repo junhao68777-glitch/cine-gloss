@@ -19,5 +19,11 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
+    <None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
+  <Target Name="CheckLibmpv" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('$(DepsDir)libmpv\extracted\libmpv-2.dll')">
+    <Error Text="libmpv-2.dll not found. Run: pwsh scripts/Get-Deps.ps1 -Purpose runtime" />
+  </Target>
 </Project>

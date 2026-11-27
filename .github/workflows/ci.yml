@@ -23,6 +23,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: tmp/deps/libmpv
+          key: deps-runtime-${{ hashFiles('scripts/deps.lock.json') }}
+      - name: Get runtime deps
+        run: ./scripts/Get-Deps.ps1 -Purpose runtime
+        shell: pwsh
       - name: Build
         run: dotnet build source/CineGloss.slnx -c Release
       - name: Test
