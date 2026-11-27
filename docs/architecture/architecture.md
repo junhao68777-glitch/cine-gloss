@@ -191,7 +191,7 @@ public interface ISecretStore {
 
 ## 6. 构建、打包与发布
 
-目标规则，尚未实现。
+CI 与固定的外部输入已实现（M0）；打包、发布流程和自动更新仍是目标规则，尚未实现。
 
 - **CI**（GitHub Actions，`windows-latest`）：
   - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试。
