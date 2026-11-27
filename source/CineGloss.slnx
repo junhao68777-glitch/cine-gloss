@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj" />
+  </Folder>
+  <Project Path="CineGloss.App.Windows/CineGloss.App.Windows.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="CineGloss.Core/CineGloss.Core.csproj" />
+  <Project Path="CineGloss.DictBuilder/CineGloss.DictBuilder.csproj" />
+  <Project Path="CineGloss.Infrastructure/CineGloss.Infrastructure.csproj" />
+  <Project Path="CineGloss.Presentation/CineGloss.Presentation.csproj" />
+</Solution>

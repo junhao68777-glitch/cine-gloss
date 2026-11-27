@@ -1,14 +1,14 @@
 # M0 骨架与 CI：验收
 
 用途：M0 各项自动检查和本机检查的结果；每项标“通过 / 失败 / 未验证”和日期，依据写命令结论或提交、运行编号。检查内容见 [plan/plan.md](plan/plan.md)。
-更新：2026-11-27（规划时建立，计划合并为单文件后核对过来源列，尚未执行）。
+更新：2026-11-28。
 
 | 编号 | 检查 | 来源 | 结果 | 日期 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| A01 | `dotnet build` 0 警告 0 错误，`dotnet test` 全部通过 | T01 步骤 7 | 未验证 | | |
-| A02 | `CineGloss.exe` 启动 10 秒不退出，窗口标题为 CineGloss | T01 步骤 7 | 未验证 | | |
-| A03 | 加 Presentation → Infrastructure 引用时依赖方向测试失败并点名 | T01 步骤 8 | 未验证 | | |
-| A04 | 远程仓库为私有，`main` 已推送 | T01 步骤 1 | 未验证 | | |
+| A01 | `dotnet build` 0 警告 0 错误，`dotnet test` 全部通过 | T01 步骤 7 | 通过 | 2026-11-27 | 解决方案构建 0 警告、0 错误；测试 12 项通过。 |
+| A02 | `CineGloss.exe` 启动 10 秒不退出，窗口标题为 CineGloss | T01 步骤 7 | 通过 | 2026-11-28 | 本机启动检查返回 `False\|CineGloss`。 |
+| A03 | 加 Presentation → Infrastructure 引用时依赖方向测试失败并点名 | T01 步骤 8 | 通过 | 2026-11-28 | 临时加入引用时 1 项失败，输出 `CineGloss.Presentation -> CineGloss.Infrastructure`；恢复后 12 项通过。 |
+| A04 | 远程仓库为私有，`main` 已推送 | T01 步骤 1 | 通过 | 2026-11-27 | `gh repo view` 输出 `PRIVATE main`。 |
 | A05 | PR 上 `build-test` 绿灯；合并后 `main` 绿灯 | T02 步骤 5、7 | 未验证 | | |
 | A06 | 同一分支新提交取消旧运行 | T02 步骤 4 | 未验证 | | |
 | A07 | 只改文档的提交不触发 CI | T05 步骤 10 | 未验证 | | |
