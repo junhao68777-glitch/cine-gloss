@@ -180,7 +180,7 @@
 - 若还原时报缺 `Microsoft.Windows.SDK.BuildTools` 的版本，按 `Microsoft.WindowsAppSDK` 1.8.260921001 的 nuspec 依赖写的版本补一条 `PackageVersion`。
 - 若解决方案级构建因平台映射报错（x64 与 Any CPU），在 `CineGloss.slnx` 里给 App.Windows 加 `<Platform Project="x64" />`。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #1 合并为 `a5bc8f7`。A01～A04 通过。
 
 ### 实施步骤
 
@@ -299,7 +299,7 @@ $p = Start-Process $exe -PassThru; $exited = $p.WaitForExit(10000); $p.Refresh()
 - 本计划“计划状态”改为“执行中”。
 - `acceptance.md` 的 A01～A04 填结果和日期。
 
-- [ ] **步骤 10：自审、提交、开 PR**
+- [x] **步骤 10：自审、提交、开 PR**
 
 自审后显式暂存本任务的文件，提交信息为 `feat: add solution skeleton and dependency rules (T01)`。
 
@@ -310,7 +310,7 @@ gh pr create --base main --head m0/solution-skeleton --title "feat: add solution
 
 PR 描述：做了什么（roadmap `m0/solution-skeleton`、T01）；实际验证（步骤 7、8 的结论）；未验证（此时还没有 CI，CI 结果由 T02 验证）。
 
-- [ ] **步骤 11：合并并收尾**
+- [x] **步骤 11：合并并收尾**
 
 此时仓库还没有工作流，`gh pr checks` 没有检查项，按步骤 7、8 的结论作为合并依据。执行“执行授权”第 3 项，然后 `git log -1 --format=%h` 取短 SHA，写进本任务“结果”行。这次计划更新留在工作区，随 T02 提交。继续 T02。
 
@@ -340,9 +340,9 @@ PR 描述：做了什么（roadmap `m0/solution-skeleton`、T01）；实际验�
 
 ### 实施步骤
 
-- [ ] **步骤 1：拉分支** `git switch -c m0/ci`（工作区带着 T01 的“结果”行改动）。
+- [x] **步骤 1：拉分支** `git switch -c m0/ci`（工作区带着 T01 的“结果”行改动）。
 
-- [ ] **步骤 2：写 `.github/workflows/ci.yml`**
+- [x] **步骤 2：写 `.github/workflows/ci.yml`**
 
 ```yaml
 name: ci
@@ -376,11 +376,11 @@ jobs:
         run: dotnet test --solution source/CineGloss.slnx -c Release --no-build
 ```
 
-- [ ] **步骤 3：提交并开 PR**
+- [x] **步骤 3：提交并开 PR**
 
 提交信息为 `ci: build and test on main and pull requests (T02)`。推送 `m0/ci`，用 `gh pr create` 开 PR，描述格式同 T01 步骤 10。
 
-- [ ] **步骤 4：验证取消旧运行**
+- [x] **步骤 4：验证取消旧运行**
 
 开 PR 后立刻推送一个空提交：
 
@@ -397,11 +397,11 @@ gh run list --branch m0/ci --workflow ci --limit 2 --json conclusion,headSha --j
 
 判据：较早那次为 `cancelled`，较新那次为 `success`。如果较早那次在第二次推送前已经跑完，就再推一个空提交，对后两次运行重复检查。
 
-- [ ] **步骤 5：读 PR 检查结果**
+- [x] **步骤 5：读 PR 检查结果**
 
 运行 `gh pr checks <PR 号>`。判据：`build-test` 为 `pass`。
 
-- [ ] **步骤 6：登记**
+- [x] **步骤 6：登记**
 
 `acceptance.md` 填 A05 的 PR 部分和 A06；A07 写“待 T05 收尾验证”。提交 `docs: record T02 acceptance` 并推送到同一 PR，等这次运行结束后再读一次 `gh pr checks`，判据仍为 `pass`。
 
