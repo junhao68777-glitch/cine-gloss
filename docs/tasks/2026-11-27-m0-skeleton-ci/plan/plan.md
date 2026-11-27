@@ -23,7 +23,7 @@
 
 **创建时间：** 2026-11-27 21:51（UTC+08:00）；2026-11-27 22:23 按新版规划规则合并为单文件。
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-11-28，最终 SHA `4a8d824`）
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -736,7 +736,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
   - 是运行器环境原因（没有桌面会话、图形初始化失败）：给 `Start check` 步骤加 `continue-on-error: true` 和注释说明原因，acceptance 记“CI 启动：未验证（原因）”，PR 写明；
   - 否则按代码问题修复。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #5 合并为 `4a8d824`。CineGloss 静默装到 E 盘，手动启动检查通过。卸载保留数据，重新安装后启动 10 秒未退出。`main` 上手动打包 `46047491122` 通过。A07 的 CI 跳过证据见验收表，干净系统安装未验证。
 
 ### 实施步骤
 
@@ -842,7 +842,7 @@ Test-Path tmp/package/releases/CineGloss.App-win-Setup.exe, tmp/package/releases
 
 提交信息为 `docs: close milestone M0`，推送后再读一次 `gh pr checks <号>`，判据：仍全部 `pass`。
 
-- [ ] **步骤 9：合并，手动触发打包工作流**
+- [x] **步骤 9：合并，手动触发打包工作流**
 
 1. 执行“执行授权”第 3 项；
 2. 运行 `gh workflow run package-smoke.yml --ref main`；
