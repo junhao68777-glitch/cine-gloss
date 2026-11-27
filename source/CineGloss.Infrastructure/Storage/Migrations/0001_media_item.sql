@@ -1,0 +1,8 @@
+CREATE TABLE media_item (
+  id TEXT PRIMARY KEY,
+  path TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  size INTEGER NOT NULL,
+  last_write_utc INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  created_utc INTEGER NOT NULL
+);

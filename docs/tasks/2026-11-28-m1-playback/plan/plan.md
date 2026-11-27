@@ -326,7 +326,7 @@ public enum PageKey { Home, Recent, Settings, Player }                          
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。CI 上 mpv 测试失败而本地通过时，读失败日志：缺 DLL 或样片就修测试项目的复制或路径；是时序问题就把等待条件改成等对应事件后的状态，不加固定延时，不放宽断言数值。
 
-**结果：** 未完成
+**结果：** PR #7 已合并（`ff36954`），CI 通过。
 
 ### 实施步骤
 
@@ -429,7 +429,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Debug --no-build
 
 按 Files 改 `architecture.md`；在 `acceptance.md` 把 A01 记为通过，依据写测试数量和日期。
 
-- [ ] **步骤 10：提交、开 PR、合并**
+- [x] **步骤 10：提交、开 PR、合并**
 
 ```powershell
 git add source/CineGloss.Core/Playback source/CineGloss.Infrastructure source/tests docs/architecture/architecture.md docs/tasks/2026-11-28-m1-playback
@@ -474,13 +474,13 @@ gh pr create --title "feat: add libmpv playback engine (T01)" --body-file tmp/pr
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支**
+- [x] **步骤 1：开分支**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/storage-foundation
 ```
 
-- [ ] **步骤 2：写存储测试**
+- [x] **步骤 2：写存储测试**
 
 全部用 `TestPaths.NewTempDirectory()`，`Dispose` 时 `SqliteConnection.ClearAllPools()` 后删除目录。
 
@@ -505,13 +505,13 @@ git switch main; git pull --ff-only; git switch -c m1/storage-foundation
 | `FileAppLogTests.Writes_one_line_per_event` | `Write("app.started", "version=1.0.0")` 后当天文件 `cinegloss-yyyyMMdd.log` 有一行，以事件名和字段结尾 |
 | `FileAppLogTests.Prunes_files_older_than_seven_days` | 构造时目录里有 8 天前和 6 天前的日志：前者删除，后者保留（日期按文件名，用传入的 `IClock`） |
 
-- [ ] **步骤 3：运行测试，确认因类型未实现而编译失败**
+- [x] **步骤 3：运行测试，确认因类型未实现而编译失败**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
 ```
 
-- [ ] **步骤 4：实现**
+- [x] **步骤 4：实现**
 
 - `0001_media_item.sql`：
 
@@ -539,7 +539,7 @@ CREATE TABLE media_item (
   - `Update` 在锁内完成。
 - `FileAppLog(string logsDirectory, IClock clock)`：锁内追加写入，时间用本地时间 `yyyy-MM-ddTHH:mm:ss.fffzzz`。
 
-- [ ] **步骤 5：运行测试，确认通过**
+- [x] **步骤 5：运行测试，确认通过**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

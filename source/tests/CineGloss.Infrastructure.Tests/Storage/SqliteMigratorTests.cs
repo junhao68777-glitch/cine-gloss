@@ -1,0 +1,97 @@
+using CineGloss.Infrastructure.Storage;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace CineGloss.Infrastructure.Tests.Storage;
+
+public sealed class SqliteMigratorTests : IDisposable
+{
+    private const string VersionQuery = "PRAGMA user_version";
+    private readonly string directory = TestPaths.NewTempDirectory();
+
+    [Fact]
+    public void Fresh_database_reaches_latest_version()
+    {
+        using var connection = Open();
+        SqliteMigrator.Migrate(connection);
+        Assert.Equal(1L, Execute(connection, VersionQuery));
+        Assert.True(HasTable(connection, "media_item"));
+        Assert.Equal("wal", Execute(connection, "PRAGMA journal_mode"));
+    }
+
+    [Fact]
+    public void Running_twice_is_a_no_op()
+    {
+        using var connection = Open();
+        (int, string)[] scripts = [(1, "CREATE TABLE a(x)")];
+        SqliteMigrator.Migrate(connection, scripts);
+        SqliteMigrator.Migrate(connection, scripts);
+        Assert.Equal(1L, Execute(connection, VersionQuery));
+    }
+
+    [Fact]
+    public void Upgrades_from_older_version()
+    {
+        using var connection = Open();
+        SqliteMigrator.Migrate(connection, [(1, "CREATE TABLE a(x)")]);
+        SqliteMigrator.Migrate(connection, [(1, "CREATE TABLE a(x)"), (2, "CREATE TABLE b(y)")]);
+        Assert.Equal(2L, Execute(connection, VersionQuery));
+        Assert.True(HasTable(connection, "a"));
+        Assert.True(HasTable(connection, "b"));
+    }
+
+    [Fact]
+    public void Failing_script_rolls_back()
+    {
+        using var connection = Open();
+        SqliteMigrator.Migrate(connection, [(1, "CREATE TABLE a(x)")]);
+        Assert.Throws<SqliteException>(() => SqliteMigrator.Migrate(connection,
+            [(1, "CREATE TABLE a(x)"), (2, "CREATE TABLE b(y); NOT SQL")]));
+        Assert.Equal(1L, Execute(connection, VersionQuery));
+        Assert.False(HasTable(connection, "b"));
+    }
+
+    [Fact]
+    public void Newer_database_is_rejected()
+    {
+        using var connection = Open();
+        Execute(connection, "PRAGMA user_version = 9");
+        Assert.Throws<InvalidOperationException>(() => SqliteMigrator.Migrate(connection));
+        Assert.Equal(9L, Execute(connection, VersionQuery));
+    }
+
+    [Fact]
+    public void Version_gap_is_rejected()
+    {
+        using var connection = Open();
+        Assert.Throws<InvalidOperationException>(() => SqliteMigrator.Migrate(connection,
+            [(1, "CREATE TABLE a(x)"), (3, "CREATE TABLE b(y)")]));
+        Assert.Equal(0L, Execute(connection, VersionQuery));
+    }
+
+    private SqliteConnection Open()
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(directory, "test.db")
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static object? Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return command.ExecuteScalar();
+    }
+
+    private static bool HasTable(SqliteConnection connection, string table) =>
+        Execute(connection, $"SELECT name FROM sqlite_master WHERE type = 'table' AND name = '{table}'") is string;
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(directory, recursive: true);
+    }
+}
