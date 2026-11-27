@@ -15,4 +15,9 @@ CLAUDE.local.md
 Thumbs.db
 .DS_Store
 
-# 构建产物（技术选型后补充）
+# 构建产物
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+TestResults/

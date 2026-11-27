@@ -23,7 +23,7 @@
 
 **创建时间：** 2026-11-27 21:51（UTC+08:00）；2026-11-27 22:23 按新版规划规则合并为单文件。
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -184,7 +184,7 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：建远程仓库**
+- [x] **步骤 1：建远程仓库**
 
 先核对 `git status --short`（按“失败与回滚”第一条处理），`git ls-files` 里没有 `CLAUDE.local.md` 和 `tmp/`。然后运行：
 
@@ -195,7 +195,7 @@ gh repo view junhao68777-glitch/cine-gloss --json visibility,defaultBranchRef --
 
 判据：输出 `PRIVATE main`。
 
-- [ ] **步骤 2：拉分支，写根配置**
+- [x] **步骤 2：拉分支，写根配置**
 
 `git switch -c m0/solution-skeleton`。然后写：
 - `global.json`：
@@ -215,7 +215,7 @@ gh repo view junhao68777-glitch/cine-gloss --json visibility,defaultBranchRef --
   - `[*.cs]`：`csharp_style_namespace_declarations = file_scoped:suggestion`、`dotnet_sort_system_directives_first = true`。
 - `.gitignore`：“构建产物”段换成五行：`[Bb]in/`、`[Oo]bj/`、`.vs/`、`*.user`、`TestResults/`。
 
-- [ ] **步骤 3：写公共 MSBuild 文件和测试项目**
+- [x] **步骤 3：写公共 MSBuild 文件和测试项目**
 
 - `source/Directory.Build.props`：`RepoRoot` 按“共享接口”定义；`LangVersion` 为 `latest`；`Nullable`、`ImplicitUsings` 为 `enable`；`TreatWarningsAsErrors` 为 `true`。
 - `source/Directory.Packages.props`：`ManagePackageVersionsCentrally` 为 `true`；`PackageVersion` 只有两条：`Microsoft.WindowsAppSDK` 1.8.260921001、`xunit.v3` 4.0.3。
@@ -224,7 +224,7 @@ gh repo view junhao68777-glitch/cine-gloss --json visibility,defaultBranchRef --
 - `source/CineGloss.Core/CineGloss.Core.csproj`：`Microsoft.NET.Sdk`，`TargetFramework` 为 `net10.0`，不加任何文件。
 - 建解决方案：先运行 `dotnet new sln -n CineGloss --format slnx -o source`，再用 `dotnet sln source/CineGloss.slnx add` 加入这两个项目。测试项目放在解决方案文件夹 `tests` 下。
 
-- [ ] **步骤 4：写依赖方向测试**
+- [x] **步骤 4：写依赖方向测试**
 
 文件 `source/tests/CineGloss.Core.Tests/ProjectDependencyTests.cs`，命名空间 `CineGloss.Core.Tests`，类 `ProjectDependencyTests`。
 
@@ -250,7 +250,7 @@ private static readonly Dictionary<string, string[]> AllowedProjectReferences = 
 - `Presentation_packages_are_limited_to_mvvm`：Presentation 的 PackageReference 只能是 `CommunityToolkit.Mvvm`，没有也算通过。
 - `Portable_projects_target_plain_net10(string project)`：`[Theory]`，数据为 Core、Infrastructure、Presentation、DictBuilder。`TargetFramework` 必须等于 `net10.0`，且三个 `Use*` 都不为 `true`。
 
-- [ ] **步骤 5：运行测试，确认因项目缺失而失败**
+- [x] **步骤 5：运行测试，确认因项目缺失而失败**
 
 ```powershell
 dotnet test --project source/tests/CineGloss.Core.Tests
@@ -258,7 +258,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests
 
 预期：`Every_source_project_has_a_rule` 失败，缺 Infrastructure、Presentation、DictBuilder、App.Windows 四项。如果失败原因是还原、SDK 或测试平台配置，那是环境问题，先修好再重跑，不能算目标失败。
 
-- [ ] **步骤 6：建其余 4 个项目，加入解决方案**
+- [x] **步骤 6：建其余 4 个项目，加入解决方案**
 
 - Infrastructure、Presentation：与 Core 相同，引用 `..\CineGloss.Core\CineGloss.Core.csproj`。
 - DictBuilder：`OutputType` 为 `Exe`，`TargetFramework` 为 `net10.0`，不引用其他项目；`Program.cs` 用顶级语句：先 `Console.Error.WriteLine("dict.db generation is not implemented yet (M3).");`，再 `return 1;`。
@@ -275,7 +275,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests
   - `MainWindow.xaml`：`Title="CineGloss"`，内容只有一个空 `Grid`。
 - 用 `dotnet sln source/CineGloss.slnx add` 加入这 4 个项目。删除 `source/.gitkeep`。
 
-- [ ] **步骤 7：构建、测试、启动**
+- [x] **步骤 7：构建、测试、启动**
 
 ```powershell
 dotnet build source/CineGloss.slnx
@@ -286,13 +286,13 @@ $p = Start-Process $exe -PassThru; $exited = $p.WaitForExit(10000); $p.Refresh()
 
 判据：构建输出 `0 个警告`、`0 个错误`（英文环境为 `0 Warning(s)`、`0 Error(s)`）；测试全部通过，0 失败；最后一行为 `False|CineGloss`。
 
-- [ ] **步骤 8：确认依赖方向测试能拦住反向引用**
+- [x] **步骤 8：确认依赖方向测试能拦住反向引用**
 
 给 `source/CineGloss.Presentation/CineGloss.Presentation.csproj` 临时加 `<ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />`，然后运行步骤 5 的命令。
 
 预期：`Project_references_stay_within_allowed_set` 失败，输出里含 `CineGloss.Presentation -> CineGloss.Infrastructure`。删掉这一行后重跑，判据：全部通过。
 
-- [ ] **步骤 9：同步文档**
+- [x] **步骤 9：同步文档**
 
 - `docs/architecture/architecture.md` 第 2 节开头的“目标规则，尚未实现。”改为：“项目划分和依赖方向已实现（M0）；2.0～2.2 的类型和接口仍是目标规则，尚未实现。”
 - `docs/status.md`：“开发 / 运维”一行改为 M0 执行中，计划见 `tasks/2026-11-27-m0-skeleton-ci/plan/plan.md`；“未完成”里“M0：按计划执行”一项删去；“进行中任务”那一行去掉“计划已写，尚未执行”，改为“执行中”。
