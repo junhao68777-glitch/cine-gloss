@@ -10,6 +10,12 @@
 
 ## 选项与取舍
 
+| 选项 | 优点 | 缺点 | 对需求的影响 |
+| --- | --- | --- | --- |
+| 本地命名规则与截帧 | 离线可浏览和播放，原路径可追溯 | 命名含糊时需手选，只有本地资料 | 支持 LIB-01、LIB-03、LIB-04，并提供 LIB-02 回退（推断）。 |
+| 有条件启用 TMDB，使用用户的 Read Access Token | 可补齐片名、简介、海报、评分和角色 | 依赖网络及条款许可，中文角色名覆盖有限 | 补充 LIB-02。若用于 TRN-18，须先取得相应用途许可（推断）。[API 条款][terms] |
+| 启动枚举比对索引，辅以运行时监听 | 能发现关机期间的文件变化，平时可按事件更新 | 枚举有 I/O 开销，监听漏事件后需重扫 | 支持 LIB-01 的启动增量更新（推断）。[Microsoft FileSystemWatcher][watcher] |
+
 ### 凭据、限速与请求
 
 - 后台提供 v3 API Key 和 **API Read Access Token**。v3 Key 作为 `api_key` 查询参数用于 v3。Read Access Token 作为 `Authorization: Bearer …` 请求头，可用于 v3、v4。应用级认证文档称两种方式对相关接口提供同等访问能力。V1 推荐只提示用户填 **API Read Access Token**，减少配置歧义，并避免把密钥放进常见会记录的 URL（推断）。密钥走系统安全存储，诊断日志遮蔽认证头。[应用级认证][auth]。
@@ -21,6 +27,7 @@
 | 剧集候选 | `GET /search/tv` | 传剧名 `query` 与 `language=zh-CN`，必要时用 `first_air_date_year`。同时比较 `name`、`original_name` 及首播年份。 [剧集搜索][tv-search] |
 | 剧集、季与集 | `GET /tv/{series_id}`、`GET /tv/{series_id}/season/{season_number}`、`GET /tv/{series_id}/season/{season_number}/episode/{episode_number}` | 传 `language=zh-CN` 请求当地语言片名和简介，按数值季集号对照，季详情可一次返回该季的集列表。 [剧集详情][tv-details]、[季详情][season-details]、[集详情][ep-details] |
 | 演员和角色 | `GET /movie/{movie_id}/credits`、`GET /tv/{series_id}/aggregate_credits`、`GET /tv/{series_id}/season/{season_number}/episode/{episode_number}/credits` | 电影和单集看 `cast[].character`，整剧看 `cast[].roles[].character`，按集补客串。官方语言文档明确指出人名和角色本地化有缺口，`zh-CN` 无法保证返回简体角色名。保留原文并允许空值，无中文时用可用的原始资料或请求 `en-US`（推断）。 [语言][lang]、[电影演职员][movie-credits]、[剧集汇总演职员][tv-credits]、[单集演职员][ep-credits] |
+| 评分 | `GET /search/movie`、`GET /tv/{series_id}` | 电影候选的 `results[]` 和整剧详情的顶层对象均提供 `vote_average`（平均分）与 `vote_count`（投票数）。建议有投票时才显示平均分，缺字段或投票数为零时留空（推断）。[电影搜索][movie-search]、[剧集详情][tv-details] |
 | 海报 | `GET /configuration` + 条目 `poster_path` | 使用官方图片基地址、合适尺寸与返回路径。无海报时用本地截帧。 [TMDB 图片指南][img] |
 
 TMDB 资料可辅助媒资条目显示。“简体中文”是请求偏好，第三方社区译名及角色字段不保证为官方发布译名。对同名或季集矛盾的条目提供候选，缺少可靠结果时保留本地显示（推断）。[剧集搜索][tv-search]、[语言][lang]。
@@ -43,21 +50,27 @@ TMDB 资料可辅助媒资条目显示。“简体中文”是请求偏好，第
 
 ## 需求对照
 
-| 需求 | 建议与适用范围 |
-| --- | --- |
-| LIB-01 | 已选目录首次扫描，启动后台对比索引。多信号识别电影、剧集、季、集。支持手动重扫，未匹配文件仍可播放。 |
-| LIB-02 | 用户自备凭据为可选方案，启用前确认 BYOK 与同一 AI 播放器中独立展示的条款范围。无 Key、空结果或请求失败走片名、截帧回退。 |
-| LIB-03 | 用户可查看候选并改选，更新对应的资料绑定和缓存。文件路径、文件内容、字幕和播放记录保持独立。 |
-| LIB-04 | 库外播放走相同的本地命名规则，历史按本地文件关联。文件未在已选库目录内时只登记历史。 |
-| TRN-18 | TMDB 内容用于模型生成背景和对照表前需书面许可。需澄清时继续使用独立的本地/用户输入和已授权背景来源，缺背景照常翻译。 |
+| 需求 ID | 满足／部分／不满足／不涉及 | 依据 |
+| --- | --- | --- |
+| LIB-01 | 满足 | 方案包含已选目录首次扫描、启动后台对比索引和手动重扫。使用文件与目录信息识别电影、剧集、季、集，未匹配文件仍可播放。 |
+| LIB-02 | 部分 | 接口覆盖海报、片名、简介、评分（`vote_average`、`vote_count`）和角色名。自带 Key 及 AI 播放器中独立展示的条款仍待确认。无 Key 时省略 TMDB 请求，缺资料或请求失败时用文件名、截帧回退。[电影搜索][movie-search]、[剧集详情][tv-details]、[API 条款][terms] |
+| LIB-03 | 满足 | 用户可查看候选并改选，更新资料绑定和缓存。文件路径、文件内容、字幕和播放记录保持独立。 |
+| LIB-04 | 满足 | 库外播放走相同的本地命名规则，历史按本地文件关联。未在已选库目录内的文件只登记历史。 |
+| TRN-18 | 部分 | TMDB 内容用于模型生成背景和对照表前需书面许可。待澄清期间可使用本地信息、用户输入和已授权的背景来源，缺背景时照常翻译。 |
 
 ## 许可证与条款
 
-- **非商业和 BYOK。** 正式 API 条款 §1.A 授予可撤销、非独占、不可转让、不可转授的有限许可。§1.C 要求不隐藏应用身份。FAQ 表示非商业使用和署名符合要求时免费且无服务 SLA。开源分发和 API 商业用途是不同条件。未找到对本地开源客户端、逐用户申请应用级凭据的明文豁免。若获准，按真实应用身份指导用户申领。收费、广告或其他商业化情形按 §2.A 事先取得书面协议（推断）。[API 条款][terms]、[FAQ][faq]。
-- **AI 用途。** §1.C 对在机器学习或 AI 应用中使用 API 或内容的措辞覆盖面较广，训练只是其中的例子。§2.A 商业授权举例包含互动或会话 QA 及 LLM。BYOK、非商业、仅推理均无法从这些文字直接推出获准。将 TMDB 内容输入模型的建议暂缓。独立媒体库的适用范围也向 TMDB 确认（推断）。[API 条款][terms]。
-- **缓存。** §1.C 写明从 TMDB 取得的信息缓存上限六个月。建议 SQLite 资料和海报缓存都记 `fetched_at`，采用更短有效期，到期重新获取或删除。离线过期时回退本地显示。§1.D 要求授权终止时停止使用并立即清缓存。用户自己的播放历史与 TMDB 资料分存。关于 TMDB ID 的保留边界可随发布前咨询确认（推断）。[API 条款][terms]、[TMDB 支持论坛关于刷新与 ID 的公开讨论][cache-forum]。
-- **署名。** §3 要求显著展示声明与 TMDB 标识，FAQ 建议放在 About/Credits。建议在“关于”放正式条款长版并可另附中文：`This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.` 使用官方许可的 TMDB 标识，其显著程度不高于本应用标识，保持批准色和比例，不变形、不旋转。正式条款与 FAQ 的示例文案长度不同，采用正式条款原意；当前产品设计中的简短中文声明需补齐（推断）。[API 条款 §3][terms]、[FAQ][faq]、[标识规范][logos]。
-- **识别实现。** [Jellyfin Emby.Naming 源码][jf-code]在 Jellyfin 仓库内，仓库许可证为 GPL-2.0 文本。Kodi 主仓库声明 GPL-2.0-or-later。GuessIt 开发分支许可证文件为 LGPL v3，另有 Python 运行时与依赖负担。V1 参考它们公开文档列出的输入形式和行为，用本项目自有代码写规则，避免复制源码及整套正则，暂不把这些组件随包分发（推断）。[Jellyfin LICENSE][jf-license]、[Kodi LICENSE][kodi-license]、[GuessIt LICENSE][guess-license]。
+| 组件或服务 | 许可证或条款 | 能否随开源项目分发／使用 | 出处 |
+| --- | --- | --- | --- |
+| TMDB API（非商业与凭据） | §1.A 授予可撤销、非独占、不可转让、不可转授的有限许可。§1.C 要求如实表明应用身份。FAQ 说明合规署名的非商业使用免费且无 SLA。 | 不随包分发凭据。逐用户申请凭据及本项目的公开桌面集成待书面确认。获准后按真实应用身份指导用户申领。收费或广告等商业化按 §2.A 先签书面协议（推断）。 | [API 条款][terms]、[FAQ][faq] |
+| TMDB API（AI 用途） | §1.C 限制在机器学习或 AI 应用中使用 API 或内容，训练只是其中一例。§2.A 商业授权举例包含互动或会话问答及 LLM。 | 将内容交给模型及在同一 AI 播放器中独立展示均待书面澄清。用户自带凭据和非商业使用的适用范围一并确认（推断）。 | [API 条款][terms] |
+| TMDB 资料与海报 | §1.C 规定从 TMDB 取得的信息缓存最长六个月。§1.D 要求授权终止时停用并立即清缓存。 | 获准使用后，建议记录 `fetched_at` 并设更短有效期。过期时重新获取或清除，离线用本地资料。播放历史独立存储，TMDB ID 的保留边界待确认（推断）。 | [API 条款][terms]、[缓存公开讨论][cache-forum] |
+| TMDB 标识与署名 | §3 要求显著展示声明和许可标识。FAQ 建议放在 About/Credits。标识显著程度不得高于应用标识，须保持批准色、比例和方向。 | 若获准使用，建议在「关于」页采用下方的正式条款长版并可另附中文，补齐现有设计的简短声明（推断）。 | [API 条款 §3][terms]、[FAQ][faq]、[标识规范][logos] |
+| Jellyfin Emby.Naming | Jellyfin 仓库许可证为 GPL-2.0 文本。 | V1 参考公开命名文档，独立写规则。源码与整套正则暂不随包分发（推断）。 | [命名源码][jf-code]、[Jellyfin LICENSE][jf-license] |
+| Kodi | GPL-2.0-or-later。 | V1 参考公开命名文档，独立写规则。暂不随包分发 Kodi 代码（推断）。 | [Kodi LICENSE][kodi-license] |
+| GuessIt | 开发分支许可证为 LGPL v3。 | 可参考公开输入与输出示例。引入需遵守 LGPL 并带来 Python 运行时与依赖负担，V1 暂不随包分发（推断）。 | [GuessIt LICENSE][guess-license] |
+
+正式署名文案为 `This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.` [API 条款 §3][terms]
 
 ## 待用户决定
 
@@ -67,7 +80,7 @@ TMDB 资料可辅助媒资条目显示。“简体中文”是请求偏好，第
 ## 未核实
 
 - 未获得 TMDB 对本项目使用方式的书面回复。公开条款、FAQ 和支持讨论可以界定问题，不能替代授权。正式发布前建议确认上述范围，也确认缓存清理和保留 TMDB ID 的边界。
-- 未调用带凭据 API。`zh-CN` 的字段填充、角色及海报覆盖、限速回退和资料改选效果将用获准的真实访问与小样本确认。本轮仅查阅公开接口定义。
+- 未调用带凭据 API。本轮仅查阅公开接口定义。后续用获准的真实访问和小样本验证 `zh-CN` 的字段填充、角色及海报覆盖、评分缺失或零投票时的显示、限速回退和资料改选效果。
 - 文件名识别与几十万文件的扫描耗时未实测。后续用代表性合成文件名及 Windows 本地盘、可拔盘和网络盘验证冲突、启动耗时和监听溢出回退。
 
 ## 来源
