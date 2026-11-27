@@ -1,0 +1,332 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using CineGloss.Core.Playback;
+
+namespace CineGloss.Infrastructure.Mpv;
+
+public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
+{
+    private static readonly (string Name, MpvFormat Format)[] ObservedProperties =
+    [
+        ("time-pos", MpvFormat.Double), ("duration", MpvFormat.Double),
+        ("speed", MpvFormat.Double), ("volume", MpvFormat.Double),
+        ("pause", MpvFormat.Flag), ("eof-reached", MpvFormat.Flag),
+        ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("video-params", MpvFormat.String),
+    ];
+
+    private readonly object gate = new();
+    private readonly StateObservable state = new();
+    private readonly Action<string, string>? mpvLog;
+    private readonly nint handle;
+    private readonly Thread eventThread;
+    private volatile bool stopping;
+    private bool eventLoopEnded;
+    private Task? disposal;
+    private PendingOpen? pending;
+    private Exception? eventFailure;
+
+    public MpvPlaybackEngine(IEnumerable<KeyValuePair<string, string>> options, Action<string, string>? mpvLog = null)
+    {
+        this.mpvLog = mpvLog;
+        handle = MpvNative.Create();
+        if (handle == 0)
+            throw new InvalidOperationException("mpv_create returned a null handle.");
+
+        try
+        {
+            SetInitialOption("keep-open", "yes");
+            foreach (var option in new[] { "input-default-bindings", "input-vo-keyboard", "osc", "sub-visibility", "secondary-sub-visibility" })
+                SetInitialOption(option, "no");
+
+            foreach (var (name, value) in options)
+                SetInitialOption(name, value);
+
+            MpvException.Check(MpvNative.Initialize(handle));
+            if (mpvLog is not null)
+                MpvException.Check(MpvNative.RequestLogMessages(handle, "warn"));
+
+            for (var i = 0; i < ObservedProperties.Length; i++)
+            {
+                var (name, format) = ObservedProperties[i];
+                MpvException.Check(MpvNative.ObserveProperty(handle, (ulong)i, name, format));
+            }
+
+            eventThread = new Thread(RunEvents) { IsBackground = true, Name = "mpv-events" };
+            eventThread.Start();
+        }
+        catch
+        {
+            _ = Task.Run(() => MpvNative.TerminateDestroy(handle));
+            throw;
+        }
+    }
+
+    public IObservable<PlaybackState> State => state;
+    public event EventHandler? VideoReconfigured;
+
+    public async ValueTask OpenAsync(IVideoSource source, TimeSpan? startAt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ct.ThrowIfCancellationRequested();
+        var uri = source.PlaybackUri;
+        var operation = new PendingOpen();
+        lock (gate)
+        {
+            ThrowIfStopped();
+            if (pending is not null)
+                throw new InvalidOperationException("A file is already opening.");
+
+            ct.ThrowIfCancellationRequested();
+            string?[] arguments = startAt is { } start
+                ? ["loadfile", uri, "replace", "-1", $"start={FormatNumber(start.TotalSeconds)}", null]
+                : ["loadfile", uri, "replace", null];
+            var result = MpvNative.Command(handle, arguments);
+            if (result < 0)
+                throw new PlaybackOpenException(MpvException.GetMessage(result));
+            pending = operation;
+        }
+
+        await operation.Completion.Task.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    public void SetPaused(bool paused) => SetProperty("pause", paused ? "yes" : "no");
+    public void SetSpeed(double speed) => SetProperty("speed", FormatNumber(speed));
+    public void SetVolume(double volume) => SetProperty("volume", FormatNumber(Math.Clamp(volume, 0, 100)));
+    public void SelectAudioTrack(string id) => SetProperty("aid", id);
+
+    public void Seek(TimeSpan position)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            MpvException.Check(MpvNative.Command(handle, ["seek", FormatNumber(position.TotalSeconds), "absolute+exact", null]));
+        }
+    }
+
+    public long GetSwapChainHandle() => long.TryParse(GetPropertyString("display-swapchain"),
+        NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;
+
+    public void SetCompositionSize(int width, int height) =>
+        SetProperty("d3d11-composition-size", FormattableString.Invariant($"{width}x{height}"));
+
+    public void SetTargetPeak(double? nits) => SetProperty("target-peak", nits is { } peak ? FormatNumber(peak) : "auto");
+
+    public string? GetPropertyString(string name)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            var data = MpvNative.GetPropertyString(handle, name);
+            if (data == 0)
+                return null;
+
+            try { return Marshal.PtrToStringUTF8(data); }
+            finally { MpvNative.Free(data); }
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (gate)
+        {
+            if (disposal is null)
+            {
+                stopping = true;
+                MpvNative.Wakeup(handle);
+                disposal = Task.Run(FinishDisposal);
+            }
+
+            return new ValueTask(disposal);
+        }
+    }
+
+    private void FinishDisposal()
+    {
+        // Do not free storage that mpv_wait_event or an event callback can still access.
+        if (!eventThread.Join(TimeSpan.FromSeconds(5)))
+        {
+            _ = Task.Run(() =>
+            {
+                eventThread.Join();
+                DestroyHandle();
+            });
+            throw new TimeoutException("The mpv event thread did not stop within five seconds.");
+        }
+
+        DestroyHandle();
+    }
+
+    private void DestroyHandle()
+    {
+        MpvNative.TerminateDestroy(handle);
+        state.Complete(eventFailure);
+    }
+
+    private void SetInitialOption(string name, string value) => MpvException.Check(MpvNative.SetOptionString(handle, name, value));
+
+    private void SetProperty(string name, string value)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            MpvException.Check(MpvNative.SetPropertyString(handle, name, value));
+        }
+    }
+
+    private void ThrowIfStopped()
+    {
+        ObjectDisposedException.ThrowIf(stopping, this);
+        if (eventLoopEnded)
+            throw new InvalidOperationException("The mpv event thread has stopped.", eventFailure);
+    }
+
+    private static string FormatNumber(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private unsafe void RunEvents()
+    {
+        try
+        {
+            while (!stopping)
+            {
+                var evt = *MpvNative.WaitEvent(handle, -1);
+                if (stopping || evt.Id == MpvEventId.Shutdown)
+                    break;
+
+                HandleEvent(evt);
+            }
+        }
+        catch (Exception exception)
+        {
+            eventFailure = exception;
+        }
+        finally
+        {
+            lock (gate)
+            {
+                eventLoopEnded = true;
+                pending?.Completion.TrySetException(eventFailure ?? new PlaybackOpenException("mpv stopped while opening the file."));
+                pending = null;
+            }
+
+            if (!stopping)
+                state.Complete(eventFailure);
+        }
+    }
+
+    private unsafe void HandleEvent(MpvEvent evt)
+    {
+        switch (evt.Id)
+        {
+            case MpvEventId.StartFile:
+                lock (gate)
+                {
+                    if (pending is not null)
+                        pending.PlaylistEntryId = *(long*)evt.Data;
+                }
+                state.Update(previous => PlaybackState.Initial with
+                {
+                    IsPaused = previous.IsPaused,
+                    Speed = previous.Speed,
+                    Volume = previous.Volume,
+                });
+                break;
+            case MpvEventId.FileLoaded:
+                state.Update(previous => previous with { IsLoaded = true });
+                FinishOpen();
+                break;
+            case MpvEventId.PlaybackRestart:
+                state.Update(previous => previous.IsLoaded ? previous with { HasStarted = true } : previous);
+                break;
+            case MpvEventId.EndFile:
+                var end = *(MpvEventEndFile*)evt.Data;
+                if (end.Error < 0)
+                    FinishOpen(new PlaybackOpenException(MpvException.GetMessage(end.Error)), end.PlaylistEntryId);
+                break;
+            case MpvEventId.VideoReconfig:
+                VideoReconfigured?.Invoke(this, EventArgs.Empty);
+                break;
+            case MpvEventId.PropertyChange:
+                UpdateProperty(*(MpvEventProperty*)evt.Data);
+                break;
+            case MpvEventId.LogMessage:
+                var message = *(MpvEventLogMessage*)evt.Data;
+                mpvLog?.Invoke(Marshal.PtrToStringUTF8(message.Prefix) ?? "", Marshal.PtrToStringUTF8(message.Text) ?? "");
+                break;
+        }
+    }
+
+    private void FinishOpen(PlaybackOpenException? error = null, long? failedEntryId = null)
+    {
+        lock (gate)
+        {
+            if (pending?.PlaylistEntryId is not { } entryId || (failedEntryId is { } failedId && failedId != entryId))
+                return;
+
+            if (error is null)
+                pending.Completion.TrySetResult();
+            else
+                pending.Completion.TrySetException(error);
+            pending = null;
+        }
+    }
+
+    private static unsafe double? ReadDouble(MpvEventProperty property) =>
+        property.Format == MpvFormat.Double ? *(double*)property.Data : null;
+
+    private static unsafe bool ReadFlag(MpvEventProperty property) =>
+        property.Format == MpvFormat.Flag && *(int*)property.Data != 0;
+
+    private static unsafe string? ReadString(MpvEventProperty property) =>
+        property.Format == MpvFormat.String ? Marshal.PtrToStringUTF8(*(nint*)property.Data) : null;
+
+    private void UpdateProperty(MpvEventProperty property)
+    {
+        var name = Marshal.PtrToStringUTF8(property.Name);
+        state.Update(previous => name switch
+        {
+            "time-pos" => previous with { Position = TimeSpan.FromSeconds(ReadDouble(property) ?? 0) },
+            "duration" => previous with { Duration = ReadDouble(property) is { } seconds ? TimeSpan.FromSeconds(seconds) : null },
+            "speed" => previous with { Speed = ReadDouble(property) ?? 1 },
+            "volume" => previous with { Volume = ReadDouble(property) ?? 100 },
+            "pause" => previous with { IsPaused = ReadFlag(property) },
+            "eof-reached" => previous with { IsEnded = ReadFlag(property) },
+            "track-list" => previous with { Tracks = ParseTracks(ReadString(property)) },
+            "aid" => previous with { SelectedAudioTrackId = ReadString(property) is { } id && id != "no" ? id : null },
+            "video-params" => previous with { Video = ParseVideo(ReadString(property)) },
+            _ => previous,
+        });
+    }
+
+    private static IReadOnlyList<MediaTrack> ParseTracks(string? json)
+    {
+        try { return MpvTrackListParser.Parse(json); }
+        catch (JsonException) { return []; }
+    }
+
+    private static VideoParams? ParseVideo(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var value = document.RootElement;
+            if (MpvTrackListParser.ReadInt(value, "w") is not { } width || MpvTrackListParser.ReadInt(value, "h") is not { } height)
+                return null;
+
+            return new(width, height, MpvTrackListParser.ReadString(value, "primaries"), MpvTrackListParser.ReadString(value, "gamma"));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed class PendingOpen
+    {
+        public long? PlaylistEntryId { get; set; }
+        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+}

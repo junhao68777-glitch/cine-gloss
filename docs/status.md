@@ -10,15 +10,15 @@
 | 需求分析 | 完成：[requirements.md](requirements.md) v1.4 |
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-player.md](product-design/product-design-player.md)、[prototypes/](product-design/prototypes/) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放与查词、翻译）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
-| 开发 / 运维 | [路线图](roadmap.md)（M0～M7）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)，下一步编写 M1（播放）的详细计划。 |
+| 开发 / 运维 | [路线图](roadmap.md)（M0～M7）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[计划](tasks/2026-11-28-m1-playback/plan/plan.md)执行中，先完成播放引擎及本地集成测试。 |
 
 ## 未完成
 
-- 编写 M1（播放）的详细计划。
-- 用户提供本机真实片源目录（写进 `CLAUDE.local.md`），M2 实测大 mkv 字幕提取前需要。
+- 执行 M1 计划：T01～T06 连续完成后，用户做一次真机检查（HDR、杜比视界、4K 真实片源、耳机 7.1、直通、30 分钟续播），T07 收尾。
+- 用户提供本机真实片源目录（写进 `CLAUDE.local.md`）：M1 末尾的真机检查和 M2 实测大 mkv 字幕提取都需要。
 - 发布前：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码；发布脚本把 `THIRD-PARTY-NOTICES.md` 引用的长许可文本放进发布目录的 `licenses/`，并按锁定的依赖版本核对组件清单。
 - 发布前对新名称 CineGloss（仓库名 `cine-gloss`）做商标和应用商店检索；GitHub 仓库搜索已无同名。
 
 ## 进行中任务
 
-无。
+- M1 播放：[计划](tasks/2026-11-28-m1-playback/plan/plan.md)、[验收](tasks/2026-11-28-m1-playback/acceptance.md)、[记录](tasks/2026-11-28-m1-playback/record.md)。
