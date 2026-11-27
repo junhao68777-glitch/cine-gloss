@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-28 02:34（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -330,7 +330,7 @@ public enum PageKey { Home, Recent, Settings, Player }                          
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支并提交规划文档**
+- [x] **步骤 1：开分支并提交规划文档**
 
 运行目录：`E:\watch`。确认 `git status --short` 只有本计划集、`docs/roadmap.md`、`docs/status.md` 的改动；有其他改动时不暂存它们，照常继续。
 
@@ -342,11 +342,11 @@ git commit -m "docs: add M1 playback plan" -m "Co-Authored-By: Claude Opus 5.5 <
 
 然后把本计划“计划状态”改为“执行中”，随本任务代码提交。
 
-- [ ] **步骤 2：建 Infrastructure.Tests 项目**
+- [x] **步骤 2：建 Infrastructure.Tests 项目**
 
 csproj：`net10.0`，引用 `xunit.v3` 和 `..\..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj`；加 `<None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />`。加进 `CineGloss.slnx` 的 `/tests/` 文件夹。在 `tests/Directory.Build.props` 加共享文件的 `Compile`。
 
-- [ ] **步骤 3：写轨道解析测试（不需要 mpv）**
+- [x] **步骤 3：写轨道解析测试（不需要 mpv）**
 
 `MpvTrackListParserTests`，输入为探测得到的 JSON 形状（手写精简夹具，只含用到的字段）：
 
@@ -369,7 +369,7 @@ csproj：`net10.0`，引用 `xunit.v3` 和 `..\..\CineGloss.Infrastructure\CineG
 [Fact] public void Empty_or_null_json_gives_empty_list() { /* "" 和 "[]" → 空列表 */ }
 ```
 
-- [ ] **步骤 4：写引擎集成测试**
+- [x] **步骤 4：写引擎集成测试**
 
 `MpvPlaybackEngineTests`，每个测试新建引擎，选项 `vo=null`、`ao=null`、`hwdec=no`，`await using`。样片缺失时测试失败并提示运行 `scripts/New-TestSamples.ps1`（不跳过）。等待一律用 `WaitForAsync`，超时 10 秒。
 
@@ -387,7 +387,7 @@ csproj：`net10.0`，引用 `xunit.v3` 和 `..\..\CineGloss.Infrastructure\CineG
 | `New_subscriber_receives_current_state` | 打开后再订阅 `State`，第一条就是 `IsLoaded == true` |
 | `Log_callback_receives_messages_when_requested` | 传入 `mpvLog` 回调后打开不存在的文件，回调至少被调用一次 |
 
-- [ ] **步骤 5：运行测试，确认因类型未实现而编译失败**
+- [x] **步骤 5：运行测试，确认因类型未实现而编译失败**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -395,11 +395,11 @@ dotnet build source/CineGloss.slnx -c Debug
 
 预期：缺少 `MpvTrackListParser`、`MpvPlaybackEngine` 等类型而失败。
 
-- [ ] **步骤 6：实现 Core 类型与 `LocalFileVideoSource`**
+- [x] **步骤 6：实现 Core 类型与 `LocalFileVideoSource`**
 
 按“共享接口”写 Core.Playback 类型。`LocalFileVideoSource(string path)`：`PlaybackUri` 为 `Path.GetFullPath(path)`；`Identity` 取 `FileInfo` 的长度和 `LastWriteTimeUtc`；`OpenReadAsync` 返回 `FileShare.Read`、`useAsync: true` 的 `FileStream`。工厂在文件不存在时返回 `null`。
 
-- [ ] **步骤 7：实现 P/Invoke 和 `MpvPlaybackEngine`**
+- [x] **步骤 7：实现 P/Invoke 和 `MpvPlaybackEngine`**
 
 - `MpvNative`：`mpv_create`、`mpv_initialize`、`mpv_terminate_destroy`、`mpv_set_option_string`、`mpv_set_property_string`、`mpv_get_property_string`、`mpv_free`、`mpv_command`（参数为以 `null` 结尾的 `string?[]`）、`mpv_observe_property`、`mpv_wait_event`、`mpv_wakeup`、`mpv_error_string`、`mpv_request_log_messages`。返回值 < 0 时抛 `MpvException(int code, string message)`。
 - 构造时 `mpvLog` 非 null：`mpv_request_log_messages(handle, "warn")`，事件线程收到 `LOG_MESSAGE` 时用 `mpv_event_log_message` 的 `prefix`、`text` 回调。
@@ -415,7 +415,7 @@ dotnet build source/CineGloss.slnx -c Debug
 - 控制方法直接设属性：`pause`、`speed`、`volume`、`aid`；`Seek` 用命令 `seek <秒> absolute+exact`。`IMpvVideoOutput` 的方法：`display-swapchain` 用 `mpv_get_property_string` 后解析为 `long`；`SetCompositionSize` 设 `d3d11-composition-size` 为 `<宽>x<高>`；`SetTargetPeak` 设 `target-peak`。
 - `DisposeAsync`：置标志 → `mpv_wakeup` → 在线程池上等事件线程结束（最多 5 秒）→ `mpv_terminate_destroy` → 完成所有观察者。不在调用线程上阻塞等待。
 
-- [ ] **步骤 8：运行测试，确认通过**
+- [x] **步骤 8：运行测试，确认通过**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -425,7 +425,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Debug --no-build
 
 预期：构建 0 警告 0 错误；两个测试项目全部通过，退出码 0。
 
-- [ ] **步骤 9：更新 architecture 2.2 并登记验收**
+- [x] **步骤 9：更新 architecture 2.2 并登记验收**
 
 按 Files 改 `architecture.md`；在 `acceptance.md` 把 A01 记为通过，依据写测试数量和日期。
 

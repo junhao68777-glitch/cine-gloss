@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.4（M0 打包试跑、开发工具和安装路径）。
+更新：2026-11-28，v1.5（播放引擎加入音量控制并明确原样字幕接口的里程碑）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -100,9 +100,11 @@ public interface IVideoSource {
 public interface IPlaybackEngine : IAsyncDisposable {
     ValueTask OpenAsync(IVideoSource source, TimeSpan? startAt, CancellationToken ct);
     void SetPaused(bool paused); void Seek(TimeSpan position); void SetSpeed(double speed);
-    void SelectAudioTrack(string id); void SetEngineSubtitle(string? trackId); // 原样模式才用
+    void SetVolume(double volume);
+    void SelectAudioTrack(string id);
     IObservable<PlaybackState> State { get; }         // 位置、时长、暂停、轨道列表、结束
 }
+// M2 加入 SetEngineSubtitle(string? trackId)，供原样字幕模式使用。
 
 // 媒体识别（LIB-05）：V1 只有 FileNameIdentifier；以后加 AI 搜索刮削不改扫描和展示
 public interface IMediaIdentifier {

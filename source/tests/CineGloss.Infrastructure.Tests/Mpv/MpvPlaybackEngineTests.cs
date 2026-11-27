@@ -1,0 +1,170 @@
+using CineGloss.Core.Playback;
+using CineGloss.Infrastructure.Mpv;
+using CineGloss.Infrastructure.Playback;
+
+namespace CineGloss.Infrastructure.Tests.Mpv;
+
+public sealed class MpvPlaybackEngineTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Open_reports_duration_and_tracks()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        var state = await engine.WaitForAsync(
+            s => s.IsLoaded && s.Duration.HasValue && s.Tracks.Count > 0 && s.Video is not null, Timeout);
+        var duration = Assert.IsType<TimeSpan>(state.Duration);
+        Assert.InRange(duration.TotalSeconds, 59.9, 60.1);
+        Assert.Collection(state.Tracks.Where(t => t.Kind == MediaTrackKind.Audio),
+            track => Assert.Equal(("1", 6, "ac3", "5.1"), (track.Id, track.ChannelCount, track.Codec, track.Title)),
+            track => Assert.Equal(("2", 8, "flac", "7.1"), (track.Id, track.ChannelCount, track.Codec, track.Title)));
+        Assert.Equal(4, state.Tracks.Count(t => t.Kind == MediaTrackKind.Subtitle));
+        Assert.Single(state.Tracks, t => t.Kind == MediaTrackKind.Video);
+        var video = Assert.IsType<VideoParams>(state.Video);
+        Assert.Equal((640, 360), (video.Width, video.Height));
+    }
+
+    [Fact]
+    public async Task Open_mp4_reports_tracks()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mp4");
+        var state = await engine.WaitForAsync(s => s.IsLoaded && s.Tracks.Count > 0, Timeout);
+        Assert.Equal("aac", Assert.Single(state.Tracks, t => t.Kind == MediaTrackKind.Audio).Codec);
+        Assert.Equal("mov_text", Assert.Single(state.Tracks, t => t.Kind == MediaTrackKind.Subtitle).Codec);
+        Assert.Single(state.Tracks, t => t.Kind == MediaTrackKind.Video);
+    }
+
+    [Fact]
+    public async Task Open_with_start_position_starts_there()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv", TimeSpan.FromSeconds(20));
+        var state = await engine.WaitForAsync(s => s.HasStarted && s.Position > TimeSpan.Zero, Timeout);
+        Assert.InRange(state.Position.TotalSeconds, 19.5, 21.0);
+    }
+
+    [Fact]
+    public async Task Seek_while_paused_lands_exactly()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await PauseAndSeekAsync(engine);
+    }
+
+    [Fact]
+    public async Task Selecting_audio_track_keeps_position()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await PauseAndSeekAsync(engine);
+        engine.SelectAudioTrack("2");
+        var state = await engine.WaitForAsync(s => s.SelectedAudioTrackId == "2", OneSecond);
+        Assert.InRange(state.Position.TotalSeconds, 29.95, 30.05);
+    }
+
+    [Fact]
+    public async Task Speed_and_volume_apply_within_one_second()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        engine.SetSpeed(1.5);
+        engine.SetVolume(50);
+        await engine.WaitForAsync(s => s.Speed == 1.5 && s.Volume == 50, OneSecond);
+    }
+
+    [Fact]
+    public async Task Playback_stops_at_end_with_keep_open()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await engine.WaitForAsync(s => s.HasStarted, Timeout);
+        engine.Seek(TimeSpan.FromSeconds(59.5));
+        var state = await engine.WaitForAsync(s => s.IsEnded, TimeSpan.FromSeconds(5));
+        Assert.True(state.Position.TotalSeconds >= 59.0, $"Final position: {state.Position}");
+    }
+
+    [Fact]
+    public async Task Opening_missing_file_throws()
+    {
+        await using var engine = NewEngine();
+        await AssertMissingFileAsync(engine);
+    }
+
+    [Fact]
+    public async Task Dispose_completes_within_five_seconds()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await engine.WaitForAsync(s => s.HasStarted, Timeout);
+        await engine.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+    }
+
+    [Fact]
+    public async Task New_subscriber_receives_current_state()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        var first = new TaskCompletionSource<PlaybackState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = engine.State.Subscribe(new EngineTestExtensions.PlaybackObserver(s => first.TrySetResult(s)));
+        Assert.True((await first.Task.WaitAsync(Timeout, TestToken)).IsLoaded);
+    }
+
+    [Fact]
+    public async Task Log_callback_receives_messages_when_requested()
+    {
+        var firstLog = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var engine = NewEngine((_, message) => firstLog.TrySetResult(message));
+        await AssertMissingFileAsync(engine);
+        Assert.NotEmpty(await firstLog.Task.WaitAsync(Timeout, TestToken));
+    }
+
+    private static MpvPlaybackEngine NewEngine(Action<string, string>? log = null) =>
+        new([new("vo", "null"), new("ao", "null"), new("hwdec", "no")], log);
+
+    private static async Task OpenSampleAsync(IPlaybackEngine engine, string name, TimeSpan? startAt = null)
+    {
+        var path = Path.Combine(TestPaths.SamplesDir, name);
+        var source = new LocalFileVideoSourceFactory().TryCreate(path);
+        Assert.True(source is not null, $"Missing test sample {path}. Run scripts/New-TestSamples.ps1.");
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        deadline.CancelAfter(Timeout);
+        await engine.OpenAsync(source, startAt, deadline.Token);
+    }
+
+    private static async Task PauseAndSeekAsync(IPlaybackEngine engine)
+    {
+        await engine.WaitForAsync(s => s.HasStarted, Timeout);
+        engine.SetPaused(true);
+        await engine.WaitForAsync(s => s.IsPaused, Timeout);
+        engine.Seek(TimeSpan.FromSeconds(30));
+        await engine.WaitForAsync(s => s.IsPaused && Math.Abs(s.Position.TotalSeconds - 30) <= 0.05, Timeout);
+    }
+
+    private static async Task AssertMissingFileAsync(IPlaybackEngine engine)
+    {
+        var directory = TestPaths.NewTempDirectory();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        deadline.CancelAfter(Timeout);
+        try
+        {
+            var source = new MissingSource(Path.Combine(directory, "missing.mkv"));
+            var error = await Assert.ThrowsAsync<PlaybackOpenException>(() => engine.OpenAsync(source, null, deadline.Token).AsTask());
+            Assert.NotEmpty(error.Message);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed record MissingSource(string PlaybackUri) : IVideoSource
+    {
+        public VideoIdentity Identity => new(PlaybackUri, 0, DateTimeOffset.UnixEpoch);
+        public ValueTask<Stream> OpenReadAsync(CancellationToken ct) => throw new FileNotFoundException();
+    }
+}
