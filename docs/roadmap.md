@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-27，v1.2（PR 由开发者在 CI 绿灯后自行合并；写进计划执行授权的操作，“按计划执行”即视为确认；v1.1 为写 M0 计划时的调整：CI 触发范围、测试项目按需建立、样片不含 header stripping、Velopack 安装目录与数据目录分开）。
+更新：2026-11-28，v1.3（写 M1 计划时调整 M1 任务顺序：storage-foundation 在 video-surface 前，history-shell 在 audio 前；video-surface 加命令行打开文件；v1.2 为 PR 由开发者在 CI 绿灯后自行合并、计划执行授权即视为确认；v1.1 为写 M0 计划时的调整）。
 
 ## 1. 里程碑
 
@@ -84,11 +84,11 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
 | m1/mpv-client | Infrastructure 里的 libmpv P/Invoke 绑定、事件线程、属性订阅、`MpvPlaybackEngine`（[architecture-player.md](architecture/architecture-player.md) 1.3） | 集成测试用合成样片、`vo=null`、`ao=null`：打开、时长、轨道列表、跳转、切音轨、倍速 |
-| m1/video-surface | composition 交换链挂进 `SwapChainPanel`，尺寸和缩放比例变化时更新，读 DXGI 的 HDR 状态和峰值亮度，换显示器时重读（1.1、1.2） | 用户检查 HDR10 图样、杜比视界 P5、4K 真实片源（PLY-01、PLY-02、PLY-09）；记录开播耗时（NFR-02） |
-| m1/storage-foundation | SQLite `user_version` 迁移框架、`media_item`（先只用单个文件需要的字段）、`settings.json`、媒体 ID | 临时库测试：迁移、重复升级、读写 |
+| m1/storage-foundation | SQLite `user_version` 迁移框架、`media_item`（先只用单个文件需要的字段）、`settings.json`、媒体 ID、日志 | 临时库测试：迁移、重复升级、读写 |
+| m1/video-surface | composition 交换链挂进 `SwapChainPanel`，尺寸和缩放比例变化时更新，读 DXGI 的 HDR 状态和峰值亮度，换显示器时重读（1.1、1.2）；命令行 `CineGloss.exe <视频路径>` 直接打开播放页 | 用户检查 HDR10 图样、杜比视界 P5、4K 真实片源（PLY-01、PLY-02、PLY-09）；记录开播耗时（NFR-02） |
 | m1/player-page | 播放页布局、控制栏与 3 秒淡出、全屏（UX-PLY-01～04）；键盘转 `InputAction`；暂停、跳转、音量、倍速、音轨菜单；`PlayerViewModel` | Presentation 测试覆盖淡出和 Esc 返回顺序；PLY-05 截图检查 |
-| m1/audio | 音频设备与直通设置、实际输出显示（第 2 节） | 用户用耳机播 7.1 样片（PLY-04）；PLY-08 切换不重启；PLY-03 无功放时记为未验证 |
-| m1/history-shell | 主窗口标题栏与左侧导航骨架；首页空状态、“打开文件”和 Ctrl+O；最近观看（删除单条、全部清空）；断点续播（看完阈值按设置，默认 3%）；“找不到源文件”弹窗；设置页骨架和“播放”组 | PLY-10、PLY-11、LIB-04 的验收步骤 |
+| m1/history-shell | 主窗口标题栏与左侧导航骨架；首页空状态、“打开文件”和 Ctrl+O；最近观看（删除单条、全部清空）；断点续播（看完阈值按设置，默认 3%）；“找不到源文件”弹窗；设置页骨架和“播放”组的看完阈值 | PLY-10、PLY-11、LIB-04 的验收步骤 |
+| m1/audio | “播放”组加音频设备与直通设置，实际输出显示（第 2 节） | 用户用耳机播 7.1 样片（PLY-04）；PLY-08 切换不重启；PLY-03 无功放时记为未验证 |
 
 ### M2 字幕
 
