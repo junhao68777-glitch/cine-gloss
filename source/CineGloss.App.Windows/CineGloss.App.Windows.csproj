@@ -14,9 +14,11 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <WindowsPackageType>None</WindowsPackageType>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Velopack" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll"

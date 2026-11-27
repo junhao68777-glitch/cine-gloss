@@ -1,0 +1,42 @@
+name: package-smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/package-smoke.yml'
+      - 'scripts/Build-Package.ps1'
+      - 'scripts/Test-AppStarts.ps1'
+      - '.config/dotnet-tools.json'
+concurrency:
+  group: package-smoke-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: tmp/deps/libmpv
+          key: deps-runtime-${{ hashFiles('scripts/deps.lock.json') }}
+      - name: Build package
+        run: ./scripts/Build-Package.ps1 -Version 0.0.${{ github.run_number }}
+        shell: pwsh
+      - name: Start check
+        run: ./scripts/Test-AppStarts.ps1 -Exe tmp/package/publish/CineGloss.exe
+        shell: pwsh
+      - name: Show application event log
+        if: failure()
+        run: Get-WinEvent -LogName Application -MaxEvents 30 | Format-List TimeCreated,ProviderName,Id,Message
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cinegloss-package
+          path: tmp/package/releases
+          retention-days: 7

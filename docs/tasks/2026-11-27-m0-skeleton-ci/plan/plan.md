@@ -587,7 +587,7 @@ Test-Path tmp/deps/libmpv/extracted/libmpv-2.dll
 - 装好后 PATH 里仍找不到工具：先从注册表重载 `Path` 再试（`Machine` 和 `User` 两级拼起来）。mkvtoolnix 的安装程序不加 PATH，脚本会回退到 `$env:ProgramFiles\MKVToolNix\`。
 - mkvinfo 的输出格式与步骤 5 的匹配规则不符时，看一次实际输出再改正则，在“结果”行注明。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #4 合并为 `7e2be06`，A11、A12 通过。`mkvinfo --ui-language en --continue` 可看到 Cues 和压缩节点，省略的算法编号按 Matroska 默认值 0（zlib）核对。
 
 ### 实施步骤
 
@@ -691,7 +691,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 - `Get dev tools`：`./scripts/Get-Deps.ps1 -Purpose devtool`；
 - `Generate test samples`：`./scripts/New-TestSamples.ps1 -ToolSource deps`。
 
-- [ ] **步骤 8：登记、提交、开 PR、合并**
+- [x] **步骤 8：登记、提交、开 PR、合并**
 
 - 填 `acceptance.md` 的 A11、A12。
 - 提交信息为 `test: generate synthetic subtitle and audio samples (T04)`，推送并开 PR。
@@ -739,7 +739,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 
 ### 实施步骤
 
-- [ ] **步骤 1：拉分支，加工具和 Velopack**
+- [x] **步骤 1：拉分支，加工具和 Velopack**
 
 `git switch -c m0/packaging-smoke`，再加工具：`dotnet new tool-manifest`，`dotnet tool install vpk --version 1.2.161`。然后在 `Directory.Packages.props` 加 Velopack 1.2.161，在 App.Windows csproj 加 Velopack 引用和 `DISABLE_XAML_GENERATED_MAIN`。
 
@@ -769,7 +769,7 @@ public static class Program
 }
 ```
 
-- [ ] **步骤 2：写两个脚本**
+- [x] **步骤 2：写两个脚本**
 
 `Test-AppStarts.ps1`：用 `Start-Process -PassThru` 启动程序，`WaitForExit(Seconds*1000)`；提前退出时报 `exited early with code <n>`，退出码 1；没退出时结束该进程，输出 `running after <n> s`，退出码 0。
 
@@ -785,7 +785,7 @@ public static class Program
 
 每条外部命令之后都检查 `$LASTEXITCODE`，非 0 就退出。
 
-- [ ] **步骤 3：本机打包并做启动检查**
+- [x] **步骤 3：本机打包并做启动检查**
 
 ```powershell
 pwsh scripts/Build-Package.ps1 -Version 0.0.1; "exit=$LASTEXITCODE"
@@ -813,7 +813,7 @@ Test-Path tmp/package/releases/CineGloss.App-win-Setup.exe, tmp/package/releases
 
 之后删除标记文件；如果 `$dataExisted` 为 `False`，再删除 `$data`。
 
-- [ ] **步骤 6：写打包工作流 `.github/workflows/package-smoke.yml`**
+- [x] **步骤 6：写打包工作流 `.github/workflows/package-smoke.yml`**
 
 触发：`workflow_dispatch`；`pull_request`，`paths` 为 `.github/workflows/package-smoke.yml`、`scripts/Build-Package.ps1`、`scripts/Test-AppStarts.ps1`、`.config/dotnet-tools.json`。
 
