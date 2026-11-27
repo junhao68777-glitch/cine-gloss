@@ -17,6 +17,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly ControlsAutoHide controls;
     private readonly ITimer toastTimer;
     private readonly IDisposable subscription;
+    private readonly WatchProgressTracker? tracker;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
     private bool menuOpen;
@@ -33,11 +34,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
 
-    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers)
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null)
     {
         this.session = session;
         this.engine = engine;
         this.dispatcher = dispatcher;
+        this.tracker = tracker;
         AudioTracks = [];
         controls = new ControlsAutoHide(timers);
         AreControlsVisible = controls.IsVisible;
@@ -111,6 +113,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     {
         if (disposed)
             return;
+        tracker?.Update(state);
         Position = state.Position;
         Duration = state.Duration ?? TimeSpan.Zero;
         IsPaused = state.IsPaused;
@@ -145,6 +148,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             controls.Dispose();
             toastTimer.Tick -= OnToastTick;
             toastTimer.Dispose();
+            tracker?.Stop();
         }
         return ValueTask.CompletedTask;
     }

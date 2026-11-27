@@ -1,0 +1,32 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Playback;
+using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Tests.Fakes;
+
+namespace CineGloss.Presentation.Tests.Playback;
+
+public sealed class PlaybackLauncherTests
+{
+    [Fact]
+    public void Missing_file_is_reported()
+    {
+        var store = new MemoryHistory();
+        Assert.IsType<LaunchResult.MissingFile>(new PlaybackLauncher(new TestSources(false), store, store).Prepare("missing.mkv"));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(false, 30)]
+    [InlineData(true, null)]
+    public void Unfinished_history_resumes(bool? completed, int? minutes)
+    {
+        const string path = "sample.mkv";
+        var store = new MemoryHistory();
+        var sources = new TestSources();
+        if (completed is { } done)
+            store.Save(new(path, DateTimeOffset.UnixEpoch, TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), done));
+        var session = Assert.IsType<LaunchResult.Ready>(new PlaybackLauncher(sources, store, store).Prepare(path)).Session;
+        Assert.Equal(minutes is { } start ? TimeSpan.FromMinutes(start) : null, session.StartAt);
+        Assert.Equal("sample", ((IMediaItemRepository)store).Find(session.MediaId)?.Title);
+    }
+}

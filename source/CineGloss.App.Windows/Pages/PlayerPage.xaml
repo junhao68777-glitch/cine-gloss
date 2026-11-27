@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
-        IsTabStop="True" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
+        IsTabStop="True" Loaded="OnRootLoaded" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
         <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
         <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
         <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
@@ -14,7 +14,8 @@
                     <GradientStop Color="#00000000" Offset="1" />
                 </LinearGradientBrush>
             </Grid.Background>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="24,16">
+            <Grid x:Name="PlayerTitleBar" Height="44" VerticalAlignment="Top" Margin="190,0,145,0" Background="Transparent" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="24,16,145,0">
                 <Button Content="返回" Click="OnBackClick" />
                 <TextBlock x:Name="TitleText" Foreground="White" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </StackPanel>

@@ -1,9 +1,9 @@
-using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
-using CineGloss.Core.Playback;
 using CineGloss.Presentation.Playback;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace CineGloss.App.Windows;
 
@@ -14,24 +14,33 @@ public partial class App : Application
 
     public App() => InitializeComponent();
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Services = new AppServices(DispatcherQueue.GetForCurrentThread());
-        var provider = Services.Provider;
-        provider.GetRequiredService<IAppLog>().Write("app.started", $"version={typeof(App).Assembly.GetName().Version}");
+        Services.Provider.GetRequiredService<IAppLog>().Write("app.started", $"version={typeof(App).Assembly.GetName().Version}");
         MainWindow = new MainWindow();
         MainWindow.Closed += (_, _) => Services.Dispose();
+        MainWindow.Navigator.ShowShell();
         MainWindow.Activate();
-        MainWindow.Navigate(GetCommandLineSession(provider));
+        var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal));
+        if (path is not null)
+            await OpenPathAsync(path, await MainWindow.GetXamlRootAsync());
     }
 
-    private static PlayerSession? GetCommandLineSession(IServiceProvider provider)
+    internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null)
     {
-        var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal));
-        if (path is null || provider.GetRequiredService<IVideoSourceFactory>().TryCreate(path) is not { } source)
-            return null;
+        if (Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path) is LaunchResult.Ready ready)
+        {
+            MainWindow.Navigator.Play(ready.Session);
+            return;
+        }
 
-        var item = provider.GetRequiredService<IMediaItemRepository>().GetOrAdd(source.Identity);
-        return new PlayerSession(item.Id, item.Title, source, null);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root, Title = "找不到源文件", CloseButtonText = "确定",
+            PrimaryButtonText = deleteHistory is null ? "" : "删除这条记录", DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            deleteHistory?.Invoke();
     }
 }

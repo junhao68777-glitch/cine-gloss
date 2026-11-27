@@ -14,8 +14,9 @@ public sealed class SqliteMigratorTests : IDisposable
     {
         using var connection = Open();
         SqliteMigrator.Migrate(connection);
-        Assert.Equal(1L, Execute(connection, VersionQuery));
+        Assert.Equal(2L, Execute(connection, VersionQuery));
         Assert.True(HasTable(connection, "media_item"));
+        Assert.True(HasTable(connection, "watch_history"));
         Assert.Equal("wal", Execute(connection, "PRAGMA journal_mode"));
     }
 
