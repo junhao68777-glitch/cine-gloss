@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-27，v1.3（M0 计划：测试用 xUnit v3 + Microsoft Testing Platform，测试项目按需建立，CI 触发范围，Velopack packId 与数据目录分开，样片说明；外部输入目录可用 `CINEGLOSS_DEPS_DIR` 覆盖）。
+更新：2026-11-28，v1.4（M0 打包试跑、开发工具和安装路径）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -191,7 +191,7 @@ public interface ISecretStore {
 
 ## 6. 构建、打包与发布
 
-CI 与固定的外部输入已实现（M0）；打包、发布流程和自动更新仍是目标规则，尚未实现。
+CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自动更新和便携版去掉更新功能仍是目标规则，尚未实现。
 
 - **CI**（GitHub Actions，`windows-latest`）：
   - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试。
@@ -200,7 +200,7 @@ CI 与固定的外部输入已实现（M0）；打包、发布流程和自动更
   - 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
   - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `CineGloss.DictBuilder` 生成 `dict.db`。
-  - 开发工具：ffmpeg、mkvtoolnix 的便携包，只用于生成测试样片，不分发；本机用 winget 安装，CI 按锁定文件下载。
+  - FFmpeg 和 MKVToolNix 的便携包用于生成测试样片。本机和 CI 都按锁定文件下载，默认放在 `tmp/deps/`。两项工具均不随应用分发。
   - 只改文档的提交跳过构建；同一分支有新提交时取消旧的运行。
 - **发布流程**：
   1. `dotnet publish` 自包含 win-x64；
@@ -208,7 +208,7 @@ CI 与固定的外部输入已实现（M0）；打包、发布流程和自动更
   3. `vpk pack` 生成安装包和更新包（packId `CineGloss.App`，显示名 CineGloss），另打一个便携 ZIP；
   4. 上传到 GitHub Release，附各资产的 SHA-256。
 - **自动更新**：启动后台检查 GitHub Release；“关于”页可手动检查。有新版时提示，用户确认后下载并在重启时安装（D16）。
-- **安装位置**：Velopack 装到 `%LOCALAPPDATA%\CineGloss.App\`，卸载时整个删除、更新时替换其中的 `current\`；所以 packId 不能是 `CineGloss`，否则会和第 4 节的数据目录重合。packId 发布后不能再改。
+- **安装位置**。Velopack 默认装到 `%LOCALAPPDATA%\CineGloss.App\`，安装时可用 `--installto` 指定目录。卸载会删除整个安装目录，更新会替换其中的 `current\`。安装目录必须和第 4 节的数据目录分开，因此 packId 选用 `CineGloss.App`，发布后固定。
 - **便携版**：同一发布目录的 ZIP，不带更新功能，数据仍在 `%LOCALAPPDATA%\CineGloss\`。
 - **libmpv 的 LGPL 义务**：`libmpv-2.dll` 保持独立、可替换。Release 里附该 DLL 的对应源码获取方式；准备源码属于发布前事项，见 [status.md](../status.md)。
 

@@ -48,7 +48,7 @@
 - **Windows App SDK**：NuGet 上已有 2.x，architecture 定的是 1.8，因此用 1.8 的最新补丁 1.8.260921001，不升 2.x。
 - **测试平台**：xunit.v3 4.x 默认走 Microsoft Testing Platform v2。仓库根 `global.json` 写 `"test": {"runner": "Microsoft.Testing.Platform"}`，测试项目只引用 `xunit.v3`，不引用 `Microsoft.NET.Test.Sdk` 和 `xunit.runner.visualstudio`。没有测试的测试项目会以退出码 8 失败，所以 M0 只建 `CineGloss.Core.Tests`（roadmap 2.3）。
 - **mkvmerge 能力**：`--compression` 只接受 `none`、`zlib`、`mpeg4_p2`，header removal 只用于 MPEG-4 Part 2 视频，所以样片不含 header stripping 字幕轨，改由 M2 在测试里构造。部分字幕格式默认用 zlib，所以每条字幕轨都要显式写 `--compression`。
-- **Velopack 安装目录**：Velopack 装到 `%LOCALAPPDATA%\<packId>\`，卸载时整个删除。数据目录是 `%LOCALAPPDATA%\CineGloss\`，所以 packId 用 `CineGloss.App`，`--packTitle` 用 `CineGloss`，主程序名 `CineGloss.exe`（architecture 第 6 节）。
+- **Velopack 安装目录**。默认是 `%LOCALAPPDATA%\<packId>\`。`--installto` 可指定目录，卸载时会删除实际安装目录。数据目录在 `%LOCALAPPDATA%\CineGloss\`，所以 packId 用 `CineGloss.App`，`--packTitle` 用 `CineGloss`，主程序名 `CineGloss.exe`（architecture 第 6 节）。
 - **Velopack 命令行**（1.2.161 官方文档）：`Setup.exe --silent` 隐藏所有对话框并对提示一律答“是”；`Update.exe` 的全局选项 `-s, --silent` 不显示任何提示，子命令 `uninstall` 删除快捷方式、文件和注册表项。
 - **workflow_dispatch**：工作流文件要先在默认分支上才能手动触发。所以打包工作流同时在改到打包相关文件的 PR 上运行，T05 的 PR 里就能验证。
 - **paths-ignore**：对 PR 来说比较的是整个 PR 与基线的差异，所以“只改文档就跳过”在代码 PR 里验证不了，改由收尾时推送到 `main` 的纯文档提交验证（T05 步骤 10）。
@@ -69,7 +69,7 @@
 - 仓库里不放密钥、个人数据、影视字幕原文（C-02）；样片台词全部自写。外部二进制和数据只放 `tmp/`（或 `CINEGLOSS_DEPS_DIR` 指向的目录），不入库。
 - 脚本只清理自己在 `<仓库>/tmp/` 下的输出目录；参数给出的输出目录不在 `<仓库>/tmp/` 下时报错退出。
 - C# 代码：可空引用开启，警告视为错误。确实要压制的警告只在对应项目用 `NoWarn` 列出编号，并在旁边注释原因。代码里引用 WinRT 的 `Windows.*` 命名空间时，用文件顶部的 `using` 或 `global::Windows.`，因为 `CineGloss.App.Windows` 命名空间里的 `Windows` 会解析到自身。M0 不加 CommunityToolkit.Mvvm、DependencyInjection、CsWin32，不写任何占位类型。
-- 允许写入：`E:\watch` 下的 `source/`、`scripts/`、`.github/`、`.config/`、`global.json`、`.gitignore`、`.editorconfig`、本计划集文件夹 `docs/tasks/2026-11-27-m0-skeleton-ci/`、`docs/status.md`、`docs/roadmap.md`、`docs/architecture/architecture.md`、`E:\watch\CLAUDE.local.md`，以及 `E:\watch\tmp\` 下的临时目录；T05 的本机安装测试还会写入 `%LOCALAPPDATA%\CineGloss.App\`、`%LOCALAPPDATA%\CineGloss\m0-marker.txt`、HKCU 卸载注册表项和开始菜单快捷方式（均由安装程序写、卸载程序删）。
+- 允许写入：`E:\watch` 下的 `source/`、`scripts/`、`.github/`、`.config/`、`global.json`、`.gitignore`、`.editorconfig`、本计划集文件夹 `docs/tasks/2026-11-27-m0-skeleton-ci/`、`docs/status.md`、`docs/roadmap.md`、`docs/architecture/architecture.md`、`E:\watch\CLAUDE.local.md`，以及 `E:\watch\tmp\` 下的临时目录。T05 本机安装在 `tmp/installed/CineGloss.App/`，验收还会写入 `%LOCALAPPDATA%\CineGloss\m0-marker.txt`、HKCU 卸载注册表项和开始菜单快捷方式。
 - 禁止：读取或复制 `E:\电影翻译` 的 `private/`、`data/`；改动用户已有的、与本计划无关的文件。`source/`、`scripts/` 的 `.gitkeep` 在放进真实文件后删除。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署均未授权。
 - 验证强度：单人开发，以“本地定向检查加 CI 绿灯”为准。验证只使用各任务列出的命令与判据，执行和自审时不另加仿真、测试框架或额外检查；计划外的发现记为建议交用户。缺设备或缺环境的项记为“未验证”，不记为通过。
@@ -88,6 +88,7 @@
   7. `dotnet new tool-manifest`、`dotnet tool install vpk --version 1.2.161`（写入本仓库的工具清单）和 `dotnet tool restore`（T05）。
   8. 在本机静默运行打出的 `CineGloss.App-win-Setup.exe` 安装到当前用户，启动、检查后用注册表里的卸载命令静默卸载；残留时按 T05“失败与回滚”手动清理（T05）。
   9. 用 `gh workflow run package-smoke.yml --ref main` 手动触发打包工作流（T05 合并后）。
+  10. 按用户补充要求，卸载本次安装在 C 盘的两个 winget 包，改用项目内的工具。T05 使用 `--installto` 把 CineGloss 安装到 E 盘项目目录，完成卸载验收后重新安装留用。
 - 必须停下的情况，仅限：
   1. 需要执行本清单以外的操作，或超出写入范围；
   2. 无备份即不可挽回、或改变真实业务状态的操作，且本清单未单独授权；
@@ -100,7 +101,7 @@
 | --- | --- | --- |
 | 只用 .NET SDK、没有 Visual Studio，构建 WinUI 3 非打包项目 | `dotnet build` 生成能显示空窗口的 `CineGloss.exe` | T01 步骤 7（构建并启动 10 秒） |
 | GitHub 的 Windows 运行器上启动 WinUI 程序（无显卡或无交互桌面） | 10 秒内不退出；若环境原因必然失败，按预案改为只记录，标“未验证” | T05 步骤 7 及其“失败与回滚” |
-| Velopack 卸载删除整个安装目录 | 安装目录 `%LOCALAPPDATA%\CineGloss.App\` 被删，数据目录 `%LOCALAPPDATA%\CineGloss\` 里的文件保留 | T05 步骤 5（标记文件检查） |
+| Velopack 卸载删除整个安装目录 | 实际安装目录被删，数据目录 `%LOCALAPPDATA%\CineGloss\` 里的文件保留 | T05 步骤 5（标记文件检查） |
 | 下载内容被篡改或锁定值写错 | 脚本删掉文件，报 `SHA-256 mismatch`，退出码 1 | T03 步骤 5 |
 | 私有仓库的 Actions 分钟数：Windows 运行器按 2 倍计 | 旧运行被取消，下载有缓存，只改文档的提交不触发 | T02 步骤 4，T03 步骤 8 与 T04 步骤 7（缓存），T05 步骤 10 |
 
@@ -587,7 +588,7 @@ Test-Path tmp/deps/libmpv/extracted/libmpv-2.dll
 - 装好后 PATH 里仍找不到工具：先从注册表重载 `Path` 再试（`Machine` 和 `User` 两级拼起来）。mkvtoolnix 的安装程序不加 PATH，脚本会回退到 `$env:ProgramFiles\MKVToolNix\`。
 - mkvinfo 的输出格式与步骤 5 的匹配规则不符时，看一次实际输出再改正则，在“结果”行注明。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #4 合并为 `7e2be06`，A11、A12 通过。`mkvinfo --ui-language en --continue` 可看到 Cues 和压缩节点，省略的算法编号按 Matroska 默认值 0（zlib）核对。
 
 ### 实施步骤
 
@@ -691,7 +692,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 - `Get dev tools`：`./scripts/Get-Deps.ps1 -Purpose devtool`；
 - `Generate test samples`：`./scripts/New-TestSamples.ps1 -ToolSource deps`。
 
-- [ ] **步骤 8：登记、提交、开 PR、合并**
+- [x] **步骤 8：登记、提交、开 PR、合并**
 
 - 填 `acceptance.md` 的 A11、A12。
 - 提交信息为 `test: generate synthetic subtitle and audio samples (T04)`，推送并开 PR。
@@ -703,7 +704,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 **目标与验收：**
 - `scripts/Build-Package.ps1 -Version 0.0.1` 生成 `tmp/package/releases/` 下的 `CineGloss.App-win-Setup.exe` 和 `CineGloss.App-win-Portable.zip`；
 - 发布目录里的 `CineGloss.exe` 启动 10 秒不退出；
-- 本机：安装后程序在 `%LOCALAPPDATA%\CineGloss.App\current\` 下运行；卸载后安装目录和开始菜单快捷方式都没了，`%LOCALAPPDATA%\CineGloss\m0-marker.txt` 仍在；
+- 本机安装到 `E:\watch\tmp\installed\CineGloss.App`，从其中的 `current\` 启动。卸载后安装目录和开始菜单快捷方式消失，`%LOCALAPPDATA%\CineGloss\m0-marker.txt` 保留。验收后在 E 盘重新安装留用。
 - PR 上 `build-test` 和 `package` 都是绿灯；合并后手动触发 `package-smoke` 成功；
 - 只改文档的提交推到 `main` 时不触发 CI；M0 文档收尾。
 
@@ -727,10 +728,10 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 
 **失败与回滚：**
 - 本机启动或安装失败属于代码或参数问题，修复后重跑。
-- 安装前若已存在 `%LOCALAPPDATA%\CineGloss.App\`，停下（现场与前提不符）。
-- 安装后 15 秒内程序没有自动启动：直接运行 `%LOCALAPPDATA%\CineGloss.App\current\CineGloss.exe` 再检查，在“结果”行注明。
-- 卸载命令因参数报错退出：改为运行 `& "$env:LOCALAPPDATA\CineGloss.App\Update.exe" --silent uninstall`，在“结果”行注明。
-- 卸载后仍有残留：再跑一次卸载命令。仍有残留就删掉 `%LOCALAPPDATA%\CineGloss.App\`、HKCU 卸载注册表里 `DisplayName` 为 `CineGloss` 的项和 `CineGloss.lnk` 快捷方式，在“结果”行注明，A15 记失败。
+- 安装前若默认安装目录或 `$installDir` 已存在，先核对现场。
+- 静默安装后直接运行 `$installDir\current\CineGloss.exe` 检查窗口。
+- 卸载命令因参数报错退出时，改为运行 `& "$installDir\Update.exe" --silent uninstall`，并登记结果。
+- 卸载后仍有残留时先重跑卸载命令。还存在残留时，清理该安装目录、对应的 HKCU 卸载项和 `CineGloss.lnk`，A15 记失败。
 - CI 启动检查失败而本机通过时，看失败步骤打印的事件日志：
   - 是运行器环境原因（没有桌面会话、图形初始化失败）：给 `Start check` 步骤加 `continue-on-error: true` 和注释说明原因，acceptance 记“CI 启动：未验证（原因）”，PR 写明；
   - 否则按代码问题修复。
@@ -739,7 +740,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 
 ### 实施步骤
 
-- [ ] **步骤 1：拉分支，加工具和 Velopack**
+- [x] **步骤 1：拉分支，加工具和 Velopack**
 
 `git switch -c m0/packaging-smoke`，再加工具：`dotnet new tool-manifest`，`dotnet tool install vpk --version 1.2.161`。然后在 `Directory.Packages.props` 加 Velopack 1.2.161，在 App.Windows csproj 加 Velopack 引用和 `DISABLE_XAML_GENERATED_MAIN`。
 
@@ -769,7 +770,7 @@ public static class Program
 }
 ```
 
-- [ ] **步骤 2：写两个脚本**
+- [x] **步骤 2：写两个脚本**
 
 `Test-AppStarts.ps1`：用 `Start-Process -PassThru` 启动程序，`WaitForExit(Seconds*1000)`；提前退出时报 `exited early with code <n>`，退出码 1；没退出时结束该进程，输出 `running after <n> s`，退出码 0。
 
@@ -785,7 +786,7 @@ public static class Program
 
 每条外部命令之后都检查 `$LASTEXITCODE`，非 0 就退出。
 
-- [ ] **步骤 3：本机打包并做启动检查**
+- [x] **步骤 3：本机打包并做启动检查**
 
 ```powershell
 pwsh scripts/Build-Package.ps1 -Version 0.0.1; "exit=$LASTEXITCODE"
@@ -795,25 +796,23 @@ Test-Path tmp/package/releases/CineGloss.App-win-Setup.exe, tmp/package/releases
 
 判据：两次都输出 `exit=0`，启动检查输出 `running after 10 s`，最后输出两个 `True`。
 
-- [ ] **步骤 4：本机安装并检查**
+- [x] **步骤 4：本机安装并检查**
 
-1. 记录现状：`$data = "$env:LOCALAPPDATA\CineGloss"; $dataExisted = Test-Path $data`；`Test-Path "$env:LOCALAPPDATA\CineGloss.App"` 必须为 `False`。
-2. 运行 `Start-Process tmp/package/releases/CineGloss.App-win-Setup.exe -ArgumentList '--silent' -Wait`。
-3. 最多等 15 秒，直到 `Get-Process CineGloss` 出现（没出现按“失败与回滚”处理）。
+1. 确认默认安装目录和 `$installDir`（`E:\watch\tmp\installed\CineGloss.App`）均不存在。
+2. 通过 `Start-Process -Wait` 运行 `tmp/package/releases/CineGloss.App-win-Setup.exe --silent --installto <安装目录>`，核对退出码为 0。
+3. 启动 `$installDir\current\CineGloss.exe`，核对进程路径和窗口标题 `CineGloss`，然后停止该进程。
 
-判据：`Test-Path "$env:LOCALAPPDATA\CineGloss.App\current\CineGloss.exe"` 为 `True`；`(Get-Process CineGloss).MainWindowTitle` 为 `CineGloss`。检查完运行 `Stop-Process -Name CineGloss`。
+- [x] **步骤 5：卸载，确认数据目录保留**
 
-- [ ] **步骤 5：卸载，确认数据目录保留**
-
-1. 写标记文件：`New-Item -ItemType Directory -Force $data`，再写入 `$data\m0-marker.txt`。
+1. 记录数据目录 `%LOCALAPPDATA%\CineGloss` 是否已存在，再创建目录并写入 `m0-marker.txt`。
 2. 在 `HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\` 下找 `DisplayName` 为 `CineGloss` 的项，取它的 `UninstallString`，拆成程序和参数，在参数后追加 ` --silent`，用 `Start-Process -Wait` 运行。
 3. 最多等 30 秒，直到安装目录消失。
 
-判据：`Test-Path "$env:LOCALAPPDATA\CineGloss.App"` 为 `False`；`Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\CineGloss.lnk"` 为 `False`；`Test-Path "$data\m0-marker.txt"` 为 `True`。
+判据为安装目录、对应的卸载注册表项及开始菜单快捷方式均已消失，数据标记仍在。
 
-之后删除标记文件；如果 `$dataExisted` 为 `False`，再删除 `$data`。
+删除测试标记和测试创建的空目录，再在 `$installDir` 重新安装并验证启动。
 
-- [ ] **步骤 6：写打包工作流 `.github/workflows/package-smoke.yml`**
+- [x] **步骤 6：写打包工作流 `.github/workflows/package-smoke.yml`**
 
 触发：`workflow_dispatch`；`pull_request`，`paths` 为 `.github/workflows/package-smoke.yml`、`scripts/Build-Package.ps1`、`scripts/Test-AppStarts.ps1`、`.config/dotnet-tools.json`。
 
@@ -830,11 +829,11 @@ Test-Path tmp/package/releases/CineGloss.App-win-Setup.exe, tmp/package/releases
 
 脚本步骤的 shell 都是 `pwsh`。
 
-- [ ] **步骤 7：提交、开 PR、读检查结果**
+- [x] **步骤 7：提交、开 PR、读检查结果**
 
 提交信息为 `ci: add packaging smoke test with Velopack (T05)`。推送后开 PR，然后运行 `gh pr checks <号>`。判据：`build-test` 和 `package` 都是 `pass`。失败时按本任务“失败与回滚”处理。
 
-- [ ] **步骤 8：M0 收尾文档（推送到同一 PR）**
+- [x] **步骤 8：M0 收尾文档（推送到同一 PR）**
 
 - `architecture.md` 第 6 节的标注行改为：“CI、固定的外部输入和打包试跑已实现（M0）；发布流程、自动更新和便携版去掉更新功能仍是目标规则，尚未实现。”
 - `acceptance.md`：除 A07 以外，每行都有结果和日期；A17 记“未验证（无干净系统）”。
