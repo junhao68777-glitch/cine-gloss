@@ -1,11 +1,11 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-27，v1.0。
-
-本文各节均为目标规则，尚未实现。
+更新：2026-11-27，v1.1（开发计划阶段：libmpv 绑定移入 Infrastructure，看完阈值按设置，MKV 读取先查 Cues，打开视频即开始提取）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
+
+目标规则，尚未实现。
 
 ### 1.1 嵌入方式
 
@@ -43,7 +43,7 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 ### 1.3 播放控制与状态
 
-- `IPlaybackEngine` 的 Windows 实现 `MpvPlaybackEngine` 用自写的 P/Invoke 绑定 libmpv 的 C API，不引入第三方封装。
+- `IPlaybackEngine` 的实现 `MpvPlaybackEngine` 放在 Infrastructure，用自写的 P/Invoke 绑定 libmpv 的 C API，不引入第三方封装；按平台加载 `libmpv-2.dll`（以后安卓为 `libmpv.so`）。composition 交换链的挂接、缩放和 DXGI 亮度读取在 App.Windows（1.1、1.2），通过设置属性和读取 `display-swapchain` 与引擎交互。
 - 用 `mpv_observe_property` 订阅 `time-pos`、`duration`、`pause`、`track-list`、`speed`、`eof-reached`、`video-params`，通过事件线程推给界面线程。
 - 切音轨、切字幕轨、调倍速都直接设置属性，不重新加载文件（PLY-05）。
 - 上一句、下一句：用应用自己的条目时间轴找到目标条目，再 `seek <Start> absolute+exact`（PLY-06）。
@@ -52,10 +52,12 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 ### 1.4 观看历史与断点续播（PLY-10、PLY-11）
 
 - 播放中每 5 秒、暂停时、关闭播放页时，把位置写进 `watch_history`。
-- 剩余时长不到总时长的 5% 时记为“看完”，下次从头播放；否则从记录的位置打开（`start=<秒>`）。
+- 剩余时长不到总时长的设定比例时记为“看完”，下次从头播放；比例取设置“播到多少算看完”（最后 3% / 5% / 10%，默认 3%）。否则从记录的位置打开（`start=<秒>`）。
 - 源文件不存在时不打开播放页，弹出“找不到源文件”，可以删除这条记录。
 
 ## 2. 音频与直通（PLY-03、PLY-04、PLY-08）
+
+目标规则，尚未实现。
 
 依据 T01 和 D08。
 
@@ -70,6 +72,8 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 ## 3. 字幕
 
+目标规则，尚未实现。
+
 ### 3.1 条目模型
 
 - `Cue.Index` 是该轨按“开始时间、原始顺序”稳定排序后的序号，从 0 开始，翻译、缓存、列表都用它。
@@ -81,12 +85,12 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 | 来源 | 实现 |
 | --- | --- |
-| MKV 内嵌（`S_TEXT/UTF8`、`S_TEXT/ASS`、`S_TEXT/SSA`） | 自写 EBML 读取器：先读 `Tracks`，再顺序扫描 `Cluster`，只解析目标轨的 `SimpleBlock`/`BlockGroup`，其他块按长度跳过；支持 zlib 和 header stripping 两种内容压缩；时间 = 簇时间 + 块相对时间，乘 `TimestampScale`；结束时间用 `BlockDuration`。 |
+| MKV 内嵌（`S_TEXT/UTF8`、`S_TEXT/ASS`、`S_TEXT/SSA`） | 自写 EBML 读取器：先读 `SeekHead`、`Tracks` 和 `Cues`。`Cues` 里有目标轨的 `CueTrackPositions`（带 `CueRelativePosition`）时，直接定位到每条字幕所在的块读取，不扫描整个文件；没有时才顺序扫描 `Cluster`，只解析目标轨的 `SimpleBlock`/`BlockGroup`，其他块按长度跳过。两种路径的结果必须一致（用合成样片对比）；支持 zlib 和 header stripping 两种内容压缩；时间 = 簇时间 + 块相对时间，乘 `TimestampScale`；结束时间用 `BlockDuration`。 |
 | MP4 内嵌（`tx3g` / mov_text） | 自写 box 读取器：读样本表（`stts`、`stsz`、`stco`/`co64`、`stsc`）直接定位样本，不扫描整个文件；样本文本是 2 字节长度加 UTF-8。 |
 | 外挂 `.srt`、`.ass` | 与视频同目录、文件名以视频文件名开头的字幕文件；用 `libse` 解析。 |
 | 图形字幕（PGS 等） | V1 不支持，选轨时列出但标为“图形字幕，不能翻译”（SUB-05 以后由 OCR 来源接入）。 |
 
-- 提取在后台进行，可取消；结果按“媒体 ID + 轨道 ID + 提取器版本”存进 `subtitle_track_cache`，下次直接读。
+- 打开视频时就在后台开始提取选定的翻译轨，可取消，界面显示读取进度；这样点“开始翻译”时字幕通常已经就绪。结果按“媒体 ID + 轨道 ID + 提取器版本”存进 `subtitle_track_cache`，下次直接读。
 - `source_hash` = SHA-256（条目数 + 每条的 `Text`，用 `\n` 连接，UTF-8），不含时间。它是翻译缓存身份的一部分。
 - **时间对齐**：mpv 的 `time-pos` 已经减去了容器的起始时间。读取器同样减去文件的起始偏移（MKV 的首个簇时间或 MP4 编辑列表），保证两条时间轴一致。用 `sub-start` 抽查前几条，偏差超过 50 ms 时以 mpv 为准，整体平移。
 
@@ -116,6 +120,8 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 - 考研、六级下划线（UX-DIC-06）不用文字装饰，而是在单词矩形下方的 `Canvas` 上画 3 px 的矩形，这样可以控制颜色和间距。
 
 ## 4. 查词
+
+目标规则，尚未实现。
 
 ### 4.1 分词与词形还原（DIC-02）
 
@@ -156,6 +162,8 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 ## 5. 输入（INP 系列）
 
+目标规则，尚未实现。
+
 ### 5.1 统一动作
 
 鼠标、键盘、手柄都先转成 `InputAction`，再由当前页面的状态机决定效果。动作清单沿用 T03 的草案：`Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
@@ -174,6 +182,8 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 - 光标是播放页最上层的 XAML 元素，和字幕在同一个坐标系里，不需要换算。
 
 ## 6. 媒体库（LIB 系列）
+
+目标规则，尚未实现。
 
 ### 6.1 扫描
 

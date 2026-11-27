@@ -1,11 +1,13 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-27，v1.0。
+更新：2026-11-27，v1.1（开发计划阶段：新增 Presentation 项目，libmpv 绑定移入 Infrastructure，`Dictionary` 改名 `Lexicon`，补测试项目和锁定文件）。
 
-本文各节均为目标规则，尚未实现。选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
+选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
 ## 1. 技术栈
+
+目标规则，尚未实现。
 
 | 层 | 选型 | 依据 |
 | --- | --- | --- |
@@ -25,20 +27,41 @@
 
 ## 2. 解决方案结构
 
+目标规则，尚未实现。
+
 ```text
 source/
   CineGloss.slnx
   CineGloss.Core/              net10.0；纯逻辑，不依赖界面、平台和网络库
-  CineGloss.Infrastructure/    net10.0；SQLite、HTTP 客户端、容器字幕读取、词典查询
-  CineGloss.App.Windows/       net10.0-windows；WinUI 3 界面、libmpv 互操作、输入、凭据、DXGI
+  CineGloss.Infrastructure/    net10.0；SQLite、HTTP 客户端、libmpv 绑定与 MpvPlaybackEngine、容器字幕读取、词典查询
+  CineGloss.Presentation/      net10.0；ViewModel 与页面状态机，只引用 Core 和 CommunityToolkit.Mvvm
+  CineGloss.App.Windows/       net10.0-windows；WinUI 3 页面、交换链挂接、DXGI、WGI 手柄、凭据、依赖注入组装
   CineGloss.DictBuilder/       net10.0 控制台；构建时生成 dict.db
   tests/
     CineGloss.Core.Tests/
     CineGloss.Infrastructure.Tests/
-scripts/                       打包、下载并校验 libmpv、生成测试素材
+    CineGloss.Presentation.Tests/
+    CineGloss.DictBuilder.Tests/
+scripts/                       锁定文件、下载并校验外部输入、生成测试样片、打包
 ```
 
-依赖方向只能向下：`App.Windows → Infrastructure → Core`。Core 不引用 Infrastructure，Infrastructure 不引用任何 Windows 专用 API。以后的安卓宿主复用 Core 和 Infrastructure，只重写界面、播放引擎适配、输入和凭据（T04）。
+依赖方向只能向下：
+
+```text
+App.Windows → Presentation   → Core
+App.Windows → Infrastructure → Core
+```
+
+- Core 不引用其他项目；Presentation 不引用 Infrastructure 和任何 WinUI 类型；Infrastructure 不引用任何 Windows 专用 API。用一个测试检查各程序集的引用，违反时测试失败。
+- libmpv 的 C API 不是 Windows 专用的，所以 P/Invoke 绑定、事件线程和 `MpvPlaybackEngine` 放在 Infrastructure，按平台加载对应的动态库；只有交换链挂接和 DXGI 留在 App.Windows。
+- 以后的安卓宿主复用 Core、Infrastructure 和 Presentation，只重写页面、视频输出、输入和凭据（T04）。
+
+### 2.0 Presentation 与 App.Windows 的分工
+
+| 项目 | 放什么 |
+| --- | --- |
+| Presentation | 播放页 ViewModel（当前条目、显示模式、单句译文规则、控制栏淡出、观看 / 菜单状态和返回顺序）；翻译过程面板（主按钮状态、批次筛选）；查词卡片的内容组装；浏览页和设置页的 ViewModel；导航返回栈。另定义 `IUiDispatcher`（后台事件切回界面线程）和 `ITimer`（淡出、悬停延迟），测试里用立即执行的调度器和可手动推进的假时钟 |
+| App.Windows | XAML 页面；`SwapChainPanel` 挂接与缩放；DXGI 读 HDR 状态；用 `TextPointer` 生成单词命中表；WGI 读取并转成 `InputAction`；Credential Manager；系统文件选择框；依赖注入组装 |
 
 ### 2.1 Core 的模块
 
@@ -47,7 +70,7 @@ scripts/                       打包、下载并校验 libmpv、生成测试素
 | `Subtitles` | `Cue`、`SubtitleTrack` 模型，`ISubtitleSource`，选轨评分，当前条目查找，双语字幕导出 | SUB-01～09、TRN-11 |
 | `Translation` | 批次规划、请求构造、响应解析与校验、换行修复、重试与拆分、队列、缓存身份 | TRN 系列 |
 | `SeriesContext` | 剧集背景与对照表的准备流程、`ISearchProvider` | TRN-18 |
-| `Dictionary` | 分词、词形还原、短语匹配、基础词判断、`IDictionary` | DIC 系列 |
+| `Lexicon` | 分词、词形还原、短语匹配、基础词判断、`ILexicon`（不叫 `Dictionary`，避免与 `System.Collections.Generic.Dictionary<,>` 冲突） | DIC 系列 |
 | `Library` | 媒体项模型、`IMediaIdentifier`、文件名识别规则、`IMetadataProvider` | LIB 系列 |
 | `Playback` | `IPlaybackEngine`、观看历史和断点续播规则 | PLY-05～11 |
 | `Input` | `InputAction`、虚拟光标、吸附与命中、按键映射 | INP 系列 |
@@ -99,7 +122,7 @@ public interface ISearchProvider {     // V1：DeepSeek Search API
 }
 public sealed record SearchHit(string Title, string Url, string Snippet);
 
-public interface IDictionary {
+public interface ILexicon {
     LookupResult? Lookup(string surfaceWord);           // 含词形还原、音标、标签、释义
     IReadOnlyList<PhraseMatch> MatchPhrases(IReadOnlyList<Token> sentence);
     bool IsBasicWord(string lemma);
@@ -114,6 +137,8 @@ public interface ISecretStore {
 
 ## 3. 运行时结构
 
+目标规则，尚未实现。
+
 - **界面线程**：WinUI 的调度线程，只做绑定和轻量计算。
 - **mpv 事件线程**：一条专用线程循环 `mpv_wait_event`，把属性变化转成 `PlaybackState` 推给界面线程。
 - **后台任务**：字幕提取、媒体库扫描、翻译队列、剧集背景准备都是 `Task`，带 `CancellationToken`。
@@ -123,6 +148,8 @@ public interface ISecretStore {
 依赖注入用 `Microsoft.Extensions.DependencyInjection`，在 `App.Windows` 启动时组装。没配置 TMDB Key 或搜索服务时不注册对应实现，调用方据此跳过请求（LIB-02、TRN-18）。
 
 ## 4. 本地存储
+
+目标规则，尚未实现。
 
 根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。
 
@@ -146,13 +173,15 @@ public interface ISecretStore {
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |
-| `translation_revision` | 修订 ID、`source_hash`、`profile_fingerprint`、`cache_key`、状态（`building`/`ready`/`superseded`）、创建时间 |
+| `translation_revision` | 修订 ID、`source_hash`、`profile_fingerprint`、`cache_key`、锁定的对照表修订（`series_key` + 修订号，可为空）、状态（`building`/`ready`/`superseded`）、创建时间 |
 | `cue_result` | 修订 ID + 条目序号 → 译文、本句释义 JSON |
 | `series_context` | `series_key` + 修订号 → 背景、对照表 JSON、来源、状态 |
 
 缓存身份、修订切换、部分缓存的规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。翻译缓存长期保留，不自动清理（TRN-07）；用户在缓存管理里按视频删除（TRN-15）。清空观看历史只删 `watch_history`。
 
 ## 5. 密钥与日志
+
+目标规则，尚未实现。
 
 - 所有 Key（AI、TMDB、搜索）通过 `ISecretStore` 存取。Windows 实现用 Credential Manager：`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`，`TargetName` 为 `CineGloss/<服务>/<配置 ID>`（T10、D15）。
 - Key 只在发请求时读取，不放进设置文件、数据库、日志和异常信息（TRN-02）。
@@ -162,12 +191,16 @@ public interface ISecretStore {
 
 ## 6. 构建、打包与发布
 
+目标规则，尚未实现。
+
 - **CI**（GitHub Actions，`windows-latest`）：
   - 每次推送和 PR：构建全部项目，运行全部测试。
   - 推送 `v*` tag：执行发布流程（NFR-05）。
-- **固定的外部输入**：版本和 SHA-256 写在 `scripts/` 下的锁定文件里，任何一项校验失败都中止构建。
+- **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
   - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `CineGloss.DictBuilder` 生成 `dict.db`。
+  - 开发工具：ffmpeg、mkvtoolnix 的便携包，只用于生成测试样片，不分发；本机用 winget 安装，CI 按锁定文件下载。
+  - 只改文档的提交跳过构建；同一分支有新提交时取消旧的运行。
 - **发布流程**：
   1. `dotnet publish` 自包含 win-x64；
   2. 把 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 及其引用的 `licenses/` 目录（LGPLv3、GPLv3、Apache-2.0 全文，Windows App SDK 条款，.NET 运行时声明，libmpv 原始许可文件）放进发布目录；
@@ -179,15 +212,21 @@ public interface ISecretStore {
 
 ## 7. 测试策略
 
+目标规则，尚未实现。
+
 | 层 | 做法 |
 | --- | --- |
-| Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。 |
-| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`。 |
-| App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单在开发阶段写进 `docs/tasks/`。 |
+| Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查第 2 节的项目依赖方向。 |
+| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
+| Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
+| DictBuilder | 测 ARPAbet 和旧式记号到 IPA 的转换、英式拼写转美式规则。 |
+| App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
 
 测试不调用任何真实 API，也不需要 Key（NFR-04）。
 
 ## 8. 第三方组件
+
+目标规则，尚未实现。
 
 每一项都已写进根目录的 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)，附许可证全文或随包全文的位置（C-04）。
 
@@ -205,10 +244,13 @@ public interface ISecretStore {
 | Britfone | MIT | 合成进 `dict.db` |
 | CMUdict | BSD 式 | 合成进 `dict.db` |
 | xUnit | Apache-2.0 | 只用于测试，不分发 |
+| ffmpeg、mkvtoolnix | GPL / LGPL | 只作开发工具，在本机和 CI 生成测试样片，不分发 |
 
 新增依赖前先确认许可证允许随 MIT 项目分发，再补进本表。
 
 ## 9. 为以后预留的扩展点
+
+目标规则，尚未实现。
 
 | 扩展 | 接入位置 | V1 状态 |
 | --- | --- | --- |

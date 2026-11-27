@@ -1,0 +1,180 @@
+# 开发路线图
+
+用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
+更新：2026-11-27，v1.0。
+
+## 1. 里程碑
+
+按可用功能纵向切片：每个里程碑做完，软件都比上一个多一项能用、能演示的功能。风险最大的事放在里程碑开头：打包试跑在 M0，大文件字幕提取实测在 M2 开头。里程碑按编号顺序进行，后一个依赖前一个。
+
+| 里程碑 | 目标 | 做完后能做什么 |
+| --- | --- | --- |
+| M0 骨架与 CI | 仓库、解决方案、CI、锁定的外部输入、测试样片、打包试跑 | CI 绿灯，能打出空壳安装包 |
+| M1 播放 | libmpv 嵌入、HDR、控制栏、键盘、音频与直通、观看历史与断点续播 | 当普通播放器用 |
+| M2 字幕 | 字幕提取、自动选轨、学习 / 原样模式、显示模式、逐句跳转、字幕列表 | 看英文字幕、逐句跳转 |
+| M3 查词 | dict.db、分词与词形还原、短语、释义卡片、考试词标记 | 指向单词查释义 |
+| M4 翻译 | 模型配置、批次、校验、重试、缓存、队列、剧集背景、翻译过程面板、双语显示、导出 | 代替旧的网页工作流（P1） |
+| M5 手柄 | WGI、虚拟光标、焦点导航 | 只用手柄全程操作 |
+| M6 媒体库 | 扫描、识别、TMDB、截帧、浏览页 | 海报墙 |
+| M7 发布 | 余下设置、自动更新、发布流程、整体验收 | 发布 v1.0 |
+
+查词排在翻译前面：翻译校验本句释义时要用 dict.db 的基础词表（[architecture-translation.md](architecture/architecture-translation.md) 第 6.2 节）。
+
+## 2. 开发流程
+
+### 2.1 任务、分支与 PR
+
+- 一个任务是能单独验收的最小交付，对应一个分支和一个 PR。分支从最新的 `main` 拉出，命名 `m<N>/<简短英文名>`，例如 `m2/mkv-reader`。
+- 提交信息用英文，带类型前缀：`feat:`、`fix:`、`test:`、`docs:`、`ci:`、`chore:`。
+- PR 描述写：做了什么、对应的需求 ID、实际验证了什么、哪些未验证。开 PR 前开发者先自审 diff。
+- 用户在 GitHub 上审阅，说“合并”后 squash 合并，`main` 上一个任务一个提交。开发者不自行决定合并。
+- 文档随代码在同一个 PR 里改：实现了哪一节，就删掉那一节开头的“目标规则，尚未实现”；方案需要调整时，直接改写 architecture 对应小节。
+
+### 2.2 CI
+
+GitHub Actions，`windows-latest`：
+
+- 每次推送和 PR：构建全部项目，运行全部测试；只改文档的提交跳过；同一分支有新提交时取消旧的运行。
+- M0 起有一个手动触发的打包试跑；`v*` tag 触发的发布流程在 M7 接上。
+
+### 2.3 测试与真机检查
+
+- Core、Infrastructure、Presentation、DictBuilder 的逻辑在同一个任务里写测试，测试不调用真实 API（NFR-04）。
+- 本地只跑受改动影响的构建、相关测试和一条相关主流程；CI 跑全部测试。
+- 真机检查分两类：需要用户的眼睛或设备的（HDR 画面、手柄手感、功放直通），由开发者写清单、用户执行；其余由开发者启动应用并截图检查。
+
+### 2.4 里程碑文档
+
+每个里程碑开始时建 `docs/tasks/<开始日期>-m<N>-<名称>/`：
+
+```text
+plan/          用 portable-solution-planning 写的详细计划（单个 plan.md，或 master.md + G01-….md）
+acceptance.md  自动测试与真机检查结果，每项标“通过 / 失败 / 未验证”和日期
+record.md      过程中的决定和问题；里程碑完成后在开头写 3～5 行摘要，之后不再修改
+```
+
+里程碑开始和完成时更新 [status.md](status.md) 的“阶段”和“进行中任务”。
+
+### 2.5 完成标准
+
+- **任务**：验收标准满足；测试已加；CI 绿灯；文档已同步；PR 写明未验证项。
+- **里程碑**：所有任务已合并；`acceptance.md` 走完一遍；`status.md` 已更新。
+
+### 2.6 需要用户当时确认的操作
+
+建 GitHub 仓库（私有）、用 winget 安装开发工具、改用 FFmpeg 命令行提取字幕、推测试 tag、仓库改为公开、发布 v1.0.0。这些操作即使写进了里程碑计划，执行前仍逐项询问。
+
+## 3. 任务
+
+“验收”是该任务合并前必须满足的条件。需求 ID 见 [requirements.md](requirements.md)，UX 编号见 [product-design/](product-design/product-design.md)。设置页每个里程碑只加自己那一组。
+
+### M0 骨架与 CI
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m0/solution-skeleton | 建私有仓库 `cine-gloss`，配远程并推送 `main`。按 [architecture.md](architecture/architecture.md) 第 2 节建 `CineGloss.slnx`、5 个项目和 4 个测试项目；`Directory.Build.props`（可空引用、警告视为错误）；`Directory.Packages.props` 集中锁定 NuGet 版本；`.editorconfig`；`.gitignore` 补构建产物；App.Windows 显示空窗口；依赖方向测试 | 本地 `dotnet build`、`dotnet test` 通过；临时加一条反向引用时依赖方向测试失败 |
+| m0/ci | 2.2 节的工作流 | PR 显示绿灯 |
+| m0/pinned-deps | `scripts/deps.lock.json` 记录 libmpv、ECDICT、Britfone、CMUdict、ffmpeg、mkvtoolnix 的版本和 SHA-256；`scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验；构建时把 `libmpv-2.dll` 复制到 App.Windows 输出目录 | 改错一个哈希值，脚本中止并报错 |
+| m0/test-samples | 本机用 winget 装 ffmpeg 和 mkvtoolnix，CI 按锁定文件下载。`scripts/New-TestSamples.ps1` 用 `scripts/samples/dialogue.txt` 的自写台词，在 `tmp/samples/` 生成：mkv（SRT、ASS、强制字幕、zlib 压缩、header stripping 各一轨，5.1 和 7.1 音轨）、mp4（tx3g）、外挂 `.srt` 和 `.ass`。用户的本机片源目录写进 `CLAUDE.local.md` | 脚本跑两次得到相同的轨道清单（ffprobe 核对） |
+| m0/packaging-smoke | 自包含 win-x64 发布 → `vpk pack`，由手动触发的工作流产出；CI 上启动 exe，10 秒内不退出 | 本机能安装、启动、卸载；干净系统记为未验证 |
+
+### M1 播放
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m1/mpv-client | Infrastructure 里的 libmpv P/Invoke 绑定、事件线程、属性订阅、`MpvPlaybackEngine`（[architecture-player.md](architecture/architecture-player.md) 1.3） | 集成测试用合成样片、`vo=null`、`ao=null`：打开、时长、轨道列表、跳转、切音轨、倍速 |
+| m1/video-surface | composition 交换链挂进 `SwapChainPanel`，尺寸和缩放比例变化时更新，读 DXGI 的 HDR 状态和峰值亮度，换显示器时重读（1.1、1.2） | 用户检查 HDR10 图样、杜比视界 P5、4K 真实片源（PLY-01、PLY-02、PLY-09）；记录开播耗时（NFR-02） |
+| m1/storage-foundation | SQLite `user_version` 迁移框架、`media_item`（先只用单个文件需要的字段）、`settings.json`、媒体 ID | 临时库测试：迁移、重复升级、读写 |
+| m1/player-page | 播放页布局、控制栏与 3 秒淡出、全屏（UX-PLY-01～04）；键盘转 `InputAction`；暂停、跳转、音量、倍速、音轨菜单；`PlayerViewModel` | Presentation 测试覆盖淡出和 Esc 返回顺序；PLY-05 截图检查 |
+| m1/audio | 音频设备与直通设置、实际输出显示（第 2 节） | 用户用耳机播 7.1 样片（PLY-04）；PLY-08 切换不重启；PLY-03 无功放时记为未验证 |
+| m1/history-shell | 主窗口标题栏与左侧导航骨架；首页空状态、“打开文件”和 Ctrl+O；最近观看（删除单条、全部清空）；断点续播（看完阈值按设置，默认 3%）；“找不到源文件”弹窗；设置页骨架和“播放”组 | PLY-10、PLY-11、LIB-04 的验收步骤 |
+
+### M2 字幕
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m2/mkv-reader | EBML 字幕读取器，先查 `Cues`、没有再顺序扫描（[architecture-player.md](architecture/architecture-player.md) 3.2）；在用户的大 remux 片源上实测提取耗时 | 合成样片的条目和时间与 mkvtoolnix 导出一致，两种读取路径结果一致；记录真实片源耗时 |
+| m2/mp4-external | MP4 tx3g 读取器；外挂字幕用 libse；组合成 `ISubtitleSource`；`subtitle_track_cache` 与 `source_hash`；打开视频即在后台提取；用 `sub-start` 核对时间 | SUB-01；时间偏差不超过 50 ms |
+| m2/track-choice | 自动选轨评分（3.3）、字幕轨菜单、`media_subtitle_choice` | SUB-08 |
+| m2/subtitle-view | 学习模式 XAML 排版（每个单词一个 `Run`）；二分查找当前条目并插值；三种显示模式并记住选择；上一句和下一句；单句重放与 AB 循环；ASS 原样模式；翻译相关提示先统一为“未翻译” | SUB-03、SUB-04、PLY-06、PLY-07；显示模式规则有 Presentation 测试 |
+| m2/subtitle-list | 右侧面板和两个标签页（“翻译过程”占位）；字幕列表（UX-SUB-12、UX-SUB-13） | SUB-09 |
+
+### M3 查词
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m3/dict-builder | DictBuilder 生成 `word`、`lemma`、`phrase` 三张表，基础词和考试标签，英美音标转 IPA、英式拼写转美式（[architecture-player.md](architecture/architecture-player.md) 4.4）；CI 日志打印 dict.db 大小 | DictBuilder.Tests 覆盖音标和拼写规则；考研、六级词英美音标都有的比例与 T15 实测（约 99%）一致 |
+| m3/lexicon | Core `Lexicon`：分词、4 步词形还原、短语最长匹配（最多 5 词）、基础词；Infrastructure `SqliteLexicon`：只读连接、启动预热 | DIC-02、DIC-04 的用例；单次查词小于 1 ms（NFR-03） |
+| m3/lookup-ui | `TextPointer` 生成命中表；悬停 0.2 秒弹出、移开 0.25 秒关闭；卡片按 UX-DIC-04、UX-DIC-05 组装（“本句中”先显示“翻译这一句后生成”）；自动暂停；考研、六级下划线和设置开关 | 卡片组装有 Presentation 测试；DIC-01、DIC-03、DIC-05 截图检查 |
+
+### M4 翻译
+
+规则见 [architecture-translation.md](architecture/architecture-translation.md)。
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m4/model-config | 设置“AI 翻译”组：接口地址、模型名、上下文长度、最大输出、思考强度、服务类型、DeepSeek 预设、“测试连接”；Key 经 `ISecretStore` 存进 Credential Manager，密码样式输入 | TRN-01；自动测试写入 Key 后在 `settings.json`、数据库、日志目录里都搜不到（TRN-02） |
+| m4/chat-transport | OpenAI SDK 实现 `IChatTransport`：流式、`include_usage`、`max_tokens`、思考参数按服务映射、关闭 SDK 重试、按第 7.1 节分类错误（含 `Retry-After`）、日志白名单。DeepSeek 思考参数名按实现时的官方文档核实 | 假 `HttpMessageHandler` 回放 SSE 夹具：截断、429、401、参数不支持、usage 缺失 |
+| m4/batch-core | 批次规划（第 4 节）、请求构造（第 3 节）、响应解析与逐条校验和换行修复、本句释义过滤（第 6 节） | 纯单元测试：TRN-06 的各情形各一个夹具；改小最大输出后每批条数减少（TRN-20） |
+| m4/retry-split | 截断对半拆、少数条目修补请求、整批重试退避加抖动，合计最多 3 次（第 7.1 节） | 假传输层：TRN-04 的 1500 条和截断、TRN-05 的缺 2 个 ID |
+| m4/translation-cache | `translation_revision`、`cue_result` 仓储；缓存身份、对照表按修订锁定、显示规则和旧配置回退、重新翻译不覆盖（第 5 节） | TRN-07、TRN-08（断网用假传输层模拟）；对照表中途变化后已翻条目仍显示；换配置后完整译文仍显示 |
+| m4/queue | 全局队列、同视频 2 批在途、跳转后重排、停止、关闭软件时取消、进度事件（第 7.2、9 节） | TRN-10、TRN-14、TRN-19，用假传输层和假时钟 |
+| m4/series-context | DeepSeek 搜索服务和 Key、首次搜索确认框、背景准备限时 60 秒、`series_context` 修订（第 8 节）；TMDB 资料到 M6 接入 | 不配搜索服务时没有搜索请求；生成失败时照常翻译 |
+| m4/translate-panel | 翻译过程面板（UX-TRN-01～10）、进度条着色、标题栏任务标记（UX-BRW-08）、重新翻译确认框、重试失败批次、未配置提示 | 主按钮状态有 Presentation 测试；TRN-09、TRN-13、TRN-16 截图检查 |
+| m4/translation-display | 双语和只显示译文接入真实译文；单句译文（UX-SUB-06～11）；未翻译提示（UX-SUB-03、UX-SUB-04）；查词卡片接入本句释义；字幕列表随模式 | SUB-02、SUB-07、TRN-17、DIC-07 |
+| m4/export | 导出双语 SRT、ASS（第 10 节） | TRN-11：导出文件用 mpv 打开显示正常 |
+
+M4 收尾时，用户在设置里填自己的 DeepSeek Key，用一集真实剧集完整翻译一次，记录费用、耗时、校验失败率和释义质量，据此调整 `q_out` 初始值 92 和每句释义上限 8。
+
+### M5 手柄
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m5/gamepad | WGI 读取（[architecture-player.md](architecture/architecture-player.md) 5.2）；播放页按键表 6.1，含 RT 按住 2 倍速、A 键按情况切换 | 用户逐项检查 INP-02 |
+| m5/virtual-cursor | Core 光标算法（5.3）、按下右摇杆跳到第一个词、光标速度设置 | 算法单元测试；用户检查 INP-03 手感 |
+| m5/focus-nav | 方向焦点导航（UX-NAV-09）、焦点描边（UX-VIS-03）、播放页菜单状态、面板焦点（UX-SUB-14）、浏览页按键表 6.2、设置“手柄”组只读按键表 | 首页、最近观看、设置页可用手柄走通；INP-01 的键盘部分 |
+
+从 M6 起，每个新页面都要能用手柄操作才算验收通过。
+
+### M6 媒体库
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m6/library-scan | 添加文件夹、递归枚举、启动增量扫描、离线目录保留、`FileSystemWatcher` 去抖 2 秒（[architecture-player.md](architecture/architecture-player.md) 6.1）；设置“媒体库”组 | `tmp/` 临时目录测试新增、修改、目录离线 |
+| m6/identify | `FileNameIdentifier` 4 条规则、`IMediaIdentifier` 链、`series_key`（6.2） | 文件名语料测试：S01E02、1x02、年份、标签清理、季号冲突；LIB-05 的结构 |
+| m6/tmdb-frames | TMDB 资料、海报缓存、无画面 libmpv 截帧、手动改选（6.3）；TMDB 资料接入剧集背景输入；设置里的 TMDB Key | LIB-02（不填 Key 时没有 TMDB 请求）、LIB-03 |
+| m6/browse-pages | 首页三行、电影和电视剧海报墙与排序、详情页、搜索浮层、翻译状态标签和进度条（UX-BRW-01～11、UX-VIS-04～06） | LIB-01；手柄走遍所有页面 |
+
+### M7 发布
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| m7/settings-rest | 外观（主题、减少动画）、缓存管理（连同对照表询问）、关于页（许可证、TMDB 数据来源声明） | TRN-15；UX-VIS-01、UX-VIS-11 截图检查 |
+| m7/auto-update | Velopack 从 GitHub Release 检查、提示、重启时安装；便携版不带更新 | 用两个测试版本号在本机走通升级 |
+| m7/release-pipeline | `v*` tag：发布、附带文件和 `licenses/`、安装包和便携 ZIP、上传并附 SHA-256、核对组件清单与锁定文件（[architecture.md](architecture/architecture.md) 第 6 节） | 推一个 `v0.x` 测试 tag 生成预发布（NFR-05） |
+| m7/v1-acceptance | 按 requirements 逐条跑验收并记录；发布前事项：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码、检索 CineGloss 的商标和商店；发布说明列出未验证项 | 所有“必须”项有结果；仓库公开和发布 v1.0.0 由用户当时确认 |
+
+## 4. 需求覆盖
+
+| 需求 | 里程碑 |
+| --- | --- |
+| PLY-01～05、PLY-08～11、LIB-04、NFR-02 | M1 |
+| PLY-06、PLY-07、SUB-01、SUB-03、SUB-04、SUB-08、SUB-09 | M2 |
+| DIC-01～05、NFR-03 | M3 |
+| SUB-02、SUB-07、TRN-01～11、TRN-13、TRN-14、TRN-16～21、DIC-07 | M4 |
+| INP-01～03 | M5（键盘部分从 M1 起逐步完成） |
+| LIB-01～03、LIB-05 | M6 |
+| TRN-15、NFR-05、NFR-06、C-01、C-02、C-04～C-06 | M7（NFR-06 每个界面任务都遵守） |
+| NFR-01、NFR-04、NFR-07、SUB-05 | 全程：由第 2 节的项目结构、依赖方向测试和接口保证 |
+
+不做：TRN-12、DIC-06、SUB-06、INP-04、INP-05（可选，V1 只能查看按键表）、SRC-01、SYN-01。
+
+## 5. 主要风险与预案
+
+| 风险 | 预案 |
+| --- | --- |
+| 大 mkv 提取整条字幕轨太慢（字幕分散在全文件） | 先查 `Cues` 直接定位；实测仍不可接受时，按 [architecture-player.md](architecture/architecture-player.md) 3.2 改为随包带 LGPL 版 FFmpeg 命令行，`ISubtitleSource` 不变（改前问用户） |
+| WinUI 3 非打包自包含加 Velopack 打包失败 | M0 打包试跑提前暴露；失败时在 M0 内调整发布参数，不带到后面 |
+| 真实模型输出与估算偏差大（截断多、释义质量差） | M4 收尾的真实接口验收调整估算值和上限；截断有对半拆分兜底 |
+| 缺设备无法验证（功放直通、干净系统安装） | 记为未验证，写进发布说明，不记为通过 |
+| 第三方接口参数变化（DeepSeek 思考参数、TMDB） | 实现时按当时的官方文档核实，差异写进 architecture 对应小节 |

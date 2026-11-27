@@ -17,6 +17,7 @@
 | 技术选型、代码怎么组织、存储、打包、测试 | [docs/architecture/architecture.md](docs/architecture/architecture.md) |
 | 播放、HDR、音频、字幕提取与显示、查词、输入、媒体库的实现 | [docs/architecture/architecture-player.md](docs/architecture/architecture-player.md) |
 | 翻译流程：批次、校验、重试、缓存、队列、剧集背景 | [docs/architecture/architecture-translation.md](docs/architecture/architecture-translation.md) |
+| 开发分几个里程碑、每个任务做什么和怎么验收、分支和 PR 流程 | [docs/roadmap.md](docs/roadmap.md) |
 
 `docs/tasks/<日期>-<名称>/`（计划、验收、记录）默认不读，只在被引用或需要追溯时打开。历史记录不代表当前状态。
 
@@ -26,7 +27,7 @@
 | --- | --- |
 | `source/` | App 全部源码及其测试，项目划分见 [architecture.md](docs/architecture/architecture.md) 第 2 节 |
 | `scripts/` | 可重复使用的开发脚本，例如生成测试素材、打包 |
-| `docs/` | 需求、设计、状态和任务记录 |
+| `docs/` | 需求、设计、架构、路线图、状态和任务记录 |
 | `tmp/` | 测试和临时文件，不入库 |
 
 开发开始前没有可运行的代码；本机运行方式届时补充到本节之前。
@@ -42,11 +43,13 @@
 - 测试和临时文件一律放在项目 `tmp/`；能重复使用的脚本放进 `scripts/`。
 - 保留用户已有的修改。
 - 完成改动时，报告实际验证了什么、哪些未验证、还剩什么问题。
+- 代码高内聚,低耦合
 
 ## 文档维护
 
 - 状态只写在 `docs/status.md`：进入新阶段、完成里程碑或发现新的阻塞时更新它，其他文档不写“当前进度”。
-- 现状文档（`status`、`requirements`、`product-design`、`architecture`）直接改写成最新事实，不追加“某日补充”这类章节；单份不超过 20KB，超过时按主题拆分。每份开头保留用途和更新日期两行。
+- 现状文档（`status`、`requirements`、`product-design`、`architecture`、`roadmap`）直接改写成最新事实，不追加“某日补充”这类章节；单份不超过 20KB，超过时按主题拆分。每份开头保留用途和更新日期两行。
+- 开发里程碑怎么拆写在 `roadmap.md`，不在其中打勾或写完成情况；每个里程碑的详细计划（用 portable-solution-planning 写）、验收、记录放在 `docs/tasks/<开始日期>-m<N>-<名称>/`，结构见 roadmap 第 2.4 节。
 - 新任务的计划、验收、记录放在 `docs/tasks/<日期>-<名称>/`；单份同样不超过 20KB。任务完成后在主文件开头写 3–5 行摘要，之后不再修改。不要链接到 `tmp/`，因为它不入库。
 - 需求变化时直接改写 `requirements.md` 对应条目；界面与交互写进 `docs/product-design/`（文件名以 `product-design` 开头，原型放 `prototypes/`）；技术选型、算法与实现细节写进 `docs/architecture/`（文件名以 `architecture` 开头），不写进 `requirements.md`。
 - `requirements.md` 的“不做”只记录用户决定不做的功能及原因，不记录实现取舍，也不重复正文。
