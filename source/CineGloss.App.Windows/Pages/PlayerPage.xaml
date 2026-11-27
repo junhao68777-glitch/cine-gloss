@@ -1,0 +1,8 @@
+<Page
+    x:Class="CineGloss.App.Windows.Pages.PlayerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="Black">
+        <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
+    </Grid>
+</Page>

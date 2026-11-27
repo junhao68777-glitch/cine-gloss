@@ -1,11 +1,11 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-27，v1.1（开发计划阶段：libmpv 绑定移入 Infrastructure，看完阈值按设置，MKV 读取先查 Cues，打开视频即开始提取）。
+更新：2026-11-28，v1.2（WinUI 播放页嵌入 D3D11 交换链，读取显示器 HDR 状态和峰值亮度）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
-目标规则，尚未实现。
+1.1、1.2 已实现（M1）。1.3 的基础播放控制已实现，字幕轨切换、上一句、下一句、单句重放和 AB 循环留到 M2。1.4 为目标规则，尚未实现。
 
 ### 1.1 嵌入方式
 
@@ -31,13 +31,15 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 - 用 `set d3d11-composition-size <宽>x<高>` 更新尺寸，单位是物理像素；
 - 在交换链的 `IDXGISwapChain2` 上设置 `MatrixTransform` 为 `1/缩放比例`，抵消 XAML 的缩放。
 
+命令行 `CineGloss.exe <视频路径>` 直接打开播放页。
+
 ### 1.2 HDR 与显示器亮度
 
 composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），由应用提供：
 
 1. 窗口中心所在的 DXGI 输出：读 `IDXGIOutput6` 的 `ColorSpace`；值为 `RGB_FULL_G2084_NONE_P2020` 时视为 HDR 开启，再读 `MaxLuminance`。
-2. HDR 开启时设 `target-peak=<MaxLuminance>`，否则设 `target-peak=auto`。
-3. 以下情况重新执行 1、2：窗口移动后所在显示器变了（`AppWindow.Changed` 的位置变化）、`WM_DISPLAYCHANGE`、显示器的高级颜色信息变化。
+2. HDR 开启且取得有效亮度时设 `target-peak=<MaxLuminance>`，其余情况设 `target-peak=auto`。
+3. 以下情况重新执行 1、2：窗口移动或缩放后中心所在显示器变了（`AppWindow.Changed`）、`WM_DISPLAYCHANGE`、显示器的高级颜色信息变化。
 
 色调映射、色域映射等参数用 mpv 默认值，不开放给用户。
 

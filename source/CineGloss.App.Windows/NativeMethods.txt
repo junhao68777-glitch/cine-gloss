@@ -1,0 +1,11 @@
+CreateDXGIFactory1
+IDXGIFactory1
+IDXGIAdapter1
+IDXGIOutput6
+IDXGISwapChain2
+DXGI_COLOR_SPACE_TYPE
+MonitorFromPoint
+SetWindowSubclass
+RemoveWindowSubclass
+DefSubclassProc
+WM_DISPLAYCHANGE
