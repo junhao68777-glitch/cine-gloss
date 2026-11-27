@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-27，v1.0。
+更新：2026-11-27，v1.1（写 M0 计划时调整：CI 触发范围、测试项目按需建立、样片不含 header stripping、Velopack 安装目录与数据目录分开）。
 
 ## 1. 里程碑
 
@@ -34,13 +34,14 @@
 
 GitHub Actions，`windows-latest`：
 
-- 每次推送和 PR：构建全部项目，运行全部测试；只改文档的提交跳过；同一分支有新提交时取消旧的运行。
+- 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试；只改文档的提交跳过；同一分支有新提交时取消旧的运行。没开 PR 的分支推送不触发。
 - M0 起有一个手动触发的打包试跑；`v*` tag 触发的发布流程在 M7 接上。
 
 ### 2.3 测试与真机检查
 
 - Core、Infrastructure、Presentation、DictBuilder 的逻辑在同一个任务里写测试，测试不调用真实 API（NFR-04）。
 - 本地只跑受改动影响的构建、相关测试和一条相关主流程；CI 跑全部测试。
+- 测试项目随它的第一批测试一起建立，不建空测试项目：测试平台（Microsoft Testing Platform）遇到零个测试时返回失败。
 - 真机检查分两类：需要用户的眼睛或设备的（HDR 画面、手柄手感、功放直通），由开发者写清单、用户执行；其余由开发者启动应用并截图检查。
 
 ### 2.4 里程碑文档
@@ -72,11 +73,11 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m0/solution-skeleton | 建私有仓库 `cine-gloss`，配远程并推送 `main`。按 [architecture.md](architecture/architecture.md) 第 2 节建 `CineGloss.slnx`、5 个项目和 4 个测试项目；`Directory.Build.props`（可空引用、警告视为错误）；`Directory.Packages.props` 集中锁定 NuGet 版本；`.editorconfig`；`.gitignore` 补构建产物；App.Windows 显示空窗口；依赖方向测试 | 本地 `dotnet build`、`dotnet test` 通过；临时加一条反向引用时依赖方向测试失败 |
+| m0/solution-skeleton | 建私有仓库 `cine-gloss`，配远程并推送 `main`。按 [architecture.md](architecture/architecture.md) 第 2 节建 `CineGloss.slnx`、5 个项目和 `CineGloss.Core.Tests`（其余测试项目按 2.3 节随第一批测试建立）；`Directory.Build.props`（可空引用、警告视为错误）；`Directory.Packages.props` 集中锁定 NuGet 版本；`.editorconfig`；`.gitignore` 补构建产物；App.Windows 显示空窗口；依赖方向测试 | 本地 `dotnet build`、`dotnet test` 通过；临时加一条反向引用时依赖方向测试失败 |
 | m0/ci | 2.2 节的工作流 | PR 显示绿灯 |
 | m0/pinned-deps | `scripts/deps.lock.json` 记录 libmpv、ECDICT、Britfone、CMUdict、ffmpeg、mkvtoolnix 的版本和 SHA-256；`scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验；构建时把 `libmpv-2.dll` 复制到 App.Windows 输出目录 | 改错一个哈希值，脚本中止并报错 |
-| m0/test-samples | 本机用 winget 装 ffmpeg 和 mkvtoolnix，CI 按锁定文件下载。`scripts/New-TestSamples.ps1` 用 `scripts/samples/dialogue.txt` 的自写台词，在 `tmp/samples/` 生成：mkv（SRT、ASS、强制字幕、zlib 压缩、header stripping 各一轨，5.1 和 7.1 音轨）、mp4（tx3g）、外挂 `.srt` 和 `.ass`。用户的本机片源目录写进 `CLAUDE.local.md` | 脚本跑两次得到相同的轨道清单（ffprobe 核对） |
-| m0/packaging-smoke | 自包含 win-x64 发布 → `vpk pack`，由手动触发的工作流产出；CI 上启动 exe，10 秒内不退出 | 本机能安装、启动、卸载；干净系统记为未验证 |
+| m0/test-samples | 本机用 winget 装 ffmpeg 和 mkvtoolnix，CI 按锁定文件下载。`scripts/New-TestSamples.ps1` 用 `scripts/samples/dialogue.txt` 的自写台词，在 `tmp/samples/` 生成：mkv（SRT、ASS、强制字幕、zlib 压缩各一轨，5.1 和 7.1 音轨，另有一份不带 `Cues` 的副本）、mp4（tx3g）、外挂 `.srt` 和 `.ass`；CI 同样生成。用户的本机片源目录写进 `CLAUDE.local.md` | ffprobe 得到的轨道清单与 `scripts/samples/expected-tracks.json` 一致，跑两次结果相同 |
+| m0/packaging-smoke | 自包含 win-x64 发布 → `vpk pack`（packId `CineGloss.App`，安装目录与数据目录 `%LOCALAPPDATA%\CineGloss\` 分开），由手动触发的工作流产出；CI 上启动 exe，10 秒内不退出 | 本机能安装、启动、卸载，卸载后数据目录仍在；干净系统记为未验证 |
 
 ### M1 播放
 
@@ -93,7 +94,7 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m2/mkv-reader | EBML 字幕读取器，先查 `Cues`、没有再顺序扫描（[architecture-player.md](architecture/architecture-player.md) 3.2）；在用户的大 remux 片源上实测提取耗时 | 合成样片的条目和时间与 mkvtoolnix 导出一致，两种读取路径结果一致；记录真实片源耗时 |
+| m2/mkv-reader | EBML 字幕读取器，先查 `Cues`、没有再顺序扫描（[architecture-player.md](architecture/architecture-player.md) 3.2）；在用户的大 remux 片源上实测提取耗时；header stripping 压缩用测试里构造的块覆盖（mkvmerge 不能为字幕轨生成） | 合成样片的条目和时间与 mkvtoolnix 导出一致，两种读取路径结果一致；记录真实片源耗时 |
 | m2/mp4-external | MP4 tx3g 读取器；外挂字幕用 libse；组合成 `ISubtitleSource`；`subtitle_track_cache` 与 `source_hash`；打开视频即在后台提取；用 `sub-start` 核对时间 | SUB-01；时间偏差不超过 50 ms |
 | m2/track-choice | 自动选轨评分（3.3）、字幕轨菜单、`media_subtitle_choice` | SUB-08 |
 | m2/subtitle-view | 学习模式 XAML 排版（每个单词一个 `Run`）；二分查找当前条目并插值；三种显示模式并记住选择；上一句和下一句；单句重放与 AB 循环；ASS 原样模式；翻译相关提示先统一为“未翻译” | SUB-03、SUB-04、PLY-06、PLY-07；显示模式规则有 Presentation 测试 |

@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-27，v1.1（开发计划阶段：新增 Presentation 项目，libmpv 绑定移入 Infrastructure，`Dictionary` 改名 `Lexicon`，补测试项目和锁定文件）。
+更新：2026-11-27，v1.2（M0 计划：测试用 xUnit v3 + Microsoft Testing Platform，测试项目按需建立，CI 触发范围，Velopack packId 与数据目录分开，样片说明）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -21,7 +21,7 @@
 | 词典数据 | ECDICT + Britfone + CMUdict，构建时合成只读 SQLite | T05、T15 |
 | 手柄 | Windows.Gaming.Input（WGI），XInput 1.4 为备选 | T03、T14 |
 | 安装与更新 | Velopack 安装包 + 便携 ZIP，GitHub Release 作更新源；V1 不签名 | T11、D16 |
-| 测试 | xUnit，假传输层，不调用真实 API（NFR-04） | T09 |
+| 测试 | xUnit v3，经 Microsoft Testing Platform 由 `dotnet test` 运行；假传输层，不调用真实 API（NFR-04） | T09 |
 
 自有代码使用 MIT 许可证（C-01）。第三方组件清单见第 8 节。
 
@@ -37,7 +37,7 @@ source/
   CineGloss.Presentation/      net10.0；ViewModel 与页面状态机，只引用 Core 和 CommunityToolkit.Mvvm
   CineGloss.App.Windows/       net10.0-windows；WinUI 3 页面、交换链挂接、DXGI、WGI 手柄、凭据、依赖注入组装
   CineGloss.DictBuilder/       net10.0 控制台；构建时生成 dict.db
-  tests/
+  tests/                       每个测试项目随它的第一批测试建立，不建空项目
     CineGloss.Core.Tests/
     CineGloss.Infrastructure.Tests/
     CineGloss.Presentation.Tests/
@@ -194,7 +194,7 @@ public interface ISecretStore {
 目标规则，尚未实现。
 
 - **CI**（GitHub Actions，`windows-latest`）：
-  - 每次推送和 PR：构建全部项目，运行全部测试。
+  - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试。
   - 推送 `v*` tag：执行发布流程（NFR-05）。
 - **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
@@ -204,9 +204,10 @@ public interface ISecretStore {
 - **发布流程**：
   1. `dotnet publish` 自包含 win-x64；
   2. 把 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 及其引用的 `licenses/` 目录（LGPLv3、GPLv3、Apache-2.0 全文，Windows App SDK 条款，.NET 运行时声明，libmpv 原始许可文件）放进发布目录；
-  3. `vpk pack` 生成安装包和更新包，另打一个便携 ZIP；
+  3. `vpk pack` 生成安装包和更新包（packId `CineGloss.App`，显示名 CineGloss），另打一个便携 ZIP；
   4. 上传到 GitHub Release，附各资产的 SHA-256。
 - **自动更新**：启动后台检查 GitHub Release；“关于”页可手动检查。有新版时提示，用户确认后下载并在重启时安装（D16）。
+- **安装位置**：Velopack 装到 `%LOCALAPPDATA%\CineGloss.App\`，卸载时整个删除、更新时替换其中的 `current\`；所以 packId 不能是 `CineGloss`，否则会和第 4 节的数据目录重合。packId 发布后不能再改。
 - **便携版**：同一发布目录的 ZIP，不带更新功能，数据仍在 `%LOCALAPPDATA%\CineGloss\`。
 - **libmpv 的 LGPL 义务**：`libmpv-2.dll` 保持独立、可替换。Release 里附该 DLL 的对应源码获取方式；准备源码属于发布前事项，见 [status.md](../status.md)。
 
@@ -217,7 +218,7 @@ public interface ISecretStore {
 | 层 | 做法 |
 | --- | --- |
 | Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查第 2 节的项目依赖方向。 |
-| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
+| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`；样片另有一份不带 `Cues` 的 mkv，用来对比两种读取路径；mkvmerge 不能为字幕轨生成 header stripping 压缩，这种情形用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
 | Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
 | DictBuilder | 测 ARPAbet 和旧式记号到 IPA 的转换、英式拼写转美式规则。 |
 | App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
