@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineGloss 播放页原型</title>
+<style>
+:root{
+  --glass:rgba(32,32,36,.82); --glass2:rgba(52,52,58,.92); --line:rgba(255,255,255,.12);
+  --text:#f3f3f5; --sub:#b4b4bc; --dim:#7c7c86; --accent:#4c7dff;
+  --ok:#3ccf7f; --warn:#f2b040; --focus:0 0 0 2px #000, 0 0 0 4px #fff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--text);overflow:hidden;
+  font-family:"Microsoft YaHei UI","Segoe UI Variable","Segoe UI","PingFang SC",sans-serif;font-size:14px}
+button{font:inherit;color:inherit}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.stage{display:flex;height:100vh}
+.video{flex:1;position:relative;overflow:hidden;min-width:0}
+.video.idle{cursor:none}
+/* 假画面：不含任何影视内容 */
+.scene{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,#3a4a5c 0%,#1b2430 45%,#0b0e13 100%)}
+.scene::after{content:"（示意画面）";position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:rgba(255,255,255,.12);font-size:28px;letter-spacing:4px}
+/* 顶栏 */
+.top{position:absolute;left:0;right:0;top:0;padding:16px 20px 40px;display:flex;align-items:center;gap:12px;
+  background:linear-gradient(to bottom,rgba(0,0,0,.65),transparent);transition:opacity .2s}
+.top .t b{font-size:16px}.top .t span{color:var(--sub);font-size:13px;margin-left:10px}
+/* 控制栏 */
+.ctl{position:absolute;left:0;right:0;bottom:0;padding:40px 20px 14px;background:linear-gradient(to top,rgba(0,0,0,.8),transparent);transition:opacity .2s}
+.idle .top,.idle .ctl{opacity:0;pointer-events:none}
+.bar{position:relative;height:16px;display:flex;align-items:center;cursor:pointer;margin-bottom:6px}
+.bar .track{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+.bar .done{position:absolute;left:0;height:4px;border-radius:2px;background:var(--accent)}
+.bar .tr{position:absolute;height:4px;top:6px;background:rgba(60,207,127,.55)}
+.bar .knob{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.row{display:flex;align-items:center;gap:4px}
+.ib{height:38px;min-width:38px;padding:0 9px;border:0;border-radius:6px;background:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;outline:none;white-space:nowrap}
+.ib:hover{background:rgba(255,255,255,.12)}
+.ib:focus-visible{box-shadow:var(--focus)}
+.ib.on{background:rgba(255,255,255,.16)}
+.time{color:var(--sub);font-variant-numeric:tabular-nums;margin:0 10px}
+.grow{flex:1}
+.trbtn{border:1px solid var(--line);padding:0 12px}
+.trbtn i{font-style:normal;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.trbtn.on .dot{background:var(--ok)}
+/* 字幕 */
+.subs{position:absolute;left:0;right:0;bottom:120px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:bottom .2s;pointer-events:none}
+.idle .subs{bottom:48px}
+.line{position:relative;max-width:82%;text-align:center;pointer-events:auto}
+.en{font-size:30px;font-weight:600;line-height:1.35;text-shadow:0 0 4px #000,0 2px 6px #000,0 0 2px #000}
+.zh{font-size:25px;line-height:1.4;color:#ffe9a8;text-shadow:0 0 4px #000,0 2px 6px #000,0 0 2px #000}
+.zh.st{font-size:16px;color:var(--sub);background:rgba(0,0,0,.55);padding:3px 10px;border-radius:6px;text-shadow:none}
+.fb{font-size:12px;color:var(--warn);margin-left:8px;vertical-align:middle;text-shadow:none;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:4px;font-weight:400}
+.yi{position:absolute;right:-46px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:8px;border:0;background:var(--glass2);font-size:15px;cursor:pointer;opacity:0;transition:opacity .12s;outline:none}
+.line:hover .yi,.yi:focus-visible{opacity:1}
+.yi:focus-visible{box-shadow:var(--focus)}
+.yi.on{background:var(--accent)}
+/* 菜单 */
+.menu{position:absolute;bottom:72px;background:var(--glass2);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:220px;display:none;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.menu.on{display:block}
+.menu h4{margin:6px 10px 4px;font-size:12px;color:var(--dim);font-weight:400}
+.mi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:5px;cursor:pointer;text-align:left;outline:none}
+.mi:hover{background:rgba(255,255,255,.1)}
+.mi:focus-visible{box-shadow:var(--focus)}
+.mi .ck{width:14px;color:var(--accent)}
+.mi small{color:var(--dim);margin-left:auto;font-size:12px}
+/* 状态提示（切换模式等） */
+.toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:var(--glass2);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+/* 右侧面板 */
+.panel{width:0;flex:none;background:#17171b;border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;transition:width .2s}
+.panel.on{width:400px}
+.ph{display:flex;align-items:center;gap:4px;padding:10px 10px 0 14px;border-bottom:1px solid var(--line);flex:none}
+.tab{border:0;background:none;padding:10px 12px;cursor:pointer;color:var(--sub);position:relative;outline:none;border-radius:6px 6px 0 0;white-space:nowrap}
+.tab.on{color:var(--text);font-weight:700}
+.tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.tab:focus-visible{box-shadow:var(--focus)}
+.pb{flex:1;overflow-y:auto;padding:8px;min-width:400px}
+.it{display:flex;gap:10px;width:100%;border:0;background:none;text-align:left;padding:10px;border-radius:6px;cursor:pointer;outline:none;color:var(--sub)}
+.it:hover{background:rgba(255,255,255,.06)}
+.it:focus-visible{box-shadow:var(--focus)}
+.it.cur{background:rgba(76,125,255,.18);color:var(--text)}
+.it .tm{font-size:12px;color:var(--dim);width:42px;flex:none;padding-top:2px;font-variant-numeric:tabular-nums}
+.it .tx{flex:1;line-height:1.55}
+.it .tx .z{color:#e8d9a8;display:block}
+.it .tx .z.no{color:var(--dim);font-size:12px}
+.it.cur .tx .z{color:#ffe9a8}
+.ph-note{color:var(--dim);font-size:12px;padding:10px 14px}
+.tpl{padding:16px;color:var(--sub);line-height:1.8}
+.tpl b{color:var(--text)}
+/* 查词 */
+.w{cursor:pointer;border-radius:4px;padding:0 1px}
+.w:hover,.w.hl{background:rgba(76,125,255,.5)}
+.w.ky{text-decoration:underline 3px #ff9f43;text-underline-offset:7px}
+.w.cet6{text-decoration:underline 3px #4fb3ff;text-underline-offset:7px}
+.card{position:absolute;width:350px;background:rgba(28,28,32,.97);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 16px 48px rgba(0,0,0,.6);display:none;z-index:10;font-size:13px;line-height:1.6}
+.card.on{display:block}
+.card .hw{font-size:22px;font-weight:700;margin-right:8px}
+.card .pn{color:var(--sub)}
+.card .lem{color:var(--sub);font-size:12px;margin-top:2px}
+.card .tags{margin-top:6px}
+.card .tags span{font-size:11px;padding:1px 7px;border-radius:4px;margin-right:4px}
+.tg-ky{background:rgba(255,159,67,.2);color:#ffb672}.tg-cet6{background:rgba(79,179,255,.2);color:#8fd0ff}.tg-x{background:rgba(255,255,255,.1);color:var(--sub)}
+.card .box{padding:8px 10px;border-radius:6px;margin-top:10px}
+.card .box b{display:block;font-size:12px;font-weight:400;margin-bottom:2px}
+.card .ctx{background:rgba(76,125,255,.16);border-left:3px solid var(--accent)}
+.card .ctx b{color:#9db8ff}
+.card .ctx.pend{background:rgba(255,255,255,.05);border-left-color:var(--dim);color:var(--sub)}
+.card .phr{background:rgba(60,207,127,.12);border-left:3px solid var(--ok)}
+.card .phr b{color:#8fe5b5}
+.card ol{margin:10px 0 0;padding-left:18px;color:#d6d6dc}
+.card .basic{color:var(--dim);font-size:12px;margin-top:8px}
+.vcur{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.5);display:none;z-index:9;pointer-events:none}
+.vcur.on{display:block}.vcur.snap{border-color:var(--accent);background:rgba(76,125,255,.3)}
+/* 演示面板 */
+.demo{position:fixed;left:12px;top:60px;background:rgba(255,255,255,.95);color:#222;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.9;z-index:50;width:230px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.demo b{display:block;margin-bottom:2px}
+.demo label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.demo kbd{background:#eee;border:1px solid #ccc;border-bottom-width:2px;border-radius:3px;padding:0 4px;font-size:11px;font-family:inherit}
+.demo .x{position:absolute;right:6px;top:2px;border:0;background:none;cursor:pointer;font-size:14px;color:#888}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-9 6 9 6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h4M7 15h7M14 11h3"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<div class="stage">
+  <div class="video" id="video">
+    <div class="scene"></div>
+    <div class="top">
+      <button class="ib" id="backBtn" title="返回（Esc / 手柄 B）"><svg><use href="#i-back"/></svg></button>
+      <div class="t"><b>Signal Hill</b><span>第 1 季 第 3 集</span></div>
+    </div>
+
+    <div class="subs" id="subs"></div>
+    <div class="toast" id="toast"></div>
+    <div class="card" id="card"></div>
+    <div class="vcur" id="vcur"></div>
+
+    <div class="ctl" id="ctl">
+      <div class="bar" id="bar"><div class="track"></div><div class="tr" style="left:0;width:62%" title="绿色：已翻译的部分"></div><div class="done" id="barDone"></div><div class="knob" id="knob"></div></div>
+      <div class="row">
+        <button class="ib" id="playBtn" title="播放/暂停"><svg><use href="#i-pause"/></svg></button>
+        <button class="ib" id="prevBtn" title="上一句"><svg><use href="#i-prev"/></svg></button>
+        <button class="ib" id="nextBtn" title="下一句"><svg><use href="#i-next"/></svg></button>
+        <button class="ib" title="音量"><svg><use href="#i-vol"/></svg></button>
+        <span class="time" id="time"></span>
+        <div class="grow"></div>
+        <button class="ib" data-menu="mMode" id="modeBtn" title="字幕显示模式"><svg><use href="#i-cc"/></svg><span id="modeLbl"></span></button>
+        <button class="ib" data-menu="mTrack" title="音轨和字幕轨"><svg><use href="#i-audio"/></svg></button>
+        <button class="ib" data-menu="mSpeed" id="speedBtn" title="倍速">1.0×</button>
+        <button class="ib trbtn" id="trBtn" title="打开“翻译过程”面板"><span class="dot"></span>翻译<i id="trLbl"></i></button>
+        <button class="ib" id="panelBtn" title="字幕列表 / 翻译过程面板"><svg><use href="#i-panel"/></svg></button>
+        <button class="ib" title="全屏"><svg><use href="#i-full"/></svg></button>
+      </div>
+    </div>
+
+    <div class="menu" id="mMode" style="right:250px">
+      <h4>字幕显示模式</h4>
+      <button class="mi" data-mode="en"><span class="ck"></span>只显示原文<small>默认</small></button>
+      <button class="mi" data-mode="bi"><span class="ck"></span>双语</button>
+      <button class="mi" data-mode="zh"><span class="ck"></span>只显示译文</button>
+    </div>
+    <div class="menu" id="mTrack" style="right:200px;min-width:300px">
+      <h4>音轨</h4>
+      <button class="mi" data-g="a"><span class="ck">✓</span>English · TrueHD 7.1 全景声<small>直通</small></button>
+      <button class="mi" data-g="a"><span class="ck"></span>English · AC3 5.1</button>
+      <h4>英文字幕轨（用来翻译和查词）</h4>
+      <button class="mi" data-g="s"><span class="ck">✓</span>English · 完整对白<small>自动选中</small></button>
+      <button class="mi" data-g="s"><span class="ck"></span>English · 强制字幕<small>12 条</small></button>
+      <button class="mi" data-g="s"><span class="ck"></span>外挂 Signal.Hill.S01E03.srt</button>
+    </div>
+    <div class="menu" id="mSpeed" style="right:160px;min-width:140px">
+      <h4>倍速</h4>
+      <button class="mi" data-speed="0.75"><span class="ck"></span>0.75×</button>
+      <button class="mi" data-speed="1"><span class="ck">✓</span>1.0×</button>
+      <button class="mi" data-speed="1.25"><span class="ck"></span>1.25×</button>
+      <button class="mi" data-speed="1.5"><span class="ck"></span>1.5×</button>
+    </div>
+  </div>
+
+  <aside class="panel" id="panel">
+    <div class="ph">
+      <button class="tab on" data-tab="list">字幕列表</button>
+      <button class="tab" data-tab="proc">翻译过程</button>
+      <div class="grow"></div>
+      <button class="ib" id="panelClose" title="关闭面板"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="pb" id="pbList"></div>
+    <div class="pb" id="pbProc" style="display:none">
+      <div class="tpl"><b>翻译过程</b>（完整原型见 translate.html）<br>这里会显示：每一批的状态（等待、请求中、成功、失败、重试）、已收到的内容、token 用量、耗时和失败原因；整体进度按已完成的条目数计算（TRN-09）。</div>
+    </div>
+  </aside>
+</div>
+
+<div class="demo" id="demo">
+  <button class="x" onclick="this.parentNode.remove()">✕</button>
+  <b>演示说明（按键以 product-design-player.md 为准）</b>
+  <kbd>空格</kbd> 播放/暂停　<kbd>←</kbd><kbd>→</kbd> 快退/快进 5 秒<br>
+  <kbd>A</kbd><kbd>D</kbd> 上一句/下一句<br>
+  <kbd>T</kbd> 显示当前句译文（= 手柄 A）<br>
+  <kbd>M</kbd> 切换显示模式　<kbd>L</kbd> 右侧面板<br>
+  鼠标移到英文字幕上 → 出现“译”按钮<br>
+  鼠标停在单词上 → 查词<br>
+  <kbd>G</kbd> 手柄光标（模拟右摇杆）：方向键移动，<kbd>Enter</kbd> 确认查词，<kbd>Esc</kbd> 退出<br>
+  <label><input type="checkbox" id="pauseAuto">设置：手动暂停时自动显示译文</label>
+  <label><input type="checkbox" id="optLookPause" checked>设置：查词时自动暂停</label>
+  <label><input type="checkbox" id="optKy" checked>设置：标出考研词（橙）</label>
+  <label><input type="checkbox" id="optCet6" checked>设置：标出六级词（蓝）</label>
+  <span style="color:#888">词表归属、释义均为示意数据</span>
+</div>
+
+<script>
+// ---------- 假字幕：内容为原型自拟 ----------
+const RAW = [
+ ["Did you hear that? It came from the old tower again.","你听到了吗？又是从那座旧塔传来的。"],
+ ["Nobody's been up there since the station closed.","电台关闭以后就没人上去过。"],
+ ["Then who keeps turning the transmitter on?","那是谁一直在打开发射机？"],
+ ["Maybe it's on a timer. Old equipment does weird things.","也许是定时的。老设备总会出些怪事。"],
+ ["At three in the morning, every single night?","每天晚上，偏偏都在凌晨三点？"],
+ ["I'm not saying it makes sense. I'm saying it's not a ghost.","我不是说这说得通，我是说这不是鬼。"],
+ ["Grab the flashlight. We're going up.","拿上手电筒，我们上去。"],
+ ["Right now? It's pouring out there.","现在？外面下着大雨呢。"],
+ ["If we wait for good weather, we'll never find out.","要是等天气好，我们永远也查不清楚。"],
+ ["Fine. But if something happens, I'm blaming you.","行吧。不过要是出了什么事，我可要怪你。"],
+ ["Look at the dial. Someone tuned it to a dead frequency.","看这个刻度盘。有人把它调到了一个没人用的频率。"],
+ ["There's a voice under the static. Turn it up.","杂音底下有人在说话。开大点声。"],
+ ["It's reading out numbers. The same five, over and over.","它在念数字。同样的五个，一遍又一遍。"],
+ ["Write them down. All of them.","记下来，全部记下来。"],
+];
+// 前 8 句已翻译，9–10 句属于正在请求的批次，11–14 句未翻译
+const START = 21*60+30;
+const subs = RAW.map((r,i)=>({id:i+1,start:START+i*4,end:START+i*4+3.3,en:r[0],zh:r[1],st:i<8?'done':i<10?'pending':'none'}));
+const TOTAL = 45*60;
+
+let t = START, playing = true, speed = 1, mode = 'en', trOn = true;
+let revealId = null, manualPaused = false;
+const $ = id => document.getElementById(id);
+const fmt = s => { s=Math.max(0,Math.floor(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+const MODE_LBL = {en:'原文',bi:'双语',zh:'译文'};
+const curIdx = () => subs.findIndex(s=>t>=s.start && t<s.end);
+const lastIdx = () => { let k=-1; subs.forEach((s,i)=>{ if(s.start<=t) k=i; }); return k; };
+
+function zhOf(s){
+  if (s.st==='done') return {txt:s.zh};
+  if (s.st==='pending' && trOn) return {txt:'翻译中…', st:true};
+  return {txt:'未翻译', st:true};
+}
+// ---------- 查词示意数据（考研/六级归属为示意，不代表真实词表） ----------
+const D = {
+  hear:{pn:'英 /hɪə(r)/ 美 /hɪr/',senses:['v. 听见；听到','v. 听说；得知','v. 审理（案件）']},
+  tower:{pn:'英 /ˈtaʊə(r)/ 美 /ˈtaʊər/',senses:['n. 塔；塔楼','n. 高楼大厦'],cat:['cet6']},
+  station:{pn:'英 /ˈsteɪʃn/ 美 /ˈsteɪʃn/',senses:['n. 车站','n. （广播）电台；电视台','n. 站；所']},
+  transmitter:{pn:'英 /trænzˈmɪtə(r)/ 美 /trænzˈmɪtər/',senses:['n. 发射机；发报机','n. 传播者；传递者'],x:true},
+  turn:{pn:'英 /tɜːn/ 美 /tɜːrn/',senses:['v. 转动；转向','v. 变成','n. 轮流']},
+  timer:{pn:'英 /ˈtaɪmə(r)/ 美 /ˈtaɪmər/',senses:['n. 定时器；计时器']},
+  equipment:{pn:'英 /ɪˈkwɪpmənt/ 美 /ɪˈkwɪpmənt/',senses:['n. 设备；器材','n. 装备'],cat:['cet6']},
+  weird:{pn:'英 /wɪəd/ 美 /wɪrd/',senses:['adj. 奇怪的；怪异的','adj. 超自然的；神秘的'],cat:['cet6']},
+  single:{pn:'英 /ˈsɪŋɡl/ 美 /ˈsɪŋɡl/',senses:['adj. 单一的；单个的','adj. 未婚的','adj. （强调）每一个'],cat:['cet6']},
+  ghost:{pn:'英 /ɡəʊst/ 美 /ɡoʊst/',senses:['n. 鬼；幽灵','n. 一丝；一点']},
+  flashlight:{pn:'英 /ˈflæʃlaɪt/ 美 /ˈflæʃlaɪt/',senses:['n. 手电筒','n. 闪光灯'],x:true},
+  pour:{pn:'英 /pɔː(r)/ 美 /pɔːr/',senses:['v. 倒；灌','v. （雨）倾盆而下','v. 涌入；涌出'],cat:['ky','cet6']},
+  find:{pn:'英 /faɪnd/ 美 /faɪnd/',senses:['v. 找到；发现','v. 感到；认为']},
+  blame:{pn:'英 /bleɪm/ 美 /bleɪm/',senses:['v. 责备；归咎于','n. 责任；过错'],cat:['cet6']},
+  dial:{pn:'英 /ˈdaɪəl/ 美 /ˈdaɪəl/',senses:['n. 刻度盘；表盘','v. 拨（电话号码）'],cat:['ky']},
+  tune:{pn:'英 /tjuːn/ 美 /tuːn/',senses:['n. 曲调；旋律','v. 调（频道、频率）','v. 调音'],cat:['ky','cet6']},
+  dead:{pn:'英 /ded/ 美 /ded/',senses:['adj. 死的','adj. 失灵的；没有信号的','adj. 死气沉沉的']},
+  frequency:{pn:'英 /ˈfriːkwənsi/ 美 /ˈfriːkwənsi/',senses:['n. 频率；发生次数','n. （无线电）频率；频段'],cat:['ky','cet6']},
+  static:{pn:'英 /ˈstætɪk/ 美 /ˈstætɪk/',senses:['n. （无线电的）杂音；静电干扰','adj. 静止的；静态的'],cat:['ky']},
+  voice:{pn:'英 /vɔɪs/ 美 /vɔɪs/',senses:['n. 声音；嗓音','n. 意见；发言权']},
+  number:{pn:'英 /ˈnʌmbə(r)/ 美 /ˈnʌmbər/',senses:['n. 数字；号码','n. 数量']},
+  write:{pn:'英 /raɪt/ 美 /raɪt/',senses:['v. 写；书写','v. 写作']},
+};
+const LEM = {heard:'hear',turning:'turn',turn:'turn',tuned:'tune',pouring:'pour',blaming:'blame',numbers:'number',closed:'close'};
+// 本句释义：翻译时顺带生成，只有该句已翻译才有
+const CTX = {'0:tower':'塔（指那座旧电台塔）','1:station':'（广播）电台','2:transmitter':'（电台的）发射机','3:timer':'定时器','3:equipment':'设备（指电台的旧设备）','3:weird':'奇怪的',
+  '4:single':'（强调）每一个，没有例外','5:ghost':'鬼','6:flashlight':'手电筒','7:pour':'（雨）下得很大','9:blame':'怪（某人）；归咎于',
+  '10:dial':'刻度盘（发射机上的）','10:tune':'调到（某个频率）','10:dead':'没人使用的；没有信号的','10:frequency':'（无线电）频率','11:static':'（无线电的）杂音','11:voice':'人声','12:number':'数字'};
+// 短语：查短语里的任意一个词，先显示短语
+const PH = [
+  {line:2,words:['turning','on'],ph:'turn on',mean:'打开（电器、设备）',ctx:'打开（发射机）'},
+  {line:8,words:['find','out'],ph:'find out',mean:'查明；弄清楚',ctx:'查清楚（是怎么回事）'},
+  {line:11,words:['turn','up'],ph:'turn up',mean:'调高（音量）；出现',ctx:'把（声音）开大'},
+  {line:13,words:['write','down'],ph:'write down',mean:'写下；记下',ctx:'记下来'},
+];
+const lemOf = w => LEM[w] || w;
+function catCls(lem){
+  const c = (D[lem]&&D[lem].cat)||[];
+  if (c.includes('ky') && $('optKy').checked) return 'ky';
+  if (c.includes('cet6') && $('optCet6').checked) return 'cet6';
+  return '';
+}
+function wordsHtml(s, li){
+  return s.en.split(' ').map(tok=>{
+    const m = tok.match(/^([A-Za-z']+)(.*)$/); if(!m) return tok;
+    const w = m[1].toLowerCase();
+    return `<span class="w ${catCls(lemOf(w))}" data-l="${li}" data-w="${w}">${m[1]}</span>${m[2]}`;
+  }).join(' ');
+}
+let lastSubsHtml = '';
+function renderSubs(){
+  const i = curIdx(), el = $('subs');
+  let h = '';
+  if (i>=0){
+    const s = subs[i], z = zhOf(s);
+    const autoPause = $('pauseAuto').checked && manualPaused;
+    const reveal = revealId===s.id || autoPause;
+    if (mode==='zh'){
+      h = z.st ? `<div class="line"><div class="en">${wordsHtml(s,i)}<span class="fb">未翻译，显示原文</span></div></div>`
+               : `<div class="line"><div class="zh" style="font-size:30px">${z.txt}</div></div>`;
+    } else {
+      h = `<div class="line"><div class="en">${wordsHtml(s,i)}</div>${mode==='en'?`<button class="yi ${reveal?'on':''}" id="yiBtn" title="显示这一句的译文（T / 手柄 A）">译</button>`:''}</div>`;
+      if (mode==='bi' || reveal) h += `<div class="line"><div class="zh ${z.st?'st':''}">${z.txt}</div></div>`;
+    }
+  }
+  if (h!==lastSubsHtml){ el.innerHTML = h; lastSubsHtml = h; if (cardEl && !el.contains(cardEl)) closeCard(); }
+}
+
+// ---------- 查词卡片 ----------
+let cardEl = null, pausedByLookup = false, hoverT, hideT;
+function openCard(w){
+  if (cardEl===w) return;
+  if (cardEl) cardEl.classList.remove('hl');
+  cardEl = w; w.classList.add('hl');
+  const li = +w.dataset.l, word = w.dataset.w, lem = lemOf(word), d = D[lem], s = subs[li];
+  const ph = PH.find(p=>p.line===li && p.words.includes(word));
+  const tags = d ? ((d.cat||[]).map(c=>`<span class="tg-${c}">${c==='ky'?'考研':'六级'}</span>`).join('') || (d.x?'<span class="tg-x">超纲词</span>':'')) : '';
+  let h = `<div><span class="hw">${lem}</span><span class="pn">${d?d.pn:'英 /…/ 美 /…/'}</span></div>`;
+  if (lem!==word) h += `<div class="lem">${word} → ${lem}（词形还原）</div>`;
+  if (tags) h += `<div class="tags">${tags}</div>`;
+  const translated = s.st==='done';
+  if (ph) h += `<div class="box phr"><b>短语 ${ph.ph}</b>${ph.mean}${translated?`<br><span style="color:#8fe5b5">本句中：</span>${ph.ctx}`:''}</div>`;
+  if (d){
+    const c = CTX[li+':'+lem];
+    if (translated && c) h += `<div class="box ctx"><b>本句中</b>${c}</div>`;
+    else if (!translated) h += `<div class="box ctx pend"><b>本句中</b>翻译这一句后生成</div>`;
+    h += `<ol>${d.senses.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+  } else {
+    h += `<ol><li>（词典释义，示意）</li></ol><div class="basic">基础词：不生成本句释义</div>`;
+  }
+  const card = $('card'); card.innerHTML = h; card.classList.add('on');
+  const vr = $('video').getBoundingClientRect(), wr = w.getBoundingClientRect();
+  card.style.left = Math.max(8, Math.min(vr.width-card.offsetWidth-8, wr.left-vr.left+wr.width/2-card.offsetWidth/2))+'px';
+  card.style.top = Math.max(8, wr.top-vr.top-card.offsetHeight-14)+'px';
+  if ($('optLookPause').checked && playing){ playing=false; pausedByLookup=true; renderCtl(); }
+}
+function closeCard(){
+  if (!cardEl) return;
+  cardEl.classList.remove('hl'); cardEl = null; $('card').classList.remove('on');
+  if (pausedByLookup){ playing=true; pausedByLookup=false; renderCtl(); }
+}
+$('subs').addEventListener('mouseover',e=>{ const w=e.target.closest('.w'); if(!w||vcurOn) return; clearTimeout(hideT); clearTimeout(hoverT); hoverT=setTimeout(()=>openCard(w),200); });
+$('subs').addEventListener('mouseout',e=>{ const w=e.target.closest('.w'); if(!w||vcurOn) return; clearTimeout(hoverT); hideT=setTimeout(closeCard,250); });
+$('card').addEventListener('mouseenter',()=>clearTimeout(hideT));
+$('card').addEventListener('mouseleave',()=>{ if(!vcurOn) hideT=setTimeout(closeCard,250); });
+['optKy','optCet6'].forEach(id=>$(id).addEventListener('change',()=>{ closeCard(); render(true); }));
+
+// ---------- 手柄虚拟光标（模拟右摇杆，靠近单词时吸附） ----------
+let vcurOn=false, cx=0, cy=0, snapEl=null; const held={};
+function toggleVcur(){
+  vcurOn=!vcurOn; $('vcur').classList.toggle('on',vcurOn); closeCard();
+  if (vcurOn){ const r=$('video').getBoundingClientRect(); cx=r.width/2; cy=r.height*0.6; toast('手柄光标：方向键移动，Enter 查词，Esc 退出'); }
+}
+function vcurLoop(){
+  if (vcurOn){
+    const sp=7, r=$('video').getBoundingClientRect();
+    if (held.arrowleft) cx-=sp; if (held.arrowright) cx+=sp; if (held.arrowup) cy-=sp; if (held.arrowdown) cy+=sp;
+    cx=Math.max(0,Math.min(r.width,cx)); cy=Math.max(0,Math.min(r.height,cy));
+    let best=null, bd=28;
+    document.querySelectorAll('#subs .w').forEach(w=>{ const b=w.getBoundingClientRect();
+      const dx=Math.max(b.left-r.left-cx,0,cx-(b.right-r.left)), dy=Math.max(b.top-r.top-cy,0,cy-(b.bottom-r.top)), d=Math.hypot(dx,dy);
+      if (d<bd){ bd=d; best=w; } });
+    if (best!==snapEl){ if (snapEl) snapEl.classList.remove('hl'); snapEl=best; if (cardEl && cardEl!==snapEl) closeCard(); if (snapEl) snapEl.classList.add('hl'); }
+    const v=$('vcur');
+    if (snapEl){ const b=snapEl.getBoundingClientRect(); v.style.left=(b.left-r.left+b.width/2)+'px'; v.style.top=(b.bottom-r.top+10)+'px'; v.classList.add('snap'); }
+    else { v.style.left=cx+'px'; v.style.top=cy+'px'; v.classList.remove('snap'); }
+  } else if (snapEl){ snapEl.classList.remove('hl'); snapEl=null; }
+  requestAnimationFrame(vcurLoop);
+}
+requestAnimationFrame(vcurLoop);
+document.addEventListener('keyup',e=>{ held[e.key.toLowerCase()]=false; });
+let lastCur = null, lastListMode = null;
+function renderList(force){
+  const i = lastIdx();
+  if (!force && i===lastCur && mode===lastListMode) return;
+  lastCur = i; lastListMode = mode;
+  $('pbList').innerHTML = `<div class="ph-note">列表跟随当前显示模式：只显示原文时不列出中文，避免“剧透”。</div>` + subs.map((s,k)=>{
+    const z = zhOf(s);
+    const en = mode!=='zh' ? s.en : '';
+    const zh = mode==='en' ? (s.st==='done'?'':`<span class="z no">${z.txt}</span>`)
+             : `<span class="z ${z.st?'no':''}">${z.st&&mode==='zh'?s.en+'（'+z.txt+'）':z.txt}</span>`;
+    return `<button class="it ${k===i?'cur':''}" data-jump="${k}"><span class="tm">${fmt(s.start)}</span><span class="tx">${en}${zh}</span></button>`;
+  }).join('');
+  const cur = $('pbList').querySelector('.it.cur');
+  if (cur && $('panel').classList.contains('on')) cur.scrollIntoView({block:'center',behavior:'smooth'});
+}
+function renderCtl(){
+  $('time').textContent = `${fmt(t)} / ${fmt(TOTAL)}`;
+  const p = t/TOTAL*100; $('barDone').style.width=p+'%'; $('knob').style.left=p+'%';
+  $('playBtn').innerHTML = `<svg><use href="#i-${playing?'pause':'play'}"/></svg>`;
+  $('modeLbl').textContent = MODE_LBL[mode];
+  document.querySelectorAll('[data-mode]').forEach(b=>b.querySelector('.ck').textContent = b.dataset.mode===mode?'✓':'');
+  $('trBtn').classList.toggle('on', trOn);
+  const done = subs.filter(s=>s.st==='done').length;
+  $('trLbl').textContent = trOn ? (done===subs.length?' 已翻译':` 开 · ${Math.round(done/subs.length*100)}%`) : ' 关';
+}
+function render(force){ renderSubs(); renderList(force); renderCtl(); }
+
+// ---------- 播放循环 ----------
+let prevCur = -1;
+setInterval(()=>{
+  if (playing){ t += 0.1*speed; if (t > subs[subs.length-1].end+1) t = START; }
+  const c = curIdx();
+  if (c!==prevCur){ // 当前条目变化：单句译文自动隐藏
+    if (prevCur>=0 && c!==prevCur) revealId = null;
+    prevCur = c;
+  }
+  render();
+},100);
+// 模拟：翻译开关打开时，“翻译中”的批次陆续完成
+setInterval(()=>{ if(!trOn) return; const p=subs.find(s=>s.st==='pending'); if(p) p.st='done'; else { const n=subs.find(s=>s.st==='none'); if(n) n.st='pending'; } renderList(true); },6000);
+
+// ---------- 操作 ----------
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),1200); }
+function togglePlay(){ playing=!playing; manualPaused=!playing; if(playing && !$('pauseAuto').checked){} render(); wake(); }
+function jumpTo(k){ k=Math.max(0,Math.min(subs.length-1,k)); t=subs[k].start; revealId=null; prevCur=k; render(true); }
+function prevLine(){ const c=curIdx(); const base = c>=0?c:lastIdx()+1; jumpTo(base-1); }
+function nextLine(){ const c=curIdx(); const base = c>=0?c:lastIdx(); jumpTo(base+1); }
+function reveal(){
+  if (mode!=='en'){ toast('当前模式已显示译文'); return; }
+  const i=curIdx(); if(i<0) return;
+  revealId = revealId===subs[i].id ? null : subs[i].id; render();
+}
+function setMode(m){ mode=m; revealId=null; render(true); toast('字幕：'+({en:'只显示原文',bi:'双语',zh:'只显示译文'})[m]); }
+function closeMenus(){ document.querySelectorAll('.menu').forEach(m=>m.classList.remove('on')); }
+function togglePanel(){ $('panel').classList.toggle('on'); render(true); }
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b){ if(!e.target.closest('.menu')) closeMenus(); return; }
+  if (b.dataset.menu){ const m=$(b.dataset.menu), was=m.classList.contains('on'); closeMenus(); if(!was){ m.classList.add('on'); m.querySelector('.mi').focus(); } return; }
+  if (!b.closest('.menu')) closeMenus();
+  if (b.id==='playBtn') togglePlay();
+  else if (b.id==='prevBtn') prevLine();
+  else if (b.id==='nextBtn') nextLine();
+  else if (b.id==='yiBtn') reveal();
+  else if (b.id==='trBtn'){ if(!$('panel').classList.contains('on')) togglePanel(); document.querySelector('[data-tab="proc"]').click(); }
+  else if (b.id==='panelBtn' || b.id==='panelClose') togglePanel();
+  else if (b.id==='backBtn') toast('返回进入播放页之前的页面');
+  else if (b.dataset.mode){ setMode(b.dataset.mode); closeMenus(); }
+  else if (b.dataset.speed){ speed=+b.dataset.speed; $('speedBtn').textContent=speed.toFixed(speed%1?2:1).replace(/0$/,'')+'×'; document.querySelectorAll('[data-speed]').forEach(x=>x.querySelector('.ck').textContent=x===b?'✓':''); closeMenus(); }
+  else if (b.dataset.g){ document.querySelectorAll(`[data-g="${b.dataset.g}"]`).forEach(x=>x.querySelector('.ck').textContent=x===b?'✓':''); closeMenus(); toast('已切换，进度不变'); }
+  else if (b.dataset.jump!==undefined) jumpTo(+b.dataset.jump);
+  else if (b.dataset.tab){ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b)); $('pbList').style.display=b.dataset.tab==='list'?'':'none'; $('pbProc').style.display=b.dataset.tab==='proc'?'':'none'; }
+});
+$('bar').addEventListener('click',e=>{ const r=$('bar').getBoundingClientRect(); t=(e.clientX-r.left)/r.width*TOTAL; revealId=null; render(true); });
+$('pauseAuto').addEventListener('change',()=>render());
+
+// ---------- 控制栏自动隐藏 ----------
+let idleT;
+function wake(){ $('video').classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(()=>{ if(playing && !document.querySelector('.menu.on') && !$('ctl').matches(':hover')) $('video').classList.add('idle'); },3000); }
+document.addEventListener('mousemove',wake);
+document.addEventListener('keydown',e=>{
+  if (e.target.tagName==='INPUT') return;
+  const k=e.key.toLowerCase();
+  if (vcurOn && k.startsWith('arrow')){ e.preventDefault(); held[k]=true; return; }
+  if (k==='g'){ toggleVcur(); return; }
+  if (vcurOn && k==='enter'){ e.preventDefault(); if (snapEl){ if (cardEl===snapEl) closeCard(); else openCard(snapEl); } return; }
+  if (vcurOn && k==='escape'){ if (cardEl) closeCard(); else toggleVcur(); return; }
+  if (k===' '){ e.preventDefault(); togglePlay(); }
+  else if (k==='arrowleft'){ t=Math.max(0,t-5); revealId=null; render(true); wake(); }
+  else if (k==='arrowright'){ t+=5; revealId=null; render(true); wake(); }
+  else if (k==='a') prevLine();
+  else if (k==='d') nextLine();
+  else if (k==='t') reveal();
+  else if (k==='m') setMode({en:'bi',bi:'zh',zh:'en'}[mode]);
+  else if (k==='l') togglePanel();
+  else if (k==='escape'){ if(document.querySelector('.menu.on')) closeMenus(); else toast('返回进入播放页之前的页面'); }
+});
+render(true); wake();
+</script>
+</body>
+</html>

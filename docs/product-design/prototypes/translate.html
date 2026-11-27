@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineGloss 翻译过程原型</title>
+<style>
+:root{
+  --line:rgba(255,255,255,.12); --text:#f3f3f5; --sub:#b4b4bc; --dim:#7c7c86; --accent:#4c7dff;
+  --ok:#3ccf7f; --warn:#f2b040; --bad:#ff6b6b; --panel:#17171b; --card:#202026; --focus:0 0 0 2px #000, 0 0 0 4px #fff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--text);overflow:hidden;
+  font-family:"Microsoft YaHei UI","Segoe UI Variable","Segoe UI","PingFang SC",sans-serif;font-size:14px}
+button{font:inherit;color:inherit}
+.stage{display:flex;height:100vh}
+.video{flex:1;position:relative;min-width:0;background:radial-gradient(ellipse at 30% 40%,#3a4a5c 0%,#1b2430 45%,#0b0e13 100%)}
+.video::after{content:"（示意画面）";position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:rgba(255,255,255,.12);font-size:26px;letter-spacing:4px}
+.top{position:absolute;left:20px;top:16px}.top b{font-size:16px}.top span{color:var(--sub);margin-left:10px;font-size:13px}
+.subline{position:absolute;left:0;right:0;bottom:120px;text-align:center;font-size:28px;font-weight:600;text-shadow:0 0 4px #000,0 2px 6px #000}
+.ctl{position:absolute;left:0;right:0;bottom:0;padding:30px 20px 14px;background:linear-gradient(to top,rgba(0,0,0,.8),transparent)}
+.bar{position:relative;height:16px;margin-bottom:6px}
+.bar .seg{position:absolute;top:6px;height:4px}
+.bar .knob{position:absolute;top:1px;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px}
+.row{display:flex;align-items:center;gap:6px;color:var(--sub)}
+.grow{flex:1}
+.ib{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;outline:none}
+.ib:hover{background:rgba(255,255,255,.1)}
+.ib:focus-visible{box-shadow:var(--focus)}
+.ib .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.ib.run .dot{background:var(--accent);animation:pulse 1s infinite}
+.ib.done .dot{background:var(--ok)}
+@keyframes pulse{50%{opacity:.3}}
+.legend{font-size:12px;color:var(--dim);margin-left:10px}
+.legend i{display:inline-block;width:10px;height:4px;margin:0 4px 2px 8px;vertical-align:middle}
+/* 面板 */
+.panel{width:460px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:4px;padding:10px 10px 0 14px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:10px 12px;cursor:pointer;color:var(--sub);position:relative;outline:none}
+.tab.on{color:var(--text);font-weight:700}
+.tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.pb{flex:1;overflow-y:auto;padding:12px}
+.card{background:var(--card);border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.sum h3{margin:0 0 2px;font-size:15px}
+.sum .st{color:var(--sub);font-size:13px}
+.pbar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:10px 0 6px;overflow:hidden;display:flex}
+.pbar i{display:block;height:100%}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px;color:var(--sub);margin-top:8px}
+.stats b{color:var(--text);font-weight:600}
+.acts{display:flex;gap:8px;margin-top:12px;position:relative}
+.btn{border:0;border-radius:6px;padding:8px 16px;background:rgba(255,255,255,.1);cursor:pointer;outline:none}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn:focus-visible{box-shadow:var(--focus)}
+.btn.pri{background:var(--accent);color:#fff;font-weight:600}
+.btn.stop{background:rgba(255,107,107,.18);color:#ffb3b3}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:12px}
+.more{position:absolute;top:40px;right:0;background:#2a2a31;border:1px solid var(--line);border-radius:8px;padding:6px;display:none;z-index:5;min-width:200px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.more.on{display:block}
+.more button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:5px;cursor:pointer}
+.more button:hover{background:rgba(255,255,255,.08)}
+.more small{display:block;color:var(--dim);font-size:11px}
+.warn{background:rgba(242,176,64,.12);border:1px solid rgba(242,176,64,.35);color:#ffd894;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.sec{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.sec h4{margin:0;font-size:13px;flex:1}
+.sec .arr{color:var(--dim);transition:transform .15s}
+.open>.sec .arr{transform:rotate(90deg)}
+.body{display:none;margin-top:10px;font-size:13px;color:var(--sub)}
+.open>.body{display:block}
+.chip{font-size:11px;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.c-wait{background:rgba(255,255,255,.08);color:var(--sub)}
+.c-run{background:rgba(76,125,255,.2);color:#a9c0ff}
+.c-ok{background:rgba(60,207,127,.16);color:#8fe5b5}
+.c-cache{background:rgba(60,207,127,.08);color:#6fbf93}
+.c-fail{background:rgba(255,107,107,.18);color:#ffb3b3}
+.c-retry{background:rgba(242,176,64,.18);color:#ffd894}
+.c-split{background:rgba(168,128,255,.2);color:#d1bcff}
+.c-stop{background:rgba(255,255,255,.06);color:var(--dim)}
+.gl{width:100%;border-collapse:collapse;margin-top:6px}
+.gl td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.gl td:first-child{color:var(--text)}
+.spoil{margin-top:8px;padding:8px;border-radius:6px;background:rgba(255,255,255,.04);cursor:pointer}
+.spoil.blur span{filter:blur(5px)}
+.bl{margin-top:4px}
+.b{border-radius:6px;padding:8px 10px;margin-bottom:4px;background:rgba(255,255,255,.03)}
+.b.cur{outline:1px solid rgba(76,125,255,.5)}
+.bh{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+.bh .no{width:34px;color:var(--dim);font-variant-numeric:tabular-nums}
+.bh .rg{flex:1;color:var(--sub);font-size:12px}
+.bh .meta{color:var(--dim);font-size:11px;text-align:right;min-width:86px;font-variant-numeric:tabular-nums}
+.bd{display:none;margin-top:8px;font-size:12px;color:var(--sub);line-height:1.7;border-top:1px solid var(--line);padding-top:8px}
+.b.open .bd{display:block}
+.bd .err{color:#ffb3b3}
+.bd pre{margin:4px 0;white-space:pre-wrap;font-family:inherit;color:#d6d6dc;background:rgba(0,0,0,.25);padding:6px 8px;border-radius:4px}
+.filter{display:flex;gap:4px;margin:4px 0 8px}
+.filter button{border:0;background:none;color:var(--dim);font-size:12px;padding:3px 8px;border-radius:4px;cursor:pointer}
+.filter button.on{background:rgba(255,255,255,.1);color:var(--text)}
+.q{font-size:13px}
+.q div{display:flex;justify-content:space-between;padding:4px 0;color:var(--sub)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:30}
+.dlg.on{display:flex}
+.dlg .in{background:#26262c;border-radius:10px;width:420px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.dlg h3{margin:0 0 8px}.dlg p{color:var(--sub);line-height:1.7;margin:0 0 16px;font-size:13px}
+.dlg .acts{justify-content:flex-end}
+.demo{position:fixed;left:12px;top:56px;background:rgba(255,255,255,.95);color:#222;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.9;z-index:50;width:250px}
+.demo b{display:block}
+.demo label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.demo .x{position:absolute;right:6px;top:2px;border:0;background:none;cursor:pointer;color:#888}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="video">
+    <div class="top"><b>Signal Hill</b><span>第 1 季 第 3 集</span></div>
+    <div class="subline">Then who keeps turning the transmitter on?</div>
+    <div class="ctl">
+      <div class="bar" id="bar"></div>
+      <div class="row">▶ ⏮ ⏭ 🔊 <span style="margin-left:8px">21:38 / 45:00</span><div class="grow"></div>
+        <span class="legend">进度条底色：<i style="background:var(--ok)"></i>已翻译<i style="background:var(--accent)"></i>翻译中<i style="background:var(--bad)"></i>失败</span>
+        <button class="ib" id="ctlTr" title="打开“翻译过程”面板"><span class="dot"></span><span id="ctlTrLbl">翻译</span></button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <div class="ph">
+      <button class="tab">字幕列表</button>
+      <button class="tab on">翻译过程</button>
+    </div>
+    <div class="pb" id="pb">
+      <div class="warn" id="noCfg" style="display:none">还没有配置 AI 接口，无法翻译。<button class="btn sm" onclick="toast('跳转到 设置 → AI 翻译')">去设置</button></div>
+
+      <div class="card sum">
+        <h3 id="sumTitle">部分翻译</h3>
+        <div class="st" id="sumSt"></div>
+        <div class="pbar" id="sumBar"></div>
+        <div class="st" id="sumPct"></div>
+        <div class="stats" id="stats"></div>
+        <div class="acts">
+          <button class="btn pri" id="mainBtn"></button>
+          <button class="btn" id="moreBtn">更多 ▾</button>
+          <div class="more" id="more">
+            <button id="redoBtn">重新翻译整集<small>独立操作，会重新产生费用</small></button>
+            <button onclick="toast('导出双语 srt / ass（TRN-11）')">导出双语字幕<small>srt 或 ass</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="bgCard">
+        <div class="sec" onclick="this.parentNode.classList.toggle('open')"><span class="arr">▶</span><h4>剧集背景与人名术语对照表</h4><span class="chip" id="bgChip"></span></div>
+        <div class="body">
+          <div id="bgSrc" style="font-size:12px;color:var(--dim)">整部剧共用，每部剧只生成一次。来源：TMDB 资料 + 模型知识 + 搜索 API（已配置）</div>
+          <table class="gl">
+            <tr><td>Mara Quinn</td><td>玛拉·奎因</td><td style="color:var(--dim)">主角，夜班主持人</td></tr>
+            <tr><td>Signal Hill</td><td>信号山</td><td style="color:var(--dim)">小镇名 / 剧名</td></tr>
+            <tr><td>KSHR</td><td>KSHR 电台</td><td style="color:var(--dim)">保留原文</td></tr>
+            <tr><td>Deputy Ruiz</td><td>鲁伊斯副警长</td><td style="color:var(--dim)">官方译名（搜索得到）</td></tr>
+          </table>
+          <div class="spoil blur" onclick="this.classList.toggle('blur')"><b style="color:var(--text);font-size:12px">剧情背景（可能剧透，点击显示）</b><br><span>小镇广播站的夜班主持人发现，每晚三点旧发射塔都会自动播出一串数字……（示意）</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec open-able"><h4>批次</h4><span style="font-size:12px;color:var(--dim)">离当前播放位置近的批次先翻</span></div>
+        <div class="filter" id="filter">
+          <button class="on" data-f="all">全部</button><button data-f="act">进行中</button><button data-f="fail">失败</button><button data-f="ok">已完成</button>
+        </div>
+        <div class="bl" id="bl"></div>
+      </div>
+
+      <div class="card" id="qCard">
+        <div class="sec"><h4>后台翻译任务</h4></div>
+        <div class="q" id="q"></div>
+        <div style="font-size:12px;color:var(--dim);margin-top:6px">退出播放页后继续翻译；关闭软件时停止，下次启动不自动继续。</div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="dlg" id="dlg"><div class="in"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="acts" id="dlgA"></div></div></div>
+<div id="toast" style="position:fixed;top:16px;left:40%;background:#2a2a31;padding:8px 16px;border-radius:8px;opacity:0;transition:.2s;z-index:60"></div>
+
+<div class="demo">
+  <button class="x" onclick="this.parentNode.remove()">✕</button>
+  <b>演示说明（数据为模拟）</b>
+  · 本集 1284 条，每批约 40 条，共 33 批；第 1–8 批是以前翻好的缓存<br>
+  · 第 14 批：第一次校验失败，自动重试成功<br>
+  · 第 20 批：输出被截断，自动拆成两小批<br>
+  · 第 25 批：连续 3 次失败，需要手动“重试此批”<br>
+  · 点批次可以展开看收到的内容和失败原因<br>
+  <label><input type="checkbox" id="optNoCfg">演示：没有配置 AI 接口</label>
+  <label><input type="checkbox" id="optFast" checked>演示：加速</label>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TOTAL = 1284, SIZE = 40, PLAY_ENTRY = 405; // 播放位置约在第 405 条
+const fmtT = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+let batches = [];
+for (let i=0;i*SIZE<TOTAL;i++){
+  const a=i*SIZE+1, b=Math.min(TOTAL,(i+1)*SIZE);
+  batches.push({no:String(i+1), a, b, st: i<8?'cache':'wait', tries:0, prog:0, dur:0, tin:0, tout:0, sec:0, err:'', log:[]});
+}
+const SPECIAL = {'14':'valid','20':'trunc','25':'net'};
+let state = 'partial'; // partial | bg | running | stopped | done
+let bgSt = 'wait';     // wait | run | ok | skip
+let startedAt = 0, elapsed = 0;
+const MAXCON = 2;
+
+const isDone = b => b.st==='ok' || b.st==='cache';
+const doneEntries = () => batches.filter(isDone).reduce((s,b)=>s+(b.b-b.a+1),0);
+function order(){
+  // 优先级：从播放位置所在批次往后，再回头补前面的
+  const pi = batches.findIndex(b=>PLAY_ENTRY>=b.a && PLAY_ENTRY<=b.b);
+  return [...batches.slice(pi), ...batches.slice(0,pi)];
+}
+function speed(){ return $('optFast').checked ? 3 : 1; }
+
+function tick(){
+  if (state==='bg'){
+    bgT += 0.2*speed();
+    if (bgT>2.5){ bgSt='ok'; state='running'; }
+  } else if (state==='running'){
+    elapsed += 0.2*speed();
+    const running = batches.filter(b=>b.st==='run'||b.st==='retry');
+    for (const b of running){
+      b.prog += 0.2*speed()/b.dur; b.sec += 0.2*speed();
+      b.tout = Math.round((b.b-b.a+1)*32*Math.min(1,b.prog));
+      if (b.prog>=1) finish(b);
+    }
+    let n = batches.filter(b=>b.st==='run'||b.st==='retry').length;
+    for (const b of order()){
+      if (n>=MAXCON) break;
+      if (b.st==='wait'){ launch(b); n++; }
+    }
+    if (!batches.some(b=>['wait','run','retry'].includes(b.st))) state = batches.some(b=>b.st==='fail') ? 'stopped' : 'done';
+  }
+  render();
+}
+let bgT = 0;
+function launch(b){
+  b.st = b.tries>0 ? 'retry' : 'run'; b.tries++; b.prog=0; b.sec=0;
+  b.dur = 2 + Math.random()*2.5; b.tin = 1800 + (b.b-b.a+1)*25;
+}
+function finish(b){
+  const kind = SPECIAL[b.no];
+  if (kind==='valid' && b.tries===1){ b.err='校验失败：应为 40 条，收到 39 条（第 541 条缺失）'; b.log.push('第 1 次：'+b.err); b.st='wait'; return; }
+  if (kind==='trunc'){
+    b.st='split'; b.err='输出被截断（达到模型输出长度上限），已拆成两小批重试'; b.log.push(b.err);
+    const mid = Math.floor((b.a+b.b)/2), i = batches.indexOf(b);
+    batches.splice(i+1,0,{no:b.no+'a',a:b.a,b:mid,st:'wait',tries:0,prog:0,dur:0,tin:0,tout:0,sec:0,err:'',log:[]},
+                         {no:b.no+'b',a:mid+1,b:b.b,st:'wait',tries:0,prog:0,dur:0,tin:0,tout:0,sec:0,err:'',log:[]});
+    return;
+  }
+  if (kind==='net' && !b.manual){
+    b.err='请求失败：HTTP 429 请求过多'; b.log.push(`第 ${b.tries} 次：${b.err}`);
+    b.st = b.tries>=3 ? 'fail' : 'wait';
+    if (b.st==='fail') b.err = '连续 3 次失败（HTTP 429 请求过多）。其他批次不受影响，可以稍后手动重试这一批。';
+    return;
+  }
+  b.st='ok'; b.err=''; b.prog=1; b.tout=(b.b-b.a+1)*32;
+}
+
+const CH = {wait:['等待','c-wait'],run:['请求中','c-run'],retry:['重试中','c-retry'],ok:['成功','c-ok'],cache:['缓存','c-cache'],fail:['失败','c-fail'],split:['已拆分','c-split'],stop:['已取消','c-stop']};
+let filter='all'; const openSet=new Set();
+function render(){
+  const noCfg = $('optNoCfg').checked;
+  $('noCfg').style.display = noCfg?'flex':'none';
+  const de = doneEntries(), pct = Math.round(de/TOTAL*100);
+  const fails = batches.filter(b=>b.st==='fail').length, act = batches.filter(b=>b.st==='run'||b.st==='retry').length;
+  const T = {partial:'部分翻译（来自缓存）',bg:'正在准备剧集背景…',running:'翻译中',stopped: fails?'已停止：有批次失败':'已停止',done:'已翻译'}[state];
+  $('sumTitle').textContent = T;
+  $('sumSt').textContent = state==='running'?`${act} 批请求中 · 播放位置附近优先`: state==='stopped'&&!fails?'未发出的批次不再发送，已完成的已存入缓存':state==='done'?'全部完成，已存入缓存，断网也能看':state==='partial'?'第 1–8 批以前翻译过；点“继续翻译”只补齐缺少的批次':'';
+  $('sumPct').textContent = `${de} / ${TOTAL} 条 · ${pct}%`;
+  // 汇总条：按批次着色
+  $('sumBar').innerHTML = batches.filter(b=>b.st!=='split').map(b=>{
+    const w=(b.b-b.a+1)/TOTAL*100, c = isDone(b)?'var(--ok)':(b.st==='run'||b.st==='retry')?'var(--accent)':b.st==='fail'?'var(--bad)':'transparent';
+    return `<i style="width:${w}%;background:${c}"></i>`; }).join('');
+  $('bar').innerHTML = batches.filter(b=>b.st!=='split').map(b=>{
+    const l=(b.a-1)/TOTAL*100, w=(b.b-b.a+1)/TOTAL*100, c = isDone(b)?'rgba(60,207,127,.7)':(b.st==='run'||b.st==='retry')?'var(--accent)':b.st==='fail'?'var(--bad)':'rgba(255,255,255,.2)';
+    return `<div class="seg" style="left:${l}%;width:${w}%;background:${c}"></div>`; }).join('') + `<div class="knob" style="left:${PLAY_ENTRY/TOTAL*100}%"></div>`;
+  const tin = batches.reduce((s,b)=>s+(b.st==='cache'?0:b.tin),0) + (bgSt==='ok'?2400:0);
+  const tout = batches.reduce((s,b)=>s+(b.st==='cache'?0:b.tout),0) + (bgSt==='ok'?900:0);
+  const okN = batches.filter(isDone).length, allN = batches.filter(b=>b.st!=='split').length;
+  $('stats').innerHTML = `<span>批次 <b>${okN} / ${allN}</b> 完成${fails?` · <b style="color:var(--bad)">${fails} 失败</b>`:''}</span><span>用时 <b>${fmtT(elapsed)}</b></span>
+    <span>本次 token 输入 <b>${(tin/1000).toFixed(1)}k</b></span><span>输出 <b>${(tout/1000).toFixed(1)}k</b>（含本句释义）</span>`;
+  const mb = $('mainBtn');
+  if (state==='running'||state==='bg'){ mb.textContent='停止翻译'; mb.className='btn stop'; }
+  else if (state==='done'){ mb.textContent='已翻译'; mb.className='btn'; }
+  else { mb.textContent = fails ? `重试失败的批次（${fails}）` : `继续翻译（已完成 ${pct}%）`; mb.className='btn pri'; }
+  mb.disabled = noCfg || state==='done';
+  $('bgChip').textContent = {wait:'未生成',run:'生成中',ok:'已生成',skip:'失败，已跳过'}[bgSt];
+  $('bgChip').className = 'chip '+{wait:'c-wait',run:'c-run',ok:'c-ok',skip:'c-fail'}[bgSt];
+  if (state==='bg') { $('bgChip').textContent='生成中'; $('bgChip').className='chip c-run'; }
+  // 控制栏按钮
+  $('ctlTr').className = 'ib '+(state==='running'||state==='bg'?'run':state==='done'?'done':'');
+  $('ctlTrLbl').textContent = state==='running'||state==='bg' ? `翻译中 ${pct}%` : state==='done' ? '已翻译' : `翻译 · ${pct}%`;
+  // 批次列表
+  const F = {all:()=>true, act:b=>['run','retry','wait'].includes(b.st), fail:b=>b.st==='fail'||b.err, ok:isDone};
+  $('bl').innerHTML = batches.filter(F[filter]).map(b=>{
+    const [lbl,cls] = CH[b.st]; const extra = b.st==='retry'?` ${b.tries}/3`:'';
+    const isCur = PLAY_ENTRY>=b.a && PLAY_ENTRY<=b.b && b.st!=='split';
+    const recv = Math.floor((b.b-b.a+1)*Math.min(1,b.prog));
+    let bd = `条目 ${b.a}–${b.b}${isCur?' · <b style="color:#a9c0ff">当前播放位置</b>':''}<br>`;
+    if (b.st==='cache') bd += '以前翻译过，直接使用缓存，不发请求。';
+    else if (b.st==='wait') bd += b.log.length?'等待重试。':'等待发送。';
+    else if (b.st==='split') bd += '';
+    else bd += `已收到 ${b.st==='ok'?b.b-b.a+1:recv} / ${b.b-b.a+1} 条 · token 输入 ${b.tin} / 输出 ${b.tout} · 耗时 ${b.sec.toFixed(1)} 秒`;
+    if (b.st==='run'||b.st==='retry'||b.st==='ok') bd += `<pre>${b.a}｜你听到了吗？又是从那座旧塔传来的。\n${b.a+1}｜电台关闭以后就没人上去过。${b.st==='ok'?'\n…':recv>2?'\n'+(b.a+2)+'｜那是谁一直在打开…':''}</pre>`;
+    if (b.log.length) bd += `<div class="err">${b.log.join('<br>')}</div>`;
+    if (b.st==='fail') bd += `<div class="err">${b.err}</div><button class="btn sm" data-retry="${b.no}" style="margin-top:6px">重试此批</button>`;
+    return `<div class="b ${openSet.has(b.no)?'open':''} ${isCur?'cur':''}"><div class="bh" data-b="${b.no}"><span class="no">#${b.no}</span><span class="chip ${cls}">${lbl}${extra}</span>
+      <span class="rg">条目 ${b.a}–${b.b}</span><span class="meta">${b.log.length&&b.st==='ok'?'<span style="color:var(--warn)">重试过 · </span>':''}${b.st==='cache'?'—':b.sec?b.sec.toFixed(1)+' 秒':''}</span></div><div class="bd">${bd}</div></div>`;
+  }).join('') || '<div style="color:var(--dim);font-size:12px;padding:6px">没有符合条件的批次</div>';
+  // 后台任务
+  $('q').innerHTML = `<div><span>Signal Hill 第 1 季 第 3 集（本集）</span><span>${state==='running'||state==='bg'?'进行中':state==='done'?'已完成':'未进行'}</span></div>
+    <div><span>Signal Hill 第 1 季 第 4 集</span><span>${state==='done'?'进行中':'排队中'}</span></div>`;
+}
+function toast(m){ const t=$('toast'); t.textContent=m; t.style.opacity=1; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.opacity=0,1500); }
+function dlg(t,p,acts){ $('dlgT').textContent=t; $('dlgP').textContent=p; const a=$('dlgA'); a.innerHTML='';
+  acts.forEach(([l,fn,pri])=>{ const b=document.createElement('button'); b.className='btn'+(pri?' pri':''); b.textContent=l; b.onclick=()=>{ $('dlg').classList.remove('on'); fn&&fn(); }; a.appendChild(b); });
+  $('dlg').classList.add('on'); }
+
+document.addEventListener('click',e=>{
+  const t = e.target.closest('button, .bh'); if(!t){ $('more').classList.remove('on'); return; }
+  if (t.id!=='moreBtn' && !t.closest('.more')) $('more').classList.remove('on');
+  if (t.id==='mainBtn'){
+    if (state==='running'||state==='bg'){
+      // 停止：未发出的不再发送，进行中的取消，已完成的保留
+      batches.forEach(b=>{ if(b.st==='run'||b.st==='retry'){ b.st='wait'; b.prog=0; b.tout=0; } });
+      state='stopped'; toast('已停止：进行中的请求已取消，已完成的批次已保存');
+    } else {
+      batches.forEach(b=>{ if(b.st==='fail'){ b.st='wait'; b.tries=0; b.manual=true; } });
+      if (bgSt==='ok') state='running'; else { state='bg'; bgT=0; }
+    }
+    render();
+  } else if (t.id==='moreBtn') $('more').classList.toggle('on');
+  else if (t.id==='redoBtn'){
+    $('more').classList.remove('on');
+    dlg('重新翻译整集？','会重新请求全部 33 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文（TRN-08）。',
+      [['取消'],['重新翻译',()=>{ batches=batches.filter(b=>!/[ab]$/.test(b.no)); batches.forEach(b=>{ b.st='wait'; b.tries=0; b.prog=0; b.tout=0; b.tin=0; b.sec=0; b.log=[]; b.err=''; b.manual=false; }); state='running'; elapsed=0; render(); toast('开始重新翻译；现有译文保留到新译文成功'); },true]]);
+  } else if (t.dataset.retry){ const b=batches.find(x=>x.no===t.dataset.retry); b.st='wait'; b.tries=0; b.manual=true; b.log.push('手动重试'); if(state!=='running'){ state = bgSt==='ok'?'running':'bg'; } render(); }
+  else if (t.dataset.b){ const n=t.dataset.b; openSet.has(n)?openSet.delete(n):openSet.add(n); render(); }
+  else if (t.dataset.f){ filter=t.dataset.f; document.querySelectorAll('#filter button').forEach(x=>x.classList.toggle('on',x===t)); render(); }
+  else if (t.id==='ctlTr') toast('打开右侧面板的“翻译过程”页');
+});
+$('optNoCfg').addEventListener('change',render);
+setInterval(tick,200);
+render();
+</script>
+</body>
+</html>

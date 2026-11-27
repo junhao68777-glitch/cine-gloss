@@ -1,0 +1,137 @@
+# 第三方组件许可说明（Third-Party Notices）
+
+用途：随安装包、更新包和便携 ZIP 分发的第三方组件许可声明；组件清单与 [architecture.md](docs/architecture/architecture.md) 第 8 节一致。
+更新：2026-11-27。
+
+CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 ZIP 中还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。
+
+篇幅较长的许可证文本不在本文重复，随包放在 `licenses/` 目录：
+
+| 文件 | 内容 |
+| --- | --- |
+| `licenses/LGPL-3.0.txt` | GNU Lesser General Public License v3 |
+| `licenses/GPL-3.0.txt` | GNU General Public License v3（LGPLv3 引用其条款） |
+| `licenses/Apache-2.0.txt` | Apache License 2.0 |
+| `licenses/WindowsAppSDK-LICENSE.txt` | Windows App SDK NuGet 包附带的 Microsoft 软件许可条款 |
+| `licenses/dotnet-THIRD-PARTY-NOTICES.txt` | .NET 运行时自带的第三方声明 |
+| `licenses/libmpv/` | 官方 libmpv 压缩包内的原始许可文件 |
+
+## 1. 运行时与框架
+
+### .NET 运行时、Microsoft.Extensions.DependencyInjection
+
+- 来源：<https://github.com/dotnet/runtime>
+- 版权：Copyright (c) .NET Foundation and Contributors
+- 许可证：MIT（全文见第 5 节）。运行时内含组件的声明见 `licenses/dotnet-THIRD-PARTY-NOTICES.txt`。
+
+### Windows App SDK（WinUI 3）
+
+- 来源：<https://github.com/microsoft/WindowsAppSDK>，NuGet 包 `Microsoft.WindowsAppSDK`
+- 版权：Copyright (c) Microsoft Corporation
+- 许可证：随包运行时文件按该 NuGet 包附带的 Microsoft 软件许可条款再分发，全文见 `licenses/WindowsAppSDK-LICENSE.txt`。
+
+## 2. 播放内核
+
+### libmpv（mpv v0.42.0，官方 Windows x64 LGPL 构建）
+
+- 来源：<https://github.com/mpv-player/mpv>，发布资产 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`
+- 版权：mpv、mplayer2 和 MPlayer 的各位贡献者；逐文件的版权与许可见上游 [`Copyright`](https://github.com/mpv-player/mpv/blob/v0.42.0/Copyright) 文件。
+- 许可证：官方发布说明将 LGPL 资产标为 LGPLv3，全文见 `licenses/LGPL-3.0.txt` 和 `licenses/GPL-3.0.txt`；压缩包内的原始许可文件保留在 `licenses/libmpv/`。
+- 该 DLL 静态包含 FFmpeg（LGPL 构建）、libass、libplacebo 等库，这些库的许可证随 libmpv 一并适用。
+- `libmpv-2.dll` 是独立文件，可以替换为兼容的自建版本。该二进制的完整对应源码获取方式写在每个 GitHub Release 的说明中。
+
+## 3. NuGet 程序库
+
+| 组件 | 来源 | 版权 | 许可证 |
+| --- | --- | --- | --- |
+| CommunityToolkit.Mvvm | <https://github.com/CommunityToolkit/dotnet> | Copyright © .NET Foundation and Contributors | MIT |
+| Microsoft.Data.Sqlite | <https://github.com/dotnet/efcore> | Copyright (c) .NET Foundation and Contributors | MIT |
+| SQLitePCLRaw | <https://github.com/ericsink/SQLitePCL.raw> | 见上游仓库 | Apache-2.0，全文见 `licenses/Apache-2.0.txt` |
+| SQLite | <https://www.sqlite.org/copyright.html> | 作者已将代码贡献到公有领域 | 公有领域 |
+| OpenAI .NET SDK | <https://github.com/openai/openai-dotnet> | Copyright (c) 2024 OpenAI (https://openai.com) | MIT |
+| libse（Subtitle Edit 库） | <https://github.com/SubtitleEdit/subtitleedit> | Copyright (c) 2026 Nikolaj Olsson | MIT |
+| Velopack | <https://github.com/velopack/velopack> | Copyright © 2021 Caelan Sayler；Copyright © 2024 Velopack Ltd. | MIT |
+
+标为 MIT 的组件，许可证全文见第 5 节。
+
+## 4. 词典与音标数据
+
+`dict.db` 由下列三份数据在构建时合并生成。合并只改变存储格式，各数据仍按原许可证授权。
+
+### ECDICT
+
+- 来源：<https://github.com/skywind3000/ECDICT>，提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a`
+- 版权：Copyright (c) 2025 Linwei
+- 许可证：MIT（全文见第 5 节）
+- 数据来源：据 ECDICT 的 README 和 Wiki，其内容整理自 EDictAZ、多份考试词表、网上采集的音标、cdict、WordNet、Wiktionary、diaosi 等。
+
+### Britfone 3.0.1
+
+- 来源：<https://github.com/JoseLlarena/Britfone>
+- 版权：Copyright (c) by 2017 Jose Llarena
+- 许可证：MIT（全文见第 5 节）
+
+### CMUdict
+
+- 来源：<https://github.com/cmusphinx/cmudict>
+- CineGloss 构建时把其中的 ARPAbet 记音转成 IPA。下面是上游许可原文：
+
+```text
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## 5. MIT 许可证全文
+
+本文标为 MIT 的组件都按下面的条款授权，适用的版权声明见各组件条目。
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

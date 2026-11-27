@@ -1,22 +1,22 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-11-26。
+更新：2026-11-27。
 
 ## 阶段
 
 | 阶段 | 状态 |
 | --- | --- |
-| 需求分析 | 进行中：[requirements.md](requirements.md) 草稿 v0.3，待用户确认 |
-| 产品设计（长什么样、怎么用） | 未开始 |
-| 技术选型 / 架构设计 | 未开始 |
+| 需求分析 | 完成：[requirements.md](requirements.md) v1.3 |
+| 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-player.md](product-design/product-design-player.md)、[prototypes/](product-design/prototypes/) |
+| 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放与查词、翻译）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | 未开始；`source/` 为空 |
 
 ## 未完成
 
-- 用户回答 [requirements.md](requirements.md) 第 7 节的 TBD-1～TBD-7，其中 TBD-7 影响手柄按键设计，优先确认。
-- 需求定稿后进入产品设计。
-- 技术选型时先调研可复用的开源播放器，并据依赖确定许可证（届时补 `LICENSE`）。
+- 开发阶段：写开发计划（`docs/tasks/`），从解决方案骨架和 CI 开始。
+- 发布前：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码；发布脚本把 `THIRD-PARTY-NOTICES.md` 引用的长许可文本放进发布目录的 `licenses/`，并按锁定的依赖版本核对组件清单。
+- 发布前对新名称 CineGloss（仓库名 `cine-gloss`）做商标和应用商店检索；GitHub 仓库搜索已无同名。
 
 ## 进行中任务
 

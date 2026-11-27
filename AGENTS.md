@@ -1,6 +1,6 @@
-# AI 字幕翻译播放器（暂名）
+# CineGloss
 
-本地视频播放器：播放时自动用 AI 把英文字幕翻译成中文并双语显示，指向单词即可查释义、音标和考研/六级标记；不降低画质，电脑接 HDMI 时支持多声道音频直通，可全程用手柄操作。首版只做 Windows，之后扩展到安卓平板和手机。以开源形式发布到 GitHub。技术栈尚未选定（见 [docs/status.md](docs/status.md)）。项目同时用于练习完整的开发流程。
+本地视频播放器：带海报墙媒体库；对每个视频手动开始翻译后，用 AI 把英文字幕翻译成中文并缓存，可按句查看译文或双语显示，指向单词即可查释义、音标和考研/六级标记；不降低画质，电脑接 HDMI 时支持多声道音频直通，可全程用手柄操作。首版只做 Windows，之后扩展到安卓平板和手机。以开源形式发布到 GitHub。技术栈：C# / .NET 10 + WinUI 3 + libmpv（见 [docs/architecture/architecture.md](docs/architecture/architecture.md)）。项目同时用于练习完整的开发流程。
 
 ## 阅读顺序
 
@@ -11,8 +11,12 @@
 | 问题 | 文档 |
 | --- | --- |
 | 应该做成什么样、不做什么 | [docs/requirements.md](docs/requirements.md) |
-| 长什么样、怎么用 | `docs/product-design.md`（尚未编写） |
-| 技术选型、代码怎么组织、技术取舍 | `docs/architecture.md`（尚未编写） |
+| 长什么样、怎么用：整体结构、视觉规范、浏览页、设置 | [docs/product-design/product-design.md](docs/product-design/product-design.md) |
+| 长什么样、怎么用：播放页、字幕、查词、翻译过程、按键表 | [docs/product-design/product-design-player.md](docs/product-design/product-design-player.md) |
+| 界面原型（浏览器打开，示意数据） | [docs/product-design/prototypes/](docs/product-design/prototypes/) |
+| 技术选型、代码怎么组织、存储、打包、测试 | [docs/architecture/architecture.md](docs/architecture/architecture.md) |
+| 播放、HDR、音频、字幕提取与显示、查词、输入、媒体库的实现 | [docs/architecture/architecture-player.md](docs/architecture/architecture-player.md) |
+| 翻译流程：批次、校验、重试、缓存、队列、剧集背景 | [docs/architecture/architecture-translation.md](docs/architecture/architecture-translation.md) |
 
 `docs/tasks/<日期>-<名称>/`（计划、验收、记录）默认不读，只在被引用或需要追溯时打开。历史记录不代表当前状态。
 
@@ -20,12 +24,12 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `source/` | App 全部源码及其测试，内部结构在技术选型阶段确定 |
+| `source/` | App 全部源码及其测试，项目划分见 [architecture.md](docs/architecture/architecture.md) 第 2 节 |
 | `scripts/` | 可重复使用的开发脚本，例如生成测试素材、打包 |
 | `docs/` | 需求、设计、状态和任务记录 |
 | `tmp/` | 测试和临时文件，不入库 |
 
-技术选型完成前没有可运行的代码；本机运行方式届时补充到本节之前。
+开发开始前没有可运行的代码；本机运行方式届时补充到本节之前。
 
 ## 项目规则
 
@@ -44,6 +48,6 @@
 - 状态只写在 `docs/status.md`：进入新阶段、完成里程碑或发现新的阻塞时更新它，其他文档不写“当前进度”。
 - 现状文档（`status`、`requirements`、`product-design`、`architecture`）直接改写成最新事实，不追加“某日补充”这类章节；单份不超过 20KB，超过时按主题拆分。每份开头保留用途和更新日期两行。
 - 新任务的计划、验收、记录放在 `docs/tasks/<日期>-<名称>/`；单份同样不超过 20KB。任务完成后在主文件开头写 3–5 行摘要，之后不再修改。不要链接到 `tmp/`，因为它不入库。
-- 需求变化时直接改写 `requirements.md` 对应条目；界面与交互写进 `product-design.md`；技术选型、算法与实现细节写进 `architecture.md`，不写进 `requirements.md`。
+- 需求变化时直接改写 `requirements.md` 对应条目；界面与交互写进 `docs/product-design/`（文件名以 `product-design` 开头，原型放 `prototypes/`）；技术选型、算法与实现细节写进 `docs/architecture/`（文件名以 `architecture` 开头），不写进 `requirements.md`。
 - `requirements.md` 的“不做”只记录用户决定不做的功能及原因，不记录实现取舍，也不重复正文。
 - 已定稿但未实现的规则，在所在小节开头标注“目标规则，尚未实现”；实现后删除该标注。待办写进 `status.md` 的“未完成”。“进行中任务”只列有 `docs/tasks/` 目录的任务。

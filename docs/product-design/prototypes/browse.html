@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineGloss 浏览页原型</title>
+<style>
+:root{
+  --win:#f3f2f5; --content:#fbfafc; --card:#ffffff; --hover:#ebebee; --sel:#e6e6ea;
+  --line:#e4e3e8; --text:#1b1b1f; --sub:#606068; --dim:#9a9aa2;
+  --accent:#3d6df2; --pri:#111113; --ok:#1f9d55; --warn:#c77700; --bad:#d13438;
+  --r:8px; --focus:0 0 0 2px #fff, 0 0 0 4px #111;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:var(--text);
+  font-family:"Microsoft YaHei UI","Segoe UI Variable","Segoe UI","PingFang SC",sans-serif;font-size:14px}
+body{background:linear-gradient(115deg,#f1f1f4 0%,#f3f2f5 55%,#f7eef2 100%)}
+button,input,select{font:inherit;color:inherit}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.win{display:flex;flex-direction:column;height:100vh}
+/* 标题栏 */
+.title{height:44px;display:flex;align-items:center;gap:10px;padding:0 0 0 8px;flex:none}
+.ibtn{width:36px;height:32px;border:0;background:none;border-radius:6px;display:grid;place-items:center;cursor:pointer;outline:none}
+.ibtn:hover{background:var(--hover)}
+.ibtn:focus-visible{box-shadow:var(--focus)}
+.logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#3d6df2,#8a5cf6);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+.appname{font-size:13px}
+.searchbox{margin-left:auto;margin-right:auto;width:min(360px,34vw);display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:6px;background:rgba(255,255,255,.7);border:1px solid var(--line);color:var(--sub);cursor:text;outline:none}
+.searchbox:focus-visible{box-shadow:var(--focus)}
+.wctl{display:flex}
+.wctl span{width:46px;height:44px;display:grid;place-items:center;color:#333;font-size:14px}
+.body{flex:1;display:flex;min-height:0}
+/* 侧边栏 */
+.side{width:208px;flex:none;display:flex;flex-direction:column;padding:4px 4px 12px;transition:width .15s}
+.side.mini{width:56px}
+.side.mini .lbl,.side.mini .sec{display:none}
+.sec{font-weight:700;font-size:14px;padding:14px 12px 12px}
+.nav{position:relative;display:flex;align-items:center;gap:14px;height:38px;padding:0 12px;margin:1px 0;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;outline:none;white-space:nowrap}
+.nav:hover{background:var(--hover)}
+.nav.on{background:var(--sel)}
+.nav.on::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:2px;background:var(--accent)}
+.nav:focus-visible{box-shadow:var(--focus)}
+.side .grow{flex:1}
+.demo{font-size:12px;color:var(--dim);padding:8px 12px}
+.side.mini .demo{display:none}
+.demo label{display:flex;gap:6px;align-items:center;cursor:pointer}
+/* 内容区 */
+.main{flex:1;background:var(--content);border-top-left-radius:10px;border:1px solid var(--line);border-right:0;border-bottom:0;overflow-y:auto;position:relative}
+.page{padding:24px 32px 70px;display:none}
+.page.on{display:block}
+h1{font-size:22px;margin:0 0 18px;font-weight:700}
+.sech{display:flex;align-items:center;margin:26px 0 12px}
+.sech h2{font-size:16px;margin:0;flex:1}
+.more{border:0;background:none;color:var(--sub);cursor:pointer;border-radius:6px;padding:4px 8px;outline:none}
+.more:hover{background:var(--hover)}
+.more:focus-visible{box-shadow:var(--focus)}
+.row{display:flex;gap:16px;overflow-x:auto;padding:6px 4px 10px;margin:0 -4px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.card{flex:none;border:0;padding:0;background:none;cursor:pointer;text-align:left;outline:none;border-radius:var(--r)}
+.card .art{transition:transform .15s, box-shadow .15s}
+.card:hover .art{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.card:focus-visible .art{box-shadow:var(--focus)}
+.art{border-radius:var(--r);position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:8px;font-weight:700;color:rgba(255,255,255,.95);text-shadow:0 1px 3px rgba(0,0,0,.45);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.poster .art{width:128px;height:192px;font-size:13px}
+.wide .art{width:256px;height:144px;font-size:14px}
+.cap{margin-top:7px;font-size:13px;max-width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wide .cap{max-width:256px}
+.cap small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.rate{position:absolute;right:6px;bottom:6px;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.tr{position:absolute;left:6px;top:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;text-shadow:none;background:rgba(255,255,255,.92)}
+.t-none{display:none}.t-part{color:var(--warn)}.t-done{color:var(--ok)}
+.prog{position:absolute;left:8px;right:8px;bottom:8px;height:3px;border-radius:2px;background:rgba(255,255,255,.4)}
+.prog i{display:block;height:100%;border-radius:2px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:22px 16px}
+.grid .poster .art{width:100%;height:auto;aspect-ratio:2/3}
+.grid .cap{max-width:none}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:18px}
+.toolbar h1{margin:0;flex:1}
+.btn{border:1px solid var(--line);border-radius:6px;padding:7px 16px;background:var(--card);cursor:pointer;outline:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#f5f5f7}
+.btn:focus-visible{box-shadow:var(--focus)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:#2a2a2e}
+.btn.sm{padding:4px 12px;font-size:13px}
+.btn.danger{color:var(--bad)}
+.btn svg{width:16px;height:16px}
+select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+/* 空状态：两张大卡片 */
+.empty2{display:flex;gap:40px;justify-content:center;align-items:center;height:calc(100vh - 140px);padding:0 4%}
+.bigcard{flex:1;max-width:440px;height:330px;border:0;border-radius:10px;background:#efedf0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;outline:none}
+.bigcard:hover{background:#e8e6ea}
+.bigcard:focus-visible{box-shadow:var(--focus)}
+.bigcard svg{width:40px;height:40px;stroke-width:1.3;margin-bottom:14px}
+.bigcard b{font-size:17px}
+.bigcard span{color:var(--sub);font-size:13px}
+/* 详情 */
+.hero{margin:-24px -32px 0;padding:36px 32px 28px;position:relative;display:flex;gap:28px}
+.hero::before{content:"";position:absolute;inset:0;background:var(--heroBg);opacity:.22;filter:blur(30px)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,var(--content))}
+.hero>*{position:relative;z-index:1}
+.hero .poster .art{width:200px;height:300px}
+.meta{color:var(--sub);margin:10px 0 12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.meta .score{color:var(--warn);font-weight:700}
+.desc{max-width:640px;line-height:1.75;color:#3a3a42;margin:0 0 18px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;background:#ececf0;font-size:12px;color:var(--sub)}
+.trs{font-size:13px;font-weight:600}
+.tech{margin-top:18px;display:flex;gap:6px;flex-wrap:wrap}
+.seasons{display:flex;gap:4px;margin:8px 0 14px;border-bottom:1px solid var(--line)}
+.stab{border:0;background:none;padding:8px 14px;cursor:pointer;position:relative;color:var(--sub);outline:none;border-radius:6px 6px 0 0}
+.stab.on{color:var(--text);font-weight:700}
+.stab.on::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.stab:focus-visible{box-shadow:var(--focus)}
+.epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px 16px}
+.epgrid .wide .art{width:100%;height:auto;aspect-ratio:16/9}
+.epgrid .cap{max-width:none}
+/* 最近观看 */
+.hrow{display:flex;gap:14px;align-items:center;padding:8px;border-radius:var(--r)}
+.hrow:hover{background:var(--hover)}
+.hrow .open{display:flex;gap:14px;align-items:center;flex:1;border:0;background:none;text-align:left;cursor:pointer;outline:none;padding:0;border-radius:6px}
+.hrow .open:focus-visible{box-shadow:var(--focus)}
+.hrow .art{width:160px;height:90px;flex:none}
+.hrow b{display:block;margin-bottom:4px}
+.hrow span{color:var(--sub);font-size:13px}
+.missing{color:var(--bad);font-size:12px;margin-left:8px;font-weight:400}
+/* 设置（Win11 风格卡片行） */
+.set{display:flex;gap:24px}
+.setnav{width:160px;flex:none;display:flex;flex-direction:column}
+.setbody{flex:1;max-width:720px}
+.srow{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:4px}
+.srow .l{flex:1}
+.srow .l small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+.sgap{height:16px}
+.inp{background:#fff;border:1px solid var(--line);border-bottom-color:#b9b9c0;border-radius:4px;padding:6px 10px;width:260px;outline:none}
+.inp:focus{border-bottom:2px solid var(--accent)}
+.tog{width:40px;height:20px;border-radius:10px;border:1px solid #8a8a92;background:#fff;position:relative;cursor:pointer;outline:none}
+.tog::after{content:"";position:absolute;top:3px;left:4px;width:12px;height:12px;border-radius:50%;background:#55555c;transition:.15s}
+.tog.on{background:var(--accent);border-color:var(--accent)}.tog.on::after{left:22px;background:#fff}
+.tog:focus-visible{box-shadow:var(--focus)}
+.hint{color:var(--sub);font-size:12px;line-height:1.7;padding:4px 2px 0}
+.note{color:var(--dim);font-size:12px;margin:-10px 0 16px}
+/* 播放页占位 / 弹窗 */
+.player{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.player.on{display:flex}
+.player p{color:#aaa;margin:0}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:30;display:none;align-items:center;justify-content:center}
+.overlay.on{display:flex}
+.overlay.top{align-items:flex-start;padding-top:56px}
+.dialog{background:#f9f9fb;border-radius:8px;width:min(500px,92vw);box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.dialog .in{padding:22px 24px}
+.dialog h3{margin:0 0 10px;font-size:18px}
+.dialog p{color:var(--sub);line-height:1.7;margin:0}
+.dialog .foot{background:#f0f0f3;border-top:1px solid var(--line);padding:16px 24px;display:flex;gap:8px;justify-content:flex-end}
+.search .in{padding:14px}
+.search .inp{width:100%;font-size:15px;padding:9px 12px}
+.sres{margin-top:8px;max-height:56vh;overflow:auto}
+.sitem{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:6px;border-radius:6px;cursor:pointer;text-align:left;outline:none}
+.sitem:hover{background:var(--hover)}
+.sitem:focus-visible{box-shadow:var(--focus)}
+.sitem .art{width:40px;height:60px;padding:0}
+.sitem span{color:var(--sub);font-size:12px;display:block}
+.keys{position:fixed;right:14px;bottom:12px;font-size:12px;color:var(--sub);background:rgba(255,255,255,.92);border:1px solid var(--line);padding:5px 10px;border-radius:6px;z-index:40}
+/* 标题栏：后台翻译任务 */
+.taskbtn{height:30px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.6);display:none;align-items:center;gap:6px;padding:0 10px;cursor:pointer;font-size:12px;outline:none;margin-right:6px}
+.taskbtn.on{display:inline-flex}
+.taskbtn:focus-visible{box-shadow:var(--focus)}
+.taskbtn i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.tasks{position:fixed;top:44px;right:150px;width:330px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 16px 40px rgba(0,0,0,.2);padding:8px;z-index:35;display:none}
+.tasks.on{display:block}
+.tasks h4{margin:4px 8px 8px;font-size:13px}
+.task{padding:8px;border-radius:6px;font-size:13px}
+.task:hover{background:var(--hover)}
+.task .pb{height:4px;border-radius:2px;background:var(--line);margin-top:6px}
+.task .pb i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+.task small{color:var(--sub);display:block;margin-top:2px}
+.t-run{color:var(--accent)}
+/* 深色主题：同一套布局，只换配色 */
+:root[data-theme="dark"]{--win:#1d1d21;--content:#242429;--card:#2c2c32;--hover:#35353c;--sel:#3b3b43;--line:#3a3a42;--text:#ececf0;--sub:#a8a8b2;--dim:#7a7a84;--pri:#ececf0;--focus:0 0 0 2px #000,0 0 0 4px #fff}
+[data-theme="dark"] body{background:linear-gradient(115deg,#1a1a1e 0%,#1d1d21 55%,#231d22 100%)}
+[data-theme="dark"] .btn{background:var(--card)}
+[data-theme="dark"] .btn:hover{background:var(--hover)}
+[data-theme="dark"] .btn.pri{color:#111}
+[data-theme="dark"] .btn.pri:hover{background:#fff}
+[data-theme="dark"] .bigcard{background:#2c2b30}
+[data-theme="dark"] .bigcard:hover{background:#34333a}
+[data-theme="dark"] .searchbox,[data-theme="dark"] .taskbtn{background:rgba(255,255,255,.06)}
+[data-theme="dark"] .wctl span{color:#ddd}
+[data-theme="dark"] .chip{background:#34343b}
+[data-theme="dark"] .desc{color:#cfcfd6}
+[data-theme="dark"] .dialog{background:#2a2a30}
+[data-theme="dark"] .dialog .foot{background:#25252a}
+[data-theme="dark"] .inp{background:#202024;border-bottom-color:#6a6a72}
+[data-theme="dark"] .tog{background:#202024;border-color:#8a8a92}
+[data-theme="dark"] .tog::after{background:#cfcfd6}
+[data-theme="dark"] .keys{background:rgba(40,40,46,.95)}
+[data-theme="dark"] .tr{background:rgba(20,20,24,.85)}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-fileplay" viewBox="0 0 24 24"><rect x="5" y="3" width="13" height="17" rx="2"/><path d="M10 9l4 2.5-4 2.5z"/><path d="M17 17v5M14.5 19.5h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="win">
+  <header class="title">
+    <button class="ibtn" id="toggleSide" title="收起/展开导航"><svg><use href="#i-menu"/></svg></button>
+    <div class="logo">C</div><span class="appname">CineGloss</span>
+    <button class="searchbox" data-act="search"><svg><use href="#i-search"/></svg>搜索电影、电视剧</button>
+    <button class="taskbtn on" id="taskBtn" title="后台翻译任务"><i></i>翻译中 2</button>
+    <div class="wctl"><span>—</span><span>☐</span><span>✕</span></div>
+  </header>
+  <div class="body">
+    <nav class="side" id="side">
+      <div class="sec">媒体库</div>
+      <button class="nav on" data-go="home"><svg><use href="#i-home"/></svg><span class="lbl">首页</span></button>
+      <button class="nav" data-go="history"><svg><use href="#i-clock"/></svg><span class="lbl">最近观看</span></button>
+      <button class="nav" data-go="movies"><svg><use href="#i-film"/></svg><span class="lbl">电影</span></button>
+      <button class="nav" data-go="shows"><svg><use href="#i-tv"/></svg><span class="lbl">电视剧</span></button>
+      <div class="grow"></div>
+      <div class="demo"><label><input type="checkbox" id="emptyToggle">演示：媒体库为空</label></div>
+      <button class="nav" data-go="settings"><svg><use href="#i-gear"/></svg><span class="lbl">设置</span></button>
+    </nav>
+    <main class="main" id="main">
+      <section class="page on" id="p-home"></section>
+      <section class="page" id="p-movies">
+        <div class="toolbar"><h1>电影</h1><select class="btn"><option>按添加时间</option><option>按片名</option><option>按年份</option><option>按评分</option></select></div>
+        <div class="grid" id="movieGrid"></div>
+      </section>
+      <section class="page" id="p-shows">
+        <div class="toolbar"><h1>电视剧</h1><select class="btn"><option>按添加时间</option><option>按片名</option><option>按年份</option><option>按评分</option></select></div>
+        <div class="grid" id="showGrid"></div>
+      </section>
+      <section class="page" id="p-detail"></section>
+      <section class="page" id="p-history">
+        <div class="toolbar"><h1>最近观看</h1><button class="btn danger" id="clearHist">全部清空</button></div>
+        <div id="histList"></div>
+      </section>
+      <section class="page" id="p-settings">
+        <h1>设置</h1>
+        <div class="set"><div class="setnav" id="setnav"></div><div class="setbody" id="setbody"></div></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <h2 id="playerTitle" style="margin:0"></h2>
+  <p id="playerSub"></p>
+  <p>播放页见 player.html，这里只是占位。</p>
+  <button class="btn pri" id="playerBack" style="background:#fff;color:#111;border-color:#fff">返回（Esc / 手柄 B）</button>
+</div>
+<div class="overlay top" id="searchOv"><div class="dialog search"><div class="in">
+  <input class="inp" id="searchInp" placeholder="输入片名或文件名">
+  <div class="sres" id="sres"></div></div></div></div>
+<div class="overlay" id="dlgOv"><div class="dialog">
+  <div class="in"><h3 id="dlgTitle"></h3><p id="dlgText"></p></div>
+  <div class="foot" id="dlgActions"></div></div></div>
+<div class="tasks" id="tasks">
+  <h4>后台翻译任务</h4>
+  <div class="task">Signal Hill · 第 1 季 第 3 集<small>翻译中 · 第 17 / 33 批 · 45%</small><div class="pb"><i style="width:45%"></i></div></div>
+  <div class="task">Signal Hill · 第 1 季 第 4 集<small>排队中</small><div class="pb"><i style="width:0"></i></div></div>
+  <div style="font-size:12px;color:var(--dim);padding:6px 8px">按开始的先后依次翻译；关闭软件时停止，下次启动不自动继续。点任务打开对应视频的“翻译过程”。</div>
+</div>
+<div class="keys">方向键 移动 · Enter 确认 · Esc 返回 · Ctrl+O 打开文件（模拟手柄/键盘）</div>
+
+<script>
+// ---------- 假数据：片名均为虚构，海报用渐变色代替 ----------
+const hue = s => [...s].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
+const bg = s => `linear-gradient(160deg,hsl(${hue(s)},50%,52%),hsl(${(hue(s)+40)%360},55%,24%))`;
+const TS = {none:['未翻译','t-none'], part:['部分翻译','t-part'], done:['已翻译','t-done'], run:['翻译中 45%','t-run']};
+const movies = [
+  {id:'m1',title:'Harbor of Echoes',date:'2023-05-12',year:2023,rate:7.8,len:'2小时8分',genre:'剧情 / 悬疑',tr:'done',
+   desc:'（简介由 TMDB 抓取）一位退休的灯塔看守人在暴风雨夜收到一封来自三十年前的信……',tech:['4K','HDR10','TrueHD 7.1 全景声','英文字幕 ×3']},
+  {id:'m2',title:'Glass City',date:'2022-09-30',year:2022,rate:6.9,len:'1小时52分',genre:'科幻',tr:'part',desc:'（简介由 TMDB 抓取）',tech:['1080p','DTS-HD MA 5.1','英文字幕 ×2']},
+  {id:'m3',title:'The Night Desk',date:'2021-03-18',year:2021,rate:7.2,len:'1小时47分',genre:'犯罪',tr:'none',desc:'（简介由 TMDB 抓取）',tech:['4K','杜比视界','E-AC3 全景声','英文字幕 ×1']},
+  {id:'m4',title:'Copper Valley',date:'2020-11-02',year:2020,rate:6.4,len:'2小时1分',genre:'西部',tr:'none',desc:'（简介由 TMDB 抓取）',tech:['1080p','AC3 5.1']},
+  {id:'m5',title:'Lanterns Over Kessel',date:'2024-02-09',year:2024,rate:8.1,len:'1小时58分',genre:'奇幻',tr:'done',desc:'（简介由 TMDB 抓取）',tech:['4K','HDR10']},
+  {id:'m6',title:'Small Hours',date:'2019-07-21',year:2019,rate:7.0,len:'1小时36分',genre:'爱情',tr:'none',desc:'（简介由 TMDB 抓取）',tech:['1080p']},
+  {id:'m8',title:'Paper Comets',date:'2022-12-01',year:2022,rate:7.5,len:'1小时41分',genre:'动画',tr:'none',desc:'（简介由 TMDB 抓取）',tech:['1080p']},
+  {id:'m9',title:'Under the Weir',date:'2018-04-14',year:2018,rate:6.6,len:'1小时55分',genre:'惊悚',tr:'none',desc:'（简介由 TMDB 抓取）',tech:['1080p']},
+  {id:'m7',title:'movie_2018_1080p.mkv',date:'',year:'',rate:'',len:'',genre:'',tr:'none',noMeta:true,
+   desc:'未匹配到 TMDB 资料（没有配置 TMDB Key 或匹配失败）：用文件名当片名，用视频截帧当海报。',tech:['1080p']},
+];
+const shows = [
+  {id:'s1',title:'Signal Hill',date:'2022-01-08',year:2022,rate:8.0,genre:'悬疑',seasons:{1:6,2:4},tr:'run',
+   desc:'（简介由 TMDB 抓取）小镇广播站的夜班主持人卷入一连串无法解释的来电……',tech:['1080p','E-AC3 5.1','英文字幕 ×2']},
+  {id:'s2',title:'Northbound',date:'2023-06-15',year:2023,rate:7.3,genre:'冒险',seasons:{1:8},tr:'none',desc:'（简介由 TMDB 抓取）',tech:['4K','HDR10']},
+  {id:'s3',title:'The Archivists',date:'2021-10-03',year:2021,rate:8.4,genre:'剧情',seasons:{1:10,2:10,3:8},tr:'done',desc:'（简介由 TMDB 抓取）',tech:['1080p']},
+  {id:'s4',title:'Low Tide Kitchen',date:'2024-03-22',year:2024,rate:7.7,genre:'喜剧',seasons:{1:12},tr:'none',desc:'（简介由 TMDB 抓取）',tech:['1080p']},
+];
+let history = [
+  {ref:'s1',ep:'第 1 季 第 3 集',pos:'21:40',prog:.48,tr:'run',when:'今天 20:15'},
+  {ref:'m1',ep:'',pos:'45:10',prog:.35,tr:'done',when:'昨天 22:03'},
+  {ref:'s3',ep:'第 2 季 第 7 集',pos:'03:12',prog:.07,tr:'done',when:'11月22日'},
+  {ref:'x1',title:'clip_from_usb.mp4',ep:'不在媒体库（通过“打开文件”打开）',pos:'12:00',prog:.6,tr:'none',when:'11月20日',missing:true},
+];
+const find = id => movies.find(m=>m.id===id) || shows.find(s=>s.id===id);
+const ico = n => `<svg><use href="#i-${n}"/></svg>`;
+
+// ---------- 卡片 ----------
+const trTag = tr => `<span class="tr ${TS[tr][1]}">${TS[tr][0]}</span>`;
+function poster(it){
+  return `<button class="card poster" data-open="${it.id}">
+    <div class="art" style="background:${bg(it.title)}">${trTag(it.tr)}${it.noMeta?'<span style="font-size:12px;font-weight:400">视频截帧</span>':''}${it.rate?`<span class="rate">${it.rate}</span>`:''}</div>
+    <div class="cap">${it.title}<small>${it.date||'未匹配资料'}</small></div></button>`;
+}
+function wideCard(h){
+  const it = find(h.ref) || h;
+  return `<button class="card wide" data-resume="${h.ref}">
+    <div class="art" style="background:${bg(it.title+'w')}">${trTag(h.tr)}<div class="prog"><i style="width:${h.prog*100}%"></i></div></div>
+    <div class="cap">${it.title}<small>${h.ep?h.ep+' · ':''}看到 ${h.pos}</small></div></button>`;
+}
+
+// ---------- 页面 ----------
+function renderHome(){
+  const el = document.getElementById('p-home');
+  if (document.getElementById('emptyToggle').checked){
+    el.innerHTML = `<div class="empty2">
+      <button class="bigcard" data-act="openfile">${ico('fileplay')}<b>打开文件</b><span>Ctrl + O 打开本地视频播放</span></button>
+      <button class="bigcard" data-act="addfolder">${ico('plus')}<b>添加文件夹</b><span>扫描存放视频的文件夹，生成海报墙</span></button></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="toolbar"><h1>首页</h1>
+      <button class="btn" data-act="openfile">${ico('fileplay')}打开文件</button>
+      <button class="btn" data-act="addfolder">${ico('plus')}添加文件夹</button></div>
+    <div class="sech" style="margin-top:6px"><h2>继续观看</h2><button class="more" data-go="history">全部 ›</button></div>
+    <div class="row">${history.filter(h=>!h.missing).map(wideCard).join('')}</div>
+    <div class="sech"><h2>电影</h2><button class="more" data-go="movies">全部 ›</button></div>
+    <div class="row">${movies.map(poster).join('')}</div>
+    <div class="sech"><h2>电视剧</h2><button class="more" data-go="shows">全部 ›</button></div>
+    <div class="row">${shows.map(poster).join('')}</div>`;
+}
+function renderGrids(){
+  document.getElementById('movieGrid').innerHTML = movies.map(poster).join('');
+  document.getElementById('showGrid').innerHTML = shows.map(poster).join('');
+}
+function renderDetail(id, season=1){
+  const it = find(id), isShow = !!it.seasons, h = history.find(x=>x.ref===id);
+  const trCls = {none:'color:var(--sub)',part:'color:var(--warn)',done:'color:var(--ok)',run:'color:var(--accent)'}[it.tr];
+  let body = `<div class="hero" style="--heroBg:${bg(it.title)}">
+    <div class="card poster" style="cursor:default"><div class="art" style="background:${bg(it.title)}">${it.noMeta?'<span style="font-weight:400">视频截帧</span>':''}</div></div>
+    <div style="padding-top:8px"><h1 style="margin:0;font-size:28px">${it.title}</h1>
+      <div class="meta">${it.rate?`<span class="score">★ ${it.rate}</span>`:''}${it.year?`<span>${it.year}</span>`:''}${it.genre?`<span>${it.genre}</span>`:''}${it.len?`<span>${it.len}</span>`:''}${isShow?`<span>共 ${Object.keys(it.seasons).length} 季</span>`:''}
+        <span class="trs" style="${trCls}">● ${TS[it.tr][0]}</span></div>
+      <p class="desc">${it.desc}</p>
+      <div class="actions">
+        ${h?`<button class="btn pri" data-resume="${id}">${ico('play')}继续播放 ${h.ep?h.ep+' ':''}${h.pos}</button><button class="btn" data-play="${id}">从头播放</button>`
+           :`<button class="btn pri" data-play="${id}">${ico('play')}播放</button>`}
+        <button class="btn" data-act="match">${it.noMeta?'手动匹配资料':'重新匹配'}</button>
+      </div>
+      <div class="tech">${it.tech.map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+    </div></div>`;
+  if (isShow){
+    body += `<div class="seasons">${Object.keys(it.seasons).map(s=>`<button class="stab ${s==season?'on':''}" data-season="${id}:${s}">第 ${s} 季</button>`).join('')}</div><div class="epgrid">`;
+    for (let e=1;e<=it.seasons[season];e++){
+      const tr = it.tr==='done'?'done': (it.tr==='part'||it.tr==='run')? (e<=2?'done':e===3?it.tr:'none') : 'none';
+      const watched = it.id==='s1'&&season==1&&e<3, cur = it.id==='s1'&&season==1&&e===3;
+      body += `<button class="card wide" data-play="${id}" data-ep="第 ${season} 季 第 ${e} 集">
+        <div class="art" style="background:${bg(it.title+season+e)}">${trTag(tr)}${(watched||cur)?`<div class="prog"><i style="width:${watched?100:48}%"></i></div>`:''}</div>
+        <div class="cap">第 ${e} 集 · Episode ${e}<small>45 分钟${watched?' · 已看完':cur?' · 看到 21:40':''}</small></div></button>`;
+    }
+    body += '</div>';
+  }
+  document.getElementById('p-detail').innerHTML = body;
+}
+function renderHistory(){
+  const el = document.getElementById('histList');
+  if (!history.length){ el.innerHTML = '<p style="color:var(--sub);text-align:center;margin-top:20vh">还没有观看记录</p>'; return; }
+  el.innerHTML = history.map((h,i)=>{
+    const it = find(h.ref) || h;
+    return `<div class="hrow"><button class="open" data-resume="${h.ref}">
+      <div class="art" style="background:${bg(it.title+'w')}">${trTag(h.tr)}<div class="prog"><i style="width:${h.prog*100}%"></i></div></div>
+      <div><b>${it.title}${h.missing?'<span class="missing">源文件已移动或删除</span>':''}</b>
+      <span>${h.ep?h.ep+' · ':''}看到 ${h.pos} · ${h.when} · ${TS[h.tr][0]}</span></div></button>
+      <button class="btn sm" data-del="${i}">删除</button></div>`;
+  }).join('');
+}
+const SET = {
+  '外观':`<div class="srow"><div class="l">主题<small>跟随系统时，Windows 切到深色，本软件也切到深色；播放页始终是深色</small></div>
+      <select class="btn" id="themeSel"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+    <div class="srow"><div class="l">减少动画<small>关闭大部分过渡动画；焦点高亮保留</small></div><button class="tog"></button></div>`,
+  '媒体库':`<div class="srow"><div class="l">D:\\Movies<small>电影 9 部 · 上次扫描 10 分钟前</small></div><button class="btn sm">移除</button></div>
+    <div class="srow"><div class="l">E:\\TV<small>电视剧 4 部 · 上次扫描 10 分钟前</small></div><button class="btn sm">移除</button></div>
+    <div class="srow"><div class="l">文件夹<small>启动时自动检查新增文件</small></div><button class="btn sm">立即重新扫描</button><button class="btn sm pri" data-act="addfolder">添加文件夹</button></div>
+    <div class="sgap"></div>
+    <div class="srow"><div class="l">TMDB API Key<small>用来抓取海报、片名、简介和评分；不填时用文件名和视频截帧</small></div><input class="inp" type="password" placeholder="未配置"></div>
+    <div class="hint">申请方法：在 TMDB 官网注册账号 → 账户设置 → API → 申请个人用途的 Key（免费）→ 复制到这里。</div>`,
+  'AI 翻译':`<div class="srow"><div class="l">接口地址<small>兼容 OpenAI 格式</small></div><input class="inp" placeholder="https://…/v1"></div>
+    <div class="srow"><div class="l">API Key<small>保存在系统安全存储里</small></div><input class="inp" type="password" placeholder="未配置"></div>
+    <div class="srow"><div class="l">模型名</div><input class="inp" placeholder="例如 deepseek-chat"></div>
+    <div class="srow"><div class="l">连接测试<small>发一条很短的请求，检查地址、Key 和模型名是否可用</small></div><button class="btn sm">测试</button></div>
+    <div class="sgap"></div>
+    <div class="srow"><div class="l">搜索 API（可选）<small>翻译前搜索剧集背景和官方中文译名；不填时只用 TMDB 资料和模型自己的知识</small></div><select class="btn"><option>不使用</option><option>服务商 A（技术选型时确定）</option><option>服务商 B</option></select></div>
+    <div class="srow"><div class="l">搜索 API Key<small>保存在系统安全存储里</small></div><input class="inp" type="password" placeholder="未配置"></div>`,
+  '播放':`<div class="srow"><div class="l">音频输出设备</div><select class="btn"><option>系统默认</option><option>HDMI · 功放（示意）</option><option>耳机（示意）</option></select></div>
+    <div class="srow"><div class="l">音频直通<small>电脑通过 HDMI 接功放或电视时打开；关闭后多声道正常下混播放，切换不用重启</small></div><button class="tog"></button></div>
+    <div class="srow"><div class="l">播到多少算看完<small>超过后下次从头播放</small></div><select class="btn"><option>最后 3%</option><option>最后 5%</option><option>最后 10%</option></select></div>`,
+  '字幕':`<div class="srow"><div class="l">原文字号</div><select class="btn"><option>中</option><option>小</option><option>大</option><option>特大</option></select></div>
+    <div class="srow"><div class="l">译文字号</div><select class="btn"><option>中</option><option>小</option><option>大</option><option>特大</option></select></div>
+    <div class="srow"><div class="l">字幕离底部的距离</div><select class="btn"><option>标准</option><option>较高</option><option>更高</option></select></div>
+    <div class="srow"><div class="l">手动暂停时自动显示译文<small>只在“只显示原文”模式下生效；查词引起的暂停不触发</small></div><button class="tog"></button></div>
+    <div class="srow"><div class="l">保留 ASS 字幕原有样式</div><button class="tog on"></button></div>`,
+  '查词':`<div class="srow"><div class="l">标出考研词汇<small>橙色下划线</small></div><button class="tog on"></button></div>
+    <div class="srow"><div class="l">标出六级词汇<small>蓝色下划线</small></div><button class="tog on"></button></div>
+    <div class="srow"><div class="l">查词时自动暂停<small>关闭释义卡片后恢复播放</small></div><button class="tog on"></button></div>`,
+  '手柄':`<div class="srow"><div class="l">按键表<small>默认按键见 product-design-player.md；可以自定义</small></div><button class="btn sm">查看和修改</button></div>
+    <div class="srow"><div class="l">虚拟光标速度</div><select class="btn"><option>中</option><option>慢</option><option>快</option></select></div>`,
+  '缓存管理':`<div class="srow"><div class="l">共 3 个视频 · 占用 2.1 MB<small>翻译缓存长期保留，不会自动清理</small></div></div>
+    <div class="srow"><div class="l">Harbor of Echoes<small>已翻译 · 1,284 条</small></div><button class="btn sm danger">删除缓存</button></div>
+    <div class="srow"><div class="l">Signal Hill 第 1 季 第 1–3 集<small>部分翻译 · 含人名术语对照表</small></div><button class="btn sm danger">删除缓存</button></div>`,
+  '关于':`<div class="srow"><div class="l">CineGloss<small>版本 0.1.0（示意）</small></div><button class="btn sm">检查更新</button></div>
+    <div class="srow"><div class="l">开源许可证<small>技术选型时确定</small></div><button class="btn sm">查看</button></div>
+    <div class="srow"><div class="l">第三方组件许可证<small>播放器内核、词典数据等（C-04）</small></div><button class="btn sm">查看</button></div>
+    <div class="srow"><div class="l">数据来源<small>影视资料来自 TMDB；本产品与 TMDB 无隶属关系</small></div></div>`,
+};
+let curSet='外观';
+let theme='system';
+function applyTheme(){
+  const dark = theme==='dark' || (theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark?'dark':'light';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+document.addEventListener('change',e=>{ if(e.target.id==='themeSel'){ theme=e.target.value; applyTheme(); } });
+applyTheme();
+function renderSettings(){
+  document.getElementById('setnav').innerHTML = Object.keys(SET).map(k=>`<button class="nav ${k===curSet?'on':''}" data-set="${k}">${k}</button>`).join('');
+  document.getElementById('setbody').innerHTML = SET[curSet];
+  const ts=document.getElementById('themeSel'); if(ts) ts.value=theme;
+}
+
+// ---------- 路由 ----------
+let stack=[{page:'home'}];
+function show(state, push=true){
+  if (push) stack.push(state);
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  const p=state.page;
+  if (p==='detail') renderDetail(state.id,state.season);
+  if (p==='home') renderHome();
+  if (p==='history') renderHistory();
+  if (p==='settings') renderSettings();
+  document.getElementById('p-'+p).classList.add('on');
+  const key = p==='detail' ? (find(state.id).seasons?'shows':'movies') : p;
+  document.querySelectorAll('.side .nav[data-go]').forEach(n=>n.classList.toggle('on', n.dataset.go===key));
+  document.getElementById('main').scrollTop=0;
+}
+const isOn = id => document.getElementById(id).classList.contains('on');
+function back(){
+  if (isOn('dlgOv')) return closeDlg();
+  if (isOn('searchOv')){ document.getElementById('searchOv').classList.remove('on'); return; }
+  if (isOn('player')){ document.getElementById('player').classList.remove('on'); return focusFirst(); }
+  if (stack.length>1){ stack.pop(); show(stack[stack.length-1],false); focusFirst(); }
+}
+function play(id,label){
+  const it=find(id), h=history.find(x=>x.ref===id);
+  if (h && h.missing) return dlg('找不到源文件',`“${h.title}”已被移动或删除，无法播放。可以从最近观看里删除这条记录。`,
+    [['删除这条记录',()=>{history=history.filter(x=>x!==h);renderHistory();closeDlg();}],['确定',closeDlg,true]]);
+  document.getElementById('playerTitle').textContent=it.title;
+  document.getElementById('playerSub').textContent=label;
+  document.getElementById('player').classList.add('on');
+  document.getElementById('playerBack').focus();
+}
+function dlg(title,text,btns){
+  document.getElementById('dlgTitle').textContent=title;
+  document.getElementById('dlgText').textContent=text;
+  const a=document.getElementById('dlgActions'); a.innerHTML='';
+  btns.forEach(([t,fn,pri])=>{const b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=t;b.onclick=fn;a.appendChild(b);});
+  document.getElementById('dlgOv').classList.add('on'); a.lastChild.focus();
+}
+function closeDlg(){ document.getElementById('dlgOv').classList.remove('on'); focusFirst(); }
+function openSearch(){ document.getElementById('searchOv').classList.add('on'); const i=document.getElementById('searchInp'); i.value=''; doSearch(''); i.focus(); }
+const openFileDlg = ()=>dlg('打开文件','（这里会弹出系统的文件选择框。）不在媒体库里的文件也能直接播放，并记入最近观看。',[['确定',closeDlg,true]]);
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');
+  if (!t || t.id!=='taskBtn') document.getElementById('tasks').classList.remove('on');
+  if(!t) return; const d=t.dataset;
+  if (t.id==='taskBtn'){ document.getElementById('tasks').classList.toggle('on'); return; }
+  if (d.go){ stack=[{page:d.go}]; show({page:d.go},false); }
+  else if (d.open){ document.getElementById('searchOv').classList.remove('on'); show({page:'detail',id:d.open,season:1}); document.querySelector('#p-detail .actions button').focus(); }
+  else if (d.season){ const [id,s]=d.season.split(':'); stack[stack.length-1]={page:'detail',id,season:+s}; renderDetail(id,+s); document.querySelector(`[data-season="${d.season}"]`).focus(); }
+  else if (d.resume){ const h=history.find(x=>x.ref===d.resume); play(d.resume,`从断点 ${h.pos} 继续${h.ep?'：'+h.ep:''}`); }
+  else if (d.play) play(d.play, d.ep?`从头播放：${d.ep}`:'从头播放');
+  else if (d.del!==undefined){ history.splice(+d.del,1); renderHistory(); }
+  else if (d.set){ curSet=d.set; renderSettings(); document.querySelector(`[data-set="${d.set}"]`).focus(); }
+  else if (t.id==='toggleSide') document.getElementById('side').classList.toggle('mini');
+  else if (t.id==='clearHist') dlg('清空最近观看？','所有观看记录和播放位置都会被删除，翻译缓存不受影响。',[['取消',closeDlg],['清空',()=>{history=[];renderHistory();closeDlg();},true]]);
+  else if (t.id==='playerBack') back();
+  else if (t.classList.contains('tog')) t.classList.toggle('on');
+  else if (d.act==='search') openSearch();
+  else if (d.act==='openfile') openFileDlg();
+  else if (d.act==='addfolder') dlg('添加文件夹','（这里会弹出系统的文件夹选择框。）选好后开始扫描：识别电影和电视剧；配置了 TMDB Key 时联网抓取海报、简介和评分。',[['确定',closeDlg,true]]);
+  else if (d.act==='match') dlg('重新匹配','（这里会弹出搜索框：输入片名搜索 TMDB，从结果里选出正确的影片。）',[['确定',closeDlg,true]]);
+});
+document.getElementById('emptyToggle').addEventListener('change',()=>{ stack=[{page:'home'}]; show({page:'home'},false); });
+document.getElementById('searchOv').addEventListener('click',e=>{ if(e.target.id==='searchOv') back(); });
+function doSearch(q){
+  const all=[...movies,...shows].filter(x=>x.title.toLowerCase().includes(q.toLowerCase()));
+  document.getElementById('sres').innerHTML = all.map(x=>`<button class="sitem" data-open="${x.id}">
+    <div class="art" style="background:${bg(x.title)}"></div><div><b>${x.title}</b><span>${x.seasons?'电视剧':'电影'} · ${x.year||'未匹配资料'}</span></div></button>`).join('') || '<p style="color:var(--sub);padding:8px">没有结果</p>';
+}
+document.getElementById('searchInp').addEventListener('input',e=>doSearch(e.target.value));
+
+// ---------- 方向键空间导航（模拟手柄） ----------
+function focusables(){
+  const ov=document.querySelector('.overlay.on, .player.on'), root=ov||document;
+  return [...root.querySelectorAll('button, input:not([type=checkbox]), select')].filter(el=>{
+    const r=el.getBoundingClientRect(); return r.width>0&&r.height>0&&(ov||!el.closest('.overlay,.player'));
+  });
+}
+function focusFirst(){ const f=document.querySelector('.page.on .card, .page.on button, .page.on select'); (f||focusables()[0])?.focus(); }
+function move(dir){
+  const cur=document.activeElement, list=focusables();
+  if (!cur||!list.includes(cur)) return list[0]?.focus();
+  const a=cur.getBoundingClientRect(), ac={x:a.left+a.width/2,y:a.top+a.height/2};
+  let best=null,bs=Infinity;
+  for (const el of list){ if(el===cur) continue;
+    const b=el.getBoundingClientRect(), bc={x:b.left+b.width/2,y:b.top+b.height/2}, dx=bc.x-ac.x, dy=bc.y-ac.y;
+    let m,c;
+    if (dir==='right'){ if(b.left<a.right-4) continue; m=dx; c=Math.abs(dy); }
+    if (dir==='left'){ if(b.right>a.left+4) continue; m=-dx; c=Math.abs(dy); }
+    if (dir==='down'){ if(b.top<a.bottom-4) continue; m=dy; c=Math.abs(dx); }
+    if (dir==='up'){ if(b.bottom>a.top+4) continue; m=-dy; c=Math.abs(dx); }
+    const s=m+c*2.5; if(s<bs){bs=s;best=el;}
+  }
+  if (best){ best.focus(); best.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'}); }
+}
+document.addEventListener('keydown',e=>{
+  const typing=e.target.tagName==='INPUT';
+  const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+  if (e.ctrlKey && (e.key==='o'||e.key==='O')){ e.preventDefault(); openFileDlg(); }
+  else if (map[e.key] && !(typing&&(e.key==='ArrowLeft'||e.key==='ArrowRight')) && e.target.tagName!=='SELECT'){ e.preventDefault(); move(map[e.key]); }
+  else if (e.key==='Escape'){ e.preventDefault(); back(); }
+});
+renderGrids(); show({page:'home'},false); focusFirst();
+</script>
+</body>
+</html>
