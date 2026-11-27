@@ -376,11 +376,11 @@ jobs:
         run: dotnet test --solution source/CineGloss.slnx -c Release --no-build
 ```
 
-- [ ] **步骤 3：提交并开 PR**
+- [x] **步骤 3：提交并开 PR**
 
 提交信息为 `ci: build and test on main and pull requests (T02)`。推送 `m0/ci`，用 `gh pr create` 开 PR，描述格式同 T01 步骤 10。
 
-- [ ] **步骤 4：验证取消旧运行**
+- [x] **步骤 4：验证取消旧运行**
 
 开 PR 后立刻推送一个空提交：
 
@@ -397,11 +397,11 @@ gh run list --branch m0/ci --workflow ci --limit 2 --json conclusion,headSha --j
 
 判据：较早那次为 `cancelled`，较新那次为 `success`。如果较早那次在第二次推送前已经跑完，就再推一个空提交，对后两次运行重复检查。
 
-- [ ] **步骤 5：读 PR 检查结果**
+- [x] **步骤 5：读 PR 检查结果**
 
 运行 `gh pr checks <PR 号>`。判据：`build-test` 为 `pass`。
 
-- [ ] **步骤 6：登记**
+- [x] **步骤 6：登记**
 
 `acceptance.md` 填 A05 的 PR 部分和 A06；A07 写“待 T05 收尾验证”。提交 `docs: record T02 acceptance` 并推送到同一 PR，等这次运行结束后再读一次 `gh pr checks`，判据仍为 `pass`。
 
