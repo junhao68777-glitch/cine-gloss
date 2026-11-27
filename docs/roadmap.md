@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-27，v1.1（写 M0 计划时调整：CI 触发范围、测试项目按需建立、样片不含 header stripping、Velopack 安装目录与数据目录分开）。
+更新：2026-11-27，v1.2（PR 由开发者在 CI 绿灯后自行合并；写进计划执行授权的操作，“按计划执行”即视为确认；v1.1 为写 M0 计划时的调整：CI 触发范围、测试项目按需建立、样片不含 header stripping、Velopack 安装目录与数据目录分开）。
 
 ## 1. 里程碑
 
@@ -27,7 +27,7 @@
 - 一个任务是能单独验收的最小交付，对应一个分支和一个 PR。分支从最新的 `main` 拉出，命名 `m<N>/<简短英文名>`，例如 `m2/mkv-reader`。
 - 提交信息用英文，带类型前缀：`feat:`、`fix:`、`test:`、`docs:`、`ci:`、`chore:`。
 - PR 描述写：做了什么、对应的需求 ID、实际验证了什么、哪些未验证。开 PR 前开发者先自审 diff。
-- 用户在 GitHub 上审阅，说“合并”后 squash 合并，`main` 上一个任务一个提交。开发者不自行决定合并。
+- 验收满足、CI 绿灯后，开发者自行 squash 合并，`main` 上一个任务一个提交；用户可以随时在 GitHub 上审阅，发现问题另开任务修复。
 - 文档随代码在同一个 PR 里改：实现了哪一节，就删掉那一节开头的“目标规则，尚未实现”；方案需要调整时，直接改写 architecture 对应小节。
 
 ### 2.2 CI
@@ -49,7 +49,7 @@ GitHub Actions，`windows-latest`：
 每个里程碑开始时建 `docs/tasks/<开始日期>-m<N>-<名称>/`：
 
 ```text
-plan/          用 portable-solution-planning 写的详细计划（单个 plan.md，或 master.md + G01-….md）
+plan/          用 portable-solution-planning 写的详细计划（串行执行为单个 plan.md，参考资料过长时另放 appendix-<主题>.md；只有标注并行执行时才拆成 master.md + G01-….md）
 acceptance.md  自动测试与真机检查结果，每项标“通过 / 失败 / 未验证”和日期
 record.md      过程中的决定和问题；里程碑完成后在开头写 3～5 行摘要，之后不再修改
 ```
@@ -61,9 +61,9 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 - **任务**：验收标准满足；测试已加；CI 绿灯；文档已同步；PR 写明未验证项。
 - **里程碑**：所有任务已合并；`acceptance.md` 走完一遍；`status.md` 已更新。
 
-### 2.6 需要用户当时确认的操作
+### 2.6 需要用户确认的操作
 
-建 GitHub 仓库（私有）、用 winget 安装开发工具、改用 FFmpeg 命令行提取字幕、推测试 tag、仓库改为公开、发布 v1.0.0。这些操作即使写进了里程碑计划，执行前仍逐项询问。
+建 GitHub 仓库（私有）、用 winget 安装开发工具、改用 FFmpeg 命令行提取字幕、推测试 tag、仓库改为公开、发布 v1.0.0。写进里程碑计划“执行授权”节的，用户说“按计划执行”即视为确认；没写进计划的，执行前逐项询问。
 
 ## 3. 任务
 
@@ -153,7 +153,7 @@ M4 收尾时，用户在设置里填自己的 DeepSeek Key，用一集真实剧�
 | m7/settings-rest | 外观（主题、减少动画）、缓存管理（连同对照表询问）、关于页（许可证、TMDB 数据来源声明） | TRN-15；UX-VIS-01、UX-VIS-11 截图检查 |
 | m7/auto-update | Velopack 从 GitHub Release 检查、提示、重启时安装；便携版不带更新 | 用两个测试版本号在本机走通升级 |
 | m7/release-pipeline | `v*` tag：发布、附带文件和 `licenses/`、安装包和便携 ZIP、上传并附 SHA-256、核对组件清单与锁定文件（[architecture.md](architecture/architecture.md) 第 6 节） | 推一个 `v0.x` 测试 tag 生成预发布（NFR-05） |
-| m7/v1-acceptance | 按 requirements 逐条跑验收并记录；发布前事项：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码、检索 CineGloss 的商标和商店；发布说明列出未验证项 | 所有“必须”项有结果；仓库公开和发布 v1.0.0 由用户当时确认 |
+| m7/v1-acceptance | 按 requirements 逐条跑验收并记录；发布前事项：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码、检索 CineGloss 的商标和商店；发布说明列出未验证项 | 所有“必须”项有结果；仓库公开和发布 v1.0.0 按 2.6 节确认 |
 
 ## 4. 需求覆盖
 

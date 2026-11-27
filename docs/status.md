@@ -14,11 +14,11 @@
 
 ## 未完成
 
-- M0：按 [计划](tasks/2026-11-27-m0-skeleton-ci/plan/master.md) 执行（用户说“按计划执行”后开始）。
+- M0：按 [计划](tasks/2026-11-27-m0-skeleton-ci/plan/plan.md) 执行（用户说“按计划执行”后开始，中途不再停下确认）。
 - 用户提供本机真实片源目录（写进 `CLAUDE.local.md`），M2 实测大 mkv 字幕提取前需要。
 - 发布前：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码；发布脚本把 `THIRD-PARTY-NOTICES.md` 引用的长许可文本放进发布目录的 `licenses/`，并按锁定的依赖版本核对组件清单。
 - 发布前对新名称 CineGloss（仓库名 `cine-gloss`）做商标和应用商店检索；GitHub 仓库搜索已无同名。
 
 ## 进行中任务
 
-- M0 骨架与 CI：[docs/tasks/2026-11-27-m0-skeleton-ci/](tasks/2026-11-27-m0-skeleton-ci/plan/master.md)（计划已写，尚未执行）。
+- M0 骨架与 CI：[docs/tasks/2026-11-27-m0-skeleton-ci/](tasks/2026-11-27-m0-skeleton-ci/plan/plan.md)（计划已写，尚未执行）。

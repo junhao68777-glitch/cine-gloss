@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-27，v1.2（M0 计划：测试用 xUnit v3 + Microsoft Testing Platform，测试项目按需建立，CI 触发范围，Velopack packId 与数据目录分开，样片说明）。
+更新：2026-11-27，v1.3（M0 计划：测试用 xUnit v3 + Microsoft Testing Platform，测试项目按需建立，CI 触发范围，Velopack packId 与数据目录分开，样片说明；外部输入目录可用 `CINEGLOSS_DEPS_DIR` 覆盖）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -197,6 +197,7 @@ public interface ISecretStore {
   - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试。
   - 推送 `v*` tag：执行发布流程（NFR-05）。
 - **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
+  - 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
   - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `CineGloss.DictBuilder` 生成 `dict.db`。
   - 开发工具：ffmpeg、mkvtoolnix 的便携包，只用于生成测试样片，不分发；本机用 winget 安装，CI 按锁定文件下载。
