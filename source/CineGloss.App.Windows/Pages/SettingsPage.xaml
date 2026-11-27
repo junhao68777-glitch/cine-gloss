@@ -11,6 +11,21 @@
             <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
             <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Text="音频输出设备" VerticalAlignment="Center" />
+                <ComboBox x:Name="DevicePicker" Grid.Column="1" MaxWidth="420" DisplayMemberPath="Description"
+                          SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
+            </Grid>
+            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="音频直通" />
+                    <TextBlock Text="下次打开视频时生效" Foreground="#555B66" FontSize="12" />
+                </StackPanel>
+                <ToggleSwitch x:Name="Passthrough" Grid.Column="1" OffContent="关" OnContent="开"
+                              Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
+            </Grid>
+            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
                 <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
             </Grid>

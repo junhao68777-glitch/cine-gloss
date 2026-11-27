@@ -29,6 +29,15 @@ public sealed class MpvPlaybackEngineTests
     }
 
     [Fact]
+    public async Task Audio_output_is_reported()
+    {
+        await using var engine = new MpvPlaybackEngine([new("vo", "null"), new("ao", "null"), new("audio-channels", "5.1")]);
+        await OpenSampleAsync(engine, "sample.mkv");
+        var state = await engine.WaitForAsync(s => s.AudioOutput is { CodecName: not null }, Timeout);
+        Assert.Equal(("ac3", 6), (state.AudioOutput!.CodecName, state.AudioOutput.ChannelCount));
+    }
+
+    [Fact]
     public async Task Open_mp4_reports_tracks()
     {
         await using var engine = NewEngine();

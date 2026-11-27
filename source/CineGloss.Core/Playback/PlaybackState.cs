@@ -7,6 +7,8 @@ public sealed record PlaybackState(
     IReadOnlyList<MediaTrack> Tracks, string? SelectedAudioTrackId,
     bool IsLoaded, bool HasStarted, bool IsEnded, VideoParams? Video)
 {
+    public AudioOutputInfo? AudioOutput { get; init; }
+
     public static PlaybackState Initial { get; } = new(
         TimeSpan.Zero, null, false, 1, 100, [], null, false, false, false, null);
 }

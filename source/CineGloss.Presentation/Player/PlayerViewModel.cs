@@ -30,6 +30,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool IsPaused { get; private set; }
     [ObservableProperty] public partial double Volume { get; private set; }
     [ObservableProperty] public partial double Speed { get; private set; }
+    private bool lastAudioPassthrough;
+    [ObservableProperty] public partial string? AudioOutputText { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<AudioTrackItem> AudioTracks { get; private set; }
     [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
@@ -120,12 +122,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         Speed = state.Speed;
         Volume = state.Volume;
         controls.SetPaused(state.IsPaused);
-        if (ReferenceEquals(lastTracks, state.Tracks) && lastAudioId == state.SelectedAudioTrackId)
+        AudioOutputText = Text.AudioOutputText.Format(state.AudioOutput);
+        var passthrough = state.AudioOutput?.IsPassthrough == true;
+        if (ReferenceEquals(lastTracks, state.Tracks) && lastAudioId == state.SelectedAudioTrackId && lastAudioPassthrough == passthrough)
             return;
         lastTracks = state.Tracks;
         lastAudioId = state.SelectedAudioTrackId;
+        lastAudioPassthrough = passthrough;
         AudioTracks = state.Tracks.Where(track => track.Kind == MediaTrackKind.Audio)
-            .Select(track => new AudioTrackItem(track.Id, AudioTrackLabel.Format(track), track.Id == lastAudioId)).ToArray();
+            .Select(track =>
+            {
+                var selected = track.Id == lastAudioId;
+                var label = AudioTrackLabel.Format(track);
+                return new AudioTrackItem(track.Id, selected && passthrough ? $"{label} · 直通" : label, selected);
+            }).ToArray();
     }
 
     private void ShowToast(string message)
