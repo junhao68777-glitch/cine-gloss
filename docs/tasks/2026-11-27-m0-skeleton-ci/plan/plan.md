@@ -180,7 +180,7 @@
 - 若还原时报缺 `Microsoft.Windows.SDK.BuildTools` 的版本，按 `Microsoft.WindowsAppSDK` 1.8.260921001 的 nuspec 依赖写的版本补一条 `PackageVersion`。
 - 若解决方案级构建因平台映射报错（x64 与 Any CPU），在 `CineGloss.slnx` 里给 App.Windows 加 `<Platform Project="x64" />`。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #1 合并为 `a5bc8f7`。A01～A04 通过。
 
 ### 实施步骤
 
@@ -299,7 +299,7 @@ $p = Start-Process $exe -PassThru; $exited = $p.WaitForExit(10000); $p.Refresh()
 - 本计划“计划状态”改为“执行中”。
 - `acceptance.md` 的 A01～A04 填结果和日期。
 
-- [ ] **步骤 10：自审、提交、开 PR**
+- [x] **步骤 10：自审、提交、开 PR**
 
 自审后显式暂存本任务的文件，提交信息为 `feat: add solution skeleton and dependency rules (T01)`。
 
@@ -310,7 +310,7 @@ gh pr create --base main --head m0/solution-skeleton --title "feat: add solution
 
 PR 描述：做了什么（roadmap `m0/solution-skeleton`、T01）；实际验证（步骤 7、8 的结论）；未验证（此时还没有 CI，CI 结果由 T02 验证）。
 
-- [ ] **步骤 11：合并并收尾**
+- [x] **步骤 11：合并并收尾**
 
 此时仓库还没有工作流，`gh pr checks` 没有检查项，按步骤 7、8 的结论作为合并依据。执行“执行授权”第 3 项，然后 `git log -1 --format=%h` 取短 SHA，写进本任务“结果”行。这次计划更新留在工作区，随 T02 提交。继续 T02。
 
@@ -340,9 +340,9 @@ PR 描述：做了什么（roadmap `m0/solution-skeleton`、T01）；实际验�
 
 ### 实施步骤
 
-- [ ] **步骤 1：拉分支** `git switch -c m0/ci`（工作区带着 T01 的“结果”行改动）。
+- [x] **步骤 1：拉分支** `git switch -c m0/ci`（工作区带着 T01 的“结果”行改动）。
 
-- [ ] **步骤 2：写 `.github/workflows/ci.yml`**
+- [x] **步骤 2：写 `.github/workflows/ci.yml`**
 
 ```yaml
 name: ci
