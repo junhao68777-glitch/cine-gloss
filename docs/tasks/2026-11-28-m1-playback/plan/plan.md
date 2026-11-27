@@ -470,7 +470,7 @@ gh pr create --title "feat: add libmpv playback engine (T01)" --body-file tmp/pr
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** PR #8 已合并（`a1beafc`），CI 通过。
 
 ### 实施步骤
 
@@ -548,7 +548,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：全部通过；`tmp/test-runs/` 下没有残留目录。
 
-- [ ] **步骤 6：更新 architecture 第 4 节，登记 A02，提交、开 PR、合并**
+- [x] **步骤 6：更新 architecture 第 4 节，登记 A02，提交、开 PR、合并**
 
 ```powershell
 git add source/Directory.Packages.props source/CineGloss.Core source/CineGloss.Infrastructure source/tests docs/architecture/architecture.md docs/tasks/2026-11-28-m1-playback
@@ -608,13 +608,13 @@ gh pr create --title "feat: add storage foundation (T02)" --body-file tmp/pr-bod
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支**
+- [x] **步骤 1：开分支**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/video-surface
 ```
 
-- [ ] **步骤 2：写并实现峰值亮度规则（Core）**
+- [x] **步骤 2：写并实现峰值亮度规则（Core）**
 
 `TargetPeakTests`：
 
@@ -628,7 +628,7 @@ public void TargetPeak_is_auto_when_hdr_off_or_unknown_luminance(bool hdr, doubl
 
 先运行确认失败，再实现，然后运行 `dotnet test --project source/tests/CineGloss.Core.Tests -c Debug` 确认通过。
 
-- [ ] **步骤 3：写开发启动脚本 `scripts/Start-App.ps1`**
+- [x] **步骤 3：写开发启动脚本 `scripts/Start-App.ps1`**
 
 参数：`[-File <path>] [-Configuration Debug|Release = Debug] [-Exe <path>] [-MpvLog]`。
 
@@ -637,7 +637,7 @@ public void TargetPeak_is_auto_when_hdr_off_or_unknown_luminance(bool hdr, doubl
 - `-MpvLog` 设置环境变量 `CINEGLOSS_MPV_LOG=1`（应用读到时给引擎传 `mpvLog` 回调，写到 `<数据目录>\Logs\mpv-<yyyyMMdd-HHmmss>.log`；这份文件不受日志白名单约束，只在开发时产生）；
 - 启动后输出进程 ID，退出码 0。
 
-- [ ] **步骤 4：写窗口操作脚本 `scripts/Invoke-AppWindow.ps1`**
+- [x] **步骤 4：写窗口操作脚本 `scripts/Invoke-AppWindow.ps1`**
 
 参数：`-Action Screenshot|Resize|Click|Key|Type|MoveCursor|CursorState [-Out <png>] [-Width] [-Height] [-X] [-Y] [-Keys <string>] [-Text <string>] [-ProcessName CineGloss]`。
 
@@ -652,7 +652,7 @@ public void TargetPeak_is_auto_when_hdr_off_or_unknown_luminance(bool hdr, doubl
 - `Type`：逐字符 `KEYEVENTF_UNICODE`。
 - `CursorState`：`GetCursorInfo`，输出 `showing=True|False`。
 
-- [ ] **步骤 5：最小挂接，先确认有画面**
+- [x] **步骤 5：最小挂接，先确认有画面**
 
 - `PlayerPage`：
   - 根 `Grid` 黑色背景，里面一个 `SwapChainPanel`（`x:Name="VideoPanel"`）；
@@ -671,7 +671,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-first.
 
 预期：输出 `stddev` 大于 10；读图可见 `testsrc2` 彩色图样铺满客户区，没有黑边以外的空白。失败按“失败与回滚”处理。
 
-- [ ] **步骤 6：尺寸与缩放**
+- [x] **步骤 6：尺寸与缩放**
 
 `SwapChainBinder` 订阅面板 `SizeChanged`、`CompositionScaleChanged`。每次：
 
@@ -681,7 +681,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-first.
 
 新交换链挂上后也执行第 3 步。
 
-- [ ] **步骤 7：退出时的释放顺序**
+- [x] **步骤 7：退出时的释放顺序**
 
 播放页 `OnNavigatedFrom`：
 
@@ -692,7 +692,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-first.
 
 检查：启动样片 → 关闭窗口 → 5 秒内进程退出（`Get-Process CineGloss` 查不到）。
 
-- [ ] **步骤 8：HDR 状态读取（`DisplayHdrMonitor`）**
+- [x] **步骤 8：HDR 状态读取（`DisplayHdrMonitor`）**
 
 `DisplayHdrMonitor(Window window)`，事件 `Changed(DisplayHdrState)`，属性 `Current`。
 
@@ -710,7 +710,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-first.
 
 `NativeMethods.txt` 列出：`CreateDXGIFactory1`、`IDXGIFactory1`、`IDXGIAdapter1`、`IDXGIOutput6`、`IDXGISwapChain2`、`DXGI_COLOR_SPACE_TYPE`、`MonitorFromPoint`、`SetWindowSubclass`、`RemoveWindowSubclass`、`DefSubclassProc`、`WM_DISPLAYCHANGE`。
 
-- [ ] **步骤 9：两种窗口尺寸的截图检查**
+- [x] **步骤 9：两种窗口尺寸的截图检查**
 
 ```powershell
 pwsh scripts/Start-App.ps1 -File tmp/samples/sample.mkv
@@ -722,13 +722,13 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-1600.p
 
 预期：两张图 `stddev` 都大于 10；读图时画面保持 16:9、左右或上下的黑边对称，图样边缘清晰（没有被拉伸或只占一角）。当前系统缩放比例取日志 `display.hdr` 的 `scale` 字段，写进验收依据；为 1.0 时 125% / 150% 缩放的清晰度记为“未验证（T07）”。
 
-- [ ] **步骤 10：开播耗时与 HDR 日志**
+- [x] **步骤 10：开播耗时与 HDR 日志**
 
 - `PlayerPage` 用 `Stopwatch`，从调用 `OpenAsync` 起计时，到状态第一次 `HasStarted` 为止；写 `playback.started`，字段 `ms`、`codec`（视频轨编码）、`width`、`height`、`hwdec`（`GetPropertyString("hwdec-current")`）。
 - 同时写 `video.target`：取 `video-target-params` 的 `gamma` 和 `max-luma`，取不到写 `unknown`。
 - 打开失败时写 `playback.failed`，弹“规格依据”里的“无法播放这个文件”对话框，然后导航到 `StartPage`。
 
-- [ ] **步骤 11：解码样片与 PLY-01 检查**
+- [x] **步骤 11：解码样片与 PLY-01 检查**
 
 写 `scripts/New-DecodeSamples.ps1 [-OutDir tmp/samples/decode] [-DepsDir <默认取 CINEGLOSS_DEPS_DIR 或 tmp/deps>]`。
 

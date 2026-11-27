@@ -1,0 +1,34 @@
+[CmdletBinding()]
+param(
+    [string] $File,
+    [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
+    [string] $Exe,
+    [switch] $MpvLog
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+if (-not $Exe) {
+    $Exe = Join-Path $repo "source/CineGloss.App.Windows/bin/$Configuration/net10.0-windows10.0.19041.0/win-x64/CineGloss.exe"
+}
+if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
+    Write-Error "CineGloss executable not found at $Exe" -ErrorAction Continue
+    exit 1
+}
+
+$start = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path -LiteralPath $Exe).ProviderPath)
+$start.UseShellExecute = $false
+$start.WorkingDirectory = $repo
+if (-not $env:CINEGLOSS_DATA_DIR) {
+    $start.Environment['CINEGLOSS_DATA_DIR'] = Join-Path $repo 'tmp/appdata'
+}
+if ($MpvLog) {
+    $start.Environment['CINEGLOSS_MPV_LOG'] = '1'
+}
+if ($File) {
+    $start.ArgumentList.Add((Resolve-Path -LiteralPath $File).ProviderPath)
+}
+
+$process = [System.Diagnostics.Process]::Start($start)
+try { $process.Id }
+finally { $process.Dispose() }
