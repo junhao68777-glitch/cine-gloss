@@ -13,8 +13,12 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         ("speed", MpvFormat.Double), ("volume", MpvFormat.Double),
         ("pause", MpvFormat.Flag), ("eof-reached", MpvFormat.Flag),
         ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("video-params", MpvFormat.String),
+        ("audio-codec-name", MpvFormat.String), ("audio-out-params", MpvFormat.String),
     ];
 
+    private string? audioCodecName;
+    private volatile bool audioInitializationFailed;
+    private volatile bool playbackStarted;
     private readonly object gate = new();
     private readonly StateObservable state = new();
     private readonly Action<string, string>? mpvLog;
@@ -35,15 +39,20 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
 
         try
         {
+            var monitorAudioInitialization = false;
             SetInitialOption("keep-open", "yes");
             foreach (var option in new[] { "input-default-bindings", "input-vo-keyboard", "osc", "sub-visibility", "secondary-sub-visibility" })
                 SetInitialOption(option, "no");
 
             foreach (var (name, value) in options)
+            {
                 SetInitialOption(name, value);
+                if (name == "audio-spdif")
+                    monitorAudioInitialization = value.Length > 0;
+            }
 
             MpvException.Check(MpvNative.Initialize(handle));
-            if (mpvLog is not null)
+            if (mpvLog is not null || monitorAudioInitialization)
                 MpvException.Check(MpvNative.RequestLogMessages(handle, "warn"));
 
             for (var i = 0; i < ObservedProperties.Length; i++)
@@ -88,6 +97,17 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         }
 
         await operation.Completion.Task.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    // libmpv can stall before PLAYBACK_RESTART after WASAPI rejects bitstream initialization.
+    public async Task RetryStalledAudioWithPcmAsync(IVideoSource source, TimeSpan? startAt, CancellationToken ct)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        if (playbackStarted || !audioInitializationFailed || GetPropertyString("audio-out-params") is not null)
+            return;
+
+        SetProperty("audio-spdif", "");
+        await OpenAsync(source, startAt, ct);
     }
 
     public void SetPaused(bool paused) => SetProperty("pause", paused ? "yes" : "no");
@@ -219,6 +239,9 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         switch (evt.Id)
         {
             case MpvEventId.StartFile:
+                playbackStarted = false;
+                audioInitializationFailed = false;
+                audioCodecName = null;
                 lock (gate)
                 {
                     if (pending is not null)
@@ -236,6 +259,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 FinishOpen();
                 break;
             case MpvEventId.PlaybackRestart:
+                playbackStarted = true;
                 state.Update(previous => previous.IsLoaded ? previous with { HasStarted = true } : previous);
                 break;
             case MpvEventId.EndFile:
@@ -251,7 +275,11 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 break;
             case MpvEventId.LogMessage:
                 var message = *(MpvEventLogMessage*)evt.Data;
-                mpvLog?.Invoke(Marshal.PtrToStringUTF8(message.Prefix) ?? "", Marshal.PtrToStringUTF8(message.Text) ?? "");
+                var prefix = Marshal.PtrToStringUTF8(message.Prefix) ?? "";
+                var text = Marshal.PtrToStringUTF8(message.Text) ?? "";
+                if (prefix == "ao" && text.StartsWith("Failed to initialize audio driver 'wasapi'", StringComparison.Ordinal))
+                    audioInitializationFailed = true;
+                mpvLog?.Invoke(prefix, text);
                 break;
         }
     }
@@ -283,6 +311,9 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     private void UpdateProperty(MpvEventProperty property)
     {
         var name = Marshal.PtrToStringUTF8(property.Name);
+        if (name == "audio-codec-name")
+            audioCodecName = ReadString(property);
+
         state.Update(previous => name switch
         {
             "time-pos" => previous with { Position = TimeSpan.FromSeconds(ReadDouble(property) ?? 0) },
@@ -294,6 +325,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             "track-list" => previous with { Tracks = ParseTracks(ReadString(property)) },
             "aid" => previous with { SelectedAudioTrackId = ReadString(property) is { } id && id != "no" ? id : null },
             "video-params" => previous with { Video = ParseVideo(ReadString(property)) },
+            "audio-codec-name" when previous.AudioOutput is { } output => previous with { AudioOutput = output with { CodecName = audioCodecName } },
+            "audio-out-params" => previous with { AudioOutput = ParseAudio(ReadString(property), audioCodecName) },
             _ => previous,
         });
     }
@@ -302,6 +335,27 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     {
         try { return MpvTrackListParser.Parse(json); }
         catch (JsonException) { return []; }
+    }
+
+    private static AudioOutputInfo? ParseAudio(string? json, string? codecName)
+    {
+        if (string.IsNullOrEmpty(json))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var value = document.RootElement;
+            if (MpvTrackListParser.ReadString(value, "format") is not { } format ||
+                MpvTrackListParser.ReadInt(value, "channel-count") is not { } channelCount)
+                return null;
+
+            return new(codecName, format, channelCount, MpvTrackListParser.ReadString(value, "hr-channels"));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static VideoParams? ParseVideo(string? json)

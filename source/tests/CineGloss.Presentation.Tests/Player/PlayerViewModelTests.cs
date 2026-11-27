@@ -61,6 +61,19 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
+    public async Task Passthrough_marks_only_the_selected_track()
+    {
+        await using var vm = Create();
+        engine.Push(Loaded with { AudioOutput = new("ac3", "spdif-ac3", 2, "stereo") });
+        Assert.Equal("直通：AC3", vm.AudioOutputText);
+        Assert.EndsWith(" · 直通", vm.AudioTracks[0].Label);
+        Assert.DoesNotContain("直通", vm.AudioTracks[1].Label);
+        engine.Push(Loaded with { AudioOutput = new("ac3", "floatp", 6, "5.1") });
+        Assert.Equal("PCM 5.1", vm.AudioOutputText);
+        Assert.DoesNotContain("直通", vm.AudioTracks[0].Label);
+    }
+
+    [Fact]
     public async Task Setting_speed_shows_toast()
     {
         await using var vm = Create();

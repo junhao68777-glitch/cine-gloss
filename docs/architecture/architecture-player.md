@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.4（最近观看与断点续播）。
+更新：2026-11-28，v1.5（音频设备、直通与实际输出）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -59,18 +59,16 @@ composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），
 
 ## 2. 音频与直通（PLY-03、PLY-04、PLY-08）
 
-目标规则，尚未实现。
-
 依据 T01 和 D08。
 
 | 状态 | 设置 |
 | --- | --- |
 | 默认（直通关闭） | `ao=wasapi`、`audio-device=auto`（跟随系统）、`audio-spdif=`（空）、`audio-exclusive=no`、`audio-channels=auto-safe` |
-| 直通开启 | 设置里手选 HDMI 端点：`audio-device=<audio-device-list 里的名字>`，`audio-spdif=ac3,eac3,dts,dts-hd,truehd`；`audio-exclusive` 仍为 `no`，WASAPI 遇到非 PCM 会自动走独占 |
+| 直通开启 | `audio-device` 取设置页所选设备，`audio-spdif=ac3,eac3,dts,dts-hd,truehd`；`audio-exclusive` 仍为 `no`，WASAPI 遇到非 PCM 会自动走独占 |
 
-- 播放中切换直通开关时，只改 `audio-spdif` 属性，mpv 会自己重建音频链，不需要重新加载文件。
+- 设备与直通设置在下次打开视频时生效，应用无需重启。设备列表来自 `audio-device-list`，保存的设备已不存在时用 `auto`。
 - 稳定后读 `audio-out-params` 和 `audio-codec-name`，在界面上显示实际输出（如“直通：TrueHD”或“PCM 7.1”）。
-- 直通失败（mpv 回退 PCM）时，界面显示的就是 PCM，不弹错误框。
+- 端点不支持直通时，libmpv 尝试回退 PCM。若 WASAPI 初始化失败后 3 秒内仍无输出且未开播，播放器关闭本次直通并从原起点重试一次。界面显示实际 PCM 输出。应用日志的 `spdif` 字段记录开播时的直通设置，`format` 记录实际输出格式。
 
 ## 3. 字幕
 

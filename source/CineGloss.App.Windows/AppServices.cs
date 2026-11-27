@@ -8,6 +8,7 @@ using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.Playback;
+using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,6 +32,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
+            .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<VideoFilePicker>()

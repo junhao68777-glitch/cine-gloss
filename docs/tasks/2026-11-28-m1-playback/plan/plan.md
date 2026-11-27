@@ -1050,7 +1050,7 @@ gh pr create --title "feat: player page (T04)" --body-file tmp/pr-body.md
 
 **失败与回滚：** 纯本地代码问题，修复后重跑本任务检查。系统文件选择框无法用 `Type` 输入路径时，LIB-04 的“从首页打开”改为点击“打开文件”后截图确认选择框出现，再关闭它；打开流程改用命令行 `Start-App.ps1 -File` 走同一个 `PlaybackLauncher`。在结果行写明这项偏差。
 
-**结果：** 未完成
+**结果：** PR #11 已合并（`04a2ce3`），CI 通过。
 
 ### 实施步骤
 
@@ -1176,7 +1176,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 每步不符合时修复后重做该步。
 
-- [ ] **步骤 8：登记 A10～A13，更新 architecture-player 第 1 节标注，提交、开 PR、合并**
+- [x] **步骤 8：登记 A10～A13，更新 architecture-player 第 1 节标注，提交、开 PR、合并**
 
 ```powershell
 git add source docs/architecture/architecture-player.md docs/tasks/2026-11-28-m1-playback
@@ -1228,13 +1228,13 @@ PR 描述写明：真实 30 分钟片源的续播留给 T07。检查通过后合
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支**
+- [x] **步骤 1：开分支**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/audio
 ```
 
-- [ ] **步骤 2：写测试**
+- [x] **步骤 2：写测试**
 
 | 测试 | 关键断言 |
 | --- | --- |
@@ -1248,7 +1248,7 @@ git switch main; git pull --ff-only; git switch -c m1/audio
 | `SettingsViewModelTests.Audio_settings_are_saved` | 设备列表首项描述为“系统默认”；选第二项、开直通后设置存储为对应值 |
 | `JsonSettingsStoreTests.Old_file_without_audio_fields_reads_defaults` | 只有阈值字段的文件 → `AudioDevice == "auto"`、`AudioPassthrough == false` |
 
-- [ ] **步骤 3：确认编译失败，实现，再运行测试确认通过**
+- [x] **步骤 3：确认编译失败，实现，再运行测试确认通过**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -1258,17 +1258,17 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 `MpvPlaybackEngine` 解析 `audio-out-params` 的 `format`、`channel-count`、`hr-channels`；`PlayerPage` 打开视频前从 `IAudioDeviceCatalog.List()` 和 `ISettingsStore.Current.Playback` 生成音频选项。
 
-- [ ] **步骤 4：设置页加两项**
+- [x] **步骤 4：设置页加两项**
 
 “音频输出设备”下拉（显示描述）和“音频直通”开关，放在“播到多少算看完”之前，顺序与 product-design 第 4 节一致。
 
-- [ ] **步骤 5：界面与日志检查（PLY-08 的开发者部分）**
+- [x] **步骤 5：界面与日志检查（PLY-08 的开发者部分）**
 
 1. 启动，设置里直通保持关，打开 `sample.mkv` → 打开音轨菜单截图：顶部 `PCM 5.1`。切到 7.1 轨后再截图：`PCM 7.1`。日志 `audio.output … spdif=False`。按 Esc。
 2. 不重启，在设置里打开直通，再打开 `sample.mkv`：日志 `audio.output` 的 `spdif=True`。AC3 轨走直通时 `format` 以 `spdif-` 开头；本机端点不支持时 mpv 回退 PCM，界面显示 `PCM …`，不弹错误框。两种结果都符合 architecture-player 第 2 节，在验收依据里写实际看到哪种。
 3. 关掉直通，恢复原状。
 
-- [ ] **步骤 6：本机打包启动检查**
+- [x] **步骤 6：本机打包启动检查**
 
 ```powershell
 $env:CINEGLOSS_DATA_DIR = "E:\watch\tmp\appdata"

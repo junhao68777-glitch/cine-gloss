@@ -30,6 +30,8 @@ public sealed partial class PlayerPage : Page
 {
     private PlayerSession? session;
     private MpvPlaybackEngine? engine;
+    private IDisposable? audioObservation;
+    private CancellationTokenSource? audioRetry;
     private SwapChainBinder? binder;
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
@@ -74,7 +76,10 @@ public sealed partial class PlayerPage : Page
         var log = services.GetRequiredService<IAppLog>();
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
-        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current.TargetPeakNits), CreateMpvLog(services));
+        var settings = services.GetRequiredService<ISettingsStore>().Current.Playback;
+        var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
+        var audioOptions = MpvAudioOptions.Create(settings, devices);
+        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current.TargetPeakNits, audioOptions), CreateMpvLog(services));
         engine = active;
         binder = new SwapChainBinder(VideoPanel, active, DispatcherQueue);
         hdrMonitor.Changed += ApplyHdrState;
@@ -90,6 +95,11 @@ public sealed partial class PlayerPage : Page
             LogStartup(log, active, elapsedMs);
         }));
         startupObservation = active.State.Subscribe(startup);
+        audioObservation = active.State.Subscribe(new AudioObserver(output => queue.TryEnqueue(() =>
+        {
+            if (engine == active)
+                log.Write("audio.output", FormattableString.Invariant($"format={output.Format} channels={output.ChannelCount} spdif={settings.AudioPassthrough}"));
+        })));
         var timers = services.GetRequiredService<ITimerFactory>();
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
@@ -102,6 +112,14 @@ public sealed partial class PlayerPage : Page
         {
             startup.Begin();
             await viewModel.OpenAsync(CancellationToken.None);
+            if (settings.AudioPassthrough && engine == active)
+            {
+                using var retry = new CancellationTokenSource();
+                audioRetry = retry;
+                try { await active.RetryStalledAudioWithPcmAsync(opening.Source, opening.StartAt, retry.Token); }
+                catch (OperationCanceledException) when (retry.IsCancellationRequested) { }
+                finally { audioRetry = null; }
+            }
         }
         catch (PlaybackOpenException error) when (engine == active)
         {
@@ -189,6 +207,11 @@ public sealed partial class PlayerPage : Page
         if (flyout == AudioMenu)
         {
             AudioMenu.Items.Clear();
+            if (vm.AudioOutputText is { } output)
+            {
+                AudioMenu.Items.Add(new MenuFlyoutItem { Text = output, IsEnabled = false });
+                AudioMenu.Items.Add(new MenuFlyoutSeparator());
+            }
             foreach (var track in vm.AudioTracks)
             {
                 var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Audio" };
@@ -336,6 +359,7 @@ public sealed partial class PlayerPage : Page
     private async Task CloseCoreAsync()
     {
         session = null;
+        audioRetry?.Cancel();
         controlsAnimation?.Stop();
         if (viewModel is { } vm)
         {
@@ -345,6 +369,8 @@ public sealed partial class PlayerPage : Page
         }
         var active = engine;
         engine = null;
+        audioObservation?.Dispose();
+        audioObservation = null;
         startupObservation?.Dispose();
         startupObservation = null;
         hdrMonitor?.Dispose();
@@ -353,6 +379,24 @@ public sealed partial class PlayerPage : Page
         binder = null;
         if (active is not null)
             await active.DisposeAsync();
+    }
+
+    private sealed class AudioObserver(Action<AudioOutputInfo> onChanged) : IObserver<PlaybackState>
+    {
+        private AudioOutputInfo? previous;
+
+        public void OnNext(PlaybackState state)
+        {
+            var output = state.AudioOutput;
+            if (output == previous)
+                return;
+            previous = output;
+            if (output is not null)
+                onChanged(output);
+        }
+
+        public void OnError(Exception error) { }
+        public void OnCompleted() { }
     }
 
     private sealed class StartupObserver(Action<long> onStarted) : IObserver<PlaybackState>

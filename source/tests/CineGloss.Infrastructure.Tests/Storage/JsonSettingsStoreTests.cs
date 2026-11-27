@@ -47,5 +47,15 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal(10, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
     }
 
+    [Fact]
+    public void Old_file_without_audio_fields_reads_defaults()
+    {
+        File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
+        var settings = new JsonSettingsStore(SettingsFile).Current.Playback;
+        Assert.Equal("auto", settings.AudioDevice);
+        Assert.False(settings.AudioPassthrough);
+        Assert.Equal(5, settings.WatchedThresholdPercent);
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }
