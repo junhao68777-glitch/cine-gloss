@@ -1,0 +1,53 @@
+[
+  {
+    "file": "sample.mkv",
+    "streams": [
+      {"type": "video", "codec": "h264"},
+      {"type": "audio", "codec": "ac3", "channels": 6, "language": "eng", "title": "5.1"},
+      {"type": "audio", "codec": "flac", "channels": 8, "language": "eng", "title": "7.1"},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Full", "forced": false},
+      {"type": "subtitle", "codec": "ass", "language": "eng", "title": "Styled", "forced": false},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Forced", "forced": true},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Zlib", "forced": false}
+    ]
+  },
+  {
+    "file": "sample-nocues.mkv",
+    "streams": [
+      {"type": "video", "codec": "h264"},
+      {"type": "audio", "codec": "ac3", "channels": 6, "language": "eng", "title": "5.1"},
+      {"type": "audio", "codec": "flac", "channels": 8, "language": "eng", "title": "7.1"},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Full", "forced": false},
+      {"type": "subtitle", "codec": "ass", "language": "eng", "title": "Styled", "forced": false},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Forced", "forced": true},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": "Zlib", "forced": false}
+    ]
+  },
+  {
+    "file": "sample.mp4",
+    "streams": [
+      {"type": "video", "codec": "h264"},
+      {"type": "audio", "codec": "aac", "channels": 2, "language": "eng", "title": null},
+      {"type": "subtitle", "codec": "mov_text", "language": "eng", "title": null, "forced": false}
+    ]
+  },
+  {
+    "file": "external/clip.mp4",
+    "streams": [
+      {"type": "video", "codec": "h264"},
+      {"type": "audio", "codec": "aac", "channels": 2, "language": "eng", "title": null}
+    ]
+  },
+  {
+    "file": "external/clip.srt",
+    "streams": [
+      {"type": "subtitle", "codec": "subrip", "language": null, "title": null, "forced": false}
+    ]
+  },
+  {
+    "file": "external/clip.ass",
+    "streams": [
+      {"type": "subtitle", "codec": "ass", "language": null, "title": null, "forced": false}
+    ]
+  }
+]
