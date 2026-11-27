@@ -449,7 +449,7 @@ gh run list --branch main --workflow ci --limit 1 --json conclusion --jq '.[0].c
 - 下载结果的哈希与锁定值不符时，属于上游变动，停下告诉用户。
 - 解压后目录结构与 `bin` 值不符时，按实际目录改 `bin`，在“结果”行注明。
 
-**结果：** 未完成
+**结果：** 2026-11-28，PR #3 合并为 `8819e5e`，A08～A10 通过，CI 运行 `46042868095` 通过。
 
 ### 实施步骤
 
@@ -549,11 +549,11 @@ Test-Path tmp/deps/libmpv/extracted/libmpv-2.dll
 - 删除 `scripts/.gitkeep`。
 - `acceptance.md` 填 A08～A10。
 
-- [ ] **步骤 10：自审、提交、开 PR，读检查结果**
+- [x] **步骤 10：自审、提交、开 PR，读检查结果**
 
 提交信息为 `feat: pin external inputs and fetch libmpv for builds (T03)`。PR 描述的“未验证”写：data 项只在本机下载，CI 不下载。然后运行 `gh pr checks <PR 号>`，判据：`build-test` 为 `pass`。
 
-- [ ] **步骤 11：合并并收尾**
+- [x] **步骤 11：合并并收尾**
 
 执行“执行授权”第 3 项，把短 SHA 和结论写进本任务“结果”行，继续 T04。
 
@@ -591,7 +591,7 @@ Test-Path tmp/deps/libmpv/extracted/libmpv-2.dll
 
 ### 实施步骤
 
-- [ ] **步骤 1：用 winget 安装**
+- [x] **步骤 1：用 winget 安装**
 
 ```powershell
 winget install --id Gyan.FFmpeg --version 9.1 -e --accept-package-agreements --accept-source-agreements
@@ -600,19 +600,19 @@ winget install --id MoritzBunkus.MKVToolNix --version 103.0.0 -e --accept-packag
 
 判据：`winget list --id Gyan.FFmpeg` 显示 9.1，`winget list --id MoritzBunkus.MKVToolNix` 显示 103.0。
 
-- [ ] **步骤 2：拉分支，登记片源目录**
+- [x] **步骤 2：拉分支，登记片源目录**
 
 `git switch -c m0/test-samples`。执行时不为片源目录停下询问：
 - 用户已在对话里给出路径：在 `CLAUDE.local.md` 加一行“本机真实片源目录：`<路径>`（只读，M2 实测字幕提取耗时用，不复制进仓库）”，并在 `docs/status.md` 的“未完成”里删去这一项（status.md 随 T05 提交；`CLAUDE.local.md` 不入库）；
 - 没有给出：保持原样，M0 收尾汇报时提一句。
 
-- [ ] **步骤 3：写 `scripts/samples/dialogue.txt`**
+- [x] **步骤 3：写 `scripts/samples/dialogue.txt`**
 
 格式：UTF-8，每个非空行是一条字幕，`#` 开头的是注释；行首为 `!` 表示这条也放进强制字幕轨（写入时去掉 `!`）；`|` 表示字幕内换行。
 
 内容：恰好 20 条，全部自写，内容是一段普通的日常对话。其中要有：至少 2 条带换行；至少 3 个缩写（如 don't、I'm、we'll）；短语动词 “give up” 和 “look into” 各出现一次；至少 1 个连字符词；至少 1 个数字；恰好 3 条带 `!`。
 
-- [ ] **步骤 4：写 `scripts/samples/expected-tracks.json`**
+- [x] **步骤 4：写 `scripts/samples/expected-tracks.json`**
 
 结构：一个数组，每项为 `{ "file", "streams": [...] }`，`file` 用相对 `OutDir` 的正斜杠路径。每个流的字段按类型固定顺序，缺少的标签写 `null`：
 - video：`type`、`codec`；
@@ -627,7 +627,7 @@ winget install --id MoritzBunkus.MKVToolNix --version 103.0.0 -e --accept-packag
 - `external/clip.srt`：一条 subtitle `subrip`，语言和标题为 `null`，forced `false`。
 - `external/clip.ass`：一条 subtitle `ass`，语言和标题为 `null`，forced `false`。
 
-- [ ] **步骤 5：写 `scripts/New-TestSamples.ps1`**
+- [x] **步骤 5：写 `scripts/New-TestSamples.ps1`**
 
 **工具解析**：要找的是 `ffmpeg`、`ffprobe`、`mkvmerge`、`mkvinfo`。
 - `deps`：只在 `<DepsDir>/<name>/extracted/<bin>/` 里找，`bin` 取自锁定文件；
@@ -674,7 +674,7 @@ winget install --id MoritzBunkus.MKVToolNix --version 103.0.0 -e --accept-packag
 - 把它和 expected 都序列化为 `ConvertTo-Json -Depth 6 -Compress` 后比较字符串，不同就打印两份并以退出码 1 结束；
 - `mkvinfo sample.mkv` 输出里匹配 `zlib`（不区分大小写）的行恰好 1 行，且有匹配 `\+ Cues` 的行；`mkvinfo sample-nocues.mkv` 没有匹配 `\+ Cues` 的行。不满足时报具体哪一项，退出码 1。
 
-- [ ] **步骤 6：两种工具来源各跑一次**
+- [x] **步骤 6：两种工具来源各跑一次**
 
 ```powershell
 pwsh scripts/New-TestSamples.ps1 -ToolSource path -OutDir tmp/samples-check; "exit=$LASTEXITCODE"
@@ -684,7 +684,7 @@ pwsh scripts/New-TestSamples.ps1 -ToolSource deps; "exit=$LASTEXITCODE"
 
 判据：两次都输出 `exit=0`，最后一行输出 `True`。
 
-- [ ] **步骤 7：CI 生成样片**
+- [x] **步骤 7：CI 生成样片**
 
 在 `ci.yml` 的 `Get runtime deps` 之后、`Build` 之前插入三步，命令步骤的 shell 都是 `pwsh`：
 - `actions/cache@v6`：`path` 为 `tmp/deps/ffmpeg` 和 `tmp/deps/mkvtoolnix` 两行，`key: deps-devtool-${{ hashFiles('scripts/deps.lock.json') }}`；
