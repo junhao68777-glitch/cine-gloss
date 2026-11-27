@@ -850,12 +850,12 @@ Test-Path tmp/package/releases/CineGloss.App-win-Setup.exe, tmp/package/releases
 
 判据：输出 `success`，填 A16 的合并部分（随步骤 10 提交）。
 
-- [ ] **步骤 10：计划记录并验证“只改文档跳过”**
+- [x] **步骤 10：计划记录并验证“只改文档跳过”**
 
 1. 把 T05 的“结果”行写好，“计划状态”改为“已完成（<日期>，最终 SHA <T05 的 squash 短 SHA>）”。
 2. 显式暂存本计划和 `acceptance.md`，提交 `docs: record M0 plan results`，直接推送到 `main`（授权第 4 项）。
 3. 等约 1 分钟后运行 `gh run list --commit <这次提交的完整 SHA>`。判据：没有任何运行。
-4. 把 `acceptance.md` 的 A07 填为通过，依据写这个 SHA。提交 `docs: record docs-only CI skip`，再推送到 `main`。
+4. 把 `acceptance.md` 的 A07 填为通过，依据写这个 SHA。在同一提交勾选本步骤，提交 `docs: record docs-only CI skip`，再推送到 `main`。
 
 到此 M0 结束，向用户汇报；用户未提供片源目录时一并提醒。
 
