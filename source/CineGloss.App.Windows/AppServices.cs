@@ -1,3 +1,7 @@
+using CineGloss.App.Windows.Files;
+using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Recent;
+using CineGloss.Presentation.Settings;
 using CineGloss.App.Windows.Threading;
 using CineGloss.Presentation.Threading;
 using Microsoft.UI.Dispatching;
@@ -27,6 +31,11 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
+            .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
+            .AddSingleton<PlaybackLauncher>()
+            .AddSingleton<VideoFilePicker>()
+            .AddTransient<SettingsViewModel>()
+            .AddTransient(services => new RecentViewModel(services.GetRequiredService<IWatchHistoryRepository>(), File.Exists, TimeZoneInfo.Local))
             .BuildServiceProvider();
     }
 

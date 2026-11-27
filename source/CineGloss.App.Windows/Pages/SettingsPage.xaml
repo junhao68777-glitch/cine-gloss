@@ -1,0 +1,19 @@
+<Page x:Class="CineGloss.App.Windows.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="28,24" ColumnSpacing="24">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="142" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <StackPanel Spacing="16">
+            <TextBlock Text="设置" FontSize="25" FontWeight="SemiBold" />
+            <Border Background="#E9EFFA" CornerRadius="6" Padding="12,9"><TextBlock Text="播放" /></Border>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="16" MaxWidth="850" HorizontalAlignment="Stretch">
+            <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
+            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
+                <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Page>

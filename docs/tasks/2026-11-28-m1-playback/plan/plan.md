@@ -963,7 +963,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 坐标从上一张截图读出。每一步不符合时修复后重做该步。
 
-- [ ] **步骤 10：更新 architecture-player 5.1，登记 A07～A09，提交、开 PR、合并**
+- [x] **步骤 10：更新 architecture-player 5.1，登记 A07～A09，提交、开 PR、合并**
 
 ```powershell
 git add source docs/architecture/architecture-player.md docs/tasks/2026-11-28-m1-playback
@@ -1054,13 +1054,13 @@ gh pr create --title "feat: player page (T04)" --body-file tmp/pr-body.md
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支**
+- [x] **步骤 1：开分支**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/history-shell
 ```
 
-- [ ] **步骤 2：写续播规则测试（Core）**
+- [x] **步骤 2：写续播规则测试（Core）**
 
 `ResumePolicyTests`，时长 60 分钟：
 
@@ -1074,7 +1074,7 @@ git switch main; git pull --ff-only; git switch -c m1/history-shell
 | `Start_position_resumes_unfinished` | 未看完、位置 30 分钟 → 30 分钟 |
 | `Start_position_is_null_for_completed_or_missing` | 已看完 → null；无记录 → null |
 
-- [ ] **步骤 3：写观看记录仓储测试（Infrastructure）**
+- [x] **步骤 3：写观看记录仓储测试（Infrastructure）**
 
 `0002_watch_history.sql`：
 
@@ -1099,7 +1099,7 @@ CREATE INDEX ix_watch_history_last_watched ON watch_history(last_watched_utc DES
 | `Clear_removes_history_only` | 清空后 `List` 为空，`media_item` 行数不变 |
 | `Upgrade_from_version_one_keeps_media_items` | 先只用脚本 1 建库并插一条 `media_item`，再用内嵌脚本迁移：版本 2，原行仍在 |
 
-- [ ] **步骤 4：写 Presentation 测试**
+- [x] **步骤 4：写 Presentation 测试**
 
 | 测试 | 关键断言 |
 | --- | --- |
@@ -1119,7 +1119,7 @@ CREATE INDEX ix_watch_history_last_watched ON watch_history(last_watched_utc DES
 | `RecentViewModelTests.Delete_and_clear` | `Delete` 后少一条；`ClearAll` 后 `IsEmpty` |
 | `SettingsViewModelTests.Threshold_change_is_saved` | 选 10 → 设置存储为 10；选项为 `[3, 5, 10]` |
 
-- [ ] **步骤 5：运行测试，确认因类型未实现而编译失败，然后实现，再确认通过**
+- [x] **步骤 5：运行测试，确认因类型未实现而编译失败，然后实现，再确认通过**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -1135,7 +1135,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
   - 阈值每次从 `settings.Current` 读。
 - `PlayerViewModel` 把每次状态转给 tracker；播放页离开时先 `tracker.Stop()`，再释放引擎。
 
-- [ ] **步骤 6：实现界面**
+- [x] **步骤 6：实现界面**
 
 - `ShellPage`：
   - 标题栏高 44px：☰ 收起 / 展开导航、图标和 “CineGloss”。搜索框和任务标记到 M4、M6 再加；系统窗口按钮保留。
@@ -1151,7 +1151,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 - `SettingsPage`：左侧分组列表（M1 只有“播放”），右侧设置行（左边名称、右边控件）：“播到多少算看完”，下拉为“最后 3%”“最后 5%”“最后 10%”。
 - 播放页入口：根 `Frame` 从 `ShellPage` 导航到 `PlayerPage`（`ShellPage` 用 `NavigationCacheMode.Required` 保留内容页），退出时 `GoBack`；命令行启动时根 `Frame` 先放 `ShellPage`（首页），再进入播放页。
 
-- [ ] **步骤 7：界面检查（PLY-10、PLY-11、LIB-04、UX-NAV-08）**
+- [x] **步骤 7：界面检查（PLY-10、PLY-11、LIB-04、UX-NAV-08）**
 
 在 `tmp/appdata` 为空的状态下进行（先删除 `tmp/appdata`）：
 

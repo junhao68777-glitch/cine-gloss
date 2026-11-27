@@ -1,5 +1,5 @@
 using CineGloss.App.Windows.Pages;
-using CineGloss.Presentation.Playback;
+using CineGloss.App.Windows.Navigation;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 
@@ -8,10 +8,13 @@ namespace CineGloss.App.Windows;
 public sealed partial class MainWindow : Window
 {
     private bool closing;
+    internal PageNavigator Navigator { get; }
 
     public MainWindow()
     {
         InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
+        Navigator = new PageNavigator(this, RootFrame);
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
     }
@@ -37,11 +40,19 @@ public sealed partial class MainWindow : Window
             await player.CloseAsync();
     }
 
-    internal void Navigate(PlayerSession? session)
+    internal Task<XamlRoot> GetXamlRootAsync()
     {
-        if (session is null)
-            RootFrame.Navigate(typeof(StartPage));
-        else
-            RootFrame.Navigate(typeof(PlayerPage), session);
+        if (RootFrame.IsLoaded)
+            return Task.FromResult(RootFrame.XamlRoot);
+
+        var ready = new TaskCompletionSource<XamlRoot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RootFrame.Loaded += OnLoaded;
+        return ready.Task;
+
+        void OnLoaded(object sender, RoutedEventArgs args)
+        {
+            RootFrame.Loaded -= OnLoaded;
+            ready.SetResult(RootFrame.XamlRoot);
+        }
     }
 }

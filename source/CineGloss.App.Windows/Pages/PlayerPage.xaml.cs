@@ -51,7 +51,15 @@ public sealed partial class PlayerPage : Page
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
     }
 
+    internal UIElement TitleBarElement => PlayerTitleBar;
+
     protected override void OnNavigatedTo(NavigationEventArgs e) => session = (PlayerSession)e.Parameter;
+
+    private async void OnRootLoaded(object sender, RoutedEventArgs e)
+    {
+        if (session is not null)
+            await FocusManager.TryFocusAsync(PlayerRoot, FocusState.Programmatic);
+    }
 
     private void OnPanelLoaded(object sender, RoutedEventArgs e) => StartIfReady();
     private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) => StartIfReady();
@@ -82,7 +90,10 @@ public sealed partial class PlayerPage : Page
             LogStartup(log, active, elapsedMs);
         }));
         startupObservation = active.State.Subscribe(startup);
-        viewModel = new PlayerViewModel(opening, active, services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>());
+        var timers = services.GetRequiredService<ITimerFactory>();
+        var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
+            services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
+        viewModel = new PlayerViewModel(opening, active, services.GetRequiredService<IUiDispatcher>(), timers, tracker);
         viewModel.PropertyChanged += OnViewModelChanged;
         UpdateView();
         PlayerRoot.Focus(FocusState.Programmatic);
@@ -99,7 +110,7 @@ public sealed partial class PlayerPage : Page
             var dialog = new ContentDialog { Title = "无法播放这个文件", Content = error.Message, CloseButtonText = "确定", XamlRoot = XamlRoot };
             await dialog.ShowAsync();
             if (engine == active)
-                Frame.Navigate(typeof(StartPage));
+                HostWindow.Navigator.GoBack();
         }
         catch (PlaybackOpenException) when (engine != active) { }
     }
@@ -247,10 +258,7 @@ public sealed partial class PlayerPage : Page
             case PlayerViewAction.ExitPlayer:
                 if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
                     ToggleFullscreen();
-                if (Frame.CanGoBack)
-                    Frame.GoBack();
-                else
-                    Frame.Navigate(typeof(StartPage));
+                HostWindow.Navigator.GoBack();
                 break;
         }
     }
