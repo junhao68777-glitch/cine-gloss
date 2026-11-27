@@ -10,17 +10,17 @@
 ### 批次与 token 估算
 
 - **B01：核心条目从 24 条开始。** 每批另带前后各 4 条只读上下文，边界处按实际存在的条目减少。核心条目使用 L01、L03 的稳定 ID，模型输出只允许核心 ID。24 是保守的初始值，方便在常见字幕长度和本句释义同时返回时显示细粒度进度；它是可配置参数，不是供应商硬限制。
-- **B02：批次预算按输出先行、上下文另算。** 合成样本 `E:\watch\tmp\research\G03\synthetic-80.json` 有 80 条、7350 个英文字符。按约 4 个英文字符 1 token，源文本约 `1837.5` tokens。假设每条中文译文平均 18 tokens，本句释义平均 3 个非基础词各占 1 token，80 条输出主体约 `80 × (18 + 3) = 1680` tokens。这个估算不含系统提示、字段名、JSON 标点、上下文、模型特殊 token 和服务协议开销。
-- **B03：初始 `max_tokens` 用公式动态计算。** 对核心数 `n`，设 `t` 为单条译文估算 token，`m` 为单条释义估算 token，`j` 为 JSON 与固定输出余量，推荐 `outputReserve = ceil(1.5 × n × (t + m) + j)`，并向上取整到 128 的倍数。合成样本取 `n=24`、`t=18`、`m=3`、`j=256`，得到 `ceil(1.5 × 24 × 21 + 256) = 1012`，因此首批请求可取 `max_tokens=1024`。实际实现应以历史 usage 和批次文本重新估算，超出服务或用户预算时先缩小批次。
-- **B04：80 条合成样本的初始计划是 4 个核心批次。** 每批 24、24、24、8 条，合计 80 条。相邻上下文只增加输入，不增加输出条目。若每条文本明显长于样本，按输入估算、输出预留和上下文总量共同降到 12 或 6 条。不能把官方 1M context 或 384K maximum output 当作第三方网关一定支持的额度。
+- **B02：输入和输出分别粗估。** 合成样本 `E:\watch\tmp\research\G03\synthetic-80.json` 有 80 条、7350 个英文字符。按英文约 4 字符/token、中文约 1 字/token，原文正文约 `7350 ÷ 4 ≈ 1838` tokens。每条译文假设约 18 个中文字。每条平均 3 项释义，每项假设英文 `term` 约 16 字符（4 tokens）、中文 `meaning` 约 8 字（8 tokens），再为该释义对象的字段名和标点留 8 tokens。每条另留 14 tokens 给 ID、译文字段、释义数组和条目边界。合计每条约 `18 + 3 × (4 + 8 + 8) + 14 = 92` tokens，80 条约 `7360` tokens，根对象及生成波动另留余量。这些数值是估算假设。
+- **B03：非思考模式动态设置 `max_tokens`。** 以核心条数 `n` 和每条含 JSON 的估算 `q` 计算 `outputReserve = 128 × ceil((1.5 × n × q + 128) / 128)`。`n=24`、`q=92` 时由 `3440` 向上取整到 `3456` tokens，8 条尾批为 `1280`。该例仅适用非思考模式。DeepSeek 思考模式还生成 `reasoning_content`，需为这部分生成预留预算，另行按服务能力校准。DeepSeek 默认开启思考模式，应用需明确请求关闭并核对适配器支持。见 [Thinking Mode][thinking] 和 [Chat Completions API][chat]。
+- **B04：80 条合成样本分为 24、24、24、8 条四批。** 满批加前后各 4 条时，按样本平均长度估算输入正文约 `32 × (7350 ÷ 80) ÷ 4 = 735` tokens。再分别加系统提示、背景和对照表、输入 JSON 与协议开销。逐批检查估算输入加输出预留是否落在服务实际上下文限制内，并核对输出及用户预算。较长字幕可先缩到 12 或 6 条，并据实际 usage 校准。
 - **B05：估算和真实 usage 分开显示。** 请求前记录估算输入、估算输出、预留和预算判断，响应后记录供应商返回的 prompt/completion/total usage、命中和未命中缓存 token（若有）以及耗时。供应商未返回 usage 时显示“未提供”，不能用估算冒充真实 usage。该规则承接 L12、L14，满足 TRN-09。
 
 ### 截断、校验与重试
 
-- **B06：以下任一条件判定当前叶子批次未完成。** `finish_reason` 为 `length`，响应正文无法解析为完整 JSON，根对象或数组不完整，核心 ID 缺失或重复，出现非核心 ID，译文或释义类型错误，或本地样式／换行校验失败。已收到的流式片段只能用于进度展示，不能直接发布。
-- **B07：截断先拆分，不拼接不安全残片。** 对 `finish_reason=length`、不完整 JSON 或因输出额度导致的缺失，父批次标记为“已拆分”，按核心 ID 顺序尽量对半拆成两个子批次。子批次各自重新发送完整规则、必要前后文和自己的核心 ID。每次拆分至少保留 1 个核心条目，不能无限拆分。该规则采用 L03、L05、L11，满足 TRN-04。
-- **B08：重试计数按叶子请求计算。** 网络错误、429、5xx、可重试超时和服务暂时不可用，对同一个叶子批次自动重试，最多 3 次，符合 UX-TRN-12。截断导致的父批次拆分不额外重发父批次，两个子批次分别从第 1 次尝试计数。认证失败、参数错误、JSON 协议不支持、重复 ID 和本地格式错误不做无条件循环，最多记录一次失败原因并等待用户操作。
-- **B09：最小批次仍失败就保留失败状态。** 单条核心批次仍然截断或三次重试仍失败时，批次进入 FAILED，保存脱敏的原因、最后的 finish reason、尝试次数和已收到条数。已成功批次继续可用，失败批次不覆盖旧译文和旧 ready revision。用户手动重试只重新排队失败批次，满足 TRN-05、TRN-08、TRN-14。
+- **B06 确定截断触发拆分。** `finish_reason=length` 或适配器明确报告输出／上下文额度耗尽，即可判定截断。父批标记“已拆分”并停止请求，按顺序对半拆分。子批重新带齐规则、自己的核心 ID 和前后文。两个子批各自从首次请求起计数，最小批为 1 条。单条仍截断时直接标失败。残片只用于进度。依据 L03、L05、L11、TRN-04 和 UX-TRN-12。
+- **B07 可恢复的失败只重试同一失败批。** 无截断信号的不完整 JSON、`stop` 但正文为空白、偶发重复／缺失／额外 ID、类型错误、样式错误或安全换行修复失败，按本地校验失败处理。暂时性网络错误、可重试超时、429、暂时性 5xx 或推理资源不足也走此路。每批首次请求 1 次，额外自动重试最多 3 次（合计最多 4 次），用完仍不合格即标失败，其他批照常。故障重试可退避并尊重 `Retry-After`。依据 L04～L07、TRN-05/06 和 UX-TRN-12。
+- **B08 确定性配置错误直接失败。** 认证失败、错误模型或确认不支持的参数／JSON 模式，记录原因，修正配置或显式启用适配器的兼容模式后再由用户重试。已知过滤、意外工具调用或未知终止均禁止发布。官方 SDK 默认对 408、429、500、502、503、504 额外重试最多 3 次。推荐禁用 SDK 内层重试，传输层一次调用对应一次请求，所有自动重试由核心库按 B07 计数，避免两层叠加。见 [Automatically retrying errors][sdk-retry]。
+- **B09 保留已完成结果和失败记录。** 保存脱敏原因、最后的 finish reason、尝试次数和已收到条数。手动重试只重新排队失败批。取消时保留已成功批，重译失败时沿用旧译文及旧 ready revision。依据 L09、L13、L15 和 TRN-05/08/14。
 - **B10：只有完整通过本地校验的叶子批次才能合并。** 合并前按稳定 ID 排序，检查核心条目恰好覆盖一次，确认上下文条目没有被当作结果，执行 L06、L07 的样式和换行规则，再写入批次缓存。整轨 ready 需要所有要求的批次和释义状态合格，部分结果以可补缺状态保存，满足 TRN-06、TRN-07。
 
 ### 输出格式草案
@@ -42,50 +42,39 @@
 }
 ```
 
-本地 schema 校验要求根对象只有约定字段，每个 `id` 是请求核心集合中的整数且只出现一次，`translation` 和 gloss 的 `term`、`meaning` 是字符串，`glosses` 不超过配置上限。翻译核心仍按 L04、L05 处理乱序、缺失、额外 ID 和空译。随后按 L06 比对源译文中的样式 token，按 L07 只对安全的普通 prose 换行做确定性修复。含样式标记、说话人、音乐、空行或无法安全切分的条目修复失败，不能让模型重复消耗请求。释义缺失是否使整批失败需要用户在 V1 决定，推荐在 TRN-17 中使该条目进入可重试状态，同时保留已经通过的译文草稿但不发布为完整 ready。
+本地 schema 校验约定字段、核心整数 ID 的唯一性和覆盖范围、译文与 `term`、`meaning` 的字符串类型，以及 `glosses` 项数上限。按 L04、L05 处理乱序和空译，再按 L06 比对样式标记，按 L07 只修复安全的普通文本换行。遇到样式、说话人边界、音乐、空行或切分歧义，保留原输出供严格校验。结果仍不合格时按 B07 重试失败批，不为单条另发修补请求。应有释义却缺失的条目保持未完成、可重试状态，并保护旧 ready。通过校验的译文能否单独展示，留待用户决定。
 
 ### DeepSeek 与兼容接口约束
 
-- DeepSeek Chat Completions 文档说明输入与生成内容共同受上下文限制，`max_tokens` 可配置 1 到 384K。JSON mode 仍要求提示词明确要求 JSON，`finish_reason="length"` 代表达到输出或上下文限制，正文可能不完整。流式请求需要启用 `stream_options` 才能在末尾内容块取得 usage 和 finish reason。来源：<https://api-docs.deepseek.com/api/create-chat-completion/>。
-- DeepSeek 价格与模型表将公开模型名写为 `deepseek-flash`，版本为 `DeepSeek-V4.1-Flash-1017`，表中 context length 为 1M、maximum output 为 384K，并列出 JSON、thinking、stream 等能力。用户配置的历史名称 `deepseek-v4.1-flash` 与该官方表述不能直接视为同一个可用模型名，应用应原样使用用户配置并把模型能力当作运行时配置。来源：<https://api-docs.deepseek.com/quick_start/pricing/>。
-- DeepSeek 前缀缓存按完整 prefix unit 尽力命中，usage 可报告 `prompt_cache_hit_tokens` 与 `prompt_cache_miss_tokens`，缓存会在闲置数小时至数日后清理。固定 system prompt、背景、术语表和批次前缀有利于命中，但这不是 L08 的本地译文缓存，不能用它判断某批次是否已经完成。来源：<https://api-docs.deepseek.com/guides/kv_cache/>。
-- OpenAI-compatible 只表示请求形状相近。不同网关可能不支持 `response_format` 的 JSON schema、thinking 参数或流式 usage，也可能使用不同模型名和 finish reason。应用启动时应做能力配置，收到不支持参数时按适配器策略重试一个更小的请求或明确失败，不能把兼容性假设写进翻译规则。结构化输出的官方接口说明可作协议对照，具体兼容性仍需逐服务验证。来源：<https://developers.openai.com/api/docs/guides/structured-outputs/>、<https://www.truefoundry.com/blog/what-is-openai-compatible-api>。
+- 官方公开模型 ID 为 `deepseek-flash`（`DeepSeek-V4.1-Flash-1017`）和 `deepseek-v4-pro`（`DeepSeek-V4-Pro-0813`），两款均列 `1M` 上下文、`384K` 最大输出并支持 JSON 与思考模式。输入和生成共用上下文。Chat Completions 的 `max_tokens` 范围为 `1–393216`，非思考默认 `8K`，思考默认 `64K`，思考强度 `max` 时默认 `128K`。旧配置名 `deepseek-v4.1-flash` 的可用性需按配置地址核实。见 [Models & Pricing][pricing]、[Chat Completions API][chat]。
+- 终止原因文档列出 `stop`（自然停止或命中停止序列）、`length`（输出或上下文上限）、`content_filter`（内容过滤）、`tool_calls`（工具调用）、`insufficient_system_resource`（推理资源不足导致中断）及 `aborted`（中止，具体触发与可重试性未核实）。最终 `stop` 后仍需校验。`response_format.type=json_object` 约束 JSON 语法，提示词也须要求 JSON。DeepSeek 可能把非 JSON 内容替换为空格，即使终止原因为 `stop`。字幕结构、ID 覆盖及释义仍由本地校验。见 [Chat Completions API][chat]。
+- DeepSeek 使用 `stream: true` 和 `stream_options.include_usage: true` 时，中间块的 `usage` 为 `null`。`data: [DONE]` 前末块带整次请求的 `usage`，`choices` 只有一项，其 `finish_reason` 非空且无新增正文。文档说明省略该选项也会在末块附带 usage。兼容端可能另发空 `choices` 的 usage 块或省略 usage，适配器需分别收集终止原因与用量。见 [DeepSeek Chat Completions API][chat]、[OpenAI Chat Completions API][openai-chat]。
+- DeepSeek 按前缀尽力命中缓存。`prompt_cache_hit_tokens` 与 `prompt_cache_miss_tokens` 分别按命中价和未命中价计输入费，输出另计。例如 Flash 高峰期每百万 tokens 分别为 `$0.006`、`$0.30`、`$1.20`。可把固定系统提示、剧集背景和对照表置于动态批次内容之前争取命中。批次完成仍由 L08、L09 的本地缓存和校验决定。见 [Context Caching][cache]、[Models & Pricing][pricing]。
+- OpenAI-compatible 网关的 JSON 模式、结构化输出、thinking、usage 和终止值支持各异，由 transport 经已知能力配置选择请求形态。无 JSON 模式的已知兼容端可用纯文本协议配合同样的本地 JSON 校验。见 [OpenAI Structured Outputs][structured]。
 
 ### C# 调用库和编排器选择
 
-| 方案 | 许可证 | 任意兼容地址 | 流式与取消 | 测试替身 | 依赖体积与判断 |
-| --- | --- | --- | --- | --- | --- |
-| 官方 `OpenAI` .NET SDK | MIT | `OpenAIClientOptions.Endpoint` 可设自定义 endpoint | 提供同步／异步和流式调用，使用 `CancellationToken` 取消 | 官方仓库提供 mock client 入口，也可在外层替换传输边界 | 依赖比直接 HTTP 多，协议映射和 finish reason 类型减少自维护；**推荐作为默认适配器** |
-| `Microsoft.Extensions.AI` | MIT | `IChatClient` 本身适合接入不同 provider，具体 endpoint 由底层实现 | 提供完整和流式 chat，便于组合 telemetry、缓存等横切能力 | 可注入测试 `IChatClient`，但具体兼容服务仍需自己的适配测试 | 抽象层较轻，仍需确认所选 provider 的 JSON、usage 和 SSE；适合在应用组合层使用，不独占底层协议 |
-| Semantic Kernel | MIT | 支持 OpenAI、Azure 等连接器，可注入 HttpClient | chat completion 支持流式和取消，但框架对象模型更宽 | 可替换服务和 HttpClient，测试面也更大 | 依赖和概念最多，适合插件、函数调用和复杂 agent 流程；本需求的批次状态机不需要它 |
-| 直接 `HttpClient` | .NET 运行时 MIT 许可范围内，无新增第三方库 | 对任意 HTTP OpenAI-compatible 地址最直接 | `HttpClient.SendAsync`、响应流和 `CancellationToken` 全部可控 | 用自定义 `HttpMessageHandler` 返回合成 JSON/SSE，最容易做 NFR-04 测试 | 依赖最少，但要自行处理 SSE、usage、finish reason、大小限制和错误分类；适合做底层 fallback 或极窄适配器 |
-
-比较依据：官方 SDK 仓库标明 MIT、自定义 endpoint、同步／异步流式和 mock client，并以 `ChatFinishReason.Length` 表示不完整输出。来源：<https://github.com/openai/openai-dotnet>。`Microsoft.Extensions.AI` 提供 `IChatClient`、完整／流式 chat、缓存和 telemetry 组合能力，相关仓库为 MIT。来源：<https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai>、<https://github.com/dotnet/extensions>。Semantic Kernel 的 chat completion service 支持 HttpClient 注入，仓库为 MIT。来源：<https://learn.microsoft.com/en-us/semantic-kernel/concepts/ai-services/chat-completion/>、<https://github.com/microsoft/semantic-kernel>。NuGet 页面也列出 `Microsoft.Extensions.AI.Abstractions` 为 MIT。来源：<https://www.nuget.org/packages/Microsoft.Extensions.AI.Abstractions/>。
-
-推荐组合是官方 SDK 加自有 `IChatTransport` 适配边界。批次状态机、重试、限速、后台队列、取消和缓存由核心库实现，避免把这些业务状态隐含在 Semantic Kernel pipeline 中。`HttpClient` 仍用于兼容性探针和必要的原始 SSE fallback。Microsoft.Extensions.AI 可在宿主应用需要统一 telemetry 或更换 provider 时再包在 transport 外层。每个测试使用假的 `HttpMessageHandler` 或假 transport，不访问真实 API，满足 NFR-04。
-
-### 编排判断
-
-V1 不需要 Semantic Kernel、LangChain 类或 agent 编排框架。批次拆分是确定性算法，队列是本地持久化状态，重试和取消是 `CancellationToken` 与有限状态转换，缓存和 ready 发布是本地事务。引入通用编排框架会增加依赖、抽象层和测试替身数量，难以直接表达“只重试失败批次”和“关闭后不自动续作”。如果以后加入工具调用、复杂多步背景研究或多模型路由，再单独评估 Semantic Kernel。当前只需一个 `TranslationOrchestrator` 之类的核心服务，名称不代表采用外部编排框架。
+由核心库管理批次拆分、持久化队列、重试与限速、取消和缓存发布。通用编排框架会增加依赖和测试面，仍需业务代码实现 TRN-05 的失败批定位和 TRN-19 的关闭语义。V1 无需 Semantic Kernel、LangChain 类或 agent 编排框架。测试通过假 transport 或假 `HttpMessageHandler` 模拟请求结果。
 
 ## 选项与取舍
 
-| 选项 | 优点 | 缺点 | 推荐 |
+| 选项 | 优点 | 缺点 | 对需求的影响 |
 | --- | --- | --- | --- |
-| 24 条核心、前后各 4 条上下文，动态输出预算 | 进度细，释义输出有余量，截断可对半拆 | 请求次数较多，需要批次表和合并 | **推荐** |
-| 48 条核心、前后各 8 条上下文 | 请求次数少，长上下文连贯 | 释义输出和兼容网关限制的风险更高，失败重做范围大 | 暂不采用 |
-| 整轨一次请求 | 上下文最简单 | 无法稳定控制输出、拆分和失败范围 | 不采用 |
-| Semantic Kernel 作为总编排器 | 未来插件和工具扩展方便 | V1 依赖大，状态机仍需自写，测试更重 | 不采用 |
-| 官方 SDK 加自有 transport | 减少协议样板，同时可兼容差异和做替身 | 需要维护一个薄适配层 | **推荐** |
-| 只用 HttpClient | 依赖最少，协议完全可控 | SSE、usage、finish reason 和错误分类全部自维护 | 作为 fallback |
+| 24 条核心、前后各 4 条上下文，动态输出预算 | 进度粒度细，释义有余量，可对半拆 | 请求较多，需维护批次清单 | **推荐**作为 TRN-04/09/17 的起点 |
+| 48 条核心、前后各 8 条上下文 | 请求少，参考范围更长 | 释义输出更大，网关额度紧时重做范围更大 | TRN-04/05/17 风险更高，暂不采用 |
+| 整轨一次请求 | 完整上下文 | 输出预算和单次失败范围大 | 不满足 TRN-04 的分批要求 |
+| 官方 `OpenAI` .NET SDK 加 `IChatTransport` | `OpenAIClientOptions.Endpoint` 支持自定义地址，提供流式、取消和 mock client | 比直接 HTTP 多一层依赖，兼容字段和重试仍需适配 | **推荐**作为 TRN-01/09、NFR-04 的默认适配器。[官方 SDK][sdk] |
+| `Microsoft.Extensions.AI` | `IChatClient` 支持完整／流式 chat、取消、组合遥测与测试替身 | 增加抽象层，自定义地址和兼容字段依赖底层实现 | 可按需用于宿主，TRN-01/09 仍由 transport 负责。[Microsoft.Extensions.AI 文档][meai] |
+| Semantic Kernel | 有 OpenAI、Azure 等连接器，支持流式、取消，可注入 HttpClient 或替换服务 | 框架依赖较多，需逐连接器核实自定义地址，仍须自写业务状态机 | TRN-05/14/19 无需外部编排器。[Chat completion 文档][sk-chat] |
+| 直接 `HttpClient` | 无新增调用库，可控 endpoint、响应流与 `CancellationToken`，可用假 `HttpMessageHandler` | 自行处理 SSE、终止原因、usage、响应上限和错误分类 | 用作 TRN-01/09 的兼容回退，也可覆盖 NFR-04。[SendAsync 文档][http] |
 
 ## 需求对照
 
-| 需求 ID | 满足／部分／不满足 | 依据 |
+| 需求 ID | 满足／部分／不满足／不涉及 | 依据 |
 | --- | --- | --- |
 | TRN-01 | 部分 | transport 接受用户配置的地址、Key 和模型名，兼容差异需按服务探针确认。 |
-| TRN-04 | 满足 | B01～B07 规定整轨连续批次、上下文只读、核心 ID、动态预算和截断拆分。 |
-| TRN-05 | 满足 | B08～B10 只重试或重排失败叶子批次，不重做成功批次。 |
+| TRN-04 | 满足 | B01～B04、B06 规定整轨连续批次、只读上下文、核心 ID、动态预算和截断拆分。 |
+| TRN-05 | 满足 | B07～B09 将自动和手动重试限制在失败批次。 |
 | TRN-06 | 满足 | 输出 schema、本地 ID／类型／样式／换行校验和安全修复承接 L04～L07。 |
 | TRN-07 | 满足 | L08、L09 加批次和释义版本后支持完整缓存、部分补缺和离线读取。 |
 | TRN-08 | 满足 | B09、B10 保留旧 ready revision，失败结果不能覆盖。 |
@@ -100,41 +89,56 @@ V1 不需要 Semantic Kernel、LangChain 类或 agent 编排框架。批次拆�
 
 | 组件或服务 | 许可证或条款 | 能否随开源项目分发／使用 | 出处 |
 | --- | --- | --- | --- |
-| OpenAI .NET SDK | MIT | 可作为依赖使用，仍需随发布物保留其许可声明 | <https://github.com/openai/openai-dotnet> |
-| Microsoft.Extensions.AI | MIT | 可作为依赖使用，核对实际 NuGet 包的许可证文件 | <https://www.nuget.org/packages/Microsoft.Extensions.AI.Abstractions/> |
-| Semantic Kernel | MIT | 可作为依赖使用，若未来引入需按版本核对依赖许可 | <https://github.com/microsoft/semantic-kernel> |
-| .NET `HttpClient` | .NET 运行时组件条款 | 不新增第三方调用库，发布时遵守 .NET 运行时许可说明 | <https://dotnet.microsoft.com/platform/free> |
-| DeepSeek API | 供应商服务条款和模型使用政策 | 需要用户自行配置 Key 并遵守服务条款，本文未调用鉴权接口 | <https://api-docs.deepseek.com/> |
+| OpenAI .NET SDK | MIT | 可用，发布时保留许可声明 | [官方仓库][sdk] |
+| Microsoft.Extensions.AI | MIT | 可用，核对实际 NuGet 包的许可文件 | [NuGet 包][meai-nuget] |
+| Semantic Kernel | MIT | 可用，若引入需按版本核对依赖许可 | [官方仓库][sk] |
+| .NET `HttpClient` | .NET 运行时 MIT | 随运行时按其许可发布 | [.NET 许可证说明][dotnet] |
+| DeepSeek API | 服务条款 | 依服务条款使用，用户自行配置 Key | [DeepSeek Terms of Use][deepseek-terms] |
 
 ## 待用户决定
 
-1. 是否接受初始 24 条核心、前后各 4 条上下文，以及释义缺失时保留译文草稿但不发布完整 ready 的策略。
-2. V1 是否直接引入 `Microsoft.Extensions.AI` 作为宿主抽象，还是只用官方 SDK 加自有 transport。
-3. 本地词表版本、每句 gloss 上限、背景和对照表是否在第一版启用。
-4. 用户配置的 `deepseek-v4.1-flash` 是否继续作为默认模型名，还是在界面提供官方文档中的 `deepseek-flash` 等候选。
+1. 释义缺失时，是否单独展示已通过校验的译文。无论选择哪种展示方式，该条目保持未完成，旧 ready 继续有效。
+2. 宿主是否需要 `Microsoft.Extensions.AI` 的统一遥测和多供应商抽象。推荐等需求明确后再接入。
+3. 本地基础词表的版本、每句释义上限，以及背景和对照表的默认配置。
+4. 界面是否提供 `deepseek-flash` 等模型候选，或仅保留用户自行配置。
 
 ## 未核实
 
-- `https://api.deepseek.com` 的无凭据可达性测试输出为 `401 0.248317`，只表示本机此刻收到 HTTP 401 并记录了约 0.248317 秒耗时，不表示鉴权成功、模型可用或 JSON／SSE 能力已验证。
-- 官方文档的模型表和限制不代表所有 OpenAI-compatible 网关、代理或未来版本。`response_format`、thinking、usage、SSE 尾块和 finish reason 需要对用户选择的实际地址做无真实字幕的协议探针。
-- 合成样本使用字符/token 近似值，没有运行供应商 tokenizer。真实字幕长度、中文译文长度、释义数量和系统提示开销可能改变 24 条的预算，需用 mock usage 和用户选定服务的非业务探针校准。
-- 各 .NET 包的传递依赖数量和最终发布体积随版本变化，本文比较的是依赖层级和维护范围，没有做 NuGet restore 或发布包测量。
+- `https://api.deepseek.com` 在首次调研时的本机无凭据实测为 `401 0.248317`（HTTP 401，耗时 0.248317 秒），证据仅覆盖当时的本机可达性。鉴权、模型可用性、兼容网关字段及 `aborted` 的触发条件需在获准后用合成内容和选定端点验证。
+- 样本按字符近似估算。后续应使用供应商 tokenizer、合成响应及获准的 usage 校准实际预算，包括思考模式开销。
+- 各 .NET 包的传递依赖、发布体积和锁定的 SDK 版本禁用重试的效果待验证。选定版本后用发布构建测体积，用假传输验证单次调用只发送一次。
 
 ## 来源
 
-- <https://api-docs.deepseek.com/api/create-chat-completion/>
-- <https://api-docs.deepseek.com/quick_start/pricing/>
-- <https://api-docs.deepseek.com/guides/kv_cache/>
-- <https://api-docs.deepseek.com/>
-- <https://developers.openai.com/api/docs/guides/structured-outputs/>
-- <https://github.com/openai/openai-dotnet>
-- <https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai>
-- <https://github.com/dotnet/extensions>
-- <https://learn.microsoft.com/en-us/semantic-kernel/concepts/ai-services/chat-completion/>
-- <https://github.com/microsoft/semantic-kernel>
-- <https://www.nuget.org/packages/Microsoft.Extensions.AI.Abstractions/>
-- <https://www.truefoundry.com/blog/what-is-openai-compatible-api>
-- <https://dotnet.microsoft.com/platform/free>
-- `E:\watch\tmp\research\G03\synthetic-80.json`
-- `E:\watch\tmp\research\G03\reach.txt`
-- `E:\watch\tmp\tech-selection-2026-11-27\worktrees\G03\docs\tasks\2026-11-27-tech-selection\research\T08-legacy-logic.md`，规则 L01～L18
+- [DeepSeek Chat Completions API][chat]（2026-11-27）
+- [DeepSeek 模型与价格][pricing]（2026-11-27）
+- [DeepSeek 思考模式][thinking]（2026-11-27）
+- [DeepSeek 上下文缓存][cache]（2026-11-27）
+- [DeepSeek Terms of Use][deepseek-terms]（2026-11-27）
+- [OpenAI Create chat completion][openai-chat]（2026-11-27）
+- [OpenAI Structured Outputs][structured]（2026-11-27）
+- [OpenAI .NET SDK README][sdk]（2026-11-27）
+- [OpenAI .NET SDK 自动重试说明][sdk-retry]（2026-11-27）
+- [Microsoft.Extensions.AI 文档][meai]（2026-11-27）
+- [Microsoft.Extensions.AI.Abstractions NuGet 包][meai-nuget]（2026-11-27）
+- [Semantic Kernel 仓库][sk]（2026-11-27）
+- [Semantic Kernel Chat completion 文档][sk-chat]（2026-11-27）
+- [.NET 许可证说明][dotnet]、[HttpClient.SendAsync 文档][http]（2026-11-27）
+- `E:\watch\tmp\research\G03\synthetic-80.json`、`E:\watch\tmp\research\G03\reach.txt`（本组历史证据）
+- [T08 旧项目翻译逻辑](T08-legacy-logic.md) 的 L01～L18。
+
+[chat]: https://api-docs.deepseek.com/zh-cn/api/create-chat-completion
+[pricing]: https://api-docs.deepseek.com/quick_start/pricing/
+[thinking]: https://api-docs.deepseek.com/guides/thinking_mode/
+[cache]: https://api-docs.deepseek.com/guides/kv_cache/
+[deepseek-terms]: https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html
+[openai-chat]: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
+[structured]: https://developers.openai.com/api/docs/guides/structured-outputs/
+[sdk]: https://github.com/openai/openai-dotnet
+[sdk-retry]: https://github.com/openai/openai-dotnet#automatically-retrying-errors
+[meai]: https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai
+[meai-nuget]: https://www.nuget.org/packages/Microsoft.Extensions.AI.Abstractions/
+[sk]: https://github.com/microsoft/semantic-kernel
+[sk-chat]: https://learn.microsoft.com/en-us/semantic-kernel/concepts/ai-services/chat-completion/
+[dotnet]: https://dotnet.microsoft.com/platform/free
+[http]: https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient.sendasync
