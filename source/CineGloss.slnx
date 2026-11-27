@@ -2,6 +2,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj" />
     <Project Path="tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj" />
+    <Project Path="tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj" />
   </Folder>
   <Project Path="CineGloss.App.Windows/CineGloss.App.Windows.csproj">
     <Platform Project="x64" />

@@ -1,3 +1,16 @@
+using System.ComponentModel;
+using System.Globalization;
+using CineGloss.App.Windows.Input;
+using CineGloss.Core.Input;
+using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Threading;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
+using Windows.System;
+using CoreVirtualKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 using System.Diagnostics;
 using System.Text.Json;
 using CineGloss.App.Windows.Video;
@@ -21,8 +34,22 @@ public sealed partial class PlayerPage : Page
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
     private Task? closing;
+    private PlayerViewModel? viewModel;
+    private FlyoutBase? openFlyout;
+    private Storyboard? controlsAnimation;
+    private bool syncingVolume;
+    private bool seeking;
+    private bool controlsVisible = true;
 
-    public PlayerPage() => InitializeComponent();
+    private static MainWindow HostWindow => ((App)Application.Current).MainWindow;
+
+    public PlayerPage()
+    {
+        InitializeComponent();
+        Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
+        Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
+        Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
+    }
 
     protected override void OnNavigatedTo(NavigationEventArgs e) => session = (PlayerSession)e.Parameter;
 
@@ -55,11 +82,15 @@ public sealed partial class PlayerPage : Page
             LogStartup(log, active, elapsedMs);
         }));
         startupObservation = active.State.Subscribe(startup);
+        viewModel = new PlayerViewModel(opening, active, services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>());
+        viewModel.PropertyChanged += OnViewModelChanged;
+        UpdateView();
+        PlayerRoot.Focus(FocusState.Programmatic);
 
         try
         {
             startup.Begin();
-            await active.OpenAsync(opening.Source, opening.StartAt, CancellationToken.None);
+            await viewModel.OpenAsync(CancellationToken.None);
         }
         catch (PlaybackOpenException error) when (engine == active)
         {
@@ -71,6 +102,166 @@ public sealed partial class PlayerPage : Page
                 Frame.Navigate(typeof(StartPage));
         }
         catch (PlaybackOpenException) when (engine != active) { }
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => UpdateView();
+
+    private void UpdateView()
+    {
+        if (viewModel is not { } vm)
+            return;
+        TitleText.Text = vm.Title;
+        PlayButton.Content = vm.IsPaused ? "播放" : "暂停";
+        TimeLabel.Text = $"{vm.PositionText} / {vm.DurationText}";
+        AudioButton.IsEnabled = vm.AudioTracks.Count > 0;
+        Progress.IsEnabled = vm.Duration > TimeSpan.Zero;
+        Progress.Maximum = Math.Max(1, vm.Duration.TotalSeconds);
+        if (!seeking)
+            Progress.Value = vm.Position.TotalSeconds;
+        syncingVolume = true;
+        VolumeSlider.Value = vm.Volume;
+        syncingVolume = false;
+        ToastText.Text = vm.Toast ?? "";
+        ToastPanel.Visibility = vm.Toast is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateVisibility(vm.AreControlsVisible);
+    }
+
+    private void UpdateVisibility(bool visible)
+    {
+        if (visible == controlsVisible)
+            return;
+        controlsVisible = visible;
+        var next = new Storyboard();
+        foreach (var element in new[] { Header, Controls })
+        {
+            var fade = new DoubleAnimation
+            {
+                From = element.Opacity,
+                To = visible ? 1 : 0,
+                Duration = new Duration(TimeSpan.FromMilliseconds(200))
+            };
+            Storyboard.SetTarget(fade, element);
+            Storyboard.SetTargetProperty(fade, nameof(Opacity));
+            next.Children.Add(fade);
+            element.IsHitTestVisible = visible;
+        }
+        controlsAnimation?.Stop();
+        controlsAnimation = next;
+        next.Begin();
+    }
+
+    private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => viewModel?.ReportActivity();
+    private void OnControlsEntered(object sender, PointerRoutedEventArgs e) => viewModel?.SetPointerOverControls(true);
+    private void OnControlsExited(object sender, PointerRoutedEventArgs e) => viewModel?.SetPointerOverControls(false);
+
+    private void OnProgressPressed(object sender, PointerRoutedEventArgs e) => seeking = true;
+    private void OnProgressReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!seeking)
+            return;
+        seeking = false;
+        viewModel?.SeekTo(TimeSpan.FromSeconds(Progress.Value));
+    }
+
+    private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (!syncingVolume)
+            viewModel?.SetVolume(e.NewValue);
+    }
+
+    private void OnFlyoutOpening(object sender, object e)
+    {
+        if (viewModel is not { } vm || sender is not FlyoutBase flyout)
+            return;
+        openFlyout = flyout;
+        vm.SetMenuOpen(true);
+        if (flyout == AudioMenu)
+        {
+            AudioMenu.Items.Clear();
+            foreach (var track in vm.AudioTracks)
+            {
+                var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Audio" };
+                item.Click += (_, _) => vm.SelectAudioTrack(track.Id);
+                AudioMenu.Items.Add(item);
+            }
+        }
+        else if (flyout == SpeedMenu)
+        {
+            SpeedMenu.Items.Clear();
+            foreach (var speed in vm.Speeds)
+            {
+                var item = new RadioMenuFlyoutItem
+                {
+                    Text = $"{speed.ToString("0.0#", CultureInfo.InvariantCulture)}×", IsChecked = speed == vm.Speed, GroupName = "Speed"
+                };
+                item.Click += (_, _) => vm.SetSpeed(speed);
+                SpeedMenu.Items.Add(item);
+            }
+        }
+    }
+
+    private void OnFlyoutClosed(object sender, object e)
+    {
+        if (sender is not FlyoutBase flyout || openFlyout != flyout)
+            return;
+        openFlyout = null;
+        viewModel?.SetMenuOpen(false);
+        PlayerRoot.Focus(FocusState.Programmatic);
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (viewModel is not { } vm)
+            return;
+        if (openFlyout is not null)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                ApplyAction(vm.Back());
+            }
+            return;
+        }
+        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (VirtualKeyMap.ToChord(e.Key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
+            return;
+        e.Handled = true;
+        ApplyAction(vm.Handle(command));
+    }
+
+    private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));
+    private void OnBackClick(object sender, RoutedEventArgs e) => ApplyAction(viewModel?.Back() ?? PlayerViewAction.ExitPlayer);
+    private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
+    private void OnVideoDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ToggleFullscreen();
+
+    private void ApplyAction(PlayerViewAction action)
+    {
+        switch (action)
+        {
+            case PlayerViewAction.ToggleFullScreen:
+                ToggleFullscreen();
+                break;
+            case PlayerViewAction.CloseMenu:
+                openFlyout?.Hide();
+                break;
+            case PlayerViewAction.ExitPlayer:
+                if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+                    ToggleFullscreen();
+                if (Frame.CanGoBack)
+                    Frame.GoBack();
+                else
+                    Frame.Navigate(typeof(StartPage));
+                break;
+        }
+    }
+
+    private void ToggleFullscreen()
+    {
+        viewModel?.ReportActivity();
+        var window = HostWindow.AppWindow;
+        var full = window.Presenter.Kind != AppWindowPresenterKind.FullScreen;
+        window.SetPresenter(full ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
+        FullscreenButton.Content = full ? "退出全屏" : "全屏";
     }
 
     private void ApplyHdrState(DisplayHdrState state)
@@ -137,6 +328,13 @@ public sealed partial class PlayerPage : Page
     private async Task CloseCoreAsync()
     {
         session = null;
+        controlsAnimation?.Stop();
+        if (viewModel is { } vm)
+        {
+            viewModel = null;
+            vm.PropertyChanged -= OnViewModelChanged;
+            await vm.DisposeAsync();
+        }
         var active = engine;
         engine = null;
         startupObservation?.Dispose();
