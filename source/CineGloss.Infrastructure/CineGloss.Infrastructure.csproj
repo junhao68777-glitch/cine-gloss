@@ -6,5 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <InternalsVisibleTo Include="CineGloss.Infrastructure.Tests" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <EmbeddedResource Include="Storage/Migrations/*.sql" LogicalName="migrations/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

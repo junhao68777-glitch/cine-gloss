@@ -1,0 +1,51 @@
+using CineGloss.Infrastructure.Storage;
+using Xunit;
+
+namespace CineGloss.Infrastructure.Tests.Storage;
+
+public sealed class JsonSettingsStoreTests : IDisposable
+{
+    private readonly string directory = TestPaths.NewTempDirectory();
+    private string SettingsFile => Path.Combine(directory, "settings.json");
+
+    [Fact]
+    public void Missing_file_gives_defaults() =>
+        Assert.Equal(3, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
+
+    [Fact]
+    public void Update_persists_and_raises_changed()
+    {
+        var store = new JsonSettingsStore(SettingsFile);
+        var notifications = 0;
+        store.Changed += (_, _) => notifications++;
+        store.Update(settings => settings with { Playback = settings.Playback with { WatchedThresholdPercent = 5 } });
+        Assert.Equal(1, notifications);
+        Assert.Equal(5, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
+        Assert.False(File.Exists(SettingsFile + ".tmp"));
+    }
+
+    [Fact]
+    public void Corrupt_file_is_backed_up_and_defaults_are_used()
+    {
+        const string original = "{not json";
+        File.WriteAllText(SettingsFile, original);
+        Assert.Equal(3, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
+        Assert.Equal(original, File.ReadAllText(SettingsFile + ".bad"));
+    }
+
+    [Fact]
+    public void Invalid_threshold_falls_back_to_three()
+    {
+        File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":7}}""");
+        Assert.Equal(3, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
+    }
+
+    [Fact]
+    public void Unknown_properties_are_ignored()
+    {
+        File.WriteAllText(SettingsFile, """{"extra":true,"playback":{"watchedThresholdPercent":10,"future":1}}""");
+        Assert.Equal(10, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);
+    }
+
+    public void Dispose() => Directory.Delete(directory, recursive: true);
+}

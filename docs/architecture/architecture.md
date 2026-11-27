@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.5（播放引擎加入音量控制并明确原样字幕接口的里程碑）。
+更新：2026-11-28，v1.6（M1 数据目录、主库迁移、设置和日志）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -151,9 +151,9 @@ public interface ISecretStore {
 
 ## 4. 本地存储
 
-目标规则，尚未实现。
+根目录、主数据库迁移、`media_item`、`settings.json`、日志已实现（M1）；其余表和缓存目录仍是目标规则，尚未实现。
 
-根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。
+根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。开发和测试可用环境变量 `CINEGLOSS_DATA_DIR` 改到别处（如 `<仓库>\tmp\appdata\`），未设置时用默认位置。
 
 | 路径 | 内容 |
 | --- | --- |
@@ -171,7 +171,7 @@ public interface ISecretStore {
 | 表 | 内容 |
 | --- | --- |
 | `library_root` | 用户添加的文件夹 |
-| `media_item` | 媒体 ID（应用生成）、路径、大小、修改时间、类型、片名、年份、季、集、`series_key`、TMDB ID、海报路径、识别来源 |
+| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间。类型、识别片名、年份、季、集、`series_key`、TMDB ID、海报路径、识别来源尚未实现 |
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |
