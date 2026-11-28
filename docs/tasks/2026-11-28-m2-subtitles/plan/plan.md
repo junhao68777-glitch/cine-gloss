@@ -1325,7 +1325,7 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m2/subtitle-list`，写 Presentation 测试**
+- [x] **步骤 1：建分支 `m2/subtitle-list`，写 Presentation 测试**
 
 `PlayerSubtitlesListTests`：
 
@@ -1342,9 +1342,9 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 - `L_toggles_panel`；
 - `Back_closes_menu_then_panel_then_exits`：菜单开时返回 `CloseMenu`；关菜单后面板开时返回 `None` 且面板关闭；再按返回 `ExitPlayer`。
 
-- [ ] **步骤 2：实现 Presentation，运行 Presentation 测试通过**
+- [x] **步骤 2：实现 Presentation，运行 Presentation 测试通过**
 
-- [ ] **步骤 3：实现面板**
+- [x] **步骤 3：实现面板**
 
 `SubtitleListPanel`：
 - `SelectorBar` 两项“字幕列表”“翻译过程”；
@@ -1369,7 +1369,7 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 
 真实片源：打开面板，列表行数等于英文轨条数，播放中当前行高亮并位于列表中部附近。
 
-- [ ] **步骤 5：登记、自审、开 PR、合并**
+- [x] **步骤 5：登记、自审、开 PR、合并**
 
 登记 acceptance：
 - A15：T06 测试通过；

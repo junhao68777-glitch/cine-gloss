@@ -6,85 +6,93 @@
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
         IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
-        <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
-        <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
-        <controls:SubtitleOverlay x:Name="SubtitlesView" />
-        <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
-            <Grid.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#D9000000" Offset="0" />
-                    <GradientStop Color="#00000000" Offset="1" />
-                </LinearGradientBrush>
-            </Grid.Background>
-            <Grid x:Name="PlayerTitleBar" Height="44" VerticalAlignment="Top" Margin="190,0,145,0" Background="Transparent" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="24,16,145,0">
-                <Button Content="返回" Click="OnBackClick" />
-                <TextBlock x:Name="TitleText" Foreground="White" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-        </Grid>
-        <Border x:Name="ToastPanel" Background="#DC171717" CornerRadius="8" Padding="14,7"
-            VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,66,0,0" Visibility="Collapsed" IsHitTestVisible="False">
-            <TextBlock x:Name="ToastText" Foreground="White" />
-        </Border>
-        <Grid x:Name="Controls" VerticalAlignment="Bottom" Padding="24,14,24,20"
-            PointerEntered="OnControlsEntered" PointerExited="OnControlsExited">
-            <Grid.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#00000000" Offset="0" />
-                    <GradientStop Color="#F0000000" Offset="0.85" />
-                    <GradientStop Color="#FF000000" Offset="1" />
-                </LinearGradientBrush>
-            </Grid.Background>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Slider x:Name="Progress" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
-                <Slider.Resources>
-                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#B4B4B4" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#D1D1D1" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#EEEEEE" />
-                </Slider.Resources>
-            </Slider>
-            <Grid Grid.Row="1" ColumnSpacing="10">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
-                    <Button x:Name="PrevCueButton" Content="上一句" Click="OnPrevCueClick" IsEnabled="False" />
-                    <Button x:Name="NextCueButton" Content="下一句" Click="OnNextCueClick" IsEnabled="False" />
-                    <Button Content="音量">
-                        <Button.Flyout>
-                            <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
-                                <Slider x:Name="VolumeSlider" Orientation="Vertical" Height="140" Maximum="100"
-                                    AutomationProperties.Name="音量" ValueChanged="OnVolumeChanged" />
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
-                    <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" Foreground="White" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                    <Button x:Name="ModeButton">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xED1E;" FontSize="14" />
-                            <TextBlock x:Name="ModeButtonText" Text="原文" />
-                        </StackPanel>
-                        <Button.Flyout>
-                            <MenuFlyout x:Name="ModeMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                        </Button.Flyout>
-                    </Button>
-                    <Button x:Name="AudioButton" Content="音轨和字幕">
-                        <Button.Flyout>
-                            <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                        </Button.Flyout>
-                    </Button>
-                    <Button Content="倍速">
-                        <Button.Flyout>
-                            <MenuFlyout x:Name="SpeedMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                        </Button.Flyout>
-                    </Button>
-                    <Button x:Name="FullscreenButton" Content="全屏" Click="OnFullscreenClick" />
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="VideoStage" Grid.Column="0">
+            <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
+            <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
+            <controls:SubtitleOverlay x:Name="SubtitlesView" />
+            <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
+                <Grid.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#D9000000" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.Background>
+                <Grid x:Name="PlayerTitleBar" Height="44" VerticalAlignment="Top" Margin="190,0,145,0" Background="Transparent" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="24,16,145,0">
+                    <Button Content="返回" Click="OnBackClick" />
+                    <TextBlock x:Name="TitleText" Foreground="White" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Grid>
+            <Border x:Name="ToastPanel" Background="#DC171717" CornerRadius="8" Padding="14,7"
+                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,66,0,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="ToastText" Foreground="White" />
+            </Border>
+            <Grid x:Name="Controls" VerticalAlignment="Bottom" Padding="24,14,24,20"
+                PointerEntered="OnControlsEntered" PointerExited="OnControlsExited">
+                <Grid.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0" />
+                        <GradientStop Color="#F0000000" Offset="0.85" />
+                        <GradientStop Color="#FF000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.Background>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Slider x:Name="Progress" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
+                    <Slider.Resources>
+                        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#B4B4B4" />
+                        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#D1D1D1" />
+                        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#EEEEEE" />
+                    </Slider.Resources>
+                </Slider>
+                <Grid Grid.Row="1" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
+                        <Button x:Name="PrevCueButton" Content="上一句" Click="OnPrevCueClick" IsEnabled="False" />
+                        <Button x:Name="NextCueButton" Content="下一句" Click="OnNextCueClick" IsEnabled="False" />
+                        <Button Content="音量">
+                            <Button.Flyout>
+                                <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
+                                    <Slider x:Name="VolumeSlider" Orientation="Vertical" Height="140" Maximum="100"
+                                        AutomationProperties.Name="音量" ValueChanged="OnVolumeChanged" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" Foreground="White" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="ModeButton">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xED1E;" FontSize="14" />
+                                <TextBlock x:Name="ModeButtonText" Text="原文" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="ModeMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                            </Button.Flyout>
+                        </Button>
+                        <Button x:Name="AudioButton" Content="音轨和字幕">
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                            </Button.Flyout>
+                        </Button>
+                        <Button Content="倍速">
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="SpeedMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                            </Button.Flyout>
+                        </Button>
+                        <Button x:Name="PanelButton" Content="面板" Click="OnPanelClick" />
+                        <Button x:Name="FullscreenButton" Content="全屏" Click="OnFullscreenClick" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </Grid>
+        <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
     </Grid>
 </Page>
