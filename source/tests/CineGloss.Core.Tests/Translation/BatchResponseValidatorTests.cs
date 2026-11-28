@@ -1,0 +1,131 @@
+using CineGloss.Core.Lexicon;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Validation;
+using Xunit;
+
+namespace CineGloss.Core.Tests.Translation;
+
+public sealed class BatchResponseValidatorTests
+{
+    private readonly BatchResponseValidator validator = new(new GlossFilter(new StoreLexicon(LexiconFixture.Create())));
+
+    [Fact]
+    public void Missing_id_is_reported()
+    {
+        var items = new TranslationItem[] { new(0, "Hello", []), new(1, "World", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"你好","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal([0], result.Accepted.Select(a => a.CueIndex));
+        Assert.Equal([new CueFailure(1, CueFailureReason.Missing)], result.Failed);
+    }
+
+    [Fact]
+    public void Duplicate_id_fails()
+    {
+        var items = new TranslationItem[] { new(0, "Hello", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"你好","glosses":[]},{"id":0,"translation":"您好","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.Duplicate)], result.Failed);
+    }
+
+    [Fact]
+    public void Extra_context_id_is_ignored_and_counted()
+    {
+        var items = new TranslationItem[] { new(1, "Hello", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"上下文","glosses":[]},{"id":1,"translation":"你好","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal(1, result.ExtraIds);
+        Assert.Equal([1], result.Accepted.Select(a => a.CueIndex));
+        Assert.Empty(result.Failed);
+    }
+
+    [Fact]
+    public void Out_of_order_items_are_accepted()
+    {
+        var items = new TranslationItem[] { new(0, "First", []), new(1, "Second", []) };
+        var result = validator.Validate("""{"items":[{"id":1,"translation":"第二","glosses":[]},{"id":0,"translation":"第一","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal([0, 1], result.Accepted.Select(a => a.CueIndex));
+        Assert.Empty(result.Failed);
+    }
+
+    [Fact]
+    public void Empty_translation_of_nonblank_is_failure()
+    {
+        var items = new TranslationItem[] { new(0, "Hello", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"  ","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.EmptyTranslation)], result.Failed);
+    }
+
+    [Theory]
+    [InlineData("<i>Hello</i>", "<b>你好</b>")]
+    [InlineData("<i>Hello</i>", "<i>你好</i><i>世界</i>")]
+    [InlineData("<i><b>Hi</b></i>", "<b><i>嗨</i></b>")]
+    public void Markup_mismatch_fails(string source, string translation)
+    {
+        var items = new TranslationItem[] { new(0, source, []) };
+        var result = validator.Validate($$"""{"items":[{"id":0,"translation":"{{translation}}","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.MarkupMismatch)], result.Failed);
+    }
+
+    [Fact]
+    public void Two_line_source_with_one_line_translation_is_repaired()
+    {
+        var items = new TranslationItem[] { new(0, "I know.\nBut not now.", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"我知道。但不是现在。","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal("我知道。\n但不是现在。", Assert.Single(result.Accepted).Translation);
+        Assert.Empty(result.Failed);
+    }
+
+    [Fact]
+    public void One_line_source_with_two_line_translation_is_repaired()
+    {
+        var items = new TranslationItem[] { new(0, "Shot on iPhone", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"用 iPhone\n拍的","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal("用 iPhone 拍的", Assert.Single(result.Accepted).Translation);
+        Assert.Empty(result.Failed);
+    }
+
+    [Fact]
+    public void Dash_two_line_mismatch_is_not_repaired_and_fails()
+    {
+        var items = new TranslationItem[] { new(0, "- Hello\n- Goodbye", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"- 你好 - 再见","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.LineBreakMismatch)], result.Failed);
+    }
+
+    [Fact]
+    public void Glosses_not_array_fails()
+    {
+        var items = new TranslationItem[] { new(0, "Hello", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"你好","glosses":"bad"}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal([new CueFailure(0, CueFailureReason.InvalidGlosses)], result.Failed);
+    }
+
+    [Fact]
+    public void Gloss_missing_meaning_fails()
+    {
+        var items = new TranslationItem[] { new(0, "Hello dragon", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"你好龙","glosses":[{"term":"dragon"}]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Equal([new CueFailure(0, CueFailureReason.InvalidGlosses)], result.Failed);
+    }
+
+    [Fact]
+    public void Markdown_wrapper_is_unparsable()
+    {
+        var items = new TranslationItem[] { new(0, "Hello", []) };
+        var result = validator.Validate("```json\n{\"items\":[{\"id\":0,\"translation\":\"你好\",\"glosses\":[]}]}\n```", items);
+        Assert.False(result.Parsed);
+    }
+}
