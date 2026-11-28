@@ -57,6 +57,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public string Title => session.Title;
     public PlayerSubtitles? Subtitles => subtitles;
+    public bool HasCues => subtitles?.HasCues == true;
     public string PositionText => TimeText.Format(Position);
     public string DurationText => TimeText.Format(Duration);
     public IReadOnlyList<double> Speeds { get; } = Array.AsReadOnly(new[] { 0.75, 1, 1.25, 1.5 });
@@ -76,6 +77,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             case InputAction.CycleSubtitleMode:
                 if (subtitles?.CycleMode() is { } modeToast) ShowToast(modeToast);
                 break;
+            case InputAction.PreviousCue:
+                if (subtitles?.JumpPrevious() is { } prevToast) ShowToast(prevToast);
+                break;
+            case InputAction.NextCue:
+                if (subtitles?.JumpNext() is { } nextToast) ShowToast(nextToast);
+                break;
+            case InputAction.ReplayCue:
+                if (subtitles?.Replay() is { } replayToast) ShowToast(replayToast);
+                break;
+            case InputAction.ToggleCueLoop:
+                if (subtitles?.ToggleLoop() is { } loopToast) ShowToast(loopToast);
+                break;
             case InputAction.ToggleFullScreen: return PlayerViewAction.ToggleFullScreen;
             case InputAction.Back: return Back();
         }
@@ -83,7 +96,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     }
 
     public PlayerViewAction Back() => menuOpen ? PlayerViewAction.CloseMenu : PlayerViewAction.ExitPlayer;
-    public void SeekTo(TimeSpan position) => engine.Seek(TimeSpan.FromTicks(Math.Clamp(position.Ticks, 0, Duration.Ticks)));
+    public void SeekTo(TimeSpan position)
+    {
+        if (subtitles?.ClearLoop() is { } loopToast)
+            ShowToast(loopToast);
+        engine.Seek(TimeSpan.FromTicks(Math.Clamp(position.Ticks, 0, Duration.Ticks)));
+    }
 
     public void SelectAudioTrack(string id)
     {

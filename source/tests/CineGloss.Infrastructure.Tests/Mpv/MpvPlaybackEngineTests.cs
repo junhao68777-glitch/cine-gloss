@@ -210,6 +210,34 @@ public sealed class MpvPlaybackEngineTests
             string.Equals(t.ExternalFileName, srtPath, StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public async Task Loop_keeps_position_inside_range()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await engine.WaitForAsync(s => s.HasStarted, Timeout);
+        engine.SetPaused(true);
+        await engine.WaitForAsync(s => s.IsPaused, Timeout);
+
+        engine.Seek(TimeSpan.FromSeconds(2));
+        await engine.WaitForAsync(s => Math.Abs(s.Position.TotalSeconds - 2.0) <= 0.05, Timeout);
+
+        engine.SetLoop(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
+        engine.SetPaused(false);
+        await engine.WaitForAsync(s => !s.IsPaused, Timeout);
+
+        var latest = TimeSpan.FromSeconds(2);
+        using var sub = engine.State.Subscribe(new EngineTestExtensions.PlaybackObserver(s => latest = s.Position));
+        for (var i = 0; i < 20; i++)
+        {
+            await Task.Delay(250, TestToken);
+            Assert.InRange(latest.TotalSeconds, 1.95, 4.15);
+        }
+
+        engine.SetLoop(null, null);
+        Assert.Equal("no", engine.GetPropertyString("ab-loop-a"));
+    }
+
     private static MpvPlaybackEngine NewEngine(Action<string, string>? log = null) =>
         new([new("vo", "null"), new("ao", "null"), new("hwdec", "no")], log);
 

@@ -116,9 +116,6 @@ public sealed class PlayerViewModelTests
     }
 
     [Theory]
-    [InlineData(InputAction.NextCue)]
-    [InlineData(InputAction.PreviousCue)]
-    [InlineData(InputAction.ReplayCue)]
     [InlineData(InputAction.ShowLineTranslation)]
     [InlineData(InputAction.ToggleSidePanel)]
     public async Task Actions_of_later_milestones_do_nothing(InputAction action)

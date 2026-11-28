@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.9（`media_subtitle_choice` 已实现）。
+更新：2026-11-28，v1.10（`IPlaybackEngine.SetLoop` 已实现）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -111,6 +111,7 @@ public interface IPlaybackEngine : IAsyncDisposable {
     void SelectAudioTrack(string id);
     void SetEngineSubtitle(string? trackId, bool visible);
     void AddSubtitleFile(string path);
+    void SetLoop(TimeSpan? start, TimeSpan? end);
     IObservable<PlaybackState> State { get; }         // 位置、时长、暂停、轨道列表、结束
 }
 

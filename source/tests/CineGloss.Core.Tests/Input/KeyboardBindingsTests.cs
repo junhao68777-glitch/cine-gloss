@@ -9,6 +9,7 @@ public sealed class KeyboardBindingsTests
     [InlineData(InputKey.A, false, InputAction.PreviousCue, 0)]
     [InlineData(InputKey.D, false, InputAction.NextCue, 0)]
     [InlineData(InputKey.S, false, InputAction.ReplayCue, 0)]
+    [InlineData(InputKey.R, false, InputAction.ToggleCueLoop, 0)]
     [InlineData(InputKey.T, false, InputAction.ShowLineTranslation, 0)]
     [InlineData(InputKey.M, false, InputAction.CycleSubtitleMode, 0)]
     [InlineData(InputKey.L, false, InputAction.ToggleSidePanel, 0)]

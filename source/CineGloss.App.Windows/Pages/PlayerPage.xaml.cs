@@ -186,6 +186,8 @@ public sealed partial class PlayerPage : Page
             return;
         TitleText.Text = vm.Title;
         PlayButton.Content = vm.IsPaused ? "播放" : "暂停";
+        PrevCueButton.IsEnabled = vm.HasCues;
+        NextCueButton.IsEnabled = vm.HasCues;
         TimeLabel.Text = $"{vm.PositionText} / {vm.DurationText}";
         AudioButton.IsEnabled = vm.AudioTracks.Count > 0 || vm.Subtitles is not null;
         Progress.IsEnabled = vm.Duration > TimeSpan.Zero;
@@ -385,6 +387,8 @@ public sealed partial class PlayerPage : Page
     }
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));
+    private void OnPrevCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.PreviousCue));
+    private void OnNextCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.NextCue));
     private void OnBackClick(object sender, RoutedEventArgs e) => ApplyAction(viewModel?.Back() ?? PlayerViewAction.ExitPlayer);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
     private void OnVideoDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ToggleFullscreen();

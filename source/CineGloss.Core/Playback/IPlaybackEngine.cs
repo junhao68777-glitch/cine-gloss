@@ -10,5 +10,6 @@ public interface IPlaybackEngine : IAsyncDisposable
     void SelectAudioTrack(string id);
     void SetEngineSubtitle(string? trackId, bool visible);
     void AddSubtitleFile(string path);
+    void SetLoop(TimeSpan? start, TimeSpan? end);
     IObservable<PlaybackState> State { get; }
 }

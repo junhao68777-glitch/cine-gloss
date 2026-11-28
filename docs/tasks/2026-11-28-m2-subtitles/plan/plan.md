@@ -1206,11 +1206,11 @@ public string? ClearLoop();       // 循环中返回“单句循环：关”，�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`CueJumpTests` 位置误差超过 1 ms 时，确认跳转用的是 `absolute+exact` 且等到 `PLAYBACK_RESTART` 之后再读 `time-pos`，不放宽误差。
 
-**结果：** 未完成
+**结果：** 已完成（Core 92、Presentation 100、Infrastructure 94 项测试通过，含 ≤ 1 ms 跳转与 5 秒单句循环集成测试；步骤 6 截图因桌面锁定未验证，待解锁桌面或 T07 U03 补测）
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m2/cue-navigation`，写 Core 测试**
+- [x] **步骤 1：建分支 `m2/cue-navigation`，写 Core 测试**
 
 `CueNavigationTests`（条目 A 2～4 s、B 4.5～6.5 s、C 7～9 s）：
 
@@ -1226,16 +1226,16 @@ public string? ClearLoop();       // 循环中返回“单句循环：关”，�
 
 `KeyboardBindingsTests` 增加 `R` → `ToggleCueLoop`。
 
-- [ ] **步骤 2：实现 `CueNavigation` 和输入枚举，运行 Core 测试通过**
+- [x] **步骤 2：实现 `CueNavigation` 和输入枚举，运行 Core 测试通过**
 
-- [ ] **步骤 3：引擎循环与跳转集成测试**
+- [x] **步骤 3：引擎循环与跳转集成测试**
 
 - `MpvPlaybackEngineTests.Loop_keeps_position_inside_range`：`sample.mkv` 暂停跳到 2 s，`SetLoop(2 s, 4 s)`，播放 5 秒，每 250 ms 取一次位置，全部在 [2.0, 4.1] 秒；`SetLoop(null, null)` 后 `ab-loop-a` 为 `no`。
 - `CueJumpTests.Next_and_previous_land_on_cue_start`：用 `LocalSubtitleSource` 读 `mkv:4`；暂停在 0 s；`CueNavigation.Next` 三次、`Previous` 一次，每次 `Seek(target.Start)` 后等 `PLAYBACK_RESTART`；`Position` 与 `target.Start` 相差 ≤ 1 ms。
 
 实现 `SetLoop` 后运行 Infrastructure 测试通过。
 
-- [ ] **步骤 4：写 `PlayerViewModelNavigationTests`**
+- [x] **步骤 4：写 `PlayerViewModelNavigationTests`**
 
 | 测试 | 断言 |
 | --- | --- |
@@ -1250,7 +1250,7 @@ public string? ClearLoop();       // 循环中返回“单句循环：关”，�
 | `Seeking_clears_cue_loop` | 循环中按 → → `SetLoop(null, null)`、提示 `单句循环：关`，然后 `Seek(位置 + 5 s)` |
 | `Changing_track_clears_loop` | 循环中 `SelectSubtitleTrack` 另一条 → `SetLoop(null, null)` |
 
-- [ ] **步骤 5：实现 Presentation 与页面，运行测试通过**
+- [x] **步骤 5：实现 Presentation 与页面，运行测试通过**
 
 ```bash
 dotnet build source/CineGloss.slnx -c Debug
@@ -1275,7 +1275,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 再打开没有字幕的 `tmp/samples/decode/h264-1080p.mkv`：上一句、下一句按钮不可用，按 D 提示 `没有可用的字幕`。
 
-- [ ] **步骤 7：登记、自审、开 PR、合并**
+- [x] **步骤 7：登记、自审、开 PR、合并**
 
 登记 acceptance：
 - A13：T05 测试通过（含 `CueJumpTests` ≤ 1 ms、循环范围）；
@@ -1283,7 +1283,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 提交 `feat: add previous, next, replay and loop for subtitle lines (T05)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 8：填写结果并继续 T06**
+- [x] **步骤 8：填写结果并继续 T06**
 
 ## T06：右侧面板与字幕列表
 
