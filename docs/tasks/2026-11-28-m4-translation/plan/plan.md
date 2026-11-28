@@ -691,7 +691,7 @@ App.Windows：`internal sealed class CredentialSecretStore(string? scope) : ISec
 
 **失败与回滚：** 手动检查只用 `CINEGLOSS_CREDENTIAL_SCOPE=<新 GUID>` 下的测试凭据，结束前在设置页点“清除”删除；清除失败时运行 `cmdkey /delete:CineGloss/test/<GUID>/ai/default`。不碰 `CineGloss/ai/default`。
 
-**结果：** 未完成
+**结果：** 完成（PR #33，b9248bc）
 
 ### 实施步骤
 
@@ -734,9 +734,9 @@ Git Bash 里设 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t02`、`CINEGLOSS_CREDENTIAL_
 
 结束本次进程。
 
-- [ ] **步骤 7：自审、开 PR、合并（TRN-01、TRN-02、TRN-20、TRN-21）**
+- [x] **步骤 7：自审、开 PR、合并（TRN-01、TRN-02、TRN-20、TRN-21）**
 
-- [ ] **步骤 8：填写结果并继续下一个任务**
+- [x] **步骤 8：填写结果并继续下一个任务**
 
 ## T03：批次规划、请求与校验
 
@@ -770,7 +770,7 @@ Git Bash 里设 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t02`、`CINEGLOSS_CREDENTIAL_
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/batch-core`，写测试**
+- [x] **步骤 1：建分支 `m4/batch-core`，写测试**
 
 关键断言：
 
@@ -814,13 +814,13 @@ public void No_letters_is_passthrough(string text) => Assert.True(TranslationIte
 
 `BatchResponseValidatorTests`：本任务“目标与验收”列出的每个情形一个测试，另加 `Out_of_order_items_are_accepted`、`Extra_context_id_is_ignored_and_counted`（`ExtraIds=1`）、`Markdown_wrapper_is_unparsable`、`Empty_translation_of_nonblank_is_failure`。断言 `Accepted` 的 `CueIndex` 集合和 `Failed` 的 `(CueIndex, Reason)` 列表。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~CineGloss.Core.Tests.Translation"
 ```
 
-- [ ] **步骤 3：实现**
+- [x] **步骤 3：实现**
 
 - `TranslationPrompt.System` 逐字取 appendix-prompt 第 1 节（C# 原始字符串）。`TranslationRequestBuilder` 按 appendix-prompt 第 2 节序列化。
 - `BatchPlanner.Plan`：先按“批次编号与行”把整轨切成 Cached 行和缺失区段；从“规划起点”所在的缺失区段起向后切批，再从开头切到起点之前；每批条数 n = min(首批或常规上限, 最大输出能容纳的条数, 上下文长度能容纳的条数)，至少 1；最后按 `FirstCue` 排序编号。`PriorityOrder` 只返回 Batch 行：包含 `positionCue` 的那一批和之后的按序号，再接之前的；`positionCue` 落在缓存行里时从它之后的第一批开始。
@@ -829,7 +829,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 - `GlossFilter`：句中单词集合（`CueText.Segment` 的 `Word` 段小写）和它们经 `ILexicon.Lookup` 得到的原形集合；term 的每个词或其原形落在任一集合里就算“出现在句中”。基础词：单词 term 经 `Lookup` 得到的词条 `IsBasic`。
 - `BatchResponseValidator`：`JsonDocument.Parse` 失败，或根不是含 `items` 数组的对象 → `Parsed=false`；逐条按架构 6.2；译文先经 `LineBreakRepair` 再比对换行数；核心 ID 以外的 ID 计入 `ExtraIds`。
 
-- [ ] **步骤 4：重跑步骤 2 的命令，确认通过**
+- [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
 - [ ] **步骤 5：自审、开 PR、合并（TRN-06、TRN-17、TRN-20）**
 
