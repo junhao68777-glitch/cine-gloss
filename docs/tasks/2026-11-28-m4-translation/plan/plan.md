@@ -953,7 +953,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #36，17d1a14）
 
 ### 实施步骤
 
@@ -988,9 +988,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 - [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
-- [ ] **步骤 5：自审、开 PR、合并（TRN-04、TRN-05）**
+- [x] **步骤 5：自审、开 PR、合并（TRN-04、TRN-05）**
 
-- [ ] **步骤 6：填写结果并继续下一个任务**
+- [x] **步骤 6：填写结果并继续下一个任务**
 
 ## T06：全局翻译队列
 
@@ -1028,17 +1028,17 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/queue`，写测试**
+- [x] **步骤 1：建分支 `m4/queue`，写测试**
 
 `TranslationQueueTests`：`First_batch_is_requesting_within_one_second`、`Two_batches_in_flight_per_video`、`Second_video_waits_for_first`、`Seek_reorders_pending_batches_only`（`UpdatePosition` 后下一个发出的是新位置所在批次）、`Stop_keeps_results_and_continue_requests_only_missing`（3 批：第 1 批完成后 `Stop`；再次 `Start` → 请求的 `items` 只含第 2、3 批的条目）、`Ready_cache_sends_nothing`、`Passthrough_cues_are_saved_without_requests`、`Retranslate_keeps_previous_until_complete`、`Retranslate_failure_keeps_previous_ready`、`Config_error_stops_job`、`Retry_failed_batches_resets_attempts`、`Dispose_cancels_in_flight`、`Results_event_follows_store_write`（事件处理函数里 `LoadResults` 已含这些条目）、`Snapshot_counts_tokens_and_progress`（`InputTokens`、`OutputTokens` 为各次请求 usage 之和；`DoneCues` 含缓存行）。测试用 `TaskCompletionSource` 等事件，不用 `Thread.Sleep`。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~TranslationQueueTests"
 ```
 
-- [ ] **步骤 3：实现**
+- [x] **步骤 3：实现**
 
 - `TranslationQueue`：用一个锁保护任务表和先后队列；一个后台循环 `Task` 依次取出排队任务执行；每个任务一个 `CancellationTokenSource`，链接到队列的总取消。`Start` 时调用 `store.LinkMedia(...)`。
 - `TranslationJob.RunAsync`：
@@ -1051,7 +1051,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 - 快照在每次状态变化时重建为不可变对象；`Changed` 在锁外触发。
 - `translation.job` 日志在任务状态变化时写一行。
 
-- [ ] **步骤 4：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 4：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
 - [ ] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08、TRN-10、TRN-13、TRN-14、TRN-16、TRN-19）**
 

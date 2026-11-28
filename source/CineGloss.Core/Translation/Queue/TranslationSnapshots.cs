@@ -1,0 +1,99 @@
+using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Batching;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Running;
+
+namespace CineGloss.Core.Translation.Queue;
+
+public sealed record SeriesRequest(string SeriesKey, string Title, int? Year, int? Season);
+
+public sealed record TranslationJobRequest(
+    string MediaId,
+    string Title,
+    string TrackId,
+    IReadOnlyList<Cue> Cues,
+    string SourceHash,
+    int StartCueIndex,
+    bool Retranslate)
+{
+    public SeriesRequest? Series { get; init; }
+    public bool AllowSearch { get; init; }
+}
+
+public enum JobState
+{
+    Queued,
+    PreparingContext,
+    Running,
+    Stopped,
+    Completed,
+    CompletedWithFailures,
+    ConfigurationError
+}
+
+public enum BatchState
+{
+    Waiting,
+    Requesting,
+    Retrying,
+    Succeeded,
+    Cached,
+    Failed,
+    Split,
+    Cancelled
+}
+
+public sealed record BatchSnapshot(
+    string Label,
+    int FirstCue,
+    int LastCue,
+    TranslationRowKind Kind,
+    BatchState State,
+    int Attempt,
+    int Received,
+    int Total,
+    IReadOnlyList<BatchAttemptUsage> Usage,
+    TimeSpan Elapsed,
+    IReadOnlyList<BatchAttemptFailure> Failures,
+    IReadOnlyList<string> Preview,
+    int GlossCapHits);
+
+public enum ContextState
+{
+    NotNeeded,
+    NotGenerated,
+    Generating,
+    Ready,
+    FailedSkipped
+}
+
+public sealed record JobSnapshot(
+    string MediaId,
+    string Title,
+    string SourceHash,
+    JobState State,
+    int DoneCues,
+    int TotalCues,
+    IReadOnlyList<BatchSnapshot> Rows,
+    TimeSpan Elapsed,
+    int InputTokens,
+    int OutputTokens,
+    int? ReasoningTokens,
+    ChatErrorKind? ConfigurationError,
+    int? ConfigurationStatus,
+    ContextState Context);
+
+public enum TranslationChangeKind
+{
+    JobAdded,
+    JobState,
+    Batch,
+    Results,
+    JobRemoved
+}
+
+public sealed record TranslationChanged(
+    string MediaId,
+    TranslationChangeKind Kind,
+    string? BatchLabel,
+    IReadOnlyList<int>? CueIndices);
