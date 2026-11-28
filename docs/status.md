@@ -10,15 +10,16 @@
 | 需求分析 | 完成：[requirements.md](requirements.md) v1.4 |
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-player.md](product-design/product-design-player.md)、[prototypes/](product-design/prototypes/) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放与查词、翻译）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
-| 开发 / 运维 | [路线图](roadmap.md)（M0～M7）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）进行中，见[计划](tasks/2026-11-28-m2-subtitles/plan/plan.md)。 |
+| 开发 / 运维 | [路线图](roadmap.md)（M0～M7）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。下一步：编写 M3（查词）计划。 |
 
 ## 未完成
 
 - 功放直通（PLY-03，M1 验收 U06）缺设备未验证；有功放时补测，否则写进发布说明。
 - 播放控制栏淡出后隐藏指针（T04 按预案保留可见，详见 [M1 记录](tasks/2026-11-28-m1-playback/record.md#t04-指针隐藏偏差)）。
+- ASS 原样模式（SUB-04）下，mpv 渲染的底部字幕贴近画面下沿，控制栏显示时被进度条压住；待定是否给 mpv 加底部边距（见 [M2 记录](tasks/2026-11-28-m2-subtitles/record.md#用户真机检查2026-11-28)）。
 - 发布前：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码；发布脚本把 `THIRD-PARTY-NOTICES.md` 引用的长许可文本放进发布目录的 `licenses/`，并按锁定的依赖版本核对组件清单。
 - 发布前对新名称 CineGloss（仓库名 `cine-gloss`）做商标和应用商店检索；GitHub 仓库搜索已无同名。
 
 ## 进行中任务
 
-- M2 字幕：[docs/tasks/2026-11-28-m2-subtitles/](tasks/2026-11-28-m2-subtitles/plan/plan.md)。
+无。
