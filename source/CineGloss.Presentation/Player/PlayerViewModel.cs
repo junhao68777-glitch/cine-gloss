@@ -1,6 +1,7 @@
 using System.Globalization;
 using CineGloss.Core.Input;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
@@ -72,6 +73,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             case InputAction.SeekForward: SeekTo(Position + TimeSpan.FromSeconds(command.Amount)); break;
             case InputAction.RaiseVolume: SetVolume(Volume + command.Amount); break;
             case InputAction.LowerVolume: SetVolume(Volume - command.Amount); break;
+            case InputAction.CycleSubtitleMode:
+                if (subtitles?.CycleMode() is { } modeToast) ShowToast(modeToast);
+                break;
             case InputAction.ToggleFullScreen: return PlayerViewAction.ToggleFullScreen;
             case InputAction.Back: return Back();
         }
@@ -92,6 +96,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public void SelectSubtitleTrack(string id)
     {
         if (subtitles?.SelectTrack(id) is { } toast)
+            ShowToast(toast);
+    }
+
+    public void SetSubtitleMode(SubtitleDisplayMode mode)
+    {
+        if (subtitles?.SetMode(mode) is { } toast)
+            ShowToast(toast);
+    }
+
+    public void ToggleOriginalAssStyle()
+    {
+        if (subtitles?.ToggleOriginalAssStyle() is { } toast)
             ShowToast(toast);
     }
 

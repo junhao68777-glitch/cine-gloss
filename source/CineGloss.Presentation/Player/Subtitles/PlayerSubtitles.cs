@@ -5,28 +5,37 @@ using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ITimer = CineGloss.Presentation.Threading.ITimer;
 
 namespace CineGloss.Presentation.Player.Subtitles;
 
 public enum SubtitleLoadStatus { Loading, Ready, NoCandidates, Failed }
 
-public sealed partial class PlayerSubtitles(
-    PlayerSession session,
-    ISubtitleSource source,
-    SubtitleLoader loader,
-    IPlaybackEngine engine,
-    IUiDispatcher dispatcher,
-    IAppLog log,
-    ISubtitleChoiceRepository choices) : ObservableObject, IAsyncDisposable
+public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 {
+    private readonly PlayerSession session;
+    private readonly ISubtitleSource source;
+    private readonly SubtitleLoader loader;
+    private readonly IPlaybackEngine engine;
+    private readonly IUiDispatcher dispatcher;
+    private readonly IAppLog log;
+    private readonly ISubtitleChoiceRepository choices;
+    private readonly ISettingsStore settings;
+    private readonly SubtitleClock clock;
+    private readonly ITimer tickTimer;
+
     private CancellationTokenSource? loadCts;
     private PlaybackState? lastState;
     private bool started;
     private bool disposed;
     private bool externalFilesAdded;
     private string? appliedEngineTrackId;
+    private bool? appliedEngineVisible;
     private CueTimeAligner? aligner;
     private int lastProgressPercent = -1;
+    private int[] lastActiveIndices = [];
+    private SubtitleDisplayMode lastLinesMode;
+    private bool lastLinesOriginalAss;
 
     [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
     [ObservableProperty] public partial double? LoadProgress { get; private set; }
@@ -34,12 +43,50 @@ public sealed partial class PlayerSubtitles(
     [ObservableProperty] public partial LoadedSubtitleTrack? SelectedTrack { get; private set; }
     [ObservableProperty] public partial string? AutoTrackId { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<SubtitleTrackItem> TrackItems { get; private set; } = [];
+    [ObservableProperty] public partial SubtitleDisplayMode Mode { get; private set; }
+    [ObservableProperty] public partial SubtitleSettings Style { get; private set; }
+    [ObservableProperty] public partial IReadOnlyList<SubtitleLine> CurrentLines { get; private set; } = [];
+    [ObservableProperty] public partial string? StatusText { get; private set; }
+    [ObservableProperty] public partial bool IsOriginalAssStyle { get; private set; }
+    [ObservableProperty] public partial bool CanUseOriginalAssStyle { get; private set; }
+    [ObservableProperty] public partial CueTimeline? Timeline { get; private set; }
+
+    public PlayerSubtitles(
+        PlayerSession session,
+        ISubtitleSource source,
+        SubtitleLoader loader,
+        IPlaybackEngine engine,
+        IUiDispatcher dispatcher,
+        IAppLog log,
+        ISubtitleChoiceRepository choices,
+        ISettingsStore settings,
+        ITimerFactory timers,
+        Func<TimeSpan> elapsed)
+    {
+        this.session = session;
+        this.source = source;
+        this.loader = loader;
+        this.engine = engine;
+        this.dispatcher = dispatcher;
+        this.log = log;
+        this.choices = choices;
+        this.settings = settings;
+        clock = new SubtitleClock(elapsed);
+        Style = settings.Current.Subtitle;
+        Mode = Style.DisplayMode;
+        lastLinesMode = Mode;
+        tickTimer = timers.Create(TimeSpan.FromMilliseconds(15), repeating: true);
+        tickTimer.Tick += OnTick;
+    }
+
+    public TimeSpan Position => clock.Now;
 
     public void Start()
     {
         if (started || disposed)
             return;
         started = true;
+        UpdateStatusText();
         var cts = new CancellationTokenSource();
         loadCts = cts;
         var progress = new SyncProgress(OnProgressReported);
@@ -53,12 +100,53 @@ public sealed partial class PlayerSubtitles(
             string.Equals(SelectedTrack?.Track.Id, trackId, StringComparison.Ordinal))
             return null;
 
-        SelectedTrack = loaded;
-        aligner = loaded.Track.IsExternal ? null : new CueTimeAligner(loaded.Cues);
+        IsOriginalAssStyle = false;
+        SetSelectedTrack(loaded);
         choices.Save(new SubtitleChoice(session.MediaId, trackId, UseOriginalAssStyle: false));
         RebuildTrackItems();
         SyncEngine();
+        UpdateTimer();
+        RefreshCurrentLines(force: true);
         return $"字幕：{SubtitleTrackLabel.Name(loaded.Track)}";
+    }
+
+    public string CycleMode()
+    {
+        if (IsOriginalAssStyle)
+            return "原样模式不能切换显示模式";
+        var next = Mode switch
+        {
+            SubtitleDisplayMode.Original => SubtitleDisplayMode.Bilingual,
+            SubtitleDisplayMode.Bilingual => SubtitleDisplayMode.Translation,
+            _ => SubtitleDisplayMode.Original
+        };
+        return SetMode(next);
+    }
+
+    public string SetMode(SubtitleDisplayMode mode)
+    {
+        Mode = mode;
+        settings.Update(current => current with { Subtitle = current.Subtitle with { DisplayMode = mode } });
+        Style = settings.Current.Subtitle;
+        RefreshCurrentLines(force: true);
+        return mode switch
+        {
+            SubtitleDisplayMode.Original => "字幕：原文",
+            SubtitleDisplayMode.Bilingual => "字幕：双语",
+            _ => "字幕：译文"
+        };
+    }
+
+    public string? ToggleOriginalAssStyle()
+    {
+        if (!CanUseOriginalAssStyle || SelectedTrack is null)
+            return null;
+        IsOriginalAssStyle = !IsOriginalAssStyle;
+        choices.Save(new SubtitleChoice(session.MediaId, SelectedTrack.Track.Id, IsOriginalAssStyle));
+        SyncEngine();
+        UpdateTimer();
+        RefreshCurrentLines(force: true);
+        return IsOriginalAssStyle ? "字幕：原样样式" : "字幕：学习模式";
     }
 
     public void OnPlaybackState(PlaybackState state)
@@ -66,6 +154,7 @@ public sealed partial class PlayerSubtitles(
         if (disposed)
             return;
         lastState = state;
+        clock.Update(state.Position, state.Speed, state.IsPaused);
         if (state.IsLoaded)
             SyncEngine();
 
@@ -78,10 +167,18 @@ public sealed partial class PlayerSubtitles(
         {
             var applied = Math.Abs(offset.Ticks) > CueTimeAligner.Threshold.Ticks;
             if (applied && SelectedTrack is { } current)
-                SelectedTrack = current with { Cues = CueTimeAligner.Shift(current.Cues, offset) };
+            {
+                var shifted = current with { Cues = CueTimeAligner.Shift(current.Cues, offset) };
+                SelectedTrack = shifted;
+                Timeline = new CueTimeline(shifted.Cues);
+                RefreshCurrentLines(force: true);
+            }
             log.Write("subtitle.aligned", FormattableString.Invariant(
                 $"offset_ms={(long)Math.Round(offset.TotalMilliseconds)} applied={(applied ? "true" : "false")}"));
         }
+
+        UpdateTimer();
+        RefreshCurrentLines(force: false);
     }
 
     public ValueTask DisposeAsync()
@@ -89,6 +186,8 @@ public sealed partial class PlayerSubtitles(
         if (!disposed)
         {
             disposed = true;
+            tickTimer.Tick -= OnTick;
+            tickTimer.Dispose();
             if (loadCts is { } cts)
             {
                 cts.Cancel();
@@ -97,6 +196,12 @@ public sealed partial class PlayerSubtitles(
             }
         }
         return ValueTask.CompletedTask;
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (!disposed)
+            RefreshCurrentLines(force: false);
     }
 
     private async Task RunLoadAsync(IProgress<double> progress, CancellationToken ct)
@@ -126,7 +231,10 @@ public sealed partial class PlayerSubtitles(
         dispatcher.Post(() =>
         {
             if (!disposed && Status == SubtitleLoadStatus.Loading)
+            {
                 LoadProgress = clamped;
+                UpdateStatusText();
+            }
         });
     }
 
@@ -142,10 +250,17 @@ public sealed partial class PlayerSubtitles(
 
         LoadedSubtitleTrack? chosen = null;
         var saved = choices.Find(session.MediaId);
+        var restoreOriginalAss = false;
         if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack))
+        {
             chosen = savedTrack;
+            restoreOriginalAss = saved.UseOriginalAssStyle &&
+                savedTrack.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
+        }
         else if (AutoTrackId is not null && result.Loaded.TryGetValue(AutoTrackId, out var autoTrack))
+        {
             chosen = autoTrack;
+        }
         else
         {
             foreach (var track in result.Tracks)
@@ -158,14 +273,17 @@ public sealed partial class PlayerSubtitles(
             }
         }
 
-        SelectedTrack = chosen;
-        aligner = chosen is { Track.IsExternal: false } ? new CueTimeAligner(chosen.Cues) : null;
+        IsOriginalAssStyle = restoreOriginalAss;
+        SetSelectedTrack(chosen);
         Status = chosen is not null
             ? SubtitleLoadStatus.Ready
             : (result.Failed.Count > 0 ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
 
+        UpdateStatusText();
         RebuildTrackItems();
         SyncEngine();
+        UpdateTimer();
+        RefreshCurrentLines(force: true);
     }
 
     private void ApplyFailed(Exception ex)
@@ -175,7 +293,74 @@ public sealed partial class PlayerSubtitles(
         LoadProgress = null;
         Status = SubtitleLoadStatus.Failed;
         TrackItems = [];
+        UpdateStatusText();
         log.Write("subtitle.failed", $"track=all reason={ex.GetType().Name}");
+    }
+
+    private void SetSelectedTrack(LoadedSubtitleTrack? track)
+    {
+        SelectedTrack = track;
+        CanUseOriginalAssStyle = track?.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
+        Timeline = track is not null ? new CueTimeline(track.Cues) : null;
+        aligner = track is { Track.IsExternal: false } ? new CueTimeAligner(track.Cues) : null;
+    }
+
+    private void UpdateStatusText()
+    {
+        if (Status == SubtitleLoadStatus.Loading && (Timeline is null || Timeline.Cues.Count == 0))
+            StatusText = FormattableString.Invariant($"正在读取字幕… {(int)Math.Round((LoadProgress ?? 0) * 100)}%");
+        else
+            StatusText = null;
+    }
+
+    private void UpdateTimer()
+    {
+        var shouldRun = !disposed &&
+            lastState is { IsLoaded: true, IsPaused: false } &&
+            Timeline is { Cues.Count: > 0 } &&
+            !IsOriginalAssStyle;
+        if (shouldRun)
+            tickTimer.Start();
+        else
+            tickTimer.Stop();
+    }
+
+    private void RefreshCurrentLines(bool force)
+    {
+        if (IsOriginalAssStyle || Timeline is null)
+        {
+            if (CurrentLines.Count > 0)
+            {
+                lastActiveIndices = [];
+                lastLinesOriginalAss = IsOriginalAssStyle;
+                CurrentLines = [];
+            }
+            return;
+        }
+
+        var active = Timeline.ActiveAt(clock.Now);
+        if (!force &&
+            lastLinesMode == Mode &&
+            lastLinesOriginalAss == IsOriginalAssStyle &&
+            SameIndices(lastActiveIndices, active))
+            return;
+
+        lastActiveIndices = active.Select(c => c.Index).ToArray();
+        lastLinesMode = Mode;
+        lastLinesOriginalAss = IsOriginalAssStyle;
+        CurrentLines = active.Select(c => SubtitleLinePresenter.Present(c, Mode, null, false)).ToArray();
+    }
+
+    private static bool SameIndices(int[] previous, IReadOnlyList<Cue> active)
+    {
+        if (previous.Length != active.Count)
+            return false;
+        for (var i = 0; i < previous.Length; i++)
+        {
+            if (previous[i] != active[i].Index)
+                return false;
+        }
+        return true;
     }
 
     private void RebuildTrackItems()
@@ -221,10 +406,12 @@ public sealed partial class PlayerSubtitles(
         if (SelectedTrack is { } current)
         {
             var mpvId = EngineTrackMatcher.Find(current.Track, state.Tracks);
-            if (mpvId is not null && !string.Equals(mpvId, appliedEngineTrackId, StringComparison.Ordinal))
+            if (mpvId is not null &&
+                (!string.Equals(mpvId, appliedEngineTrackId, StringComparison.Ordinal) || appliedEngineVisible != IsOriginalAssStyle))
             {
                 appliedEngineTrackId = mpvId;
-                engine.SetEngineSubtitle(mpvId, visible: false);
+                appliedEngineVisible = IsOriginalAssStyle;
+                engine.SetEngineSubtitle(mpvId, visible: IsOriginalAssStyle);
             }
         }
     }

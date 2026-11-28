@@ -1,3 +1,4 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Tests.Fakes;
@@ -32,5 +33,23 @@ public sealed class SettingsViewModelTests
         Assert.Equal(3, vm.WatchedThresholdPercent);
         vm.WatchedThresholdPercent = 10;
         Assert.Equal(10, store.Current.Playback.WatchedThresholdPercent);
+    }
+
+    [Fact]
+    public void Subtitle_options_update_settings()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+
+        Assert.Equal(["小", "中", "大", "特大"], vm.TextSizeOptions.Select(o => o.Label).ToArray());
+        Assert.Equal(["标准", "较高", "更高"], vm.BottomOffsetOptions.Select(o => o.Label).ToArray());
+
+        vm.OriginalSubtitleSize = SubtitleTextSize.ExtraLarge;
+        vm.TranslationSubtitleSize = SubtitleTextSize.Small;
+        vm.SubtitleBottomOffset = SubtitleBottomOffset.Highest;
+
+        Assert.Equal(SubtitleTextSize.ExtraLarge, store.Current.Subtitle.OriginalSize);
+        Assert.Equal(SubtitleTextSize.Small, store.Current.Subtitle.TranslationSize);
+        Assert.Equal(SubtitleBottomOffset.Highest, store.Current.Subtitle.BottomOffset);
     }
 }

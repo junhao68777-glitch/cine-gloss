@@ -1,3 +1,4 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,17 @@ public sealed partial class SettingsPage : Page
             if (percent == viewModel.WatchedThresholdPercent)
                 Threshold.SelectedItem = option;
         }
+
+        OriginalSizePicker.ItemsSource = viewModel.TextSizeOptions;
+        OriginalSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.OriginalSubtitleSize);
+        TranslationSizePicker.ItemsSource = viewModel.TextSizeOptions;
+        TranslationSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.TranslationSubtitleSize);
+        BottomOffsetPicker.ItemsSource = viewModel.BottomOffsetOptions;
+        BottomOffsetPicker.SelectedItem = viewModel.BottomOffsetOptions.FirstOrDefault(o => o.Value == viewModel.SubtitleBottomOffset);
     }
+
+    private void OnPlaybackNavClick(object sender, RoutedEventArgs e) => PlaybackSection.StartBringIntoView();
+    private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
 
     private void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -39,5 +50,23 @@ public sealed partial class SettingsPage : Page
     {
         if (Threshold.SelectedItem is ComboBoxItem { Tag: int percent })
             viewModel.WatchedThresholdPercent = percent;
+    }
+
+    private void OnOriginalSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OriginalSizePicker.SelectedItem is SettingOption<SubtitleTextSize> option)
+            viewModel.OriginalSubtitleSize = option.Value;
+    }
+
+    private void OnTranslationSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TranslationSizePicker.SelectedItem is SettingOption<SubtitleTextSize> option)
+            viewModel.TranslationSubtitleSize = option.Value;
+    }
+
+    private void OnBottomOffsetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (BottomOffsetPicker.SelectedItem is SettingOption<SubtitleBottomOffset> option)
+            viewModel.SubtitleBottomOffset = option.Value;
     }
 }

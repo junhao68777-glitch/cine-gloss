@@ -1,7 +1,9 @@
 using CineGloss.Core.Input;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Tests.Fakes;
 
 namespace CineGloss.Presentation.Tests.Player;
@@ -99,12 +101,25 @@ public sealed class PlayerViewModelTests
         Assert.Equal(PlayerViewAction.ToggleFullScreen, vm.Handle(new(InputAction.ToggleFullScreen)));
     }
 
+    [Fact]
+    public async Task M_cycles_subtitle_mode()
+    {
+        var session = new PlayerSession("media", "sample", new TestSource(), null);
+        var log = new RecordingLog();
+        var subs = new PlayerSubtitles(session, new FakeSubtitleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), timers, () => TimeSpan.Zero);
+        engine.Push(Loaded);
+        await using var vm = new PlayerViewModel(session, engine, new ImmediateDispatcher(), timers, subtitles: subs);
+
+        vm.Handle(new(InputAction.CycleSubtitleMode));
+        Assert.Equal("字幕：双语", vm.Toast);
+    }
+
     [Theory]
     [InlineData(InputAction.NextCue)]
     [InlineData(InputAction.PreviousCue)]
     [InlineData(InputAction.ReplayCue)]
     [InlineData(InputAction.ShowLineTranslation)]
-    [InlineData(InputAction.CycleSubtitleMode)]
     [InlineData(InputAction.ToggleSidePanel)]
     public async Task Actions_of_later_milestones_do_nothing(InputAction action)
     {

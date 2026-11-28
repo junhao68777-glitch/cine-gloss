@@ -85,8 +85,17 @@ public sealed partial class PlayerPage : Page
         return false;
     }
 
-    private void OnPanelLoaded(object sender, RoutedEventArgs e) => StartIfReady();
-    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) => StartIfReady();
+    private void OnPanelLoaded(object sender, RoutedEventArgs e)
+    {
+        SubtitlesView.SetMaxWidth(VideoPanel.ActualWidth);
+        StartIfReady();
+    }
+
+    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SubtitlesView.SetMaxWidth(VideoPanel.ActualWidth);
+        StartIfReady();
+    }
 
     private async void StartIfReady()
     {
@@ -98,7 +107,8 @@ public sealed partial class PlayerPage : Page
         var log = services.GetRequiredService<IAppLog>();
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
-        var settings = services.GetRequiredService<ISettingsStore>().Current.Playback;
+        var settingsStore = services.GetRequiredService<ISettingsStore>();
+        var settings = settingsStore.Current.Playback;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
         var mpvLog = CreateMpvLog(services);
@@ -130,11 +140,15 @@ public sealed partial class PlayerPage : Page
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
+        var clockWatch = Stopwatch.StartNew();
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
-            active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>());
+            active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>(),
+            settingsStore, timers, () => clockWatch.Elapsed);
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles);
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
+        SubtitlesView.SetStyle(subtitles.Style);
+        SubtitlesView.SetMaxWidth(VideoPanel.ActualWidth);
         UpdateView();
         PlayerRoot.Focus(FocusState.Programmatic);
 
@@ -183,6 +197,18 @@ public sealed partial class PlayerPage : Page
         syncingVolume = false;
         ToastText.Text = vm.Toast ?? "";
         ToastPanel.Visibility = vm.Toast is null ? Visibility.Collapsed : Visibility.Visible;
+        if (vm.Subtitles is { } subs)
+        {
+            ModeButtonText.Text = subs.Mode switch
+            {
+                SubtitleDisplayMode.Bilingual => "双语",
+                SubtitleDisplayMode.Translation => "译文",
+                _ => "原文"
+            };
+            SubtitlesView.SetStyle(subs.Style);
+            SubtitlesView.SetLines(subs.CurrentLines);
+            SubtitlesView.SetStatus(subs.StatusText);
+        }
         UpdateVisibility(vm.AreControlsVisible);
     }
 
@@ -208,6 +234,7 @@ public sealed partial class PlayerPage : Page
         controlsAnimation?.Stop();
         controlsAnimation = next;
         next.Begin();
+        SubtitlesView.SetControlsVisible(visible);
     }
 
     private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => viewModel?.ReportActivity();
@@ -278,7 +305,39 @@ public sealed partial class PlayerPage : Page
                             AudioMenu.Items.Add(new MenuFlyoutItem { Text = track.Label, IsEnabled = false });
                         }
                     }
+                    if (subs.CanUseOriginalAssStyle)
+                    {
+                        AudioMenu.Items.Add(new MenuFlyoutSeparator());
+                        var toggle = new ToggleMenuFlyoutItem
+                        {
+                            Text = "原样显示 ASS 样式（不能查词）",
+                            IsChecked = subs.IsOriginalAssStyle
+                        };
+                        toggle.Click += (_, _) => vm.ToggleOriginalAssStyle();
+                        AudioMenu.Items.Add(toggle);
+                    }
                 }
+            }
+        }
+        else if (flyout == ModeMenu && vm.Subtitles is { } modeSubs)
+        {
+            ModeMenu.Items.Clear();
+            foreach (var (mode, label) in new[]
+            {
+                (SubtitleDisplayMode.Original, "只显示原文"),
+                (SubtitleDisplayMode.Bilingual, "双语"),
+                (SubtitleDisplayMode.Translation, "只显示译文")
+            })
+            {
+                var item = new RadioMenuFlyoutItem
+                {
+                    Text = label,
+                    IsChecked = modeSubs.Mode == mode,
+                    IsEnabled = !modeSubs.IsOriginalAssStyle,
+                    GroupName = "SubtitleMode"
+                };
+                item.Click += (_, _) => vm.SetSubtitleMode(mode);
+                ModeMenu.Items.Add(item);
             }
         }
         else if (flyout == SpeedMenu)
