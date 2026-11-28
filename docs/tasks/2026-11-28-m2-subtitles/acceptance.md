@@ -24,6 +24,7 @@
 | A15 | T06 测试通过 | T06 步骤 2、5 | 通过 | 2026-11-28 | 本地 Presentation 107 项测试全部通过（含 `PlayerSubtitlesListTests` 5 项、`PlayerViewModelPanelTests` 3 项）；[PR #21 CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/46124183236/job/140914974911) 通过 |
 | A16 | SUB-09 截图检查 | T06 步骤 4 | 通过 | 2026-11-28 | 首次补测失败：列表行为空白、无高亮，见[记录](record.md#字幕列表行为空白)。经 `m2/fix-subtitle-ui`（[PR #22](https://github.com/junhao68777-glitch/cine-gloss/pull/22)，CI 通过）修复后复测：面板约 400 px、视频变窄不变形；20 行显示开始时间和原文；D 两次后 `00:04` 行高亮；点 `00:24` 行跳转并高亮；双语下各行有灰字“未翻译”；“翻译过程”显示“尚未接入翻译”；Esc 先关面板再回首页；S05E09 打开面板即把当前行滚到中部，播放中跟随 |
 | A17 | 字幕列表换句时平滑滚到中部 | U03 发现，`m2/fix-list-scroll` | 通过 | 2026-11-28 | S05E09 加临时滚动日志（提交前删除）：连按 D 时每次从原位置单向滚到中部，约 170 ms，无回跳；拖到 26:03、关面板跳 8 句后重开，当前行都在中部；[PR #23](https://github.com/junhao68777-glitch/cine-gloss/pull/23)，[CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/46129305567/job/140930763915) 通过 |
+| A18 | ASS 原样模式字幕在控制栏显示时让开进度条 | 收尾时发现，`m2/fix-ass-overlap` | 通过 | 2026-11-28 | `MpvSubtitlePositionTests` 5 项、Infrastructure 99 项通过（1 项显式跳过）；`sample.mkv` 原样模式：控制栏显示时底部字幕下沿约 y=860，进度条在 946；淡出后回到约 950；顶部第 8 句与 T04 截图位置相同；[PR #26](https://github.com/junhao68777-glitch/cine-gloss/pull/26)，[CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/46130228604/job/140933523298) 通过 |
 
 ## 用户真机检查（T07）
 
