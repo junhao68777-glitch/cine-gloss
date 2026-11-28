@@ -30,7 +30,7 @@ public sealed partial class SubtitleListPanel : UserControl
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
             if (Visibility == Visibility.Visible && currentIndex is { } index && !pointerOver && CueList.Visibility == Visibility.Visible)
-                ScrollToCenter(index);
+                ScrollToCenter(index, jump: true);
         });
     }
 
@@ -158,9 +158,15 @@ public sealed partial class SubtitleListPanel : UserControl
             newRoot.Background = HighlightBrush;
     }
 
-    private void ScrollToCenter(int index)
+    /// <summary>
+    /// Centers the row. A row that is already laid out glides there from the current offset; otherwise
+    /// (far seeks, or the panel just became visible) the list jumps to the row first and then centers it.
+    /// </summary>
+    private void ScrollToCenter(int index, bool jump = false)
     {
         if (index < 0 || index >= currentItems.Count)
+            return;
+        if (!jump && TryCenterRealized(index, animate: true))
             return;
         CueList.ScrollIntoView(currentItems[index], ScrollIntoViewAlignment.Leading);
         DispatcherQueue.TryEnqueue(() =>
@@ -169,15 +175,19 @@ public sealed partial class SubtitleListPanel : UserControl
                 return;
             // ScrollIntoView applies on the next layout pass; measure only after it has landed.
             CueList.UpdateLayout();
-            if (CueList.ContainerFromIndex(index) is not FrameworkElement container)
-                return;
-            if (FindScrollViewer(CueList) is not { } scrollViewer)
-                return;
-            var transform = container.TransformToVisual(scrollViewer);
-            var pos = transform.TransformPoint(new global::Windows.Foundation.Point(0, 0));
-            var targetOffset = scrollViewer.VerticalOffset + pos.Y - (scrollViewer.ViewportHeight - container.ActualHeight) / 2.0;
-            scrollViewer.ChangeView(null, Math.Max(0, targetOffset), null, disableAnimation: false);
+            TryCenterRealized(index, animate: false);
         });
+    }
+
+    private bool TryCenterRealized(int index, bool animate)
+    {
+        if (CueList.ContainerFromIndex(index) is not FrameworkElement container ||
+            FindScrollViewer(CueList) is not { } scrollViewer)
+            return false;
+        var pos = container.TransformToVisual(scrollViewer).TransformPoint(new global::Windows.Foundation.Point(0, 0));
+        var targetOffset = scrollViewer.VerticalOffset + pos.Y - (scrollViewer.ViewportHeight - container.ActualHeight) / 2.0;
+        scrollViewer.ChangeView(null, Math.Max(0, targetOffset), null, disableAnimation: !animate);
+        return true;
     }
 
     private static ScrollViewer? FindScrollViewer(DependencyObject root)
