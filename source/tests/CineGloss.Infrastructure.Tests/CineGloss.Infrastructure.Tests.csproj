@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\CineGloss.DictBuilder\CineGloss.DictBuilder.csproj" />
     <None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>

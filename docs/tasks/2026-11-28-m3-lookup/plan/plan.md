@@ -405,7 +405,7 @@ public sealed record LookupSettings {
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（PR #28，SHA `ae8f96f`；Core 127 项、Presentation 107 项通过，CI 通过）
 
 ### 实施步骤
 
@@ -526,7 +526,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 acceptance 登记 A01：T01 Core 测试通过（数量和 CI 链接）。提交 `feat: add word lookup rules (T01)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 6：填写结果并继续 T02**
+- [x] **步骤 6：填写结果并继续 T02**
 
 ## T02：词典生成、分发与读取
 
@@ -569,7 +569,7 @@ acceptance 登记 A01：T01 Core 测试通过（数量和 CI 链接）。提交 
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m3/dict-builder`，建测试项目并写音标测试**
+- [x] **步骤 1：建分支 `m3/dict-builder`，建测试项目并写音标测试**
 
 测试项目随第一批测试建立，加入 slnx 的 `/tests/` 文件夹。
 
@@ -622,7 +622,7 @@ acceptance 登记 A01：T01 Core 测试通过（数量和 CI 链接）。提交 
 - `Keeps_order_on_tie`；
 - `Takes_at_most_two`：三个读音只留两个。
 
-- [ ] **步骤 2：实现音标与拼写，运行测试通过**
+- [x] **步骤 2：实现音标与拼写，运行测试通过**
 
 - `Syllabifier.Render` 按 architecture-lexicon 7.3 的“重音位置”：遍历元音，给有重音的元音找首辅音丛，在其前插入 `ˈ`/`ˌ`；只有一个元音时不插；最后一个元音带次重音时不插。
 - `ArpabetToIpa`：先把 ARPAbet 映射成 `Phone` 序列，再交给 `Syllabifier`。`ER0` 后紧跟重读元音时拆成 `ə` 加辅音 `r`。
@@ -637,7 +637,7 @@ dotnet test --project source/tests/CineGloss.DictBuilder.Tests -c Debug --no-bui
 
 预期：先编译失败（缺少类型），实现后全部通过。
 
-- [ ] **步骤 3：写读取、合并、写库测试**
+- [x] **步骤 3：写读取、合并、写库测试**
 
 `EcdictReaderTests`（字符串输入）：
 - `Reads_quoted_fields`：带逗号、引号转义的 `translation` 读成一整段；
@@ -667,7 +667,7 @@ dotnet test --project source/tests/CineGloss.DictBuilder.Tests -c Debug --no-bui
 
 `CoverageStatsTests.Counts_sets`：3 个词条（basic 有英美、cet6 只有英、ky 都没有）→ 各行的 `Count`、`Uk`、`Us`、`Both`。
 
-- [ ] **步骤 4：实现读取、合并、写库，运行测试通过**
+- [x] **步骤 4：实现读取、合并、写库，运行测试通过**
 
 - `CsvReader`：按 RFC 4180 读（逗号分隔，双引号包字段，`""` 转义），字段内的换行照常处理；第一行为表头，按列名取 `word`、`phonetic`、`translation`、`tag`、`exchange`、`frq`。
 - `DictBuild.Build` 的顺序：
@@ -684,7 +684,7 @@ dotnet test --project source/tests/CineGloss.DictBuilder.Tests -c Debug
 
 预期：全部通过。
 
-- [ ] **步骤 5：写 `Build-Dict.ps1`，生成全量词典**
+- [x] **步骤 5：写 `Build-Dict.ps1`，生成全量词典**
 
 `Build-Dict.ps1` 的参数为 `[string] $DepsDir = $env:CINEGLOSS_DEPS_DIR`（空时用 `<仓库>/tmp/deps`）和 `[switch] $Force`。流程：
 1. 运行 `Get-Deps.ps1 -Purpose data -OutDir $DepsDir`；
@@ -700,7 +700,7 @@ pwsh -NoProfile -File scripts/Build-Dict.ps1 2>&1 | tail -2
 
 预期：第一次有 `dict.words=`、三行 `dict.coverage`、`dict.db bytes=`；第二次输出 `dict: cached`。把覆盖率和文件大小、生成耗时写进 record。
 
-- [ ] **步骤 6：音标抽查**
+- [x] **步骤 6：音标抽查**
 
 ```bash
 dotnet run --project source/CineGloss.DictBuilder -c Release -- --ecdict tmp/deps/ecdict/ecdict.csv --britfone tmp/deps/britfone/britfone.main.3.0.1.csv --cmudict tmp/deps/cmudict/cmudict.dict --out tmp/m3-t02/sample.db --sample 200 --sample-out tmp/m3-t02/phonetics-sample.txt
@@ -708,7 +708,7 @@ dotnet run --project source/CineGloss.DictBuilder -c Release -- --ecdict tmp/dep
 
 逐行对照常见词典的记音，按类别记下问题（重音位置、弱读元音、旧式记号残留、英美混用）。有系统性问题的（同一原因影响 5 个以上），在 `Phonetics/` 里加规则和对应测试，重跑步骤 2、5；个别问题只记录。record 写：抽查结论、改了哪些规则、剩下的个别问题。另从样本里取前 20 行写进 `tmp/m3-t02/phonetics-sample-20.txt`，供 T05 U02。
 
-- [ ] **步骤 7：写 Infrastructure 测试**
+- [x] **步骤 7：写 Infrastructure 测试**
 
 `SqliteLexiconStoreTests`（用 `DictWriter.Write(path, new DictData(LexiconFixture.Words, LexiconFixture.Lemmas, LexiconFixture.Phrases))` 把夹具内容写成临时库）：
 
@@ -726,7 +726,7 @@ dotnet run --project source/CineGloss.DictBuilder -c Release -- --ecdict tmp/dep
 - `Sample_dialogue_dump`：对 20 行台词逐句 `Analyze`，每个单元输出一行 `<条目>\t<单元原文>\t<主体词>\t<提示>\t<标签>\t<下划线类别>\t<所属短语>` 到 `tmp/m3-t02/sample-lookup.txt`（T03、T04 截图检查对照用）；
 - `Real_subtitle_stats`：需要 `CINEGLOSS_REAL_MKV`。用 `LocalSubtitleSourceFactory` 和 `SubtitleTrackScorer` 选出的英文轨读条目，逐句 `Analyze`，输出到 `tmp/m3-t02/real-stats.txt`：条目数、单词数、查到的比例、未收录单元数、短语匹配数、命中最多的 30 个短语及次数。只输出数字和词典里的短语文字。
 
-- [ ] **步骤 8：实现 `SqliteLexiconStore`，运行测试通过**
+- [x] **步骤 8：实现 `SqliteLexiconStore`，运行测试通过**
 
 - 连接串 `Data Source=<path>;Mode=ReadOnly;Pooling=False`；打开后读 `PRAGMA user_version`，与 `LexiconSchema.Version` 不同就关闭并返回 null。
 - 三条查询各预编译一个 `SqliteCommand` 加参数，重复使用；短语查询带 `ORDER BY phrase`。`phonetic_*` 按 `|` 拆分（空字段为空列表），`senses` 按换行拆分。
@@ -741,11 +741,11 @@ source/tests/CineGloss.Infrastructure.Tests/bin/Debug/net10.0/CineGloss.Infrastr
 
 预期：非显式测试全部通过；显式测试 4 项在本机通过（`Real_subtitle_stats` 需先设 `CINEGLOSS_REAL_MKV`）。M2 用同样的写法跑过显式测试；若 `--explicit`、`--filter-class` 不被接受，先运行同一 exe 的 `--help`，按 xunit v3 列出的选项改写后照跑。
 
-- [ ] **步骤 9：记录完整词典的实测**
+- [x] **步骤 9：记录完整词典的实测**
 
 record 写：两个平均耗时；验收用例结果；真实片源统计的数字和前 30 个短语（标出“to be”“you know”这类常见短语有几个）。acceptance 登记：A02 DictBuilder 测试、A03 覆盖率、A04 音标抽查、A05 完整词典验收用例与耗时、A06 真实片源统计。
 
-- [ ] **步骤 10：接入应用和打包**
+- [x] **步骤 10：接入应用和打包**
 
 - App csproj：`<None Include="$(DepsDir)dict\dict.db" Link="dict.db" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" Condition="Exists('$(DepsDir)dict\dict.db')" />`。
 - `LexiconHandle`：持有 `StoreLexicon`（store 为 null 时 `Lexicon` 为 null）和 store；`Dispose` 释放 store。
@@ -760,7 +760,7 @@ ls source/CineGloss.App.Windows/bin/Debug/net10.0-windows10.0.19041.0/win-x64/di
 
 预期：构建通过，输出目录有 `dict.db`。
 
-- [ ] **步骤 11：应用启动检查**
+- [x] **步骤 11：应用启动检查**
 
 1. `CINEGLOSS_DATA_DIR=tmp/appdata-m3-t02`，用 `Start-App.ps1`（后台）启动，等 5 秒后结束进程；当天日志里有 `lexicon.opened ms=<n>`。
 2. 删掉 Debug 输出目录里的 `dict.db`，再启动一次：日志里有 `lexicon.missing reason=file`，应用照常进入首页；用 `Start-App.ps1 -File tmp/samples/sample.mkv` 打开样片，5 秒内能播放。

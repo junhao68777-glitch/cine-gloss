@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/tests/">
     <Project Path="tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj" />
+    <Project Path="tests/CineGloss.DictBuilder.Tests/CineGloss.DictBuilder.Tests.csproj" />
     <Project Path="tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj" />
     <Project Path="tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj" />
   </Folder>

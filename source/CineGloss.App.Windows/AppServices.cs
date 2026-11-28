@@ -6,8 +6,10 @@ using CineGloss.App.Windows.Threading;
 using CineGloss.Presentation.Threading;
 using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
@@ -39,6 +41,12 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
+            .AddSingleton<LexiconHandle>(services =>
+            {
+                var log = services.GetRequiredService<IAppLog>();
+                var store = SqliteLexiconStore.TryOpen(Path.Combine(AppContext.BaseDirectory, "dict.db"), log);
+                return new LexiconHandle(store is not null ? new StoreLexicon(store) : null, store);
+            })
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<VideoFilePicker>()

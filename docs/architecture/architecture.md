@@ -210,7 +210,7 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 - **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
   - 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
-  - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（目标规则，M3 实现，见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
+  - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
   - FFmpeg 和 MKVToolNix 的便携包用于生成测试样片。本机和 CI 都按锁定文件下载，默认放在 `tmp/deps/`。两项工具均不随应用分发。
   - 只改文档的提交跳过构建；同一分支有新提交时取消旧的运行。
 - **发布流程**：
