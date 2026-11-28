@@ -19,7 +19,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     private readonly IPlaybackEngine engine;
     private readonly ITimer openTimer;
     private readonly ITimer closeTimer;
-    private readonly Dictionary<int, LineLookup> cache = [];
+    private readonly Dictionary<int, CachedLine> cache = [];
     private readonly Queue<int> cacheOrder = [];
 
     private IReadOnlyList<SubtitleLine> currentLines = [];
@@ -31,6 +31,8 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     private bool closeTimerRunning;
     private bool isPaused;
     private bool autoPause;
+    private bool markKaoyan;
+    private bool markCet6;
     private bool disposed;
 
     [ObservableProperty] public partial LookupCard? Card { get; private set; }
@@ -40,7 +42,10 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         this.lexicon = lexicon;
         this.settings = settings;
         this.engine = engine;
-        autoPause = settings.Current.Lookup.AutoPause;
+        var lookupSettings = settings.Current.Lookup;
+        autoPause = lookupSettings.AutoPause;
+        markKaoyan = lookupSettings.MarkKaoyan;
+        markCet6 = lookupSettings.MarkCet6;
         settings.Changed += OnSettingsChanged;
 
         openTimer = timers.Create(TimeSpan.FromMilliseconds(200), repeating: false);
@@ -52,6 +57,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     public bool IsAvailable => lexicon is not null;
     public bool IsPausedByLookup { get; private set; }
     public long CardOpeningTimestamp { get; private set; }
+    public event EventHandler? MarksChanged;
 
     public LineLookup? ForLine(SubtitleLine line)
     {
@@ -59,7 +65,14 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
             return null;
 
         if (cache.TryGetValue(line.CueIndex, out var cached))
-            return cached;
+        {
+            if (cached.Lookup is not null)
+                return cached.Lookup;
+
+            var refreshed = new LineLookup(cached.Analysis, BuildMarks(cached.Analysis, cached.WordCount));
+            cache[line.CueIndex] = cached with { Lookup = refreshed };
+            return refreshed;
+        }
 
         var analysis = lexicon.Analyze(line.Words);
         var wordCount = 0;
@@ -68,10 +81,9 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
             if (seg.Kind == TextSegmentKind.Word)
                 wordCount++;
         }
-        var marks = wordCount == 0 ? Array.Empty<ExamMark>() : new ExamMark[wordCount];
-        var result = new LineLookup(analysis, marks);
+        var result = new LineLookup(analysis, BuildMarks(analysis, wordCount));
 
-        cache[line.CueIndex] = result;
+        cache[line.CueIndex] = new CachedLine(analysis, wordCount, result);
         cacheOrder.Enqueue(line.CueIndex);
         while (cache.Count > MaxCachedLines)
         {
@@ -271,6 +283,37 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         CloseCard();
     }
 
-    private void OnSettingsChanged(object? sender, EventArgs e) =>
-        autoPause = settings.Current.Lookup.AutoPause;
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        var lookupSettings = settings.Current.Lookup;
+        autoPause = lookupSettings.AutoPause;
+        if (lookupSettings.MarkKaoyan == markKaoyan && lookupSettings.MarkCet6 == markCet6)
+            return;
+
+        markKaoyan = lookupSettings.MarkKaoyan;
+        markCet6 = lookupSettings.MarkCet6;
+        foreach (var key in cache.Keys.ToArray())
+            cache[key] = cache[key] with { Lookup = null };
+        MarksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private ExamMark[] BuildMarks(SentenceAnalysis analysis, int wordCount)
+    {
+        if (wordCount == 0)
+            return [];
+
+        var marks = new ExamMark[wordCount];
+        foreach (var unit in analysis.Units)
+        {
+            var mark = ExamRules.MarkOf(unit.Lookup, markKaoyan, markCet6);
+            if (mark == ExamMark.None)
+                continue;
+            var last = Math.Min(unit.LastWord, wordCount - 1);
+            for (var i = Math.Max(0, unit.FirstWord); i <= last; i++)
+                marks[i] = mark;
+        }
+        return marks;
+    }
+
+    private sealed record CachedLine(SentenceAnalysis Analysis, int WordCount, LineLookup? Lookup);
 }

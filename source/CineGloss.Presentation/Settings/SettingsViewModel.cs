@@ -87,6 +87,26 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         }
     }
 
+    public bool MarkKaoyan
+    {
+        get => settings.Current.Lookup.MarkKaoyan;
+        set
+        {
+            if (value != MarkKaoyan)
+                UpdateLookup(lookup => lookup with { MarkKaoyan = value });
+        }
+    }
+
+    public bool MarkCet6
+    {
+        get => settings.Current.Lookup.MarkCet6;
+        set
+        {
+            if (value != MarkCet6)
+                UpdateLookup(lookup => lookup with { MarkCet6 = value });
+        }
+    }
+
     public bool LookupAutoPause
     {
         get => settings.Current.Lookup.AutoPause;

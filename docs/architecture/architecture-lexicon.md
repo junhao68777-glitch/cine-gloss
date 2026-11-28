@@ -3,7 +3,7 @@
 用途：查词的技术方案，包括分词、词形还原、短语匹配、基础词与考试词、卡片数据、`dict.db` 的生成与读取。查词界面见 [product-design-player.md](../product-design/product-design-player.md) 第 4 节；字幕排版和单词命中表见 [architecture-player.md](architecture-player.md) 3.5；总览见 [architecture.md](architecture.md)。
 更新：2026-11-28，v1.0（写 M3 计划时从 architecture-player 第 4 节拆出，补卡片主体规则、连字符复合词、短语整段键、未收录词和生成流程）。
 
-目标规则，尚未实现。
+第 6 节第二条（翻译时生成未收录词的意思）是目标规则，M4 实现。其余已在 M3 实现。
 
 依据：T05（ECDICT）、T15（音标）、决定 D05、D14；数据版本见 `scripts/deps.lock.json`。
 

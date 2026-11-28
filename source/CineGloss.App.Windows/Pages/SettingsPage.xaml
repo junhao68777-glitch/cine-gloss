@@ -62,6 +62,18 @@
                     <TextBlock Text="查词" FontSize="22" FontWeight="SemiBold" />
                     <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="标出考研词汇（橙色下划线）" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="MarkKaoyanToggle" Grid.Column="1" OffContent="关" OnContent="开"
+                                      Toggled="OnMarkKaoyanChanged" AutomationProperties.Name="标出考研词汇（橙色下划线）" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="标出六级词汇（蓝色下划线）" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="MarkCet6Toggle" Grid.Column="1" OffContent="关" OnContent="开"
+                                      Toggled="OnMarkCet6Changed" AutomationProperties.Name="标出六级词汇（蓝色下划线）" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="查词时自动暂停" VerticalAlignment="Center" />
                         <ToggleSwitch x:Name="AutoPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
                                       Toggled="OnAutoPauseChanged" AutomationProperties.Name="查词时自动暂停" />

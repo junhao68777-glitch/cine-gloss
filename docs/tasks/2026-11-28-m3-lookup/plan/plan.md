@@ -803,7 +803,7 @@ acceptance 登记 A07：启动日志与缺词典时照常播放。
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`TextPointer.GetCharacterRect` 在 `ContentEnd` 取不到右边缘（宽度为 0 且等于左边缘）时，改为对每个单词单独测量：在同样字体的离屏 `TextBlock` 里量出单词宽度，从左边缘加宽度，在 record 写明。
 
-**结果：** 未完成
+**结果：** 已完成（[PR #30](https://github.com/junhao68777-glitch/cine-gloss/pull/30)，SHA `c71fecf`）。自动测试、样片和真实片源验收及 CI 通过。5 次开卡耗时最大 27 ms，中位数 9 ms。
 
 ### 实施步骤
 
@@ -952,13 +952,15 @@ dotnet build source/CineGloss.slnx -c Debug
 3. 删掉 Debug 输出目录的 `dict.db`，打开样片：第一句字幕出现时顶部提示“没有找到词典文件，查词不可用”，指向单词没有卡片。重新构建恢复。
 4. 读当天日志里的 `lookup.card ms=`，全部 ≤ 100；最大值和中位数写进 record。
 
-- [ ] **步骤 9：登记、自审、开 PR、合并**
+- [x] **步骤 9：登记、自审、开 PR、合并**
 
 - architecture-player 第 3 节开头改为“3.1～3.5 已实现（3.5 的考研、六级下划线除外，M3 T04）”。
 - acceptance 登记：A09 T03 测试；A10 DIC-01、DIC-02、DIC-04 截图（合成样片）；A11 DIC-05 自动暂停与设置；A12 真实片源卡片与未收录词；A13 缺词典；A14 NFR-03 `lookup.card` 耗时。卡片观感记为“未验证（T05 U01）”。
 - 提交 `feat: add the word lookup card (T03)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 10：填写结果并继续 T04**
+- [x] **步骤 10：填写结果**
+
+按用户要求，完成 T03 后暂停。
 
 ## T04：考研、六级下划线
 
@@ -989,7 +991,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m3/exam-marks`，写测试**
+- [x] **步骤 1：建分支 `m3/exam-marks`，写测试**
 
 `PlayerLookupTests` 新增（行 `"The throne and frequency and valve and tune and transmitter"`，单词序号 0～9）：
 
@@ -1002,7 +1004,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 `SettingsViewModelTests.Exam_mark_options_update_settings`。
 
-- [ ] **步骤 2：实现，运行测试通过**
+- [x] **步骤 2：实现，运行测试通过**
 
 `ForLine` 按单元的 `Lookup` 和当前开关用 `ExamRules.MarkOf` 算出每个单词的类别，与分析结果一起缓存；`MarkKaoyan` 或 `MarkCet6` 变化时清掉类别缓存（分析结果保留）并触发 `MarksChanged`。
 
@@ -1013,13 +1015,13 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 预期：全部通过。
 
-- [ ] **步骤 3：画下划线、接入设置页**
+- [x] **步骤 3：画下划线、接入设置页**
 
 - `SubtitleOverlay`：矩形重算或 `RefreshMarks()` 时，在 `WordLayer` 上按 provider 给出的类别画 3 px 矩形（颜色、位置见“下划线”）。高亮矩形和下划线分开管理，互不清除。
 - `PlayerPage`：`SetMarkProvider(line => lookup.ForLine(line)?.Marks)`；`MarksChanged` 时 `RefreshMarks()`。
 - `SettingsPage`：“查词”组在“查词时自动暂停”之前加两个开关。
 
-- [ ] **步骤 4：截图检查**
+- [x] **步骤 4：截图检查**
 
 用 `tmp/m3-t04/` 存图，期望对照 `tmp/m3-t02/sample-lookup.txt` 的“下划线类别”列。
 
