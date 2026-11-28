@@ -4,6 +4,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Running;
 
 public sealed class MemorySecretStore : ISecretStore
 {
@@ -209,4 +210,91 @@ public sealed class MemoryTranslationStore : ITranslationStore
         lock (gate)
             return links.TryGetValue(mediaId, out var v) ? v.SourceHash : null;
     }
+}
+
+public sealed class ManualDelay : IDelay
+{
+    private readonly object gate = new();
+    private readonly List<TimeSpan> waits = [];
+    private TaskCompletionSource? hold;
+
+    public IReadOnlyList<TimeSpan> Waits
+    {
+        get { lock (gate) return waits.ToArray(); }
+    }
+
+    public void HoldNext()
+    {
+        lock (gate)
+            hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public void Release()
+    {
+        TaskCompletionSource? tcs;
+        lock (gate)
+        {
+            tcs = hold;
+            hold = null;
+        }
+        tcs?.TrySetResult();
+    }
+
+    public Task DelayAsync(TimeSpan delay, CancellationToken ct)
+    {
+        TaskCompletionSource? tcs;
+        lock (gate)
+        {
+            waits.Add(delay);
+            tcs = hold;
+        }
+
+        if (tcs is null)
+            return Task.CompletedTask;
+
+        return tcs.Task.WaitAsync(ct);
+    }
+}
+
+public sealed class MemoryLog : IAppLog
+{
+    private readonly object gate = new();
+    private readonly List<(string EventName, string Fields)> entries = [];
+
+    public IReadOnlyList<(string EventName, string Fields)> Entries
+    {
+        get { lock (gate) return entries.ToArray(); }
+    }
+
+    public void Write(string eventName, string fields)
+    {
+        lock (gate)
+            entries.Add((eventName, fields));
+    }
+}
+
+public sealed class RecordingBatchObserver : IBatchObserver
+{
+    public List<(int Attempt, bool IsRetry)> Attempts { get; } = [];
+    public List<int> ReceivedCounts { get; } = [];
+    public List<string> PreviewLines { get; } = [];
+    public List<IReadOnlyList<CueResult>> AcceptedBatches { get; } = [];
+    public List<BatchAttemptUsage> Usages { get; } = [];
+    public List<BatchAttemptFailure> Failures { get; } = [];
+
+    public void Attempting(int attempt, bool isRetry) => Attempts.Add((attempt, isRetry));
+
+    public void Received(int itemCount, string? previewLine)
+    {
+        if (previewLine is not null)
+            PreviewLines.Add(previewLine);
+        else
+            ReceivedCounts.Add(itemCount);
+    }
+
+    public void Accepted(IReadOnlyList<CueResult> results) => AcceptedBatches.Add(results);
+
+    public void Usage(BatchAttemptUsage usage) => Usages.Add(usage);
+
+    public void AttemptFailed(BatchAttemptFailure failure) => Failures.Add(failure);
 }
