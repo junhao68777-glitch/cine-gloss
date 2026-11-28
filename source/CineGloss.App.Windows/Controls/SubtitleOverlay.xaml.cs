@@ -1,4 +1,5 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Lexicon;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
@@ -25,10 +26,15 @@ public sealed partial class SubtitleOverlay : UserControl
     private static readonly SolidColorBrush FallbackTextBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
     private static readonly SolidColorBrush FallbackBgBrush = new(Color.FromArgb(0x99, 0x00, 0x00, 0x00));
     private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x80, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush KaoyanBrush = new(Color.FromArgb(0xFF, 0xFF, 0x9F, 0x43));
+    private static readonly SolidColorBrush Cet6Brush = new(Color.FromArgb(0xFF, 0x4F, 0xB3, 0xFF));
+    private const double UnderlineOffsetFactor = 1.32;
 
     private readonly List<(WordRef Word, TextBlock Block, Run Run)> wordRuns = [];
+    private readonly List<Border> underlineRects = [];
     private IReadOnlyList<(WordRef Word, Rect Bounds)> wordBoxes = [];
     private IReadOnlyList<SubtitleLine> currentLines = [];
+    private Func<SubtitleLine, IReadOnlyList<ExamMark>?>? markProvider;
     private string? currentStatus;
     private SubtitleSettings currentStyle = new();
     private WordSpan? highlightSpan;
@@ -154,12 +160,21 @@ public sealed partial class SubtitleOverlay : UserControl
         RedrawHighlight();
     }
 
+    public void SetMarkProvider(Func<SubtitleLine, IReadOnlyList<ExamMark>?> provider)
+    {
+        markProvider = provider;
+        RefreshMarks();
+    }
+
+    public void RefreshMarks() => RedrawUnderlines();
+
     private void Rebuild()
     {
         LinesHost.Children.Clear();
         wordRuns.Clear();
         wordBoxes = [];
         ClearHighlightVisual();
+        ClearUnderlineVisuals();
 
         if (currentLines.Count == 0)
         {
@@ -299,6 +314,7 @@ public sealed partial class SubtitleOverlay : UserControl
 
         wordBoxes = boxes;
         RedrawHighlight();
+        RedrawUnderlines();
         WordBoxesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -318,7 +334,7 @@ public sealed partial class SubtitleOverlay : UserControl
         };
         Canvas.SetLeft(rect, bounds.Left - 1);
         Canvas.SetTop(rect, bounds.Top);
-        WordLayer.Children.Add(rect);
+        WordLayer.Children.Insert(0, rect);
         highlightRect = rect;
     }
 
@@ -329,6 +345,64 @@ public sealed partial class SubtitleOverlay : UserControl
             WordLayer.Children.Remove(highlightRect);
             highlightRect = null;
         }
+    }
+
+    private void RedrawUnderlines()
+    {
+        ClearUnderlineVisuals();
+        if (markProvider is null || wordBoxes.Count == 0 || currentLines.Count == 0)
+            return;
+
+        Dictionary<int, IReadOnlyList<ExamMark>>? marksByCue = null;
+        foreach (var line in currentLines)
+        {
+            if (line.Words is null)
+                continue;
+            var marks = markProvider(line);
+            if (marks is { Count: > 0 })
+            {
+                marksByCue ??= [];
+                marksByCue[line.CueIndex] = marks;
+            }
+        }
+        if (marksByCue is null)
+            return;
+
+        var yOffset = OriginalFontSize(currentStyle.OriginalSize) * UnderlineOffsetFactor;
+        foreach (var (word, bounds) in wordBoxes)
+        {
+            if (!marksByCue.TryGetValue(word.CueIndex, out var marks) || word.WordIndex < 0 || word.WordIndex >= marks.Count)
+                continue;
+            var brush = marks[word.WordIndex] switch
+            {
+                ExamMark.Kaoyan => KaoyanBrush,
+                ExamMark.Cet6 => Cet6Brush,
+                _ => null
+            };
+            if (brush is null)
+                continue;
+
+            var rect = new Border
+            {
+                Background = brush,
+                Width = bounds.Width,
+                Height = 3,
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(rect, bounds.Left);
+            Canvas.SetTop(rect, bounds.Top + yOffset);
+            WordLayer.Children.Add(rect);
+            underlineRects.Add(rect);
+        }
+    }
+
+    private void ClearUnderlineVisuals()
+    {
+        if (underlineRects.Count == 0)
+            return;
+        foreach (var rect in underlineRects)
+            WordLayer.Children.Remove(rect);
+        underlineRects.Clear();
     }
 
     private static Grid WrapWithShadow(TextBlock text)

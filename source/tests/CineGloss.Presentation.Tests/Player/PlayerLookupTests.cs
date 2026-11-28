@@ -12,6 +12,7 @@ public sealed class PlayerLookupTests
     private static readonly SubtitleLine Line1 = Present(1, "The throne");
     private static readonly SubtitleLine Line2 = Present(2, "a well-known man");
     private static readonly SubtitleLine Line3 = Present(3, "Winterfell is cold");
+    private static readonly SubtitleLine Line4 = Present(4, "The throne and frequency and valve and tune and transmitter");
 
     private static SubtitleLine Present(int index, string text) =>
         SubtitleLinePresenter.Present(new Cue(index, TimeSpan.FromSeconds(index * 2), TimeSpan.FromSeconds(index * 2 + 1), text, null),
@@ -277,6 +278,67 @@ public sealed class PlayerLookupTests
         var before = counting.AnalyzeCalls;
         _ = lookup.ForLine(Line0);
         Assert.Equal(before + 1, counting.AnalyzeCalls);
+    }
+
+    [Fact]
+    public void Marks_follow_rules()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+
+        var result = lookup.ForLine(Line4);
+        Assert.NotNull(result);
+        Assert.Equal(
+            [
+                ExamMark.None, ExamMark.Kaoyan, ExamMark.None, ExamMark.Kaoyan, ExamMark.None,
+                ExamMark.Cet6, ExamMark.None, ExamMark.None, ExamMark.None, ExamMark.None
+            ],
+            result.Marks);
+    }
+
+    [Fact]
+    public void Kaoyan_off_falls_back_to_cet6()
+    {
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Lookup = s.Lookup with { MarkKaoyan = false } });
+        var (lookup, _, _, _) = Create(settings: settings);
+        using var _ = lookup;
+
+        var result = lookup.ForLine(Line4);
+        Assert.NotNull(result);
+        Assert.Equal(ExamMark.Cet6, result.Marks[1]);
+        Assert.Equal(ExamMark.Cet6, result.Marks[3]);
+        Assert.Equal(ExamMark.Cet6, result.Marks[5]);
+    }
+
+    [Fact]
+    public void Settings_change_raises_marks_changed()
+    {
+        var (lookup, _, settings, _) = Create();
+        using var _ = lookup;
+
+        var raised = 0;
+        lookup.MarksChanged += (_, _) => raised++;
+
+        Assert.Equal(ExamMark.Cet6, lookup.ForLine(Line4)!.Marks[5]);
+
+        settings.Update(s => s with { Lookup = s.Lookup with { MarkCet6 = false } });
+        Assert.Equal(1, raised);
+        Assert.Equal(ExamMark.None, lookup.ForLine(Line4)!.Marks[5]);
+
+        settings.Update(s => s with { Lookup = s.Lookup with { AutoPause = false } });
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void Compound_parts_share_mark()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+
+        var result = lookup.ForLine(Line2);
+        Assert.NotNull(result);
+        Assert.Equal([ExamMark.None, ExamMark.Cet6, ExamMark.Cet6, ExamMark.None], result.Marks);
     }
 
     private sealed class CountingLexicon(ILexicon inner) : ILexicon

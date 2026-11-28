@@ -32,6 +32,8 @@ public sealed partial class SettingsPage : Page
         TranslationSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.TranslationSubtitleSize);
         BottomOffsetPicker.ItemsSource = viewModel.BottomOffsetOptions;
         BottomOffsetPicker.SelectedItem = viewModel.BottomOffsetOptions.FirstOrDefault(o => o.Value == viewModel.SubtitleBottomOffset);
+        MarkKaoyanToggle.IsOn = viewModel.MarkKaoyan;
+        MarkCet6Toggle.IsOn = viewModel.MarkCet6;
         AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
     }
 
@@ -71,6 +73,12 @@ public sealed partial class SettingsPage : Page
         if (BottomOffsetPicker.SelectedItem is SettingOption<SubtitleBottomOffset> option)
             viewModel.SubtitleBottomOffset = option.Value;
     }
+
+    private void OnMarkKaoyanChanged(object sender, RoutedEventArgs e) =>
+        viewModel.MarkKaoyan = ((ToggleSwitch)sender).IsOn;
+
+    private void OnMarkCet6Changed(object sender, RoutedEventArgs e) =>
+        viewModel.MarkCet6 = ((ToggleSwitch)sender).IsOn;
 
     private void OnAutoPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.LookupAutoPause = ((ToggleSwitch)sender).IsOn;

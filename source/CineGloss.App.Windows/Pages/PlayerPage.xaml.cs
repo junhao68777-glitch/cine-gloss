@@ -166,6 +166,8 @@ public sealed partial class PlayerPage : Page
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
         lookup.PropertyChanged += OnLookupPropertyChanged;
+        lookup.MarksChanged += OnLookupMarksChanged;
+        SubtitlesView.SetMarkProvider(line => lookup.ForLine(line)?.Marks);
         SubtitlesView.SetStyle(subtitles.Style);
         SubtitlesView.SetMaxWidth(VideoPanel.ActualWidth);
         UpdateView();
@@ -312,6 +314,8 @@ public sealed partial class PlayerPage : Page
             lookup.PointerAt(null);
         }
     }
+
+    private void OnLookupMarksChanged(object? sender, EventArgs e) => SubtitlesView.RefreshMarks();
 
     private void OnLookupPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -655,7 +659,10 @@ public sealed partial class PlayerPage : Page
             if (vm.Subtitles is { } subs)
                 subs.PropertyChanged -= OnViewModelChanged;
             if (vm.Lookup is { } lookup)
+            {
                 lookup.PropertyChanged -= OnLookupPropertyChanged;
+                lookup.MarksChanged -= OnLookupMarksChanged;
+            }
             await vm.DisposeAsync();
         }
         displayedCard = null;

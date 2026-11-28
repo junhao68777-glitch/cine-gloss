@@ -63,4 +63,18 @@ public sealed class SettingsViewModelTests
         vm.LookupAutoPause = false;
         Assert.False(store.Current.Lookup.AutoPause);
     }
+
+    [Fact]
+    public void Exam_mark_options_update_settings()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+
+        Assert.True(vm.MarkKaoyan);
+        Assert.True(vm.MarkCet6);
+        vm.MarkKaoyan = false;
+        vm.MarkCet6 = false;
+        Assert.False(store.Current.Lookup.MarkKaoyan);
+        Assert.False(store.Current.Lookup.MarkCet6);
+    }
 }
