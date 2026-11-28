@@ -1,7 +1,7 @@
-# 架构：播放、字幕、查词、输入与媒体库
+# 架构：播放、字幕、输入与媒体库
 
-用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.14（3.4 原样模式随控制栏上移）。
+用途：播放内核嵌入、HDR、音频、字幕提取与显示、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
+更新：2026-11-28，v1.15（写 M3 计划时第 4 节拆到 architecture-lexicon.md，3.5 改为按字幕层坐标保存命中表）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -117,50 +117,14 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ### 3.5 单词边界与命中
 
-- 原文的每个单词是 `TextBlock` 里一个独立的 `Run`。排版完成后（`LayoutUpdated`），用 `TextPointer.GetCharacterRect` 取每个单词首尾字符的矩形，合成单词矩形。坐标换算到播放页根元素，存成当前条目的命中表。
+- 原文的每个单词是 `TextBlock` 里一个独立的 `Run`，按它在这一句里是第几个单词编号（与 [architecture-lexicon.md](architecture-lexicon.md) 第 2 节的单词序号相同）。排版完成后（`LayoutUpdated`），用 `TextPointer.GetCharacterRect` 取每个单词首尾的位置，合成单词矩形，存成当前各行的命中表。
+- 矩形按字幕层根元素自己的坐标保存。控制栏显示时字幕层整体位移，这种位移不触发 `LayoutUpdated`，所以查询时再把指针位置换算到字幕层坐标；位移动画结束后，即使鼠标没动也重新判断指着哪个词。
 - 鼠标指向（UX-DIC-01）和手柄光标吸附（UX-DIC-02）都查这一张命中表。
-- 考研、六级下划线（UX-DIC-06）不用文字装饰，而是在单词矩形下方的 `Canvas` 上画 3 px 的矩形，这样可以控制颜色和间距。
+- 查词高亮和考研、六级下划线（UX-DIC-06）都画在字幕层里文字下层的 `Canvas` 上，跟着字幕一起移动。下划线不用文字装饰，而是 3 px 的矩形，这样可以控制颜色和间距。
 
 ## 4. 查词
 
-目标规则，尚未实现。
-
-### 4.1 分词与词形还原（DIC-02）
-
-- 分词：在 `Text` 上按“字母开头，可含内部的 `'` 或 `-`”切出单词；数字、标点不参与查词。
-- 查词顺序：
-  1. 原词（转小写）；
-  2. 去掉所有格 `'s`；
-  3. ECDICT `exchange` 字段反查得到的原形（`0:` 项）；
-  4. 规则还原（`-ies→-y`、`-ied→-y`、`-ing`、`-ed`、`-es`、`-s`，结果必须是词典里存在的词）。
-- 原词本身也是词典词条时（如 `better`），卡片显示原词，同时给出“→ 原形”提示（UX-DIC-04 ②）。
-
-### 4.2 短语（DIC-04）
-
-- `dict.db` 里有一张短语表：ECDICT 中含空格且有中文释义的条目，按第一个词的原形建索引。
-- 匹配：对句子的原形序列，从每个位置起取最长的、能连续匹配的短语，最长 5 个词，只做连续匹配。
-- 本句释义里模型给出的短语（[architecture-translation.md](architecture-translation.md) 第 3 节）优先于词典匹配。
-
-### 4.3 基础词
-
-基础词 = ECDICT 中带 `zk` 或 `gk` 标签的单词原形（约 3,725 个，D14），在 `dict.db` 里有单独的标志位。一个词还原后的原形是基础词，就不生成也不显示本句释义（TRN-17、UX-DIC-05）。
-
-### 4.4 词典数据 `dict.db`
-
-由 `CineGloss.DictBuilder` 在构建时生成，输入都固定版本并校验哈希（见 [architecture.md](architecture.md) 第 6 节）。
-
-| 表 | 字段 |
-| --- | --- |
-| `word` | `word`（主键，`COLLATE NOCASE`）、`phonetic_uk`、`phonetic_us`、`translation`（只保留前 3 条“词性. 释义”）、`tags`（考研、六级等）、`is_basic`、`exchange` |
-| `lemma` | 变形 → 原形，从 `exchange` 展开 |
-| `phrase` | `phrase`、`first_lemma`、`translation` |
-
-- 只保留 ECDICT 中有中文释义的条目，不带英文释义、柯林斯星级、牛津标记等用不到的字段。生成后在 CI 日志里打印文件大小。
-- **音标**（T15、D05）：
-  - 英音：先取 Britfone，没有就取 ECDICT `phonetic`，并用规则把旧式记号转成现代 IPA；
-  - 美音：取 CMUdict，ARPAbet 按 T15 的映射表转成 IPA，按国内词典习惯记写（如 `/ˈwɔːtər/`）；查不到时先把英式拼写换成美式（`-our→-or`、`-ise→-ize` 等 13 条规则）再查；
-  - 每种口音最多存 2 个读音，美音按与英音第一个读音的相似度排序。
-- **查询性能**（NFR-03）：主键查找实测约 0.08 ms（T05）。启动时打开只读连接并预热，查词在界面线程同步完成。
+分词、词形还原、短语、基础词与考试词、词典数据 `dict.db` 的规则见 [architecture-lexicon.md](architecture-lexicon.md)。
 
 ## 5. 输入（INP 系列）
 

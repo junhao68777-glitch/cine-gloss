@@ -1,7 +1,7 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.10（`IPlaybackEngine.SetLoop` 已实现）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放见 [architecture-player.md](architecture-player.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-11-28，v1.11（写 M3 计划时 `ILexicon` 改为按句分析，补 `dict.db` 的生成与分发）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -133,9 +133,9 @@ public interface ISearchProvider {     // V1：DeepSeek Search API
 }
 public sealed record SearchHit(string Title, string Url, string Snippet);
 
-public interface ILexicon {
-    LookupResult? Lookup(string surfaceWord);           // 含词形还原、音标、标签、释义
-    IReadOnlyList<PhraseMatch> MatchPhrases(IReadOnlyList<Token> sentence);
+public interface ILexicon {                            // 类型与规则见 architecture-lexicon.md
+    LookupResult? Lookup(string surfaceWord);           // 含词形还原、音标、标签、释义；null = 未收录
+    SentenceAnalysis Analyze(IReadOnlyList<TextSegment> segments);  // 一句的单元和短语
     bool IsBasicWord(string lemma);
 }
 
@@ -171,7 +171,7 @@ public interface ISecretStore {
 | `Cache\posters\`、`Cache\frames\` | TMDB 海报和本地截帧 |
 | `Logs\` | 最小诊断日志，按天滚动，保留 7 天 |
 
-词典 `dict.db` 随安装包放在程序目录，只读，随版本更新整体替换。
+词典 `dict.db` 随安装包放在程序目录，只读，随版本更新整体替换；表结构见 [architecture-lexicon.md](architecture-lexicon.md) 第 7 节。
 
 ### 4.1 主数据库
 
@@ -210,7 +210,7 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 - **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
   - 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
   - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
-  - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `CineGloss.DictBuilder` 生成 `dict.db`。
+  - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（目标规则，M3 实现，见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
   - FFmpeg 和 MKVToolNix 的便携包用于生成测试样片。本机和 CI 都按锁定文件下载，默认放在 `tmp/deps/`。两项工具均不随应用分发。
   - 只改文档的提交跳过构建；同一分支有新提交时取消旧的运行。
 - **发布流程**：
@@ -232,7 +232,7 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 | Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查第 2 节的项目依赖方向。 |
 | Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`；样片另有一份不带 `Cues` 的 mkv，用来对比两种读取路径；mkvmerge 不能为字幕轨生成 header stripping 压缩，这种情形用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
 | Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
-| DictBuilder | 测 ARPAbet 和旧式记号到 IPA 的转换、英式拼写转美式规则。 |
+| DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并与写库；全量词典的覆盖率和耗时用显式测试。 |
 | App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
 
 测试不调用任何真实 API，也不需要 Key（NFR-04）。

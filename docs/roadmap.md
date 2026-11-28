@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-28，v1.4（写 M2 计划时拆出 m2/cue-navigation，外挂字幕改为自写解析，设置“字幕”组归入 m2/subtitle-view；v1.3 为写 M1 计划时调整 M1 任务顺序：storage-foundation 在 video-surface 前，history-shell 在 audio 前；video-surface 加命令行打开文件；v1.2 为 PR 由开发者在 CI 绿灯后自行合并、计划执行授权即视为确认；v1.1 为写 M0 计划时的调整）。
+更新：2026-11-28，v1.6（写 M3 计划时 m3/lexicon 调到 m3/dict-builder 前，m3/lookup-ui 拆成 m3/lookup-card 和 m3/exam-marks；v1.5 为只改文档的提交直接推到 `main`，不开 PR；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -24,10 +24,11 @@
 
 ### 2.1 任务、分支与 PR
 
-- 一个任务是能单独验收的最小交付，对应一个分支和一个 PR。分支从最新的 `main` 拉出，命名 `m<N>/<简短英文名>`，例如 `m2/mkv-reader`。
+- 一个改代码的任务是能单独验收的最小交付，对应一个分支和一个 PR。分支从最新的 `main` 拉出，命名 `m<N>/<简短英文名>`，例如 `m2/mkv-reader`。
 - 提交信息用英文，带类型前缀：`feat:`、`fix:`、`test:`、`docs:`、`ci:`、`chore:`。
 - PR 描述写：做了什么、对应的需求 ID、实际验证了什么、哪些未验证。开 PR 前开发者先自审 diff。
 - 验收满足、CI 绿灯后，开发者自行 squash 合并，`main` 上一个任务一个提交；用户可以随时在 GitHub 上审阅，发现问题另开任务修复。
+- 只改文档的提交（计划、验收登记、记录、status、里程碑收尾）不开分支和 PR，开发者自审 diff 后直接提交并推送到 `main`；CI 对这类提交本来就跳过。计划状态补 SHA、勾选复选框这类登记，并进下一个提交，不单独提交。
 - 文档随代码在同一个 PR 里改：实现了哪一节，就删掉那一节开头的“目标规则，尚未实现”；方案需要调整时，直接改写 architecture 对应小节。
 
 ### 2.2 CI
@@ -105,9 +106,10 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m3/dict-builder | DictBuilder 生成 `word`、`lemma`、`phrase` 三张表，基础词和考试标签，英美音标转 IPA、英式拼写转美式（[architecture-player.md](architecture/architecture-player.md) 4.4）；CI 日志打印 dict.db 大小 | DictBuilder.Tests 覆盖音标和拼写规则；考研、六级词英美音标都有的比例与 T15 实测（约 99%）一致 |
-| m3/lexicon | Core `Lexicon`：分词、4 步词形还原、短语最长匹配（最多 5 词）、基础词；Infrastructure `SqliteLexicon`：只读连接、启动预热 | DIC-02、DIC-04 的用例；单次查词小于 1 ms（NFR-03） |
-| m3/lookup-ui | `TextPointer` 生成命中表；悬停 0.2 秒弹出、移开 0.25 秒关闭；卡片按 UX-DIC-04、UX-DIC-05 组装（“本句中”先显示“翻译这一句后生成”）；自动暂停；考研、六级下划线和设置开关 | 卡片组装有 Presentation 测试；DIC-01、DIC-03、DIC-05 截图检查 |
+| m3/lexicon | Core `CineGloss.Core.Lexicon`：分词（含数字的不算单词）、连字符复合词、查词 5 步与“原词本身”、短语整段键匹配（最多 5 个单元）、基础词与考试词规则（[architecture-lexicon.md](architecture/architecture-lexicon.md) 第 2～5 节） | DIC-02、DIC-04 的用例与下划线、标签规则有 Core 测试 |
+| m3/dict-builder | DictBuilder 生成 `word`、`lemma`、`phrase` 三张表，英美音标转 IPA、英式拼写转美式（第 7 节）；`scripts/Build-Dict.ps1`，CI 缓存并打印 `dict.db` 大小，打包带上它；Infrastructure `SqliteLexiconStore` 只读读取、启动时预热 | DictBuilder.Tests 覆盖音标和拼写规则；考研、六级词英美音标都有的比例与 T15 实测（约 99%）一致；完整词典上单次查词小于 1 ms（NFR-03） |
+| m3/lookup-card | 命中表；悬停 0.2 秒弹出、移开 0.25 秒关闭；卡片按 UX-DIC-04、UX-DIC-05 组装（“本句中”先显示“翻译这一句后生成”，未收录的词注明“词典未收录”）；自动暂停；设置“查词”组的自动暂停 | 卡片组装、悬停和暂停规则有 Presentation 测试；DIC-01、DIC-05 截图检查 |
+| m3/exam-marks | 考研、六级下划线（基础词不画）和设置里的两个开关 | 下划线规则有 Presentation 测试；DIC-03 截图检查 |
 
 ### M4 翻译
 

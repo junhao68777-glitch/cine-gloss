@@ -15,7 +15,8 @@
 | 长什么样、怎么用：播放页、字幕、查词、翻译过程、按键表 | [docs/product-design/product-design-player.md](docs/product-design/product-design-player.md) |
 | 界面原型（浏览器打开，示意数据） | [docs/product-design/prototypes/](docs/product-design/prototypes/) |
 | 技术选型、代码怎么组织、存储、打包、测试 | [docs/architecture/architecture.md](docs/architecture/architecture.md) |
-| 播放、HDR、音频、字幕提取与显示、查词、输入、媒体库的实现 | [docs/architecture/architecture-player.md](docs/architecture/architecture-player.md) |
+| 播放、HDR、音频、字幕提取与显示、输入、媒体库的实现 | [docs/architecture/architecture-player.md](docs/architecture/architecture-player.md) |
+| 查词：分词、词形还原、短语、考试词、词典数据 `dict.db` 的生成与读取 | [docs/architecture/architecture-lexicon.md](docs/architecture/architecture-lexicon.md) |
 | 翻译流程：批次、校验、重试、缓存、队列、剧集背景 | [docs/architecture/architecture-translation.md](docs/architecture/architecture-translation.md) |
 | 开发分几个里程碑、每个任务做什么和怎么验收、分支和 PR 流程 | [docs/roadmap.md](docs/roadmap.md) |
 
