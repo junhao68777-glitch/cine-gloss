@@ -1,0 +1,186 @@
+using CineGloss.Presentation.Player.Subtitles;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+
+namespace CineGloss.App.Windows.Controls;
+
+public sealed partial class SubtitleListPanel : UserControl
+{
+    private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x2E, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
+    private static readonly SolidColorBrush TimeBrush = new(Color.FromArgb(0xFF, 0x7C, 0x7C, 0x86));
+    private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
+    private static readonly SolidColorBrush TranslationBrush = new(Color.FromArgb(0xFF, 0xFF, 0xE9, 0xA8));
+    private static readonly SolidColorBrush StatusBrush = new(Color.FromArgb(0xFF, 0xB4, 0xB4, 0xBC));
+    private static readonly SolidColorBrush FallbackBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
+
+    private IReadOnlyList<SubtitleListItem> currentItems = [];
+    private int? currentIndex;
+    private bool pointerOver;
+
+    public event Action<int>? CueClicked;
+
+    public SubtitleListPanel()
+    {
+        InitializeComponent();
+    }
+
+    public void SetItems(IReadOnlyList<SubtitleListItem> items)
+    {
+        if (ReferenceEquals(currentItems, items))
+            return;
+        currentItems = items;
+        CueList.ItemsSource = items;
+        if (currentIndex is { } idx)
+            ApplyHighlight(null, idx);
+    }
+
+    public void SetCurrentIndex(int? index)
+    {
+        if (currentIndex == index)
+            return;
+        var previous = currentIndex;
+        currentIndex = index;
+        ApplyHighlight(previous, index);
+        if (index is { } target && !pointerOver && Visibility == Visibility.Visible && CueList.Visibility == Visibility.Visible)
+            ScrollToCenter(target);
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        var showList = sender.SelectedItem == ListTab;
+        CueList.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
+        TranslationPlaceholder.Visibility = showList ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SubtitleListItem item)
+            CueClicked?.Invoke(item.CueIndex);
+    }
+
+    private void OnListPointerEntered(object sender, PointerRoutedEventArgs e) => pointerOver = true;
+    private void OnListPointerExited(object sender, PointerRoutedEventArgs e) => pointerOver = false;
+
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || args.Item is not SubtitleListItem item || args.ItemContainer is not ListViewItem container)
+            return;
+
+        container.Background = item.CueIndex == currentIndex ? HighlightBrush : TransparentBrush;
+        container.Content = BuildRow(item);
+        args.Handled = true;
+    }
+
+    private static Grid BuildRow(SubtitleListItem item)
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var time = new TextBlock
+        {
+            Text = item.StartText,
+            FontSize = 12,
+            Foreground = TimeBrush,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0)
+        };
+        Grid.SetColumn(time, 0);
+        grid.Children.Add(time);
+
+        var textPanel = new StackPanel { Spacing = 2 };
+        Grid.SetColumn(textPanel, 1);
+
+        if (!string.IsNullOrEmpty(item.OriginalText))
+        {
+            textPanel.Children.Add(new TextBlock
+            {
+                Text = item.OriginalText,
+                FontSize = 14,
+                Foreground = WhiteBrush,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+        if (item.Line.ShowFallbackTag)
+        {
+            textPanel.Children.Add(new TextBlock
+            {
+                Text = "未翻译，显示原文",
+                FontSize = 11,
+                Foreground = FallbackBrush
+            });
+        }
+        if (!string.IsNullOrEmpty(item.Line.Translation))
+        {
+            textPanel.Children.Add(new TextBlock
+            {
+                Text = item.Line.Translation,
+                FontSize = 13,
+                Foreground = TranslationBrush,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+        else if (!string.IsNullOrEmpty(item.Line.StatusText))
+        {
+            textPanel.Children.Add(new TextBlock
+            {
+                Text = item.Line.StatusText,
+                FontSize = 12,
+                Foreground = StatusBrush
+            });
+        }
+
+        grid.Children.Add(textPanel);
+        return grid;
+    }
+
+    private void ApplyHighlight(int? previous, int? next)
+    {
+        if (previous is { } prev && prev >= 0 && prev < currentItems.Count &&
+            CueList.ContainerFromIndex(prev) is ListViewItem oldContainer)
+            oldContainer.Background = TransparentBrush;
+
+        if (next is { } curr && curr >= 0 && curr < currentItems.Count &&
+            CueList.ContainerFromIndex(curr) is ListViewItem newContainer)
+            newContainer.Background = HighlightBrush;
+    }
+
+    private void ScrollToCenter(int index)
+    {
+        if (index < 0 || index >= currentItems.Count)
+            return;
+        CueList.ScrollIntoView(currentItems[index], ScrollIntoViewAlignment.Leading);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (pointerOver || index != currentIndex || index >= currentItems.Count)
+                return;
+            if (CueList.ContainerFromIndex(index) is not FrameworkElement container)
+                return;
+            if (FindScrollViewer(CueList) is not { } scrollViewer)
+                return;
+            var transform = container.TransformToVisual(scrollViewer);
+            var pos = transform.TransformPoint(new global::Windows.Foundation.Point(0, 0));
+            var targetOffset = scrollViewer.VerticalOffset + pos.Y - (scrollViewer.ViewportHeight - container.ActualHeight) / 2.0;
+            scrollViewer.ChangeView(null, Math.Max(0, targetOffset), null, disableAnimation: false);
+        });
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer viewer)
+                return viewer;
+            if (FindScrollViewer(child) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+}

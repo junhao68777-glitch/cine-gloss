@@ -199,6 +199,7 @@ public sealed partial class PlayerPage : Page
         syncingVolume = false;
         ToastText.Text = vm.Toast ?? "";
         ToastPanel.Visibility = vm.Toast is null ? Visibility.Collapsed : Visibility.Visible;
+        SidePanel.Visibility = vm.IsSidePanelOpen ? Visibility.Visible : Visibility.Collapsed;
         if (vm.Subtitles is { } subs)
         {
             ModeButtonText.Text = subs.Mode switch
@@ -210,6 +211,8 @@ public sealed partial class PlayerPage : Page
             SubtitlesView.SetStyle(subs.Style);
             SubtitlesView.SetLines(subs.CurrentLines);
             SubtitlesView.SetStatus(subs.StatusText);
+            SidePanel.SetItems(subs.ListItems);
+            SidePanel.SetCurrentIndex(subs.CurrentListIndex);
         }
         UpdateVisibility(vm.AreControlsVisible);
     }
@@ -389,6 +392,8 @@ public sealed partial class PlayerPage : Page
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));
     private void OnPrevCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.PreviousCue));
     private void OnNextCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.NextCue));
+    private void OnPanelClick(object sender, RoutedEventArgs e) => viewModel?.ToggleSidePanel();
+    private void OnSidePanelCueClicked(int cueIndex) => viewModel?.JumpToCue(cueIndex);
     private void OnBackClick(object sender, RoutedEventArgs e) => ApplyAction(viewModel?.Back() ?? PlayerViewAction.ExitPlayer);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
     private void OnVideoDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ToggleFullscreen();

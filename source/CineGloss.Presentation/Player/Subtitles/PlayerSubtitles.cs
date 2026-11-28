@@ -52,6 +52,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCues))]
     public partial CueTimeline? Timeline { get; private set; }
     [ObservableProperty] public partial bool IsLooping { get; private set; }
+    [ObservableProperty] public partial IReadOnlyList<SubtitleListItem> ListItems { get; private set; } = [];
+    [ObservableProperty] public partial int? CurrentListIndex { get; private set; }
 
     public PlayerSubtitles(
         PlayerSession session,
@@ -87,6 +89,17 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     public string? JumpPrevious() => JumpToTarget(CueNavigation.Previous);
     public string? JumpNext() => JumpToTarget(CueNavigation.Next);
     public string? Replay() => JumpToTarget(CueNavigation.Replay);
+
+    public string? JumpTo(int cueIndex)
+    {
+        if (Timeline is not { } timeline || cueIndex < 0 || cueIndex >= timeline.Cues.Count)
+            return null;
+        var target = timeline.Cues[cueIndex];
+        if (IsLooping)
+            engine.SetLoop(target.Start, target.End);
+        engine.Seek(target.Start);
+        return null;
+    }
 
     public string? ToggleLoop()
     {
@@ -171,6 +184,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         Mode = mode;
         settings.Update(current => current with { Subtitle = current.Subtitle with { DisplayMode = mode } });
         Style = settings.Current.Subtitle;
+        RebuildListItems();
         RefreshCurrentLines(force: true);
         return mode switch
         {
@@ -214,6 +228,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
                 var shifted = current with { Cues = CueTimeAligner.Shift(current.Cues, offset) };
                 SelectedTrack = shifted;
                 Timeline = new CueTimeline(shifted.Cues);
+                RebuildListItems();
                 RefreshCurrentLines(force: true);
             }
             log.Write("subtitle.aligned", FormattableString.Invariant(
@@ -346,6 +361,24 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         CanUseOriginalAssStyle = track?.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
         Timeline = track is not null ? new CueTimeline(track.Cues) : null;
         aligner = track is { Track.IsExternal: false } ? new CueTimeAligner(track.Cues) : null;
+        RebuildListItems();
+    }
+
+    private void RebuildListItems()
+    {
+        if (Timeline is not { Cues.Count: > 0 } timeline)
+        {
+            ListItems = [];
+            return;
+        }
+        var items = new SubtitleListItem[timeline.Cues.Count];
+        for (var i = 0; i < timeline.Cues.Count; i++)
+        {
+            var cue = timeline.Cues[i];
+            items[i] = new SubtitleListItem(cue.Index, TimeText.Format(cue.Start),
+                SubtitleLinePresenter.Present(cue, Mode, null, false));
+        }
+        ListItems = items;
     }
 
     private void UpdateStatusText()
@@ -370,6 +403,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
     private void RefreshCurrentLines(bool force)
     {
+        CurrentListIndex = Timeline?.ReferenceIndex(clock.Now);
+
         if (IsOriginalAssStyle || Timeline is null)
         {
             if (CurrentLines.Count > 0)

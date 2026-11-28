@@ -37,6 +37,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial string? AudioOutputText { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<AudioTrackItem> AudioTracks { get; private set; }
     [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
+    [ObservableProperty] public partial bool IsSidePanelOpen { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
 
     public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null)
@@ -89,13 +90,34 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             case InputAction.ToggleCueLoop:
                 if (subtitles?.ToggleLoop() is { } loopToast) ShowToast(loopToast);
                 break;
+            case InputAction.ToggleSidePanel:
+                ToggleSidePanel();
+                break;
             case InputAction.ToggleFullScreen: return PlayerViewAction.ToggleFullScreen;
             case InputAction.Back: return Back();
         }
         return PlayerViewAction.None;
     }
 
-    public PlayerViewAction Back() => menuOpen ? PlayerViewAction.CloseMenu : PlayerViewAction.ExitPlayer;
+    public PlayerViewAction Back()
+    {
+        if (menuOpen)
+            return PlayerViewAction.CloseMenu;
+        if (IsSidePanelOpen)
+        {
+            IsSidePanelOpen = false;
+            return PlayerViewAction.None;
+        }
+        return PlayerViewAction.ExitPlayer;
+    }
+
+    public void ToggleSidePanel() => IsSidePanelOpen = !IsSidePanelOpen;
+
+    public void JumpToCue(int cueIndex)
+    {
+        if (subtitles?.JumpTo(cueIndex) is { } toast)
+            ShowToast(toast);
+    }
     public void SeekTo(TimeSpan position)
     {
         if (subtitles?.ClearLoop() is { } loopToast)
