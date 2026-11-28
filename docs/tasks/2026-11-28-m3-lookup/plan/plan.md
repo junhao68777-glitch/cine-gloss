@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-28 17:55（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-11-28，最终 SHA `3adb73c`）
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -987,7 +987,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（[PR #31](https://github.com/junhao68777-glitch/cine-gloss/pull/31)，SHA `3adb73c`）。Debug 构建、Presentation 145 项测试、合成样片与真实 4K 抽查均通过。[CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/46148527426/job/140989756433)
 
 ### 实施步骤
 
@@ -1034,13 +1034,13 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 | 卡片与下划线 | 指向一个有下划线的词 | 高亮和下划线同时可见 |
 | 真实片源 | 打开 S05E09，在约 50% 处截 3 张有字幕的图 | 4K 画面上下划线清楚；画线的词不多于每句 3 个（多于时只记录，T05 由用户判断） |
 
-- [ ] **步骤 5：登记、自审、开 PR、合并**
+- [x] **步骤 5：登记、自审、开 PR、合并**
 
 - architecture-player 第 3 节开头改为“3.1～3.5 已实现”；architecture-lexicon 开头的“目标规则，尚未实现”改为“第 6 节第二条（翻译时生成未收录词的意思）是目标规则，M4 实现；其余已实现（M3）”。
 - acceptance 登记：A15 T04 测试；A16 DIC-03 截图与开关；A17 下划线位置（最终系数）。真实片源观感记为“未验证（T05 U01）”。
 - 提交 `feat: underline exam words in subtitles (T04)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 6：填写结果，交给用户做 T05 检查**
+- [x] **步骤 6：填写结果，交给用户做 T05 检查**
 
 ## T05：用户真机检查与 M3 收尾
 
@@ -1060,11 +1060,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 **失败与回滚：** 只改文档。某项不通过时照实记“失败”，在 `status.md`“未完成”写一条，并向用户提出修复任务；M3 只有在失败项修复并复测通过后才标完成，否则 `status.md` 写“M3 进行中：等待 <修复任务>”。
 
-**结果：** 未完成
+**结果：** 已完成。2026-11-28 用户确认 U01～U03 全部通过，M3 收尾结果已登记。
 
 ### 实施步骤
 
-- [ ] **步骤 1：向用户给出检查清单**
+- [x] **步骤 1：向用户给出检查清单**
 
 | 编号 | 检查 | 怎么做 | 通过标准 |
 | --- | --- | --- | --- |
@@ -1072,11 +1072,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 | U02 | 音标 | 看 `tmp/m3-t02/phonetics-sample-20.txt` 的 20 个词（由开发者贴进对话） | 英美音标与常用词典的写法一致，或差异可以接受 |
 | U03 | 短语噪声 | 看 record 里真实片源命中最多的 30 个短语 | 决定是否需要停用短语表（需要时另开任务） |
 
-- [ ] **步骤 2：登记用户结果**
+- [x] **步骤 2：登记用户结果**
 
 按用户的回答把 U01～U03 写成“通过 / 失败 / 未验证”，依据写用户原话要点和日期。U03 的决定写进 record；需要停用短语表时在 `status.md`“未完成”加一条。
 
-- [ ] **步骤 3：收尾文档并提交**
+- [x] **步骤 3：收尾文档并提交**
 
 - `record.md` 开头写 3～5 行摘要：任务和 PR、词典大小与覆盖率、`lookup.card` 耗时、偏差；
 - `status.md` 按 Files 更新；
