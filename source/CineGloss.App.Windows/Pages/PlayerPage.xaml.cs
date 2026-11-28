@@ -21,6 +21,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
+using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
@@ -30,11 +31,16 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Foundation;
+using Windows.UI;
 
 namespace CineGloss.App.Windows.Pages;
 
 public sealed partial class PlayerPage : Page
 {
+    private static readonly SolidColorBrush SegDoneBrush = new(Color.FromArgb(0xB3, 0x3C, 0xCF, 0x7F));
+    private static readonly SolidColorBrush SegActiveBrush = new(Color.FromArgb(0xFF, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush SegFailedBrush = new(Color.FromArgb(0xFF, 0xFF, 0x6B, 0x6B));
+
     private PlayerSession? session;
     private MpvPlaybackEngine? engine;
     private IDisposable? audioObservation;
@@ -46,6 +52,9 @@ public sealed partial class PlayerPage : Page
     private Task? closing;
     private PlayerViewModel? viewModel;
     private PlayerTranslations? playerTranslations;
+    private TranslationPanelViewModel? translationPanel;
+    private TranslationQueue? translationQueue;
+    private int? lastReportedCue;
     private FlyoutBase? openFlyout;
     private Storyboard? controlsAnimation;
     private bool syncingVolume;
@@ -162,6 +171,7 @@ public sealed partial class PlayerPage : Page
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
         var clockWatch = Stopwatch.StartNew();
         var translationQueue = services.GetRequiredService<TranslationQueue>();
+        this.translationQueue = translationQueue;
         var translations = new PlayerTranslations(opening.MediaId, translationQueue, uiDispatcher);
         playerTranslations = translations;
         var reveal = new LineTranslationReveal(settingsStore);
@@ -171,7 +181,24 @@ public sealed partial class PlayerPage : Page
         var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers,
             translations.ResultFor);
         translations.Changed += OnTranslationsChanged;
+        var panelVm = new TranslationPanelViewModel(
+            opening.MediaId,
+            translationQueue,
+            translations,
+            retranslate => translations.CreateRequest(opening.Title, subtitles.CurrentListIndex ?? 0, retranslate),
+            uiDispatcher);
+        translationPanel = panelVm;
+        panelVm.PropertyChanged += OnTranslationPanelChanged;
+        SidePanel.TranslationPanel.Bind(panelVm);
+        SidePanel.TranslationPanel.GoToSettingsRequested += OnGoToSettingsRequested;
+        SidePanel.TranslationPanel.RetranslateRequested += OnRetranslateRequested;
+        SidePanel.TranslationPanel.ToastRequested += OnPanelToastRequested;
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup);
+        if (opening.OpenTranslationPanel)
+        {
+            viewModel.OpenSidePanel();
+            SidePanel.ShowTranslationTab();
+        }
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
         lookup.PropertyChanged += OnLookupPropertyChanged;
@@ -222,6 +249,7 @@ public sealed partial class PlayerPage : Page
         AudioButton.IsEnabled = vm.AudioTracks.Count > 0 || vm.Subtitles is not null;
         Progress.IsEnabled = vm.Duration > TimeSpan.Zero;
         Progress.Maximum = Math.Max(1, vm.Duration.TotalSeconds);
+        playerTranslations?.SetDuration(vm.Duration);
         if (!seeking)
             Progress.Value = vm.Position.TotalSeconds;
         syncingVolume = true;
@@ -243,9 +271,102 @@ public sealed partial class PlayerPage : Page
             SubtitlesView.SetStatus(subs.StatusText);
             SidePanel.SetItems(subs.ListItems);
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
+            translationPanel?.SetCurrentCue(subs.CurrentListIndex);
+            if (subs.CurrentListIndex is { } cueIdx && session is { } curSession &&
+                (lastReportedCue is null || Math.Abs(cueIdx - lastReportedCue.Value) > 1))
+            {
+                lastReportedCue = cueIdx;
+                translationQueue?.UpdatePosition(curSession.MediaId, cueIdx);
+            }
         }
+        UpdateTranslationControls();
         UpdateVisibility(vm.AreControlsVisible);
         UpdateRevealButton();
+    }
+
+    private void OnTranslationPanelChanged(object? sender, PropertyChangedEventArgs e) => UpdateTranslationControls();
+
+    private void UpdateTranslationControls()
+    {
+        if (translationPanel is not { } panel)
+            return;
+        TranslateButtonText.Text = panel.ControlButtonText;
+        TranslateDot.Visibility = panel.Dot == ControlDot.None ? Visibility.Collapsed : Visibility.Visible;
+        if (panel.Dot == ControlDot.Running)
+            TranslateDot.Fill = SegActiveBrush;
+        else if (panel.Dot == ControlDot.Done)
+            TranslateDot.Fill = SegDoneBrush;
+
+        DrawProgressSegments(panel.Segments);
+    }
+
+    private void OnProgressSegmentsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (translationPanel is { } panel)
+            DrawProgressSegments(panel.Segments);
+    }
+
+    private void DrawProgressSegments(IReadOnlyList<ProgressSegment> segments)
+    {
+        ProgressSegments.Children.Clear();
+        if (segments.Count == 0)
+        {
+            ProgressSegments.Visibility = Visibility.Collapsed;
+            return;
+        }
+        ProgressSegments.Visibility = Visibility.Visible;
+        var width = ProgressSegments.ActualWidth;
+        if (width <= 0)
+            return;
+        foreach (var seg in segments)
+        {
+            var rect = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = Math.Max(2, seg.Width * width),
+                Height = 3,
+                Fill = seg.Kind switch
+                {
+                    SegmentKind.Done => SegDoneBrush,
+                    SegmentKind.Active => SegActiveBrush,
+                    _ => SegFailedBrush
+                }
+            };
+            Canvas.SetLeft(rect, seg.Start * width);
+            Canvas.SetTop(rect, 0);
+            ProgressSegments.Children.Add(rect);
+        }
+    }
+
+    private void OnTranslateButtonClick(object sender, RoutedEventArgs e)
+    {
+        viewModel?.OpenSidePanel();
+        SidePanel.ShowTranslationTab();
+    }
+
+    private void OnPanelToastRequested(string message) => viewModel?.ShowToastMessage(message);
+
+    private void OnGoToSettingsRequested(object? sender, EventArgs e)
+    {
+        if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+            ToggleFullscreen();
+        HostWindow.Navigator.Navigate(PageKey.Settings, true);
+    }
+
+    private async void OnRetranslateRequested(object? sender, EventArgs e)
+    {
+        if (translationPanel is not { } panel || panel.CreateRetranslateRequest() is not { } request)
+            return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "重新翻译整集？",
+            Content = panel.RetranslateConfirmText,
+            PrimaryButtonText = "重新翻译",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            panel.Retranslate(request);
     }
 
     private void UpdateVisibility(bool visible)
@@ -730,6 +851,16 @@ public sealed partial class PlayerPage : Page
         displayedCard = null;
         CardView.Hide();
         RevealLineButton.Visibility = Visibility.Collapsed;
+        if (translationPanel is { } panel)
+        {
+            translationPanel = null;
+            panel.PropertyChanged -= OnTranslationPanelChanged;
+            SidePanel.TranslationPanel.GoToSettingsRequested -= OnGoToSettingsRequested;
+            SidePanel.TranslationPanel.RetranslateRequested -= OnRetranslateRequested;
+            SidePanel.TranslationPanel.ToastRequested -= OnPanelToastRequested;
+            SidePanel.TranslationPanel.Bind(null);
+            panel.Dispose();
+        }
         if (playerTranslations is { } translations)
         {
             playerTranslations = null;

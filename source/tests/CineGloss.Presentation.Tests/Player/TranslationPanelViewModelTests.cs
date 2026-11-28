@@ -1,0 +1,360 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Cache;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Tests.Fakes;
+
+namespace CineGloss.Presentation.Tests.Player;
+
+public sealed class TranslationPanelViewModelTests
+{
+    private static LoadedSubtitleTrack MakeTrack(int count = 2, string hash = "h1")
+    {
+        var track = new SubtitleTrack("t1", "eng", "English", false, SubtitleFormat.Srt);
+        var cues = Enumerable.Range(0, count)
+            .Select(i => new Cue(i, TimeSpan.FromSeconds(i * 3 + 1), TimeSpan.FromSeconds(i * 3 + 3), $"Hello line {i}", null))
+            .ToArray();
+        return new LoadedSubtitleTrack(track, cues, hash);
+    }
+
+    private static (TranslationPanelViewModel Vm, TranslationQueue Queue, FakeChatTransport Transport, MemoryTranslationStore Store, MemorySettings Settings, MemorySecretStore Secrets, PlayerTranslations Translations) Create(
+        bool configured = true,
+        int cueCount = 2)
+    {
+        var settings = new MemorySettings();
+        var secrets = new MemorySecretStore();
+        if (configured)
+            secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var queue = new TranslationQueue(
+            transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5);
+        var dispatcher = new ImmediateDispatcher();
+        var translations = new PlayerTranslations("m1", queue, dispatcher);
+        var track = MakeTrack(cueCount);
+        translations.SetTrack(track);
+        var vm = new TranslationPanelViewModel(
+            "m1", queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher);
+        return (vm, queue, transport, store, settings, secrets, translations);
+    }
+
+    [Fact]
+    public void Never_translated_shows_start()
+    {
+        var (vm, queue, _, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        Assert.Equal(MainActionKind.Start, vm.MainAction);
+        Assert.Equal("开始翻译", vm.MainButtonText);
+        Assert.True(vm.IsMainEnabled);
+        Assert.Equal("未翻译", vm.Title);
+        Assert.Equal("点“开始翻译”后，从当前播放位置开始翻译", vm.Description);
+    }
+
+    [Fact]
+    public void Partial_shows_continue_with_percent()
+    {
+        var (vm, queue, _, store, settings, _, pt) = Create(cueCount: 4);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var profile = ModelProfile.TryCreate(settings.Current.Translation)!;
+        var fp = CacheIdentity.Fingerprint(profile, CineGloss.Core.Lexicon.LexiconSchema.Version);
+        var key = CacheIdentity.CacheKey("h1", fp);
+        var rev = store.CreateBuilding("h1", fp, key, null, 4, DateTimeOffset.UnixEpoch);
+        store.SaveResults(rev.Id, [new CueResult(0, "一", []), new CueResult(1, "二", [])]);
+        pt.SetTrack(pt.Track);
+
+        Assert.Equal(MainActionKind.Continue, vm.MainAction);
+        Assert.Equal("继续翻译（已完成 50%）", vm.MainButtonText);
+        Assert.Equal("部分翻译（来自缓存）", vm.Title);
+        Assert.Equal("已有 2 条以前翻译过；点“继续翻译”只补齐缺少的条目", vm.Description);
+    }
+
+    [Fact]
+    public async Task Running_shows_stop()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Enqueue(_ => [new ChatStreamUpdate.Content(gate.Task.GetAwaiter().GetResult()), new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null)]);
+
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.Title) && vm.Title == "翻译中")
+                running.TrySetResult();
+        };
+
+        try
+        {
+            vm.ExecuteMain();
+            await running.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            Assert.Equal(MainActionKind.Stop, vm.MainAction);
+            Assert.Equal("停止翻译", vm.MainButtonText);
+            Assert.True(vm.IsMainEnabled);
+            Assert.Equal("翻译中", vm.Title);
+        }
+        finally
+        {
+            gate.TrySetResult("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        }
+    }
+
+    [Fact]
+    public async Task Failures_show_retry_count()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        for (var i = 0; i < 4; i++)
+            transport.EnqueueError(ChatErrorKind.Network);
+
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.RetryFailed) failed.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MainActionKind.RetryFailed, vm.MainAction);
+        Assert.Equal("重试失败的批次（1）", vm.MainButtonText);
+        Assert.Equal("已停止：有批次失败", vm.Title);
+    }
+
+    [Fact]
+    public async Task Ready_shows_translated_disabled()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MainActionKind.Translated, vm.MainAction);
+        Assert.Equal("已翻译", vm.MainButtonText);
+        Assert.False(vm.IsMainEnabled);
+        Assert.Equal("已翻译", vm.Title);
+    }
+
+    [Fact]
+    public void Old_config_title()
+    {
+        var (vm, queue, _, store, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var rev = store.CreateBuilding("h1", "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch);
+        store.SaveResults(rev.Id, [new CueResult(0, "一", []), new CueResult(1, "二", [])]);
+        store.Promote(rev.Id);
+        pt.SetTrack(pt.Track);
+
+        Assert.Equal("已翻译（来自旧配置：换了模型或软件更新，点“重新翻译”可按当前配置重翻）", vm.Title);
+        Assert.Equal(MainActionKind.Translated, vm.MainAction);
+    }
+
+    [Fact]
+    public void Not_configured_disables_and_warns()
+    {
+        var (vm, queue, _, _, _, _, pt) = Create(configured: false);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        Assert.True(vm.ShowNotConfigured);
+        Assert.False(vm.IsMainEnabled);
+    }
+
+    [Fact]
+    public async Task Config_error_banner_text()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueError(ChatErrorKind.ModelNotFound, 404);
+        var errored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.ConfigurationErrorText is not null) errored.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await errored.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("已停止：配置错误", vm.Title);
+        Assert.Equal("配置错误：模型不存在，请检查模型名", vm.ConfigurationErrorText);
+    }
+
+    [Fact]
+    public async Task Stop_returns_toast()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueHang();
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Stop) running.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await running.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("已停止", vm.ExecuteMain());
+    }
+
+    [Fact]
+    public async Task Filter_failed_only()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        for (var i = 0; i < 4; i++)
+            transport.EnqueueError(ChatErrorKind.Network);
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.RetryFailed) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        vm.Filter = BatchFilter.Failed;
+        Assert.Single(vm.Rows);
+        vm.Filter = BatchFilter.Done;
+        Assert.Empty(vm.Rows);
+    }
+
+    [Fact]
+    public async Task Retried_success_meta()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueError(ChatErrorKind.Network);
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""",
+            usage: new ChatUsage(100, 50, null, null, null));
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var row = Assert.Single(vm.Rows);
+        Assert.StartsWith("重试过 · ", row.MetaText);
+    }
+
+    [Fact]
+    public async Task Reasoning_not_provided_text()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""",
+            usage: new ChatUsage(1000, 500, null, null, null));
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Contains("思考 未提供", vm.Stats);
+        Assert.Contains("思考 未提供", Assert.Single(vm.Rows).DetailText);
+    }
+
+    [Fact]
+    public async Task Current_position_row_marked()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        vm.SetCurrentCue(1);
+        Assert.True(Assert.Single(vm.Rows).IsCurrent);
+    }
+
+    [Fact]
+    public void Retranslate_confirm_counts_full_track_batches()
+    {
+        var (vm, queue, _, _, _, _, pt) = Create(cueCount: 200);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        // FirstBatchSize=40, BatchSize=150 -> 40 + 150 + 10 = 3 batches
+        Assert.Contains("会重新请求全部 3 批", vm.RetranslateConfirmText);
+    }
+
+    [Fact]
+    public void Retranslate_confirm_counts_batches_from_current_cue()
+    {
+        var (vm, queue, _, _, _, _, pt) = Create(cueCount: 20);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        Assert.Contains("会重新请求全部 1 批", vm.RetranslateConfirmText);
+        vm.SetCurrentCue(10);
+        Assert.Contains("会重新请求全部 2 批", vm.RetranslateConfirmText);
+    }
+
+    [Fact]
+    public async Task Control_button_text_and_dot()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        Assert.Equal("翻译 · 0%", vm.ControlButtonText);
+        Assert.Equal(ControlDot.None, vm.Dot);
+
+        var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Enqueue(_ => [new ChatStreamUpdate.Content(gate.Task.GetAwaiter().GetResult()), new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null)]);
+
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Dot == ControlDot.Running) running.TrySetResult(); };
+        vm.ExecuteMain();
+        await running.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.StartsWith("翻译中 ", vm.ControlButtonText);
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Dot == ControlDot.Done) done.TrySetResult(); };
+        gate.SetResult("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal("已翻译", vm.ControlButtonText);
+        Assert.Equal(ControlDot.Done, vm.Dot);
+    }
+}

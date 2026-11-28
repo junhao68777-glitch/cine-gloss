@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using CineGloss.App.Windows.Input;
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Input;
 using CineGloss.App.Windows.Files;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -21,12 +24,54 @@ public sealed partial class ShellPage : Page
     private static readonly SolidColorBrush SelectedStripe = new(Color.FromArgb(255, 39, 94, 189));
     private static readonly SolidColorBrush Transparent = new(Color.FromArgb(0, 0, 0, 0));
     private static App Host => (App)Application.Current;
+    private readonly TranslationTasksViewModel tasks;
     private PageKey? current;
     private bool collapsed;
     private bool picking;
 
-    public ShellPage() => InitializeComponent();
+    public ShellPage()
+    {
+        InitializeComponent();
+        tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
+        tasks.PropertyChanged += OnTasksChanged;
+        RenderTasks();
+    }
+
     internal UIElement TitleBarElement => ShellTitleBar;
+
+    private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
+
+    private void RenderTasks()
+    {
+        TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        TasksBadgeText.Text = tasks.BadgeText;
+        TasksListHost.Children.Clear();
+        foreach (var item in tasks.Items)
+        {
+            var stack = new StackPanel { Spacing = 4 };
+            stack.Children.Add(new TextBlock { Text = item.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            stack.Children.Add(new TextBlock { Text = item.StatusText, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 78, 92, 112)) });
+            stack.Children.Add(new ProgressBar { Maximum = 1, Value = item.Progress });
+            var btn = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(6),
+                Content = stack
+            };
+            var mediaId = item.MediaId;
+            btn.Click += async (_, _) =>
+            {
+                TasksFlyout.Hide();
+                var media = Host.Services.Provider.GetRequiredService<IMediaItemRepository>().Find(mediaId);
+                if (media is not null)
+                    await Host.OpenPathAsync(media.Path, XamlRoot, openTranslationPanel: true);
+            };
+            TasksListHost.Children.Add(btn);
+        }
+    }
 
     internal void ShowContent(PageKey page)
     {
