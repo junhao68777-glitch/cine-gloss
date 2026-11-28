@@ -2,6 +2,7 @@
 
 > 面向未参与本次会话的实施者。步骤使用 `- [ ]` 跟踪实施进度，完成一步即勾选；每个任务做完只填写其“结果”行。计划记录决定和结论，不记录执行过程：命令输出、测试清单、逐轮经过留在 git 提交和 `tmp/hdr-fix/` 的日志里，计划只引用路径。写完计划不自动执行；用户要求“按计划执行”后，“执行授权”节列出的操作视为已授权，执行者从 T01 连续做到 T03 步骤 4，在 T03 步骤 5 等用户的目视结果后继续到结束。计划不授予子代理或授权清单以外的外部操作权限。
 
+
 **目标：** Windows HDR 关闭时，HDR10 和杜比视界 P5 片源由 libmpv 映射到 SDR（BT.1886／BT.709），不再以 PQ 输出而过曝；HDR 开启时保持现有 PQ 输出和取整后的峰值；开播与运行中切换 HDR 使用同一套目标色彩选项。交付修复代码、回归测试、HDR 切换脚本、诊断日志和同步后的文档，经一个 PR squash 合并。
 
 **架构：** `MpvVideoOptions.ForDisplay(DisplayHdrState)`（Infrastructure）是目标传输、色域、峰值三项选项的唯一来源。`WindowsMpvOptions.Create` 在引擎创建时展开它，`MpvPlaybackEngine.ApplyDisplayHdr` 在运行时逐项设置它；`PlayerPage` 只把 `DisplayHdrMonitor` 的状态交给这两个入口。交换链挂接（`SwapChainBinder`）和 HDR 状态通知（`DisplayHdrMonitor.Changed`）不变。
@@ -430,7 +431,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
   2. 不合并，保留 PR 和分支。
   3. 计划状态保持“执行中”，结束执行并汇报。
 
-**结果：** 未完成
+**结果：** 用户于 2026-11-28 确认 U01、U02 目视复测通过；验收和状态文档已更新，PR #14 已创建并收到 T03 验收记录。等待最后一次推送触发的 CI 检查全部通过后 squash 合并；M1 仍待 U05～U07。
 
 ### 实施步骤
 
@@ -453,15 +454,15 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
   通读 diff；确认相对链接指向的文件存在、没有链接到 `tmp/`、acceptance 与 architecture-player 均小于 20KB。
 
-- [ ] **步骤 4：提交、推送、开 PR**
+- [x] **步骤 4：提交、推送、开 PR**
   1. 提交信息 `docs: sync HDR SDR output rules and acceptance (T03)`。
   2. 若步骤 1 用了本地 `main` 作基，先 `git rebase origin/main`。
   3. `git push -u origin m1/fix-hdr-sdr-output`。
   4. `gh pr create --base main --title "fix: map HDR sources to SDR when Windows HDR is off" --body-file tmp/hdr-fix/pr-body.md`。PR 描述写：做了什么；PLY-02、PLY-09；实际验证（测试、矩阵各行）；未验证项（U01、U02 待用户目视，U05～U07 不在本 PR）。
-- [ ] **步骤 5：请用户目视复测并等待结果**
+- [x] **步骤 5：请用户目视复测并等待结果**
 
   给用户一份清单，用户回复每项通过或失败：
-  - 每项先运行 `pwsh scripts/Set-WindowsHdr.ps1 -State <On|Off>`，再运行 `pwsh scripts/Start-App.ps1 -File <片源>`。
+  - 每项运行 `pwsh scripts/Start-App.ps1 -File <片源>`；本机 `Set-WindowsHdr.ps1` 读写失败，用户在 Windows 设置中手动切换 HDR，复测后恢复关闭。
   - U01：HDR 开启时，合成样片和真实 HDR10 的高光明显亮于 SDR 界面；HDR 关闭时，真实 HDR10 不过曝，高光保留层次。
   - U02：HDR 关闭与开启各一次，P5 与 PotPlayer 加杜比视界插件对比，无明显偏色或过曝。
   - 播放中切换 HDR 后，画面随之变化，界面可操作。
