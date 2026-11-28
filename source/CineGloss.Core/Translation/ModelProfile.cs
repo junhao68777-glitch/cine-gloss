@@ -57,7 +57,7 @@ public sealed record ModelProfile(
             Model = "deepseek-flash",
             ContextTokens = 1_000_000,
             MaxOutputTokens = 393_216,
-            ReasoningEffort = "low"
+            ReasoningEffort = "none"
         };
     }
 }
@@ -77,10 +77,10 @@ public static class ReasoningEfforts
     public static int ReserveTokens(string? effort) => effort switch
     {
         "none" => 0,
-        "low" => 4_096,
-        "medium" => 16_384,
-        "high" => 16_384,
-        "max" => 32_768,
-        _ => 16_384
+        "low" => 17_408,
+        "medium" => 21_504,
+        "high" => 21_504,
+        "max" => 43_008,
+        _ => 21_504
     };
 }

@@ -1024,7 +1024,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #37，8979f6d）
 
 ### 实施步骤
 
@@ -1053,9 +1053,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 - [x] **步骤 4：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08、TRN-10、TRN-13、TRN-14、TRN-16、TRN-19）**
+- [x] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08、TRN-10、TRN-13、TRN-14、TRN-16、TRN-19）**
 
-- [ ] **步骤 6：填写结果并继续下一个任务**
+- [x] **步骤 6：填写结果并继续下一个任务**
 
 ## T07：真实接口试验与参数调整
 
@@ -1103,15 +1103,15 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 ### 实施步骤
 
-- [ ] **步骤 1：确认前提，建分支 `m4/trial-tuning`**
+- [x] **步骤 1：确认前提，建分支 `m4/trial-tuning`**
 
 `cmdkey /list:CineGloss/ai/default` 列出一项；`tmp/deps/dict/dict.db` 存在；从 `CLAUDE.local.md` 读出第 2 集的路径，只放进当前 shell 的 `CINEGLOSS_REAL_MKV`。
 
-- [ ] **步骤 2：写显式试验测试**
+- [x] **步骤 2：写显式试验测试**
 
 `RealTranslationTrial.Run_variants`（`[Fact(Explicit = true)]`）：`CINEGLOSS_REAL_MKV` 或 `CINEGLOSS_DEPS_DIR` 未设置时 `Assert.Skip`；用 `LocalSubtitleSource` 读轨，`SubtitleTrackScorer.Choose` 选英文轨，取前 340 条，按这 340 条算 `SourceHash`。环境变量 `CINEGLOSS_TRIAL_VARIANTS`（逗号分隔，默认 4 个都跑）。每个组合：新临时数据目录 → `SqliteDatabase`、`SqliteTranslationStore`、`SqliteLexiconStore.TryOpen(dict.db)`、临时数据目录里的 `JsonSettingsStore`（模型名、思考强度按组合，其余默认）、`UserCredentialReader` 包成只读 `ISecretStore`（`Write`、`Delete` 抛 `NotSupportedException`）、`HttpChatTransport`（默认选项）、`TaskDelay`、`FileAppLog`（写到 `tmp/m4-trial/logs/<组合>/`）→ `TranslationQueue.Start`（起点 0）→ 等任务到终止状态（最长 20 分钟）→ 从快照和存储算出“统计项”写 JSON；抽样取序号 `5 + 11k`（k = 0..29）的条目，TSV 每行 `序号\t原文\t译文\t释义（term=meaning;…）\tunlisted`。控制台只输出 `trial variant=<组合> cues=<n> failed=<n> seconds=<n>`。
 
-- [ ] **步骤 3：运行试验**
+- [x] **步骤 3：运行试验**
 
 ```bash
 source tmp/m1-env.sh
@@ -1124,22 +1124,22 @@ source/tests/CineGloss.Infrastructure.Tests/bin/Debug/net10.0/CineGloss.Infrastr
 
 预期：4 行 `trial variant=…`，`failed=0` 为佳；`tmp/m4-trial/` 下有 4 个 JSON、4 个 TSV。核对日志里的 usage 字段。
 
-- [ ] **步骤 4：评分并按决策规则决定**
+- [x] **步骤 4：评分并按决策规则决定**
 
 逐个读 TSV 按规则 1 评分（分数写进 record，不写原文）；按闲时价格算每个组合的费用；按规则 2～8 得出决定。触发规则 4 时停下。
 
-- [ ] **步骤 5：修改常量、默认值、提示词和文档**
+- [x] **步骤 5：修改常量、默认值、提示词和文档**
 
 按决定修改“Files”里列出的文件，同步更新 `ModelProfileTests`、`TokenEstimatorTests`、`GlossFilterTests`、`JsonSettingsStoreTests` 等受影响的期望值。规则 8 触发时重跑步骤 3（只跑默认组合，`CINEGLOSS_TRIAL_VARIANTS=<组合>`）并重新评分。
 
-- [ ] **步骤 6：运行受影响的测试**
+- [x] **步骤 6：运行受影响的测试**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~CineGloss.Core.Tests.Translation"
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~JsonSettingsStoreTests|FullyQualifiedName~HttpChatTransportTests"
 ```
 
-- [ ] **步骤 7：写 record，自审、开 PR、合并**
+- [x] **步骤 7：写 record，自审、开 PR、合并**
 
 record.md 的“T07 真实接口试验”节：每个组合一行数字（条数、请求数、截断、修补、失败、首次不合格率、各类 tokens、耗时、费用、合格样本数）和决定。PR 描述只写数字和决定。
 

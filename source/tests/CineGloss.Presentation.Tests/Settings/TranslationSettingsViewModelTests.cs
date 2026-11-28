@@ -37,7 +37,7 @@ public sealed class TranslationSettingsViewModelTests
         Assert.Equal("deepseek-flash", t.Model);
         Assert.Equal(1_000_000, t.ContextTokens);
         Assert.Equal(393_216, t.MaxOutputTokens);
-        Assert.Equal("low", t.ReasoningEffort);
+        Assert.Equal("none", t.ReasoningEffort);
         Assert.Equal(99, t.BatchSize);
     }
 
@@ -45,7 +45,7 @@ public sealed class TranslationSettingsViewModelTests
     public void Switching_to_compatible_resets_effort_to_default()
     {
         var (vm, settings, _, _) = Create();
-        Assert.Equal("low", settings.Current.Translation.ReasoningEffort);
+        Assert.Equal("none", settings.Current.Translation.ReasoningEffort);
 
         vm.Provider = ChatProvider.OpenAiCompatible;
 
