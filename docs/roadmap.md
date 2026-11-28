@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-28，v1.3（写 M1 计划时调整 M1 任务顺序：storage-foundation 在 video-surface 前，history-shell 在 audio 前；video-surface 加命令行打开文件；v1.2 为 PR 由开发者在 CI 绿灯后自行合并、计划执行授权即视为确认；v1.1 为写 M0 计划时的调整）。
+更新：2026-11-28，v1.4（写 M2 计划时拆出 m2/cue-navigation，外挂字幕改为自写解析，设置“字幕”组归入 m2/subtitle-view；v1.3 为写 M1 计划时调整 M1 任务顺序：storage-foundation 在 video-surface 前，history-shell 在 audio 前；video-surface 加命令行打开文件；v1.2 为 PR 由开发者在 CI 绿灯后自行合并、计划执行授权即视为确认；v1.1 为写 M0 计划时的调整）。
 
 ## 1. 里程碑
 
@@ -95,9 +95,10 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
 | m2/mkv-reader | EBML 字幕读取器，先查 `Cues`、没有再顺序扫描（[architecture-player.md](architecture/architecture-player.md) 3.2）；在用户的大 remux 片源上实测提取耗时；header stripping 压缩用测试里构造的块覆盖（mkvmerge 不能为字幕轨生成） | 合成样片的条目和时间与 mkvtoolnix 导出一致，两种读取路径结果一致；记录真实片源耗时 |
-| m2/mp4-external | MP4 tx3g 读取器；外挂字幕用 libse；组合成 `ISubtitleSource`；`subtitle_track_cache` 与 `source_hash`；打开视频即在后台提取；用 `sub-start` 核对时间 | SUB-01；时间偏差不超过 50 ms |
+| m2/mp4-external | MP4 tx3g 读取器；外挂 SRT、ASS 自写解析；组合成 `ISubtitleSource`；`subtitle_track_cache` 与 `source_hash`；打开视频即在后台提取；用 `sub-start` 核对时间 | SUB-01；时间偏差不超过 50 ms |
 | m2/track-choice | 自动选轨评分（3.3）、字幕轨菜单、`media_subtitle_choice` | SUB-08 |
-| m2/subtitle-view | 学习模式 XAML 排版（每个单词一个 `Run`）；二分查找当前条目并插值；三种显示模式并记住选择；上一句和下一句；单句重放与 AB 循环；ASS 原样模式；翻译相关提示先统一为“未翻译” | SUB-03、SUB-04、PLY-06、PLY-07；显示模式规则有 Presentation 测试 |
+| m2/subtitle-view | 学习模式 XAML 排版（每个单词一个 `Run`）；二分查找当前条目并插值；三种显示模式并记住选择；控制栏淡出时字幕下移；设置页“字幕”组（字号、离底部的距离）；ASS 原样模式；翻译相关提示先统一为“未翻译” | SUB-03、SUB-04；显示模式规则有 Presentation 测试 |
+| m2/cue-navigation | 上一句和下一句（控制栏按钮、A / D）；重播当前句（S）；单句循环（R，用 `ab-loop-a`、`ab-loop-b`） | PLY-06、PLY-07；跳转后位置等于条目开始时间的集成测试 |
 | m2/subtitle-list | 右侧面板和两个标签页（“翻译过程”占位）；字幕列表（UX-SUB-12、UX-SUB-13） | SUB-09 |
 
 ### M3 查词
