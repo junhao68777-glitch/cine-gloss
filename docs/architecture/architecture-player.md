@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.8（MKV 字幕读取器已实现）。
+更新：2026-11-28，v1.9（MP4、外挂字幕、提取缓存与时间对齐已实现）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -74,7 +74,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ## 3. 字幕
 
-3.1、3.2 的 MKV 部分已实现（M2）；3.2 其余部分、3.3、3.4 是目标规则，尚未实现；3.5 是目标规则，尚未实现（M3）。
+3.1、3.2 已实现；3.3、3.4 是目标规则，尚未实现；3.5 是目标规则，尚未实现（M3）。
 
 ### 3.1 条目模型
 
@@ -89,7 +89,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 | --- | --- |
 | MKV 内嵌（`S_TEXT/UTF8`、`S_TEXT/ASS`、`S_TEXT/SSA`） | 自写 EBML 读取器：先读 `SeekHead`、`Tracks` 和 `Cues`。`Cues` 里有目标轨的 `CueTrackPositions`（带 `CueRelativePosition`）时，直接定位到每条字幕所在的块读取，不扫描整个文件；没有时才顺序扫描 `Cluster`，只解析目标轨的 `SimpleBlock`/`BlockGroup`，其他块按长度跳过。两种路径的结果必须一致（用合成样片对比）；支持 zlib 和 header stripping 两种内容压缩；时间 = 簇时间 + 块相对时间，乘 `TimestampScale`；结束时间用 `BlockDuration`。 |
 | MP4 内嵌（`tx3g` / mov_text） | 自写 box 读取器：读样本表（`stts`、`stsz`、`stco`/`co64`、`stsc`）直接定位样本，不扫描整个文件；样本文本是 2 字节长度加 UTF-8。 |
-| 外挂 `.srt`、`.ass` | 与视频同目录、文件名以视频文件名开头的字幕文件；用 `libse` 解析。 |
+| 外挂 `.srt`、`.ass` | 与视频同目录、文件名等于视频文件名或以“视频文件名 + `.`”开头的字幕文件；自写 SRT、ASS 解析；编码按 BOM（UTF-8、UTF-16 LE/BE）优先，否则严格 UTF-8，失败回退 Windows-1252。 |
 | 图形字幕（PGS 等） | V1 不支持，选轨时列出但标为“图形字幕，不能翻译”（SUB-05 以后由 OCR 来源接入）。 |
 
 - 打开视频时就在后台开始提取选定的翻译轨，可取消，界面显示读取进度；这样点“开始翻译”时字幕通常已经就绪。结果按“媒体 ID + 轨道 ID + 提取器版本”存进 `subtitle_track_cache`，下次直接读。

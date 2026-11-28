@@ -1,7 +1,7 @@
 # 第三方组件许可说明（Third-Party Notices）
 
 用途：随安装包、更新包和便携 ZIP 分发的第三方组件许可声明；组件清单与 [architecture.md](docs/architecture/architecture.md) 第 8 节一致。
-更新：2026-11-27。
+更新：2026-11-28。
 
 CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 ZIP 中还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。
 
@@ -49,7 +49,6 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 | SQLitePCLRaw | <https://github.com/ericsink/SQLitePCL.raw> | 见上游仓库 | Apache-2.0，全文见 `licenses/Apache-2.0.txt` |
 | SQLite | <https://www.sqlite.org/copyright.html> | 作者已将代码贡献到公有领域 | 公有领域 |
 | OpenAI .NET SDK | <https://github.com/openai/openai-dotnet> | Copyright (c) 2024 OpenAI (https://openai.com) | MIT |
-| libse（Subtitle Edit 库） | <https://github.com/SubtitleEdit/subtitleedit> | Copyright (c) 2026 Nikolaj Olsson | MIT |
 | Velopack | <https://github.com/velopack/velopack> | Copyright © 2021 Caelan Sayler；Copyright © 2024 Velopack Ltd. | MIT |
 
 标为 MIT 的组件，许可证全文见第 5 节。

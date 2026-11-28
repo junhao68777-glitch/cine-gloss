@@ -7,8 +7,12 @@
 
 | 编号 | 检查 | 来源 | 结果 | 日期 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| A01 | Core 和 Infrastructure 字幕测试 | T01 步骤 3、4、8、11 | 通过（待补 CI 链接） | 2026-11-28 | 本地 Core 45 项、Infrastructure 74 项通过（1 项显式跳过） |
+| A01 | Core 和 Infrastructure 字幕测试 | T01 步骤 3、4、8、11 | 通过 | 2026-11-28 | 本地 Core 45 项、Infrastructure 74 项通过（1 项显式跳过）；[PR #16 CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/46120545706/job/140903872865) 通过 |
 | A02 | 真实片源的 Cues 与顺序扫描结果一致 | T01 步骤 9 | 通过 | 2026-11-28 | `RealSource_paths_agree` 通过：`open_ms=4 cues_ms=197 scan_ms=9286 tracks=1 cues=415 equal=True` |
+| A03 | T02 新测试本地通过 | T02 步骤 2、4、6、11 | 通过（待补 CI 链接） | 2026-11-28 | 本地 Core 71 项、Infrastructure 88 项（1 项显式跳过）、Presentation 64 项全部通过 |
+| A04 | SUB-01 列出并读出合成样片全部文字轨 | T02 步骤 9 | 通过 | 2026-11-28 | 日志：`sample.mkv` `candidates=4 cached=0 read=4 method=cues`；`sample-nocues.mkv` `method=scan`；`clip.mp4` `candidates=2 read=2 method=file`；MKV 对齐 `offset_ms=0 applied=false` |
+| A05 | `SubtitleTimingTests` ≤ 50 ms | T02 步骤 3、4 | 通过 | 2026-11-28 | `sample.mkv`（`mkv:4`、`mkv:5`）与 `sample.mp4`（`mp4:3`）在 0/5/19 条与 mpv `sub-start` 偏差均 ≤ 50 ms |
+| A06 | 缓存命中与真实片源开播耗时 | T02 步骤 9、10 | 通过 | 2026-11-28 | `sample.mkv` 第二次 `cached=4 read=0 method=none`；S05E09 首次 `subtitle.loaded ms=82 method=cues`、`playback.started ms=391`，二次 `cached=1 ms=37`、`playback.started ms=421`（M1 基线约 400 ms） |
 
 ## 用户真机检查（T07）
 

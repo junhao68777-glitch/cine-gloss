@@ -32,7 +32,11 @@ internal static class MpvTrackListParser
             tracks.Add(new(trackId.ToString(CultureInfo.InvariantCulture), kind.Value,
                 ReadString(item, "title"), ReadString(item, "lang"), ReadString(item, "codec"),
                 ReadString(item, "codec-profile"), ReadInt(item, "demux-channel-count"),
-                ReadFlag(item, "default"), ReadFlag(item, "forced"), ReadFlag(item, "external"), ReadFlag(item, "selected")));
+                ReadFlag(item, "default"), ReadFlag(item, "forced"), ReadFlag(item, "external"), ReadFlag(item, "selected"))
+            {
+                SourceId = ReadInt(item, "src-id"),
+                ExternalFileName = ReadString(item, "external-filename"),
+            });
         }
 
         return tracks.AsReadOnly();

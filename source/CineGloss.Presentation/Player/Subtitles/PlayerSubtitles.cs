@@ -1,0 +1,182 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
+using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace CineGloss.Presentation.Player.Subtitles;
+
+public enum SubtitleLoadStatus { Loading, Ready, NoCandidates, Failed }
+
+public sealed partial class PlayerSubtitles(
+    PlayerSession session,
+    ISubtitleSource source,
+    SubtitleLoader loader,
+    IPlaybackEngine engine,
+    IUiDispatcher dispatcher,
+    IAppLog log) : ObservableObject, IAsyncDisposable
+{
+    private CancellationTokenSource? loadCts;
+    private PlaybackState? lastState;
+    private bool started;
+    private bool disposed;
+    private bool externalFilesAdded;
+    private string? appliedEngineTrackId;
+    private CueTimeAligner? aligner;
+    private int lastProgressPercent = -1;
+
+    [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
+    [ObservableProperty] public partial double? LoadProgress { get; private set; }
+    [ObservableProperty] public partial SubtitleLoadResult? Result { get; private set; }
+    [ObservableProperty] public partial LoadedSubtitleTrack? SelectedTrack { get; private set; }
+
+    public void Start()
+    {
+        if (started || disposed)
+            return;
+        started = true;
+        var cts = new CancellationTokenSource();
+        loadCts = cts;
+        var progress = new SyncProgress(OnProgressReported);
+        _ = Task.Run(() => RunLoadAsync(progress, cts.Token));
+    }
+
+    public void OnPlaybackState(PlaybackState state)
+    {
+        if (disposed)
+            return;
+        lastState = state;
+        if (state.IsLoaded)
+            SyncEngine();
+
+        if (aligner is not null &&
+            appliedEngineTrackId is not null &&
+            string.Equals(state.SelectedSubtitleTrackId, appliedEngineTrackId, StringComparison.Ordinal) &&
+            state.EngineSubtitle is { } sub &&
+            aligner.Observe(sub.Start, sub.Text) &&
+            aligner.Offset is { } offset)
+        {
+            var applied = Math.Abs(offset.Ticks) > CueTimeAligner.Threshold.Ticks;
+            if (applied && SelectedTrack is { } current)
+                SelectedTrack = current with { Cues = CueTimeAligner.Shift(current.Cues, offset) };
+            log.Write("subtitle.aligned", FormattableString.Invariant(
+                $"offset_ms={(long)Math.Round(offset.TotalMilliseconds)} applied={(applied ? "true" : "false")}"));
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (!disposed)
+        {
+            disposed = true;
+            if (loadCts is { } cts)
+            {
+                cts.Cancel();
+                cts.Dispose();
+                loadCts = null;
+            }
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    private async Task RunLoadAsync(IProgress<double> progress, CancellationToken ct)
+    {
+        try
+        {
+            var result = await loader.LoadAsync(session.MediaId, session.Source.Identity, source, progress, ct)
+                .ConfigureAwait(false);
+            if (!ct.IsCancellationRequested)
+                dispatcher.Post(() => ApplyLoaded(result));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested)
+                dispatcher.Post(() => ApplyFailed(ex));
+        }
+    }
+
+    private void OnProgressReported(double value)
+    {
+        var clamped = Math.Clamp(value, 0, 1);
+        var percent = (int)Math.Round(clamped * 100);
+        if (percent == lastProgressPercent)
+            return;
+        lastProgressPercent = percent;
+        dispatcher.Post(() =>
+        {
+            if (!disposed && Status == SubtitleLoadStatus.Loading)
+                LoadProgress = clamped;
+        });
+    }
+
+    private void ApplyLoaded(SubtitleLoadResult result)
+    {
+        if (disposed)
+            return;
+        LoadProgress = null;
+        Result = result;
+
+        LoadedSubtitleTrack? chosen = null;
+        foreach (var track in result.Tracks)
+        {
+            if (!result.Loaded.TryGetValue(track.Id, out var loaded))
+                continue;
+            if (!track.IsForced)
+            {
+                chosen = loaded;
+                break;
+            }
+            chosen ??= loaded;
+        }
+
+        SelectedTrack = chosen;
+        aligner = chosen is { Track.IsExternal: false } ? new CueTimeAligner(chosen.Cues) : null;
+        Status = chosen is not null
+            ? SubtitleLoadStatus.Ready
+            : (result.Failed.Count > 0 ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
+
+        SyncEngine();
+    }
+
+    private void ApplyFailed(Exception ex)
+    {
+        if (disposed)
+            return;
+        LoadProgress = null;
+        Status = SubtitleLoadStatus.Failed;
+        log.Write("subtitle.failed", $"track=all reason={ex.GetType().Name}");
+    }
+
+    private void SyncEngine()
+    {
+        if (Result is null || lastState is not { IsLoaded: true } state)
+            return;
+
+        if (!externalFilesAdded)
+        {
+            externalFilesAdded = true;
+            foreach (var track in Result.Tracks)
+            {
+                if (track.IsExternal && Result.Loaded.ContainsKey(track.Id) && !string.IsNullOrEmpty(track.ExternalPath))
+                    engine.AddSubtitleFile(track.ExternalPath);
+            }
+        }
+
+        if (SelectedTrack is { } current)
+        {
+            var mpvId = EngineTrackMatcher.Find(current.Track, state.Tracks);
+            if (mpvId is not null && !string.Equals(mpvId, appliedEngineTrackId, StringComparison.Ordinal))
+            {
+                appliedEngineTrackId = mpvId;
+                engine.SetEngineSubtitle(mpvId, visible: false);
+            }
+        }
+    }
+
+    private sealed class SyncProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+}

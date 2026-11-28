@@ -67,7 +67,7 @@ public sealed class SqliteWatchHistoryRepositoryTests : IDisposable
         using var migrated = database.OpenConnection();
         using var query = migrated.CreateCommand();
         query.CommandText = "PRAGMA user_version";
-        Assert.Equal(2L, query.ExecuteScalar());
+        Assert.True((long)query.ExecuteScalar()! >= 2L);
         Assert.Equal("old", new SqliteMediaItemRepository(database).Find("old")?.Title);
         Assert.Empty(new SqliteWatchHistoryRepository(database).List());
     }

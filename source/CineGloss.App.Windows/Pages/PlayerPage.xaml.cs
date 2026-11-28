@@ -17,9 +17,11 @@ using System.Text.Json;
 using CineGloss.App.Windows.Video;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -124,15 +126,20 @@ public sealed partial class PlayerPage : Page
                 log.Write("audio.output", FormattableString.Invariant($"format={output.Format} channels={output.ChannelCount} spdif={settings.AudioPassthrough}"));
         })));
         var timers = services.GetRequiredService<ITimerFactory>();
+        var uiDispatcher = services.GetRequiredService<IUiDispatcher>();
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
-        viewModel = new PlayerViewModel(opening, active, services.GetRequiredService<IUiDispatcher>(), timers, tracker);
+        var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
+        var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
+            active, uiDispatcher, log);
+        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles);
         viewModel.PropertyChanged += OnViewModelChanged;
         UpdateView();
         PlayerRoot.Focus(FocusState.Programmatic);
 
         try
         {
+            subtitles.Start();
             startup.Begin();
             await viewModel.OpenAsync(CancellationToken.None);
             if (settings.AudioPassthrough && engine == active)

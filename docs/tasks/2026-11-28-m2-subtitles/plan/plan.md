@@ -653,11 +653,11 @@ public ValueTask DisposeAsync();                     // 取消加载，不再回
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`SubtitleTimingTests` 偏差超过 50 ms 时，先核对读取器是否减了起始偏移（MKV 首簇时间、MP4 编辑列表），不放宽 50 ms。应用里开播耗时明显变慢（比 M1 基线多 300 ms 以上）时，确认加载在 `Task.Run` 里且 `PlayerSubtitles` 不在界面线程做 I/O；仍变慢就把 `Start()` 改到 `PLAYBACK_RESTART` 之后调用，并在 record 写明。
 
-**结果：** 未完成
+**结果：** 已完成（Core 71、Infrastructure 88、Presentation 64 项测试通过；应用日志验证 MKV/nocues/MP4/外挂/缓存/对齐通过；S05E09 首次 82 ms、开播 391 ms，二次缓存命中 37 ms、开播 421 ms）
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m2/mp4-external`，写 Core 测试**
+- [x] **步骤 1：建分支 `m2/mp4-external`，写 Core 测试**
 
 | 测试 | 断言 |
 | --- | --- |
@@ -687,11 +687,11 @@ public ValueTask DisposeAsync();                     // 取消加载，不再回
 
 运行 Core 测试，确认因类型缺失失败。
 
-- [ ] **步骤 2：实现 Core 部分，运行 Core 测试通过**
+- [x] **步骤 2：实现 Core 部分，运行 Core 测试通过**
 
 `SubtitleLoader.LoadAsync` 的顺序：列轨 → 选候选 → 逐条查缓存 → 对未命中的候选一次调用 `ReadCuesAsync`（带 `progress`）→ 为读出的轨计算哈希并 `Save` → 写日志 → 返回。`ListTracksAsync`、`ReadCuesAsync` 抛出的异常（取消除外）原样向上抛，由调用方处理。
 
-- [ ] **步骤 3：写 Infrastructure 测试**
+- [x] **步骤 3：写 Infrastructure 测试**
 
 | 测试 | 断言 |
 | --- | --- |
@@ -709,7 +709,7 @@ public ValueTask DisposeAsync();                     // 取消加载，不再回
 | `MpvPlaybackEngineTests.Adds_external_subtitle_file` | 打开 `external/clip.mp4`，`AddSubtitleFile(<clip.srt 完整路径>)` → 轨道列表出现 `IsExternal`、`ExternalFileName` 为该路径的字幕轨 |
 | `SubtitleTimingTests`（Theory：`sample.mkv` 轨 `mkv:4`、`mkv:5`；`sample.mp4` 轨 `mp4:3`） | 用 `LocalSubtitleSource` 读条目；引擎按 `src-id` 选中对应轨；暂停跳到第 0、5、19 条的 `Start + 0.3 s`；`EngineSubtitle.Start` 与该条 `Start` 相差 ≤ 50 ms |
 
-- [ ] **步骤 4：实现 Infrastructure 部分**
+- [x] **步骤 4：实现 Infrastructure 部分**
 
 - `Mp4SubtitleReader`：读 `moov/trak`，`hdlr` 为 `sbtl` 或 `text` 且 `stsd` 第一项为 `tx3g` 的轨；语言取 `mdhd` 的打包 ISO-639-2；`stsz`、`stco`/`co64`、`stsc`、`stts` 定位样本；时间规则见“规格依据”；样本前 2 字节为大端长度，文本 UTF-8（以 `FE FF` 开头时为 UTF-16 BE），换行统一为 LF。
 - `ExternalSubtitleFinder`、`SubtitleFileDecoder`：规则见“规格依据”。Windows-1252 用 `CodePagesEncodingProvider.Instance.GetEncoding(1252)`。
@@ -742,7 +742,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：全部通过。
 
-- [ ] **步骤 5：写 Presentation 测试**
+- [x] **步骤 5：写 Presentation 测试**
 
 `EngineTrackMatcherTests`：内嵌轨按 `SourceId == ContainerTrackNumber` 且非外挂匹配；外挂轨按 `ExternalFileName` 与 `ExternalPath` 不区分大小写相等匹配；找不到返回 null。
 
@@ -761,7 +761,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 | `Dispose_cancels_loading` | 加载未完成时释放 → 来源收到取消，之后不再改 `Status` |
 | `Reports_progress` | 来源报 0.42 → `LoadProgress == 0.42`；完成后为 null |
 
-- [ ] **步骤 6：实现 `EngineTrackMatcher`、`PlayerSubtitles`，接入 `PlayerViewModel`，运行 Presentation 测试**
+- [x] **步骤 6：实现 `EngineTrackMatcher`、`PlayerSubtitles`，接入 `PlayerViewModel`，运行 Presentation 测试**
 
 T02 的选轨规则（T03 替换）：第一条 `IsForced` 为假的已读候选；都为强制时取第一条已读候选。`PlayerSubtitles` 在结果和 `IsLoaded` 都到齐后执行一次外挂加入；每次状态的轨道列表变化时重试映射，直到对上；同一个 mpv 轨只请求一次 `SetEngineSubtitle`。外挂轨不建对齐器。
 
@@ -772,15 +772,15 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 预期：新测试通过，已有 `PlayerViewModelTests` 不变且通过。
 
-- [ ] **步骤 7：接入 App.Windows**
+- [x] **步骤 7：接入 App.Windows**
 
 `AppServices` 注册见 Files。`PlayerPage.StartIfReady`：用 `ISubtitleSourceFactory.Create(opening.Source)` 建来源，创建 `PlayerSubtitles`，传给 `PlayerViewModel`，在 `OpenAsync` 之前 `Start()`。`CloseCoreAsync` 由 `PlayerViewModel.DisposeAsync` 释放它。
 
-- [ ] **步骤 8：同步文档**
+- [x] **步骤 8：同步文档**
 
 按 Files 改 architecture.md、architecture-player、`THIRD-PARTY-NOTICES.md`。用 `rg -n "libse" docs THIRD-PARTY-NOTICES.md source` 确认除 `docs/tasks/` 历史记录外没有残留。
 
-- [ ] **步骤 9：在应用里检查加载、缓存和对齐（只看日志）**
+- [x] **步骤 9：在应用里检查加载、缓存和对齐（只看日志）**
 
 ```powershell
 $env:CINEGLOSS_DATA_DIR = "$PWD\tmp\appdata-m2-t02"   # 独立的新数据目录，不动 tmp/appdata 里已有的观看记录
@@ -800,7 +800,7 @@ Get-Content "$env:CINEGLOSS_DATA_DIR\Logs\*.log" | Select-String 'subtitle\.'
 - MKV 两次都有 `subtitle.aligned offset_ms=<绝对值 ≤ 50> applied=false`；
 - 日志里没有路径、文件名、字幕文字。
 
-- [ ] **步骤 10：真实片源上的加载与开播耗时**
+- [x] **步骤 10：真实片源上的加载与开播耗时**
 
 用 `Start-App.ps1 -File <CLAUDE.local.md 中的 S05E09 路径>` 启动两次，每次 10 秒。预期：
 - 第一次 `subtitle.loaded … candidates=1 read=1 method=cues`，第二次 `cached=1`；
@@ -810,7 +810,7 @@ Get-Content "$env:CINEGLOSS_DATA_DIR\Logs\*.log" | Select-String 'subtitle\.'
 
 把 `subtitle.loaded` 的 `ms` 和开播耗时写进 record“真实片源提取实测”一节。
 
-- [ ] **步骤 11：登记、自审、开 PR、合并**
+- [x] **步骤 11：登记、自审、开 PR、合并**
 
 登记 acceptance：
 - A03：T02 新测试本地通过；
@@ -820,7 +820,7 @@ Get-Content "$env:CINEGLOSS_DATA_DIR\Logs\*.log" | Select-String 'subtitle\.'
 
 提交 `feat: load subtitles in the background with cache and timing check (T02)`，PR 标题同提交信息，按合并条件合并。
 
-- [ ] **步骤 12：填写结果并继续 T03**
+- [x] **步骤 12：填写结果并继续 T03**
 
 ## T03：自动选轨与字幕轨菜单
 
