@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-6","choices":[{"index":0,"delta":{"content":"partial"},"finish_reason":null}]}
+
+data: [DONE]
+

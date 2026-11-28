@@ -1,4 +1,5 @@
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
 
 namespace CineGloss.Core.Abstractions;
 
@@ -11,6 +12,22 @@ public sealed record AppSettings
     public PlaybackSettings Playback { get; init; } = new();
     public SubtitleSettings Subtitle { get; init; } = new();
     public LookupSettings Lookup { get; init; } = new();
+    public TranslationSettings Translation { get; init; } = new();
+}
+
+public sealed record TranslationSettings
+{
+    public ChatProvider Provider { get; init; } = ChatProvider.DeepSeek;
+    public string BaseUrl { get; init; } = "https://api.deepseek.com";
+    public string Model { get; init; } = "deepseek-flash";
+    public int ContextTokens { get; init; } = 1_000_000;
+    public int MaxOutputTokens { get; init; } = 393_216;
+    public string? ReasoningEffort { get; init; } = "low";
+    public int FirstBatchSize { get; init; } = 40;
+    public int BatchSize { get; init; } = 150;
+    public int ContextCues { get; init; } = 10;
+    public bool WebSearch { get; init; }
+    public bool WebSearchConsented { get; init; }
 }
 
 public sealed record LookupSettings

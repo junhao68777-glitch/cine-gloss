@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
 
 namespace CineGloss.Infrastructure.Storage;
 
@@ -81,6 +82,28 @@ public sealed class JsonSettingsStore : ISettingsStore
             subtitle = subtitle with { BottomOffset = SubtitleBottomOffset.Standard };
 
         var lookup = settings.Lookup ?? new LookupSettings();
-        return settings with { Playback = playback, Subtitle = subtitle, Lookup = lookup };
+
+        var translation = settings.Translation ?? new TranslationSettings();
+        var provider = Enum.IsDefined(translation.Provider) ? translation.Provider : ChatProvider.DeepSeek;
+        var effort = translation.ReasoningEffort is not null &&
+                     ReasoningEfforts.For(provider).Contains(translation.ReasoningEffort, StringComparer.Ordinal)
+            ? translation.ReasoningEffort
+            : null;
+        var contextTokens = Math.Max(4096, translation.ContextTokens);
+        var maxOutputTokens = Math.Clamp(translation.MaxOutputTokens, 256, contextTokens);
+        translation = translation with
+        {
+            Provider = provider,
+            BaseUrl = (translation.BaseUrl ?? string.Empty).Trim(),
+            Model = (translation.Model ?? string.Empty).Trim(),
+            ContextTokens = contextTokens,
+            MaxOutputTokens = maxOutputTokens,
+            ReasoningEffort = effort,
+            FirstBatchSize = Math.Clamp(translation.FirstBatchSize, 10, 150),
+            BatchSize = Math.Clamp(translation.BatchSize, 20, 400),
+            ContextCues = Math.Clamp(translation.ContextCues, 0, 30)
+        };
+
+        return settings with { Playback = playback, Subtitle = subtitle, Lookup = lookup, Translation = translation };
     }
 }

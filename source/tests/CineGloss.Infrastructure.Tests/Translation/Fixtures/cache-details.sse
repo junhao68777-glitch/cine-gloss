@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-10","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":64}}}
+
+data: [DONE]
+

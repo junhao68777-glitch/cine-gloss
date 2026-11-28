@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-4","choices":[{"index":0,"delta":{"content":"{\"items\":[{\"id\":0,\"translation\":\"中文测试，全角符号！\"}]}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":10}}
+
+data: [DONE]
+
