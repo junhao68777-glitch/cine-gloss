@@ -55,6 +55,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     }
 
     public string Title => session.Title;
+    public PlayerSubtitles? Subtitles => subtitles;
     public string PositionText => TimeText.Format(Position);
     public string DurationText => TimeText.Format(Duration);
     public IReadOnlyList<double> Speeds { get; } = Array.AsReadOnly(new[] { 0.75, 1, 1.25, 1.5 });
@@ -86,6 +87,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             return;
         engine.SelectAudioTrack(id);
         ShowToast($"音轨：{track.Label}");
+    }
+
+    public void SelectSubtitleTrack(string id)
+    {
+        if (subtitles?.SelectTrack(id) is { } toast)
+            ShowToast(toast);
     }
 
     public void SetSpeed(double speed)

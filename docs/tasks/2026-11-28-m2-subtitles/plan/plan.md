@@ -865,11 +865,11 @@ public static class SubtitleTrackLabel {
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`Activate` 拿不到前台（`GetForegroundWindow` 不是应用窗口）时重试 3 次，仍失败就抛错；截图检查改为在用户可见时由执行者手动把窗口切到前台后再跑，并在结果行写明。
 
-**结果：** 未完成
+**结果：** 已完成（Core 79、Infrastructure 90、Presentation 71 项测试通过；步骤 6 截图检查因桌面锁定 `Activate`/`CopyFromScreen` 不可用，记为未验证待补测）
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m2/track-choice`，写评分和标签测试**
+- [x] **步骤 1：建分支 `m2/track-choice`，写评分和标签测试**
 
 `SubtitleTrackScorerTests`（轨道均为 SRT，语言 `eng`，按列出顺序）：
 
@@ -897,9 +897,9 @@ Assert.Equal("未标注语言 · ASS", SubtitleTrackLabel.Format(untitledUnknown
 
 运行 Core、Presentation 测试，确认因类型缺失失败。
 
-- [ ] **步骤 2：实现评分和标签，运行通过**
+- [x] **步骤 2：实现评分和标签，运行通过**
 
-- [ ] **步骤 3：字幕选择仓储**
+- [x] **步骤 3：字幕选择仓储**
 
 迁移：
 
@@ -913,7 +913,7 @@ CREATE TABLE media_subtitle_choice (
 
 测试 `SqliteSubtitleChoiceRepositoryTests.Round_trips_and_overwrites`、`Deleting_media_item_cascades`；`SqliteMigratorTests` 版本 4、表 `media_subtitle_choice`。实现后运行 Infrastructure 测试通过。
 
-- [ ] **步骤 4：`PlayerSubtitles` 选轨与改选**
+- [x] **步骤 4：`PlayerSubtitles` 选轨与改选**
 
 测试 `PlayerSubtitlesTrackChoiceTests`：
 
@@ -928,7 +928,7 @@ CREATE TABLE media_subtitle_choice (
 
 实现后运行 Presentation 测试通过（含更新后的 `PlayerSubtitlesTests`）。
 
-- [ ] **步骤 5：菜单与 `Activate`**
+- [x] **步骤 5：菜单与 `Activate`**
 
 `OnFlyoutOpening` 字幕部分按“规格依据”中“字幕菜单”一行：分隔线、灰字标题、单选项（`GroupName="Subtitle"`，点击调用 `vm.SelectSubtitleTrack`）、读取中或无候选时的灰字。
 
@@ -958,7 +958,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-bar.pn
 
 真实片源（`CLAUDE.local.md` 的 S05E09）：菜单字幕部分只有一项“英语 · SRT · <n> 条 · 自动选择”，且被选中。
 
-- [ ] **步骤 7：登记、自审、开 PR、合并**
+- [x] **步骤 7：登记、自审、开 PR、合并**
 
 登记 acceptance：
 - A07：评分、标签、仓储、选轨测试通过；
@@ -966,7 +966,7 @@ pwsh scripts/Invoke-AppWindow.ps1 -Action Screenshot -Out tmp/screens/t03-bar.pn
 
 提交 `feat: choose the translation subtitle track automatically (T03)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 8：填写结果并继续 T04**
+- [x] **步骤 8：填写结果并继续 T04**
 
 ## T04：学习模式字幕显示
 

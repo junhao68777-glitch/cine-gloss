@@ -37,6 +37,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
+            .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<PlaybackLauncher>()

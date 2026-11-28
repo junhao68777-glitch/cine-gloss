@@ -59,7 +59,7 @@
                     <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" Foreground="White" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                    <Button x:Name="AudioButton" Content="音轨">
+                    <Button x:Name="AudioButton" Content="音轨和字幕">
                         <Button.Flyout>
                             <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
                         </Button.Flyout>

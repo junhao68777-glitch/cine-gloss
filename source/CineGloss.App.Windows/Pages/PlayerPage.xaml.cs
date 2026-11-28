@@ -131,9 +131,10 @@ public sealed partial class PlayerPage : Page
             services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
-            active, uiDispatcher, log);
+            active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>());
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles);
         viewModel.PropertyChanged += OnViewModelChanged;
+        subtitles.PropertyChanged += OnViewModelChanged;
         UpdateView();
         PlayerRoot.Focus(FocusState.Programmatic);
 
@@ -172,7 +173,7 @@ public sealed partial class PlayerPage : Page
         TitleText.Text = vm.Title;
         PlayButton.Content = vm.IsPaused ? "播放" : "暂停";
         TimeLabel.Text = $"{vm.PositionText} / {vm.DurationText}";
-        AudioButton.IsEnabled = vm.AudioTracks.Count > 0;
+        AudioButton.IsEnabled = vm.AudioTracks.Count > 0 || vm.Subtitles is not null;
         Progress.IsEnabled = vm.Duration > TimeSpan.Zero;
         Progress.Maximum = Math.Max(1, vm.Duration.TotalSeconds);
         if (!seeking)
@@ -247,6 +248,37 @@ public sealed partial class PlayerPage : Page
                 var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Audio" };
                 item.Click += (_, _) => vm.SelectAudioTrack(track.Id);
                 AudioMenu.Items.Add(item);
+            }
+            if (vm.Subtitles is { } subs)
+            {
+                if (AudioMenu.Items.Count > 0)
+                    AudioMenu.Items.Add(new MenuFlyoutSeparator());
+                AudioMenu.Items.Add(new MenuFlyoutItem { Text = "英文字幕轨（用来翻译和查词）", IsEnabled = false });
+                if (subs.Status == SubtitleLoadStatus.Loading)
+                {
+                    var pct = (int)Math.Round((subs.LoadProgress ?? 0) * 100);
+                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = $"正在读取字幕… {pct}%", IsEnabled = false });
+                }
+                else if (subs.TrackItems.Count == 0)
+                {
+                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = "没有英文文字字幕", IsEnabled = false });
+                }
+                else
+                {
+                    foreach (var track in subs.TrackItems)
+                    {
+                        if (track.IsEnabled)
+                        {
+                            var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Subtitle" };
+                            item.Click += (_, _) => vm.SelectSubtitleTrack(track.Id);
+                            AudioMenu.Items.Add(item);
+                        }
+                        else
+                        {
+                            AudioMenu.Items.Add(new MenuFlyoutItem { Text = track.Label, IsEnabled = false });
+                        }
+                    }
+                }
             }
         }
         else if (flyout == SpeedMenu)
