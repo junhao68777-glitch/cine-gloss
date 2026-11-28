@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放见 [architecture-player.md](architecture-player.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.11（写 M3 计划时 `ILexicon` 改为按句分析，补 `dict.db` 的生成与分发）。
+更新：2026-11-28，v1.12（写 M4 计划时模型调用改为手写 `HttpClient`，加 `media_translation`，搜索复用 DeepSeek Key）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -16,7 +16,7 @@
 | 播放内核 | 官方 libmpv v0.42.0 Windows x64 **LGPL** 版，`vo=gpu-next`、`d3d11-output-mode=composition`，交换链放进 `SwapChainPanel` | T12、T14；详见 [architecture-player.md](architecture-player.md) 第 1 节 |
 | Win32 / DXGI / 凭据互操作 | Microsoft.Windows.CsWin32（源生成器，只在编译期使用） | 不引入运行时依赖 |
 | 本地数据库 | SQLite，`Microsoft.Data.Sqlite`，手写 SQL | T10 |
-| 模型调用 | 官方 `OpenAI` .NET SDK，关闭 SDK 自带重试 | T09、D10 |
+| 模型调用 | BCL `HttpClient` + 自写 SSE 解析，传输层不重试 | T09、D10、M4 计划 |
 | 字幕解析 | 自写 MKV、MP4 读取器和 SRT、ASS 解析 | 见 [architecture-player.md](architecture-player.md) 第 3 节 |
 | 词典数据 | ECDICT + Britfone + CMUdict，构建时合成只读 SQLite | T05、T15 |
 | 手柄 | Windows.Gaming.Input（WGI），XInput 1.4 为备选 | T03、T14 |
@@ -156,7 +156,7 @@ public interface ISecretStore {
 - **翻译队列**：进程内单例。关闭软件时取消全部请求，下次启动不自动继续（TRN-19）。
 - **手柄读取**：应用激活时，界面线程上的 60 Hz 定时器读 WGI；失焦时停止并释放持续动作（T03）。
 
-依赖注入用 `Microsoft.Extensions.DependencyInjection`，在 `App.Windows` 启动时组装。没配置 TMDB Key 或搜索服务时不注册对应实现，调用方据此跳过请求（LIB-02、TRN-18）。
+依赖注入用 `Microsoft.Extensions.DependencyInjection`，在 `App.Windows` 启动时组装。没配置 TMDB Key 时不注册 TMDB 实现（LIB-02）；搜索由背景准备按设置判断（TRN-18）。
 
 ## 4. 本地存储
 
@@ -184,6 +184,7 @@ public interface ISecretStore {
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |
+| `media_translation` | 媒体 ID → 开始翻译时的轨道 ID、`source_hash`；按它查视频的翻译状态 |
 | `translation_revision` | 修订 ID、`source_hash`、`profile_fingerprint`、`cache_key`、锁定的对照表修订（`series_key` + 修订号，可为空）、状态（`building`/`ready`/`superseded`）、创建时间 |
 | `cue_result` | 修订 ID + 条目序号 → 译文、本句释义 JSON |
 | `series_context` | `series_key` + 修订号 → 背景、对照表 JSON、来源、状态 |
@@ -194,7 +195,7 @@ public interface ISecretStore {
 
 目标规则，尚未实现。
 
-- 所有 Key（AI、TMDB、搜索）通过 `ISecretStore` 存取。Windows 实现用 Credential Manager：`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`，`TargetName` 为 `CineGloss/<服务>/<配置 ID>`（T10、D15）。
+- 所有 Key（AI、TMDB、搜索）通过 `ISecretStore` 存取。Windows 实现用 Credential Manager：`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`，`TargetName` 为 `CineGloss/<服务>/<配置 ID>`（T10、D15）；DeepSeek 搜索复用 `CineGloss/ai/default`。
 - Key 只在发请求时读取，不放进设置文件、数据库、日志和异常信息（TRN-02）。
 - 日志只写白名单字段：服务名、HTTP 状态码、耗时、错误分类、批次编号和条目序号。不写请求头、请求正文、响应正文、带凭据的 URL 和完整异常对象。`HttpClient` 关闭默认的请求日志。
 - 不收集崩溃转储。未处理异常只记录类型名、经过清洗的消息和调用栈。

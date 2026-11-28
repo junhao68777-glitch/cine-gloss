@@ -1,7 +1,7 @@
 # 产品设计
 
 用途：界面与交互（长什么样、怎么用）：整体结构、视觉规范、浏览页、设置；播放页相关见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-27，v1.1（开发计划阶段：删除“保留 ASS 字幕原有样式”设置项，手柄按键表 V1 只能查看）。
+更新：2026-11-28，v1.2（写 M4 计划时“AI 翻译”组加服务类型和高级区，思考强度直接列服务的英文取值，搜索复用 DeepSeek Key；v1.1 为删除“保留 ASS 字幕原有样式”设置项）。
 
 ## 0. 约定
 
@@ -164,10 +164,11 @@
 | 媒体库 | 文件夹列表：每行显示路径、包含的影片数、上次扫描时间，可移除；“立即重新扫描”“添加文件夹” | 空 | LIB-01 |
 | | 启动时自动检查新增文件 | 开（不单独做开关） | LIB-01 |
 | | TMDB API Key，附申请方法：在 TMDB 官网注册账号 → 账户设置 → API → 申请个人用途的 Key（免费）→ 复制到这里 | 未配置 | LIB-02 |
-| AI 翻译 | 接口地址、API Key、模型名（可选 DeepSeek 预设，也可自填）、“测试连接”（发一条很短的请求检查是否可用） | 未配置 | TRN-01、TRN-02 |
+| AI 翻译 | 服务（DeepSeek / 兼容 OpenAI 的接口，选 DeepSeek 时填好预设）、接口地址、API Key、模型名（DeepSeek 预设 `deepseek-flash`，即 DeepSeek V4.1 Flash，也可自填）、“测试连接”（发一条很短的请求检查是否可用） | DeepSeek 预设，Key 未配置 | TRN-01、TRN-02 |
 | | 上下文长度、最大输出 tokens（选 DeepSeek 预设时自动填好） | 按预设 | TRN-20 |
-| | 思考强度：跟随服务默认 / 关 / 低 / 中 / 高 | DeepSeek 预设为“低”，其他为“跟随服务默认” | TRN-21 |
-| | 搜索 API：服务商（V1 只有 DeepSeek）、搜索 API Key；首次搜索前的确认里列出发送的内容（剧名、年份、季号） | 不使用 | TRN-18 |
+| | 思考强度：跟随服务默认，加该服务接受的英文取值（DeepSeek：`none`、`low`、`high`、`max`；兼容接口：`none`、`low`、`medium`、`high`），原样发送 | DeepSeek 预设为 `low`，其他为“跟随服务默认” | TRN-21 |
+| | 联网搜索剧集资料：只在服务为 DeepSeek 时可用，使用同一个 Key；首次搜索前的确认里列出发送的内容（剧名、年份、季号） | 关 | TRN-18 |
+| | 高级（折叠）：第一批条数、之后每批最多条数、每批前后各带上下文条数 | 40 / 150 / 10 | TRN-20 |
 | 播放 | 音频输出设备 | 系统默认 | PLY-03 |
 | | 音频直通 | 关 | PLY-08 |
 | | 播到多少算看完：最后 3% / 5% / 10% | 最后 3% | PLY-11 |

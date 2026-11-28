@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-28，v1.6（写 M3 计划时 m3/lexicon 调到 m3/dict-builder 前，m3/lookup-ui 拆成 m3/lookup-card 和 m3/exam-marks；v1.5 为只改文档的提交直接推到 `main`，不开 PR；更早的版本见 git 历史）。
+更新：2026-11-28，v1.7（写 M4 计划时重排 M4 任务并加真实接口试验，文件名识别和 `series_key` 从 m6/identify 提前到 m4/series-context；v1.6 为 M3 任务调整；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -117,18 +117,19 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m4/model-config | 设置“AI 翻译”组：接口地址、模型名、上下文长度、最大输出、思考强度、服务类型、DeepSeek 预设、“测试连接”；Key 经 `ISecretStore` 存进 Credential Manager，密码样式输入 | TRN-01；自动测试写入 Key 后在 `settings.json`、数据库、日志目录里都搜不到（TRN-02） |
-| m4/chat-transport | OpenAI SDK 实现 `IChatTransport`：流式、`include_usage`、`max_tokens`、思考参数按服务映射、关闭 SDK 重试、按第 7.1 节分类错误（含 `Retry-After`）、日志白名单。DeepSeek 思考参数名按实现时的官方文档核实 | 假 `HttpMessageHandler` 回放 SSE 夹具：截断、429、401、参数不支持、usage 缺失 |
+| m4/chat-transport | 手写 `HttpClient` + SSE 实现 `IChatTransport`：流式、`include_usage`、输出上限与思考参数按服务类型（第 3.1 节）、按第 7.1 节分类错误（含 `Retry-After`）、空闲超时与响应上限 | 假 `HttpMessageHandler` 回放 SSE 夹具：截断、429、401、402、参数不支持、usage 缺失、keep-alive、流中错误 |
+| m4/model-config | 设置“AI 翻译”组：服务类型、接口地址、Key、模型名、上下文长度、最大输出、思考强度、DeepSeek 预设、“测试连接”、高级区的批次参数；Key 经 `ISecretStore` 存进 Credential Manager，密码样式输入 | TRN-01；自动测试写入 Key 后在 `settings.json`、数据库、日志目录里都搜不到（TRN-02） |
 | m4/batch-core | 批次规划（第 4 节）、请求构造（第 3 节）、响应解析与逐条校验和换行修复、本句释义过滤（第 6 节） | 纯单元测试：TRN-06 的各情形各一个夹具；改小最大输出后每批条数减少（TRN-20） |
+| m4/translation-cache | `translation_revision`、`cue_result`、`media_translation` 仓储；缓存身份、对照表按修订锁定、显示规则和旧配置回退、重新翻译不覆盖（第 5 节） | TRN-07、TRN-08 的存储部分；对照表中途变化后已翻条目仍显示；换配置后完整译文仍显示 |
 | m4/retry-split | 截断对半拆、少数条目修补请求、整批重试退避加抖动，合计最多 3 次（第 7.1 节） | 假传输层：TRN-04 的 1500 条和截断、TRN-05 的缺 2 个 ID |
-| m4/translation-cache | `translation_revision`、`cue_result` 仓储；缓存身份、对照表按修订锁定、显示规则和旧配置回退、重新翻译不覆盖（第 5 节） | TRN-07、TRN-08（断网用假传输层模拟）；对照表中途变化后已翻条目仍显示；换配置后完整译文仍显示 |
-| m4/queue | 全局队列、同视频 2 批在途、跳转后重排、停止、关闭软件时取消、进度事件（第 7.2、9 节） | TRN-10、TRN-14、TRN-19，用假传输层和假时钟 |
-| m4/series-context | DeepSeek 搜索服务和 Key、首次搜索确认框、背景准备限时 60 秒、`series_context` 修订（第 8 节）；TMDB 资料到 M6 接入 | 不配搜索服务时没有搜索请求；生成失败时照常翻译 |
-| m4/translate-panel | 翻译过程面板（UX-TRN-01～10）、进度条着色、标题栏任务标记（UX-BRW-08）、重新翻译确认框、重试失败批次、未配置提示 | 主按钮状态有 Presentation 测试；TRN-09、TRN-13、TRN-16 截图检查 |
-| m4/translation-display | 双语和只显示译文接入真实译文；单句译文（UX-SUB-06～11）；未翻译提示（UX-SUB-03、UX-SUB-04）；查词卡片接入本句释义；字幕列表随模式 | SUB-02、SUB-07、TRN-17、DIC-07 |
+| m4/queue | 全局队列、同视频 2 批在途、跳转后重排、停止、配置错误停止任务、关闭软件时取消、事件与快照（第 7.2、9 节） | TRN-10、TRN-13、TRN-14、TRN-19，用假传输层和假延时 |
+| m4/trial-tuning | 用用户的 Key 在真实片源上试 4 个模型与思考强度组合，据此定 `q_out`、思考预留、释义上限、预设的思考强度，定稿提示词 | 数据和决定写进记录，常量和文档同步 |
+| m4/translation-display | 双语和只显示译文接入真实译文；单句译文（UX-SUB-06～11）；未翻译提示（UX-SUB-03、UX-SUB-04）；查词卡片接入本句释义；字幕列表随模式 | SUB-02、SUB-07、TRN-17、DIC-07 的 Presentation 测试 |
+| m4/translate-panel | 翻译过程面板（UX-TRN-01～06、08～13）、进度条着色、标题栏任务标记（UX-BRW-08）、最近观看的翻译状态、重新翻译确认框、重试失败批次、未配置提示 | 主按钮状态有 Presentation 测试；TRN-09、TRN-13、TRN-16、TRN-19、SUB-02、SUB-07、DIC-07 截图检查 |
+| m4/series-context | `FileNameIdentifier` 4 条规则、`series_key` 和 `media_item` 识别字段（[architecture-player.md](architecture/architecture-player.md) 6.2）；DeepSeek 搜索（复用同一个 Key）、首次搜索确认框、背景准备限时 60 秒、`series_context` 修订（第 8 节）、面板背景区（UX-TRN-07）；TMDB 资料到 M6 接入 | 文件名语料测试（S01E02、1x02、年份、标签清理、季号冲突）；不配置搜索时没有搜索请求；生成失败时照常翻译；同剧第二集复用对照表 |
 | m4/export | 导出双语 SRT、ASS（第 10 节） | TRN-11：导出文件用 mpv 打开显示正常 |
 
-M4 收尾时，用户在设置里填自己的 DeepSeek Key，用一集真实剧集完整翻译一次，记录费用、耗时、校验失败率和释义质量，据此调整 `q_out` 初始值 92 和每句释义上限 8。
+M4 收尾时，用默认预设在应用里完整翻译真实剧集的两集，记录费用、耗时、校验失败率；用户检查译文与释义质量、两集人名是否一致。
 
 ### M5 手柄
 
@@ -145,7 +146,7 @@ M4 收尾时，用户在设置里填自己的 DeepSeek Key，用一集真实剧�
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
 | m6/library-scan | 添加文件夹、递归枚举、启动增量扫描、离线目录保留、`FileSystemWatcher` 去抖 2 秒（[architecture-player.md](architecture/architecture-player.md) 6.1）；设置“媒体库”组 | `tmp/` 临时目录测试新增、修改、目录离线 |
-| m6/identify | `FileNameIdentifier` 4 条规则、`IMediaIdentifier` 链、`series_key`（6.2） | 文件名语料测试：S01E02、1x02、年份、标签清理、季号冲突；LIB-05 的结构 |
+| m6/identify | `IMediaIdentifier` 链（V1 只有 M4 已实现的 `FileNameIdentifier`）、识别结果接入扫描和浏览页、季号冲突时由用户手选（6.2） | LIB-05 的结构；扫描后的每个媒体项都有识别结果或标为识别失败 |
 | m6/tmdb-frames | TMDB 资料、海报缓存、无画面 libmpv 截帧、手动改选（6.3）；TMDB 资料接入剧集背景输入；设置里的 TMDB Key | LIB-02（不填 Key 时没有 TMDB 请求）、LIB-03 |
 | m6/browse-pages | 首页三行、电影和电视剧海报墙与排序、详情页、搜索浮层、翻译状态标签和进度条（UX-BRW-01～11、UX-VIS-04～06） | LIB-01；手柄走遍所有页面 |
 
