@@ -865,7 +865,7 @@ public static class SubtitleTrackLabel {
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`Activate` 拿不到前台（`GetForegroundWindow` 不是应用窗口）时重试 3 次，仍失败就抛错；截图检查改为在用户可见时由执行者手动把窗口切到前台后再跑，并在结果行写明。
 
-**结果：** 已完成（Core 79、Infrastructure 90、Presentation 71 项测试通过；步骤 6 截图检查因桌面锁定 `Activate`/`CopyFromScreen` 不可用，记为未验证待补测）
+**结果：** 已完成（Core 79、Infrastructure 90、Presentation 71 项测试通过；步骤 6 截图在收尾时补测通过，另发现音轨选中圆点丢失，见 record）
 
 ### 实施步骤
 
@@ -939,7 +939,7 @@ CREATE TABLE media_subtitle_choice (
 4. 取消置顶；
 5. 确认 `GetForegroundWindow` 是该窗口，否则重试，最多 3 次。
 
-- [ ] **步骤 6：应用截图检查**
+- [x] **步骤 6：应用截图检查**
 
 ```powershell
 $env:CINEGLOSS_DATA_DIR = "$PWD\tmp\appdata-m2-t03"   # 独立的新数据目录
@@ -1030,7 +1030,7 @@ public string? ToggleOriginalAssStyle();                    // 不可用时返�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。合成层阴影（`TextBlock.GetAlphaMask` + `DropShadow`）不显示或文字改变后阴影不更新时，改为在同一位置叠 8 个偏移 ±1.5 px 的黑色 `TextBlock` 作描边，在 record 写明；阴影是观感问题，不阻塞合并。
 
-**结果：** 已完成（Core 84、Infrastructure 92、Presentation 93 项测试通过，5 秒实机冒烟零崩溃；步骤 6、7 截图因桌面锁定未验证，待解锁桌面或 T07 检查）
+**结果：** 已完成（Core 84、Infrastructure 92、Presentation 93 项测试通过，5 秒实机冒烟零崩溃；步骤 6、7 截图在收尾时补测通过）
 
 ### 实施步骤
 
@@ -1127,7 +1127,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 - `ModeMenu` 三项单选，点击调用 `vm.SetSubtitleMode`；
 - `AudioMenu` 在 `CanUseOriginalAssStyle` 时于字幕项之后加开关项。
 
-- [ ] **步骤 6：应用截图检查（合成样片）**
+- [x] **步骤 6：应用截图检查（合成样片）**
 
 用 `Start-App.ps1 -File tmp/samples/sample.mkv`（后台），`Activate`。
 
@@ -1144,7 +1144,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 暂停时刻用 `→` 键（5 秒一跳）从 0 跳到目标附近；ASS 第 8 条在 22～24 秒、第 12 条在 32～34 秒。
 
-- [ ] **步骤 7：真实片源截图**
+- [x] **步骤 7：真实片源截图**
 
 1. 打开 S05E09；
 2. 读图找到进度条，在约 50% 处点击；
@@ -1206,7 +1206,7 @@ public string? ClearLoop();       // 循环中返回“单句循环：关”，�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`CueJumpTests` 位置误差超过 1 ms 时，确认跳转用的是 `absolute+exact` 且等到 `PLAYBACK_RESTART` 之后再读 `time-pos`，不放宽误差。
 
-**结果：** 已完成（Core 92、Presentation 100、Infrastructure 94 项测试通过，含 ≤ 1 ms 跳转与 5 秒单句循环集成测试；步骤 6 截图因桌面锁定未验证，待解锁桌面或 T07 U03 补测）
+**结果：** 已完成（Core 92、Presentation 100、Infrastructure 94 项测试通过，含 ≤ 1 ms 跳转与 5 秒单句循环集成测试；步骤 6 截图在收尾时补测通过）
 
 ### 实施步骤
 
@@ -1259,7 +1259,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-build
 ```
 
-- [ ] **步骤 6：应用截图检查**
+- [x] **步骤 6：应用截图检查**
 
 打开 `sample.mkv`，`Activate`，立即按 Space 暂停（0 秒附近）。
 
@@ -1321,7 +1321,7 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。虚拟化列表上居中滚动不稳定（目标项未生成容器）时，先 `ScrollIntoView`，在下一次布局后再按容器位置 `ChangeView` 居中；仍不稳定就退回只用 `ScrollIntoView`（保证可见，不保证居中），在 record 写明。
 
-**结果：** 未完成
+**结果：** 已完成，`305cbbf`（Presentation 107 项测试通过，PR #21 CI 通过；步骤 4 截图首次失败（列表行为空白、无高亮），经 PR #22 修复后复测通过，见 record）
 
 ### 实施步骤
 
@@ -1354,7 +1354,7 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 - 点击一行调用 `vm.JumpToCue(index)`；
 - “翻译过程”页一行灰字“尚未接入翻译”。
 
-- [ ] **步骤 4：应用截图检查**
+- [x] **步骤 4：应用截图检查**
 
 打开 `sample.mkv`，`Activate`，暂停在 0 秒附近。
 
@@ -1377,7 +1377,7 @@ public string? JumpTo(int cueIndex);                        // 跳到该句开�
 
 提交 `feat: add the subtitle list side panel (T06)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 6：填写结果，交用户做 T07 检查**
+- [x] **步骤 6：填写结果，交用户做 T07 检查**
 
 T06 的结果行随 T07 的 PR 提交。向用户给出 T07 检查清单后停下，等用户的检查结果。
 
@@ -1399,11 +1399,11 @@ T06 的结果行随 T07 的 PR 提交。向用户给出 T07 检查清单后停�
 
 **失败与回滚：** 只改文档。某项不通过时照实记“失败”，在 `status.md`“未完成”写一条，并向用户提出修复任务；M2 只有在失败项修复并复测通过后才标完成，否则 `status.md` 写“M2 进行中：等待 <修复任务>”。
 
-**结果：** 未完成
+**结果：** U01～U03 用户检查通过；U03 指出列表换句滑动生硬，经 `m2/fix-list-scroll`（PR #23）修复（A17）。ASS 原样模式字幕被进度条压住记入 status 未完成。计划状态与最终 SHA 在合并后补登。
 
 ### 实施步骤
 
-- [ ] **步骤 1：向用户给出检查清单**
+- [x] **步骤 1：向用户给出检查清单**
 
 | 编号 | 检查 | 怎么做 | 通过标准 |
 | --- | --- | --- | --- |
@@ -1411,11 +1411,11 @@ T06 的结果行随 T07 的 PR 提交。向用户给出 T07 检查清单后停�
 | U02 | 真实 4K 片源的学习模式字幕观感 | 打开真实片源，在亮场景和暗场景各看几句；设置里字号分别用“中”和“特大”、离底部用“标准”和“更高” | 文字在亮背景上也清楚（描边阴影有效）；不压住控制栏；控制栏淡出后字幕下移自然 |
 | U03 | 真实片源上的逐句操作 | 在真实片源上用 A、D、S、R 和字幕列表点句 | 跳到的都是句子开头；单句循环只在当前句内重复；列表高亮跟随播放 |
 
-- [ ] **步骤 2：登记用户结果**
+- [x] **步骤 2：登记用户结果**
 
 按用户的回答把 U01～U03 写成“通过 / 失败 / 未验证”，依据写用户原话要点和日期。
 
-- [ ] **步骤 3：收尾文档**
+- [x] **步骤 3：收尾文档**
 
 - `record.md` 开头写 3～5 行摘要：任务和 PR、真实片源提取耗时、偏差；
 - `status.md` 按 Files 更新；
