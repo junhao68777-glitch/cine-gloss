@@ -12,7 +12,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         ("time-pos", MpvFormat.Double), ("duration", MpvFormat.Double),
         ("speed", MpvFormat.Double), ("volume", MpvFormat.Double),
         ("pause", MpvFormat.Flag), ("eof-reached", MpvFormat.Flag),
-        ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("video-params", MpvFormat.String),
+        ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("sid", MpvFormat.String),
+        ("sub-start", MpvFormat.Double), ("video-params", MpvFormat.String),
         ("audio-codec-name", MpvFormat.String), ("audio-out-params", MpvFormat.String),
     ];
 
@@ -114,6 +115,25 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     public void SetSpeed(double speed) => SetProperty("speed", FormatNumber(speed));
     public void SetVolume(double volume) => SetProperty("volume", FormatNumber(Math.Clamp(volume, 0, 100)));
     public void SelectAudioTrack(string id) => SetProperty("aid", id);
+
+    public void SetEngineSubtitle(string? trackId, bool visible)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            MpvException.Check(MpvNative.SetPropertyString(handle, "sub-visibility", visible ? "yes" : "no"));
+            MpvException.Check(MpvNative.SetPropertyString(handle, "sid", trackId ?? "no"));
+        }
+    }
+
+    public void AddSubtitleFile(string path)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            MpvException.Check(MpvNative.Command(handle, ["sub-add", path, "auto", null]));
+        }
+    }
 
     public void Seek(TimeSpan position)
     {
@@ -312,6 +332,19 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     private static unsafe string? ReadString(MpvEventProperty property) =>
         property.Format == MpvFormat.String ? Marshal.PtrToStringUTF8(*(nint*)property.Data) : null;
 
+    private EngineSubtitle? ReadEngineSubtitle(MpvEventProperty property)
+    {
+        if (ReadDouble(property) is not { } startSeconds)
+            return null;
+        var data = MpvNative.GetPropertyString(handle, "sub-text");
+        if (data == 0)
+            return null;
+        string? text;
+        try { text = Marshal.PtrToStringUTF8(data); }
+        finally { MpvNative.Free(data); }
+        return string.IsNullOrEmpty(text) ? null : new EngineSubtitle(TimeSpan.FromSeconds(startSeconds), text);
+    }
+
     private void UpdateProperty(MpvEventProperty property)
     {
         var name = Marshal.PtrToStringUTF8(property.Name);
@@ -328,6 +361,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             "eof-reached" => previous with { IsEnded = ReadFlag(property) },
             "track-list" => previous with { Tracks = ParseTracks(ReadString(property)) },
             "aid" => previous with { SelectedAudioTrackId = ReadString(property) is { } id && id != "no" ? id : null },
+            "sid" => previous with { SelectedSubtitleTrackId = ReadString(property) is { } id && id != "no" ? id : null },
+            "sub-start" => previous with { EngineSubtitle = ReadEngineSubtitle(property) },
             "video-params" => previous with { Video = ParseVideo(ReadString(property)) },
             "audio-codec-name" when previous.AudioOutput is { } output => previous with { AudioOutput = output with { CodecName = audioCodecName } },
             "audio-out-params" => previous with { AudioOutput = ParseAudio(ReadString(property), audioCodecName) },

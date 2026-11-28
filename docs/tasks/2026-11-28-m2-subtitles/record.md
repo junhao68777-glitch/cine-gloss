@@ -15,4 +15,5 @@
 ## 真实片源提取实测
 
 - T01（`RealSource_paths_agree`，S05E09，2160p MKV）：打开头部 4 ms；英文轨（415 条）Cues 路径 197 ms，顺序扫描 9286 ms，两种路径逐条一致（`equal=True`）。
+- T02（应用实测，S05E09）：首次打开 `subtitle.loaded ms=82 tracks=27 candidates=1 cached=0 read=1 method=cues`，`playback.started ms=391`；第二次打开 `subtitle.loaded ms=37 cached=1 read=0 method=none`，`playback.started ms=421`（与 M1 基线约 400 ms 持平）。
 - 偏差记录：`sample.mkv` 由 mkvmerge 103.0 写入了 `LanguageBCP47=en`，读取器按规格优先 `LanguageBCP47` 返回 `"en"`（无 `Language`/`LanguageBCP47` 时默认 `"eng"`），`Lists_subtitle_tracks` 据此断言 `"en"`。

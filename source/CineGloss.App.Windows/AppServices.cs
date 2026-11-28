@@ -7,9 +7,11 @@ using CineGloss.Presentation.Threading;
 using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
+using CineGloss.Infrastructure.Subtitles;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CineGloss.App.Windows;
@@ -34,6 +36,9 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
+            .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
+            .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
+            .AddSingleton<SubtitleLoader>()
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<VideoFilePicker>()
             .AddTransient<SettingsViewModel>()

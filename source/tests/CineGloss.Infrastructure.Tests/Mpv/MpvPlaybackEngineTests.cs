@@ -170,6 +170,46 @@ public sealed class MpvPlaybackEngineTests
         Assert.NotEmpty(await firstLog.Task.WaitAsync(Timeout, TestToken));
     }
 
+    [Fact]
+    public async Task Selects_subtitle_and_reports_engine_subtitle()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, "sample.mkv");
+        await engine.WaitForAsync(s => s.HasStarted, Timeout);
+        engine.SetPaused(true);
+        await engine.WaitForAsync(s => s.IsPaused, Timeout);
+
+        engine.SetEngineSubtitle("1", visible: false);
+        await engine.WaitForAsync(s => s.SelectedSubtitleTrackId == "1", Timeout);
+        engine.Seek(TimeSpan.FromSeconds(2.5));
+        var state = await engine.WaitForAsync(
+            s => s.SelectedSubtitleTrackId == "1"
+                && Math.Abs(s.Position.TotalSeconds - 2.5) <= 0.1
+                && s.EngineSubtitle is { Start: var start }
+                && Math.Abs(start.TotalSeconds - 2.0) <= 0.1, Timeout);
+
+        Assert.Equal("1", state.SelectedSubtitleTrackId);
+        Assert.Equal(TimeSpan.FromSeconds(2), state.EngineSubtitle!.Start);
+        Assert.Equal("I'm heading down to the bike room.", state.EngineSubtitle.Text);
+    }
+
+    [Fact]
+    public async Task Adds_external_subtitle_file()
+    {
+        await using var engine = NewEngine();
+        await OpenSampleAsync(engine, Path.Combine("external", "clip.mp4"));
+        await engine.WaitForAsync(s => s.IsLoaded, Timeout);
+
+        var srtPath = Path.GetFullPath(Path.Combine(TestPaths.SamplesDir, "external", "clip.srt"));
+        engine.AddSubtitleFile(srtPath);
+        var state = await engine.WaitForAsync(
+            s => s.Tracks.Any(t => t.Kind == MediaTrackKind.Subtitle && t.IsExternal &&
+                string.Equals(t.ExternalFileName, srtPath, StringComparison.OrdinalIgnoreCase)), Timeout);
+
+        Assert.Contains(state.Tracks, t => t.Kind == MediaTrackKind.Subtitle && t.IsExternal &&
+            string.Equals(t.ExternalFileName, srtPath, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static MpvPlaybackEngine NewEngine(Action<string, string>? log = null) =>
         new([new("vo", "null"), new("ao", "null"), new("hwdec", "no")], log);
 

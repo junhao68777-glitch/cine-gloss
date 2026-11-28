@@ -8,5 +8,7 @@ public interface IPlaybackEngine : IAsyncDisposable
     void SetSpeed(double speed);
     void SetVolume(double volume);
     void SelectAudioTrack(string id);
+    void SetEngineSubtitle(string? trackId, bool visible);
+    void AddSubtitleFile(string path);
     IObservable<PlaybackState> State { get; }
 }

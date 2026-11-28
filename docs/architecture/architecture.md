@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.7（M2 字幕条目模型与 ISubtitleSource 签名）。
+更新：2026-11-28，v1.8（自写 SRT/ASS 解析、删去 libse、`ISubtitleSourceFactory` 与 `subtitle_track_cache`）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -17,7 +17,7 @@
 | Win32 / DXGI / 凭据互操作 | Microsoft.Windows.CsWin32（源生成器，只在编译期使用） | 不引入运行时依赖 |
 | 本地数据库 | SQLite，`Microsoft.Data.Sqlite`，手写 SQL | T10 |
 | 模型调用 | 官方 `OpenAI` .NET SDK，关闭 SDK 自带重试 | T09、D10 |
-| 字幕解析 | 自写 MKV、MP4 文字字幕读取器；SRT/ASS 文本用 `libse`（MIT） | 见 [architecture-player.md](architecture-player.md) 第 3 节 |
+| 字幕解析 | 自写 MKV、MP4 读取器和 SRT、ASS 解析 | 见 [architecture-player.md](architecture-player.md) 第 3 节 |
 | 词典数据 | ECDICT + Britfone + CMUdict，构建时合成只读 SQLite | T05、T15 |
 | 手柄 | Windows.Gaming.Input（WGI），XInput 1.4 为备选 | T03、T14 |
 | 安装与更新 | Velopack 安装包 + 便携 ZIP，GitHub Release 作更新源；V1 不签名 | T11、D16 |
@@ -92,6 +92,9 @@ public interface ISubtitleSource {
     ValueTask<IReadOnlyList<SubtitleTrack>> ListTracksAsync(CancellationToken ct);
     ValueTask<SubtitleReadResult> ReadCuesAsync(IReadOnlyCollection<string> trackIds, IProgress<double>? progress, CancellationToken ct);
 }
+public interface ISubtitleSourceFactory {
+    ISubtitleSource Create(IVideoSource video);
+}
 
 // 视频来源（NFR-07）：V1 只有 LocalFileVideoSource
 public interface IVideoSource {
@@ -106,9 +109,10 @@ public interface IPlaybackEngine : IAsyncDisposable {
     void SetPaused(bool paused); void Seek(TimeSpan position); void SetSpeed(double speed);
     void SetVolume(double volume);
     void SelectAudioTrack(string id);
+    void SetEngineSubtitle(string? trackId, bool visible);
+    void AddSubtitleFile(string path);
     IObservable<PlaybackState> State { get; }         // 位置、时长、暂停、轨道列表、结束
 }
-// M2 加入 SetEngineSubtitle(string? trackId)，供原样字幕模式使用。
 
 // 媒体识别（LIB-05）：V1 只有 FileNameIdentifier；以后加 AI 搜索刮削不改扫描和展示
 public interface IMediaIdentifier {
@@ -155,7 +159,7 @@ public interface ISecretStore {
 
 ## 4. 本地存储
 
-根目录、主数据库迁移、`media_item`、`settings.json`、日志已实现（M1）；其余表和缓存目录仍是目标规则，尚未实现。
+根目录、主数据库迁移、`media_item`、`watch_history`、`subtitle_track_cache`、`settings.json`、日志已实现（M1、M2）；其余表和缓存目录仍是目标规则，尚未实现。
 
 根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。开发和测试可用环境变量 `CINEGLOSS_DATA_DIR` 改到别处（如 `<仓库>\tmp\appdata\`），未设置时用默认位置。
 
@@ -246,7 +250,6 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 | CommunityToolkit.Mvvm、Microsoft.Extensions.DependencyInjection | MIT | NuGet |
 | Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite | MIT / Apache-2.0 / 公有领域 | NuGet |
 | OpenAI .NET SDK | MIT | NuGet |
-| libse | MIT | NuGet |
 | Velopack | MIT | NuGet + 安装器 |
 | ECDICT | MIT（数据来源按 T05 注明） | 合成进 `dict.db` |
 | Britfone | MIT | 合成进 `dict.db` |

@@ -2,6 +2,7 @@ using System.Globalization;
 using CineGloss.Core.Input;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,6 +19,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly ITimer toastTimer;
     private readonly IDisposable subscription;
     private readonly WatchProgressTracker? tracker;
+    private readonly PlayerSubtitles? subtitles;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
     private bool menuOpen;
@@ -36,12 +38,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
 
-    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null)
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null)
     {
         this.session = session;
         this.engine = engine;
         this.dispatcher = dispatcher;
         this.tracker = tracker;
+        this.subtitles = subtitles;
         AudioTracks = [];
         controls = new ControlsAutoHide(timers);
         AreControlsVisible = controls.IsVisible;
@@ -124,18 +127,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         controls.SetPaused(state.IsPaused);
         AudioOutputText = Text.AudioOutputText.Format(state.AudioOutput);
         var passthrough = state.AudioOutput?.IsPassthrough == true;
-        if (ReferenceEquals(lastTracks, state.Tracks) && lastAudioId == state.SelectedAudioTrackId && lastAudioPassthrough == passthrough)
-            return;
-        lastTracks = state.Tracks;
-        lastAudioId = state.SelectedAudioTrackId;
-        lastAudioPassthrough = passthrough;
-        AudioTracks = state.Tracks.Where(track => track.Kind == MediaTrackKind.Audio)
-            .Select(track =>
-            {
-                var selected = track.Id == lastAudioId;
-                var label = AudioTrackLabel.Format(track);
-                return new AudioTrackItem(track.Id, selected && passthrough ? $"{label} · 直通" : label, selected);
-            }).ToArray();
+        if (!ReferenceEquals(lastTracks, state.Tracks) || lastAudioId != state.SelectedAudioTrackId || lastAudioPassthrough != passthrough)
+        {
+            lastTracks = state.Tracks;
+            lastAudioId = state.SelectedAudioTrackId;
+            lastAudioPassthrough = passthrough;
+            AudioTracks = state.Tracks.Where(track => track.Kind == MediaTrackKind.Audio)
+                .Select(track =>
+                {
+                    var selected = track.Id == lastAudioId;
+                    var label = AudioTrackLabel.Format(track);
+                    return new AudioTrackItem(track.Id, selected && passthrough ? $"{label} · 直通" : label, selected);
+                }).ToArray();
+        }
+        subtitles?.OnPlaybackState(state);
     }
 
     private void ShowToast(string message)
@@ -148,7 +153,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private void OnToastTick(object? sender, EventArgs args) => Toast = null;
     private void OnControlsChanged(object? sender, EventArgs args) => AreControlsVisible = controls.IsVisible;
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (!disposed)
         {
@@ -159,7 +164,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             toastTimer.Tick -= OnToastTick;
             toastTimer.Dispose();
             tracker?.Stop();
+            if (subtitles is not null)
+                await subtitles.DisposeAsync();
         }
-        return ValueTask.CompletedTask;
     }
 }
