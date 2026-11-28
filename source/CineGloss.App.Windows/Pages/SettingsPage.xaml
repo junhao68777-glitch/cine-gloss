@@ -59,6 +59,12 @@
                         <ComboBox x:Name="BottomOffsetPicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="离底部的距离" />
                     </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="手动暂停时自动显示译文" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="RevealOnPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
+                                      Toggled="OnRevealOnPauseChanged" AutomationProperties.Name="手动暂停时自动显示译文" />
+                    </Grid>
                 </StackPanel>
                 <StackPanel x:Name="LookupSection" Spacing="16">
                     <TextBlock Text="查词" FontSize="22" FontWeight="SemiBold" />

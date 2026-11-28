@@ -154,6 +154,32 @@ public sealed partial class SubtitleOverlay : UserControl
         return union;
     }
 
+    public Rect? PrimaryOriginalBounds()
+    {
+        if (wordBoxes.Count == 0)
+            return null;
+        var cueIndex = wordBoxes[0].Word.CueIndex;
+        Rect? union = null;
+        foreach (var (word, bounds) in wordBoxes)
+        {
+            if (word.CueIndex != cueIndex)
+                continue;
+            if (union is { } existing)
+            {
+                var left = Math.Min(existing.Left, bounds.Left);
+                var top = Math.Min(existing.Top, bounds.Top);
+                var right = Math.Max(existing.Right, bounds.Right);
+                var bottom = Math.Max(existing.Bottom, bounds.Bottom);
+                union = new Rect(left, top, right - left, bottom - top);
+            }
+            else
+            {
+                union = bounds;
+            }
+        }
+        return union;
+    }
+
     public void SetHighlight(WordSpan? span)
     {
         highlightSpan = span;

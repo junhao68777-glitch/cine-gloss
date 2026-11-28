@@ -18,11 +18,13 @@ using CineGloss.App.Windows.Video;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Player.Translation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -43,6 +45,7 @@ public sealed partial class PlayerPage : Page
     private IDisposable? startupObservation;
     private Task? closing;
     private PlayerViewModel? viewModel;
+    private PlayerTranslations? playerTranslations;
     private FlyoutBase? openFlyout;
     private Storyboard? controlsAnimation;
     private bool syncingVolume;
@@ -158,10 +161,16 @@ public sealed partial class PlayerPage : Page
             services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
         var clockWatch = Stopwatch.StartNew();
+        var translationQueue = services.GetRequiredService<TranslationQueue>();
+        var translations = new PlayerTranslations(opening.MediaId, translationQueue, uiDispatcher);
+        playerTranslations = translations;
+        var reveal = new LineTranslationReveal(settingsStore);
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
             active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>(),
-            settingsStore, timers, () => clockWatch.Elapsed);
-        var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers);
+            settingsStore, timers, () => clockWatch.Elapsed, translations, reveal);
+        var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers,
+            translations.ResultFor);
+        translations.Changed += OnTranslationsChanged;
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup);
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
@@ -236,6 +245,7 @@ public sealed partial class PlayerPage : Page
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
         }
         UpdateVisibility(vm.AreControlsVisible);
+        UpdateRevealButton();
     }
 
     private void UpdateVisibility(bool visible)
@@ -276,14 +286,19 @@ public sealed partial class PlayerPage : Page
     {
         pointerInRoot = false;
         viewModel?.Lookup?.PointerAt(null);
+        RevealLineButton.Visibility = Visibility.Collapsed;
     }
 
-    private void OnVideoStageSizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void OnVideoStageSizeChanged(object sender, SizeChangedEventArgs e)
+    {
         viewModel?.Lookup?.CloseCard();
+        UpdateRevealButton();
+    }
 
     private void OnWordBoxesChanged(object? sender, EventArgs e)
     {
         UpdateHover();
+        UpdateRevealButton();
         if (displayedCard is not null)
             PositionCard(displayedCard);
     }
@@ -291,12 +306,59 @@ public sealed partial class PlayerPage : Page
     private void OnSubtitlesShifted(object? sender, EventArgs e)
     {
         UpdateHover();
+        UpdateRevealButton();
         if (displayedCard is not null)
             PositionCard(displayedCard);
     }
 
+    private void OnTranslationsChanged(object? sender, EventArgs e) =>
+        viewModel?.Lookup?.OnTranslationsChanged();
+
+    private void UpdateRevealButton()
+    {
+        if (!pointerInRoot ||
+            viewModel?.Subtitles is not { Mode: SubtitleDisplayMode.Original, IsOriginalAssStyle: false } ||
+            SubtitlesView.PrimaryOriginalBounds() is not { } origBounds)
+        {
+            RevealLineButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Rect stageRect;
+        Point pointerInStage;
+        try
+        {
+            stageRect = SubtitlesView.WordRoot.TransformToVisual(VideoStage).TransformBounds(origBounds);
+            pointerInStage = PlayerRoot.TransformToVisual(VideoStage).TransformPoint(lastPointerInRoot);
+        }
+        catch (ArgumentException)
+        {
+            RevealLineButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var inside = pointerInStage.X >= stageRect.Left - 48 &&
+                     pointerInStage.X <= stageRect.Right + 48 &&
+                     pointerInStage.Y >= stageRect.Top &&
+                     pointerInStage.Y <= stageRect.Bottom;
+        if (!inside)
+        {
+            RevealLineButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var btnHeight = RevealLineButton.ActualHeight > 0 ? RevealLineButton.ActualHeight : 24;
+        Canvas.SetLeft(RevealLineButton, stageRect.Right + 8);
+        Canvas.SetTop(RevealLineButton, stageRect.Top + (stageRect.Height - btnHeight) / 2.0);
+        RevealLineButton.Visibility = Visibility.Visible;
+    }
+
+    private void OnRevealLineClick(object sender, RoutedEventArgs e) =>
+        viewModel?.Handle(new(InputAction.ShowLineTranslation));
+
     private void UpdateHover()
     {
+        UpdateRevealButton();
         if (viewModel?.Lookup is not { IsAvailable: true } lookup)
             return;
         if (!pointerInRoot)
@@ -667,6 +729,13 @@ public sealed partial class PlayerPage : Page
         }
         displayedCard = null;
         CardView.Hide();
+        RevealLineButton.Visibility = Visibility.Collapsed;
+        if (playerTranslations is { } translations)
+        {
+            playerTranslations = null;
+            translations.Changed -= OnTranslationsChanged;
+            translations.Dispose();
+        }
         var active = engine;
         engine = null;
         audioObservation?.Dispose();

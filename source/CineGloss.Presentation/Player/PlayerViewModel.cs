@@ -82,7 +82,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         {
             case InputAction.TogglePlay:
                 lookup?.NotifyManualPlayToggle();
-                engine.SetPaused(!IsPaused);
+                var willPause = !IsPaused;
+                engine.SetPaused(willPause);
+                if (willPause)
+                    subtitles?.OnManualPause();
+                break;
+            case InputAction.ShowLineTranslation:
+                if (subtitles?.ToggleLineTranslation() is { } lineToast) ShowToast(lineToast);
                 break;
             case InputAction.SeekBack: SeekTo(Position - TimeSpan.FromSeconds(command.Amount)); break;
             case InputAction.SeekForward: SeekTo(Position + TimeSpan.FromSeconds(command.Amount)); break;

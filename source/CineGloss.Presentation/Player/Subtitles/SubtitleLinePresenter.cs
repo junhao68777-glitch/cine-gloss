@@ -12,11 +12,20 @@ public sealed record SubtitleLine(
 
 public static class SubtitleLinePresenter
 {
-    public static SubtitleLine Present(Cue cue, SubtitleDisplayMode mode, string? translation, bool isTranslating)
+    public static SubtitleLine Present(
+        Cue cue,
+        SubtitleDisplayMode mode,
+        string? translation,
+        bool isTranslating,
+        bool revealed = false)
     {
         var hasTranslation = !string.IsNullOrEmpty(translation);
         return mode switch
         {
+            SubtitleDisplayMode.Original when revealed && hasTranslation =>
+                new SubtitleLine(cue.Index, WordsOf(cue), translation, false, null, false),
+            SubtitleDisplayMode.Original when revealed =>
+                new SubtitleLine(cue.Index, WordsOf(cue), null, false, isTranslating ? "翻译中…" : "未翻译", false),
             SubtitleDisplayMode.Original =>
                 new SubtitleLine(cue.Index, WordsOf(cue), null, false, null, false),
             SubtitleDisplayMode.Bilingual when hasTranslation =>

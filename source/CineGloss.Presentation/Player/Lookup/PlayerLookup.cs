@@ -3,6 +3,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,6 +18,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     private readonly ILexicon? lexicon;
     private readonly ISettingsStore settings;
     private readonly IPlaybackEngine engine;
+    private readonly Func<int, CueResult?>? resultFor;
     private readonly ITimer openTimer;
     private readonly ITimer closeTimer;
     private readonly Dictionary<int, CachedLine> cache = [];
@@ -37,11 +39,17 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     [ObservableProperty] public partial LookupCard? Card { get; private set; }
 
-    public PlayerLookup(ILexicon? lexicon, ISettingsStore settings, IPlaybackEngine engine, ITimerFactory timers)
+    public PlayerLookup(
+        ILexicon? lexicon,
+        ISettingsStore settings,
+        IPlaybackEngine engine,
+        ITimerFactory timers,
+        Func<int, CueResult?>? resultFor = null)
     {
         this.lexicon = lexicon;
         this.settings = settings;
         this.engine = engine;
+        this.resultFor = resultFor;
         var lookupSettings = settings.Current.Lookup;
         autoPause = lookupSettings.AutoPause;
         markKaoyan = lookupSettings.MarkKaoyan;
@@ -186,6 +194,22 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     public void NotifyManualPlayToggle() => IsPausedByLookup = false;
 
+    public void OnTranslationsChanged()
+    {
+        if (disposed || Card is null || currentCardTarget is not { } t)
+            return;
+        foreach (var line in currentLines)
+        {
+            if (line.CueIndex == t.CueIndex && line.Words is not null)
+            {
+                var lineLookup = ForLine(line);
+                if (lineLookup is not null && t.UnitIndex < lineLookup.Analysis.Units.Count)
+                    Card = BuildCard(line, lineLookup.Analysis, t.UnitIndex);
+                return;
+            }
+        }
+    }
+
     public bool CloseCard()
     {
         if (Card is null)
@@ -262,7 +286,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         if (lineLookup is null || t.UnitIndex >= lineLookup.Analysis.Units.Count)
             return;
 
-        var card = LookupCardBuilder.Build(t.CueIndex, lineLookup.Analysis, t.UnitIndex);
+        var card = BuildCard(line, lineLookup.Analysis, t.UnitIndex);
         closeTimer.Stop();
         closeTimerRunning = false;
         currentCardTarget = t;
@@ -274,6 +298,14 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
             IsPausedByLookup = true;
             engine.SetPaused(true);
         }
+    }
+
+    private LookupCard BuildCard(SubtitleLine line, SentenceAnalysis analysis, int unitIndex)
+    {
+        CueGlossContext? glossContext = null;
+        if (line.Words is not null && resultFor?.Invoke(line.CueIndex) is { } cueResult)
+            glossContext = new CueGlossContext(cueResult.Glosses, line.Words, lexicon);
+        return LookupCardBuilder.Build(line.CueIndex, analysis, unitIndex, glossContext);
     }
 
     private void OnCloseTick(object? sender, EventArgs e)

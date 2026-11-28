@@ -93,6 +93,9 @@
                 </Grid>
             </Grid>
             <Canvas x:Name="CardLayer">
+                <Button x:Name="RevealLineButton" Content="译" FontSize="13" Padding="6,2" MinWidth="0" MinHeight="0"
+                        Background="#33FFFFFF" Foreground="White" BorderThickness="0" CornerRadius="4"
+                        Visibility="Collapsed" Click="OnRevealLineClick" AutomationProperties.Name="显示本句译文" />
                 <controls:LookupCardView x:Name="CardView" Visibility="Collapsed" />
             </Canvas>
         </Grid>

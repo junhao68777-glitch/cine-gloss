@@ -120,18 +120,21 @@ public sealed partial class LookupCardView : UserControl
             if (!string.IsNullOrEmpty(phrase.Meaning))
                 body.Children.Add(CreateText(phrase.Meaning, 13, BodyBrush, lineHeight: 21));
 
-            var ctx = new TextBlock
+            if (!string.IsNullOrEmpty(phrase.ContextText))
             {
-                FontFamily = BodyFont,
-                FontSize = 12,
-                LineHeight = 19,
-                TextWrapping = TextWrapping.Wrap,
-                AllowFocusOnInteraction = false,
-                IsTextSelectionEnabled = false
-            };
-            ctx.Inlines.Add(new Run { Text = "本句中：", Foreground = PhraseTitleFg });
-            ctx.Inlines.Add(new Run { Text = phrase.ContextText, Foreground = MutedBrush });
-            body.Children.Add(ctx);
+                var ctx = new TextBlock
+                {
+                    FontFamily = BodyFont,
+                    FontSize = 12,
+                    LineHeight = 19,
+                    TextWrapping = TextWrapping.Wrap,
+                    AllowFocusOnInteraction = false,
+                    IsTextSelectionEnabled = false
+                };
+                ctx.Inlines.Add(new Run { Text = "本句中：", Foreground = PhraseTitleFg });
+                ctx.Inlines.Add(new Run { Text = phrase.ContextText, Foreground = MutedBrush });
+                body.Children.Add(ctx);
+            }
 
             ContentStack.Children.Add(CreateAccentBox(PhraseBg, PhraseAccent, body));
         }
