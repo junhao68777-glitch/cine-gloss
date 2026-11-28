@@ -41,6 +41,10 @@
                             <Button.Flyout>
                                 <MenuFlyout x:Name="MoreMenu" Placement="BottomEdgeAlignedRight">
                                     <MenuFlyoutItem x:Name="RetranslateMenuItem" Text="重新翻译整集（独立操作，会重新产生费用）" Click="OnRetranslateClick" />
+                                    <MenuFlyoutSubItem x:Name="ExportMenuItem" Text="导出双语字幕" ToolTipService.ToolTip="srt 或 ass">
+                                        <MenuFlyoutItem Text="SRT" Tag="srt" Click="OnExportClick" />
+                                        <MenuFlyoutItem Text="ASS" Tag="ass" Click="OnExportClick" />
+                                    </MenuFlyoutSubItem>
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>

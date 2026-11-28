@@ -1,8 +1,10 @@
 using System.Globalization;
 using CineGloss.Core.SeriesContext;
+using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Export;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
@@ -142,6 +144,20 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
 
     public TranslationJobRequest? CreateRetranslateRequest() => CanRetranslate ? createRequest(true) : null;
 
+    [ObservableProperty] public partial bool CanExport { get; private set; }
+
+    public ExportFile? Export(string extension)
+    {
+        var results = translations.Display.Results;
+        if (extension is not ("srt" or "ass") || translations.Track is not { } track || !CanExport ||
+            createRequest(false) is not { } request)
+            return null;
+
+        var content = extension == "srt" ? BilingualExporter.ToSrt(track.Cues, results) :
+            BilingualExporter.ToAss(track.Cues, results, track.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa);
+        return new($"{request.Title}.zh-en.{extension}", extension, content);
+    }
+
     public void RetryBatch(string label) => queue.RetryBatch(mediaId, label);
 
     public void Refresh()
@@ -273,6 +289,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         RefreshContext(snap);
 
         CanRetranslate = configured && !isActive && track is { Cues.Count: > 0 };
+        CanExport = track is { Cues.Count: > 0 } && display.Results.Values.Any(result => !string.IsNullOrWhiteSpace(result.Translation));
         var fullBatches = track is { Cues.Count: > 0 } ? queue.PlanFullTrackBatchCount(track.Cues, currentCue ?? 0) : 0;
         RetranslateConfirmText = $"会重新请求全部 {fullBatches} 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。";
 
