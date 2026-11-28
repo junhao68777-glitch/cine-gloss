@@ -36,6 +36,36 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
     [Fact]
     public void Find_unknown_returns_null() => Assert.Null(CreateRepository().Find("missing"));
 
+    [Fact]
+    public void Identification_is_written_on_add()
+    {
+        var repository = CreateRepository();
+        var item = repository.GetOrAdd(CreateIdentity("Example.Show.S02E05.mkv"));
+        Assert.Equal("tv:example show", item.Identification?.SeriesKey);
+        Assert.Equal(item.Identification, repository.Find(item.Id)?.Identification);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Existing_rows_are_backfilled(bool useFind)
+    {
+        var database = new SqliteDatabase(Path.Combine(directory, "test.db"));
+        var repository = new SqliteMediaItemRepository(database);
+        var identity = CreateIdentity("Example.Show.S02E05.mkv");
+        var created = repository.GetOrAdd(identity);
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE media_item SET kind = NULL, identified_title = NULL, year = NULL, season = NULL, episode = NULL, series_key = NULL, identify_version = NULL";
+        command.ExecuteNonQuery();
+
+        var result = useFind ? repository.Find(created.Id) : repository.GetOrAdd(identity);
+        Assert.Equal(created.Id, result?.Id);
+        Assert.Equal(created.Identification, result?.Identification);
+        command.CommandText = "SELECT identify_version FROM media_item";
+        Assert.Equal(1L, command.ExecuteScalar());
+    }
+
     private SqliteMediaItemRepository CreateRepository() => new(new SqliteDatabase(Path.Combine(directory, "test.db")));
 
     private VideoIdentity CreateIdentity(string name) => new(Path.Combine(directory, name), 100, DateTimeOffset.UnixEpoch);

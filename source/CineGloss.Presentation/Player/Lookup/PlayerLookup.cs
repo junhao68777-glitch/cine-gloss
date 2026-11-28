@@ -19,6 +19,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     private readonly ISettingsStore settings;
     private readonly IPlaybackEngine engine;
     private readonly Func<int, CueResult?>? resultFor;
+    private readonly Func<IReadOnlyList<GlossaryEntry>>? currentGlossary;
     private readonly ITimer openTimer;
     private readonly ITimer closeTimer;
     private readonly Dictionary<int, CachedLine> cache = [];
@@ -44,12 +45,14 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         ISettingsStore settings,
         IPlaybackEngine engine,
         ITimerFactory timers,
-        Func<int, CueResult?>? resultFor = null)
+        Func<int, CueResult?>? resultFor = null,
+        Func<IReadOnlyList<GlossaryEntry>>? currentGlossary = null)
     {
         this.lexicon = lexicon;
         this.settings = settings;
         this.engine = engine;
         this.resultFor = resultFor;
+        this.currentGlossary = currentGlossary;
         var lookupSettings = settings.Current.Lookup;
         autoPause = lookupSettings.AutoPause;
         markKaoyan = lookupSettings.MarkKaoyan;
@@ -304,7 +307,10 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     {
         CueGlossContext? glossContext = null;
         if (line.Words is not null && resultFor?.Invoke(line.CueIndex) is { } cueResult)
-            glossContext = new CueGlossContext(cueResult.Glosses, line.Words, lexicon);
+            glossContext = new CueGlossContext(cueResult.Glosses, line.Words, lexicon)
+            {
+                Glossary = currentGlossary?.Invoke() ?? []
+            };
         return LookupCardBuilder.Build(line.CueIndex, analysis, unitIndex, glossContext);
     }
 

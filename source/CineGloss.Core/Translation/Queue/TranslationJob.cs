@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
@@ -27,6 +28,8 @@ internal sealed class TranslationJob
     private readonly IAppLog log;
     private readonly Func<double> random;
     private readonly Action<TranslationChanged> notify;
+    private readonly SeriesContextPreparer? preparer;
+    private readonly ISeriesContextStore? contexts;
 
     private readonly object gate = new();
     private readonly List<MutableRow> rows = [];
@@ -35,7 +38,10 @@ internal sealed class TranslationJob
 
     private CancellationTokenSource? runCts;
     private JobState state = JobState.Queued;
-    private ContextState contextState = ContextState.NotNeeded;
+    private ContextState contextState;
+    private SeriesContextRecord? contextRecord;
+    private SeriesGlossary? glossary;
+    private ChatUsage? contextUsage;
     private ChatErrorKind? configError;
     private int? configStatus;
     private int positionCue;
@@ -57,7 +63,9 @@ internal sealed class TranslationJob
         IClock clock,
         IAppLog log,
         Func<double> random,
-        Action<TranslationChanged> notify)
+        Action<TranslationChanged> notify,
+        SeriesContextPreparer? preparer,
+        ISeriesContextStore? contexts)
     {
         this.request = request;
         this.transport = transport;
@@ -71,6 +79,9 @@ internal sealed class TranslationJob
         this.log = log;
         this.random = random;
         this.notify = notify;
+        this.preparer = preparer;
+        this.contexts = contexts;
+        contextState = request.Series is null ? ContextState.NotNeeded : ContextState.NotGenerated;
         positionCue = request.StartCueIndex;
         cachedSnapshot = BuildSnapshotLocked();
     }
@@ -178,7 +189,7 @@ internal sealed class TranslationJob
             var isRetryRun = activeRevisionId is not null && rows.Count > 0;
             if (!isRetryRun)
             {
-                if (!InitializeFirstRun())
+                if (!await InitializeFirstRunAsync(linked.Token).ConfigureAwait(false))
                     return;
             }
             else
@@ -204,7 +215,7 @@ internal sealed class TranslationJob
         }
     }
 
-    private bool InitializeFirstRun()
+    private async Task<bool> InitializeFirstRunAsync(CancellationToken ct)
     {
         var translationSettings = settingsStore.Current.Translation;
         var profile = ModelProfile.TryCreate(translationSettings);
@@ -226,12 +237,13 @@ internal sealed class TranslationJob
         var fingerprint = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
         var cacheKey = CacheIdentity.CacheKey(request.SourceHash, fingerprint);
 
-        if (!request.Retranslate && store.Find(cacheKey, RevisionState.Ready) is not null)
+        if (!request.Retranslate && store.Find(cacheKey, RevisionState.Ready) is { } ready)
         {
             lock (gate)
             {
                 foreach (var cue in request.Cues)
                     doneCues.Add(cue.Index);
+                LoadLockedContext(ready);
                 state = JobState.Completed;
                 cachedSnapshot = BuildSnapshotLocked();
             }
@@ -240,8 +252,32 @@ internal sealed class TranslationJob
             return false;
         }
 
-        var revision = store.Find(cacheKey, RevisionState.Building)
-            ?? store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, null, request.Cues.Count, clock.UtcNow);
+        var revision = store.Find(cacheKey, RevisionState.Building);
+        if (revision is not null)
+        {
+            lock (gate)
+                LoadLockedContext(revision);
+        }
+        else
+        {
+            GlossaryLock? glossaryLock = null;
+            if (request.Series is { } series && preparer is not null)
+            {
+                lock (gate)
+                    contextState = ContextState.Generating;
+                SetState(JobState.PreparingContext);
+                var prepared = await preparer.PrepareWithUsageAsync(series, profile, request.AllowSearch, ct).ConfigureAwait(false);
+                lock (gate)
+                {
+                    contextUsage = prepared.Usage;
+                    SetContext(prepared.Record);
+                    if (contextRecord is { } record)
+                        glossaryLock = new(record.SeriesKey, record.Revision);
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow);
+        }
 
         var existing = store.LoadResults(revision.Id);
         var passthroughToSave = new List<CueResult>();
@@ -307,6 +343,17 @@ internal sealed class TranslationJob
 
         SetState(JobState.Running);
         return true;
+    }
+
+    private void LoadLockedContext(TranslationRevision revision) =>
+        SetContext(revision.Glossary is { } locked ? contexts?.Find(locked.SeriesKey, locked.Revision) : null);
+
+    private void SetContext(SeriesContextRecord? record)
+    {
+        contextRecord = record is { IsReady: true } ? record : null;
+        glossary = contextRecord is { } ready ? new(ready.Background, ready.Glossary) : null;
+        contextState = contextRecord is not null ? ContextState.Ready : request.Series is null
+            ? ContextState.NotNeeded : ContextState.FailedSkipped;
     }
 
     private async Task ExecuteWaitingBatchesAsync(CancellationToken ct)
@@ -447,7 +494,7 @@ internal sealed class TranslationJob
 
         var items = missingIds.Select(id => TranslationItems.Create(cueByIndex[id], lexicon)).ToArray();
         var limits = activeLimits! with { OutputPerCue = outputEstimator.PerCue(activeFingerprint!) };
-        var work = new BatchWork(target.Row, request.Cues, items, null, activeProfile!, limits, activeFingerprint!);
+        var work = new BatchWork(target.Row, request.Cues, items, glossary, activeProfile!, limits, activeFingerprint!);
         var observer = new RowObserver(this, target);
 
         BatchOutcome outcome;
@@ -531,6 +578,8 @@ internal sealed class TranslationJob
                     r.State = BatchState.Cancelled;
             }
             state = JobState.Stopped;
+            if (contextState == ContextState.Generating)
+                contextState = ContextState.NotGenerated;
             cachedSnapshot = BuildSnapshotLocked();
         }
         LogJobState();
@@ -566,9 +615,9 @@ internal sealed class TranslationJob
     private JobSnapshot BuildSnapshotLocked()
     {
         var rowSnaps = new List<BatchSnapshot>(rows.Count);
-        var totalIn = 0;
-        var totalOut = 0;
-        int? totalReasoning = null;
+        var totalIn = contextUsage?.PromptTokens ?? 0;
+        var totalOut = contextUsage?.CompletionTokens ?? 0;
+        var totalReasoning = contextUsage?.ReasoningTokens;
 
         foreach (var r in rows)
         {
@@ -615,7 +664,11 @@ internal sealed class TranslationJob
             totalReasoning,
             configError,
             configStatus,
-            contextState);
+            contextState)
+        {
+            ContextRecord = contextRecord,
+            ContextUsage = contextUsage
+        };
     }
 
     private sealed class MutableRow(TranslationRow row)

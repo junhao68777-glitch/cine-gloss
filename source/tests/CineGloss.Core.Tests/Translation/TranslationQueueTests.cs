@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
@@ -39,7 +40,8 @@ public sealed class TranslationQueueTests
     private static (TranslationQueue Queue, FakeChatTransport Transport, MemoryTranslationStore Store, TestSettings Settings, MemorySecretStore Secrets, MemoryLog Log) Create(
         int firstBatchSize = 10,
         int batchSize = 10,
-        bool withKey = true)
+        bool withKey = true,
+        ISeriesContextStore? contexts = null)
     {
         var transport = new FakeChatTransport();
         var store = new MemoryTranslationStore();
@@ -51,9 +53,12 @@ public sealed class TranslationQueueTests
         if (withKey)
             secrets.Write(TranslationSecrets.ApiKey, "sk-test");
         var delay = new ManualDelay();
+        if (contexts is not null)
+            delay.HoldNext();
         var clock = new FixedClock(T0);
         var log = new MemoryLog();
-        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5);
+        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, new UnusedSearch(), contexts, settings, delay, clock, log);
+        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts);
         return (queue, transport, store, settings, secrets, log);
     }
 
@@ -406,6 +411,98 @@ public sealed class TranslationQueueTests
         Assert.False(status.IsActive);
         Assert.Equal(2, status.Done);
         Assert.Equal(2, status.Total);
+    }
+
+    [Fact]
+    public async Task Reuses_series_context_for_second_episode_and_counts_generation_usage_once()
+    {
+        var (queue, transport, store, _, _, log) = Create(contexts: new MemoryContexts());
+        using var ownedQueue = queue;
+        var series = new SeriesRequest("tv:sample", "Sample", null, 1);
+        transport.Enqueue(_ =>
+        [
+            new ChatStreamUpdate.Content("""{"background":"背景","glossary":[{"source":"Sample","target":"样例"}]}"""),
+            new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", new ChatUsage(40, 21, 5, 6, 34))
+        ]);
+        transport.Enqueue(request => AnswerAll(request));
+        transport.Enqueue(request => AnswerAll(request));
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false) { Series = series });
+        var first = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+        queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "h2", 0, false) { Series = series });
+        var second = await WaitForStateAsync(queue, "m2", s => s?.State == JobState.Completed);
+
+        Assert.Equal(ContextState.Ready, first.Context);
+        Assert.Equal(first.ContextRecord, second.ContextRecord);
+        Assert.Equal(40, first.InputTokens);
+        Assert.Equal(0, second.InputTokens);
+        Assert.Contains(log.Entries, e => e.EventName == "series.context" && e.Fields.Contains("status=reused"));
+        Assert.Equal(3, transport.Requests.Count);
+        using var firstBody = JsonDocument.Parse(transport.Requests[1].UserContent);
+        using var secondBody = JsonDocument.Parse(transport.Requests[2].UserContent);
+        Assert.Equal(firstBody.RootElement.GetProperty("glossary").GetRawText(), secondBody.RootElement.GetProperty("glossary").GetRawText());
+        Assert.Equal(new GlossaryLock(series.SeriesKey, 1), store.Find(queue.CurrentCacheKey("h2")!, RevisionState.Ready)?.Glossary);
+    }
+
+    [Fact]
+    public async Task Failed_context_keeps_null_lock_when_continuing_a_building_revision()
+    {
+        var (queue, transport, store, _, _, _) = Create(contexts: new MemoryContexts());
+        using var ownedQueue = queue;
+        var request = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false)
+        {
+            Series = new("tv:sample", "Sample", null, 1)
+        };
+        var requestSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ct = TestContext.Current.CancellationToken;
+        transport.EnqueueContent("{}");
+        transport.Enqueue(req =>
+        {
+            requestSent.TrySetResult();
+            release.Task.WaitAsync(ct).GetAwaiter().GetResult();
+            return AnswerAll(req);
+        });
+        try
+        {
+            queue.Start(request);
+            await requestSent.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Equal(ContextState.FailedSkipped, queue.Snapshot("m1")?.Context);
+            Assert.Null(store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Building)!.Glossary);
+            queue.Stop("m1");
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped);
+        transport.Enqueue(req => AnswerAll(req));
+        queue.Start(request);
+        var finished = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+        Assert.Equal(ContextState.FailedSkipped, finished.Context);
+        Assert.Equal(3, transport.Requests.Count);
+        Assert.Null(store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Ready)!.Glossary);
+    }
+
+    private sealed class UnusedSearch : ISearchProvider
+    {
+        public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, int maxResults, CancellationToken ct) =>
+            throw new InvalidOperationException("Search was not enabled for the test.");
+    }
+
+    private sealed class MemoryContexts : ISeriesContextStore
+    {
+        private readonly List<SeriesContextRecord> records = [];
+
+        public SeriesContextRecord? LatestReady(string seriesKey) => records.LastOrDefault(r => r.SeriesKey == seriesKey && r.IsReady);
+        public SeriesContextRecord? Latest(string seriesKey) => records.LastOrDefault(r => r.SeriesKey == seriesKey);
+        public SeriesContextRecord? Find(string seriesKey, int revision) => records.Find(r => r.SeriesKey == seriesKey && r.Revision == revision);
+        public SeriesContextRecord Save(string seriesKey, bool isReady, string background, IReadOnlyList<GlossaryEntry> glossary,
+            SeriesContextSources sources, DateTimeOffset now)
+        {
+            var record = new SeriesContextRecord(seriesKey, (Latest(seriesKey)?.Revision ?? 0) + 1, isReady, background, glossary, sources, now);
+            records.Add(record);
+            return record;
+        }
     }
 
     private sealed class TestSettings(AppSettings initial) : ISettingsStore

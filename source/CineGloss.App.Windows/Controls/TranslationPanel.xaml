@@ -48,6 +48,24 @@
                 </StackPanel>
             </Border>
 
+            <Expander x:Name="ContextSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Visibility="Collapsed">
+                <Expander.Header>
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="剧集背景与人名术语对照表" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ContextStatus" FontSize="12" Foreground="#9A9AA6" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel x:Name="ContextContent" Spacing="8" Visibility="Collapsed">
+                    <TextBlock x:Name="ContextSources" FontSize="12" TextWrapping="Wrap" />
+                    <StackPanel x:Name="GlossaryRows" Spacing="4" />
+                    <ToggleButton x:Name="BackgroundToggle" Content="剧情背景（可能剧透，点击显示）" HorizontalAlignment="Stretch" Click="OnBackgroundToggle" />
+                    <Grid>
+                        <TextBlock x:Name="BackgroundText" TextWrapping="Wrap" Opacity="0.15" />
+                        <Border x:Name="BackgroundCover" Background="#403C3C44" IsHitTestVisible="False" />
+                    </Grid>
+                </StackPanel>
+            </Expander>
+
             <!-- 批次卡片 -->
             <Border Background="#202026" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="14,12">
                 <StackPanel Spacing="10">

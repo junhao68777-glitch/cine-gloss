@@ -1,4 +1,5 @@
 using System.Globalization;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
@@ -65,6 +66,9 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     [ObservableProperty] public partial ControlDot Dot { get; private set; } = ControlDot.None;
     [ObservableProperty] public partial bool CanRetranslate { get; private set; }
     [ObservableProperty] public partial string RetranslateConfirmText { get; private set; } = "";
+    [ObservableProperty] public partial string? ContextStatus { get; private set; }
+    [ObservableProperty] public partial SeriesContextRecord? ContextRecord { get; private set; }
+    [ObservableProperty] public partial string? ContextSourcesText { get; private set; }
 
     public TranslationPanelViewModel(
         string mediaId,
@@ -104,14 +108,26 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         Refresh();
     }
 
+    public TranslationJobRequest? CreateMainRequest() => MainAction is MainActionKind.Start or MainActionKind.Continue
+        ? createRequest(false) : null;
+
+    public bool NeedsSearchConsent(TranslationJobRequest request) => queue.CanSearchFor(request) && !queue.SearchConsented;
+
+    public void Start(TranslationJobRequest request, bool? searchDecision = null)
+    {
+        if (searchDecision == true)
+            queue.RememberSearchConsent();
+        queue.Start(request with { AllowSearch = searchDecision != false && queue.SearchConsented && queue.CanSearchFor(request) });
+    }
+
     public string? ExecuteMain()
     {
         switch (MainAction)
         {
             case MainActionKind.Start:
             case MainActionKind.Continue:
-                if (createRequest(false) is { } req)
-                    queue.Start(req);
+                if (CreateMainRequest() is { } req)
+                    Start(req);
                 return null;
             case MainActionKind.Stop:
                 queue.Stop(mediaId);
@@ -125,8 +141,6 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     }
 
     public TranslationJobRequest? CreateRetranslateRequest() => CanRetranslate ? createRequest(true) : null;
-
-    public void Retranslate(TranslationJobRequest request) => queue.Start(request);
 
     public void RetryBatch(string label) => queue.RetryBatch(mediaId, label);
 
@@ -256,6 +270,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         Stats = BuildStats(snap);
         Rows = BuildRows(snap);
         Queue = BuildQueue();
+        RefreshContext(snap);
 
         CanRetranslate = configured && !isActive && track is { Cues.Count: > 0 };
         var fullBatches = track is { Cues.Count: > 0 } ? queue.PlanFullTrackBatchCount(track.Cues, currentCue ?? 0) : 0;
@@ -323,7 +338,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             ? $"思考 {FormatK(snap.ReasoningTokens.Value)}"
             : "思考 未提供";
 
-        int? cacheHitTotal = null;
+        int? cacheHitTotal = snap.ContextUsage?.CacheHitTokens;
         foreach (var row in snap.Rows)
         {
             foreach (var u in row.Usage)
@@ -337,6 +352,29 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             : "缓存命中 未提供";
 
         return [batchStat, elapsedText, inText, outText, reasoningText, cacheText];
+    }
+
+    private void RefreshContext(JobSnapshot? snap)
+    {
+        var series = translations.Series;
+        var state = snap?.Context ?? ContextState.NotNeeded;
+        var record = snap?.ContextRecord ?? translations.LockedContext;
+        if (record is null && series is not null && state is ContextState.NotNeeded or ContextState.NotGenerated)
+            record = queue.PreparedContext(series.SeriesKey);
+
+        ContextRecord = state == ContextState.Generating ? null : record;
+        ContextStatus = state switch
+        {
+            ContextState.Generating => "生成中",
+            ContextState.FailedSkipped => "失败，已跳过",
+            _ when record is not null => "已生成",
+            _ when series is not null => "未生成",
+            _ => null
+        };
+        ContextSourcesText = ContextRecord is { } context
+            ? "整部剧共用，每部剧只生成一次。来源：模型知识" + (context.Sources.UsedSearch
+                ? $"、DeepSeek 搜索（{context.Sources.SearchResults} 条结果）" : "")
+            : null;
     }
 
     private IReadOnlyList<BatchRowItem> BuildRows(JobSnapshot? snap)

@@ -249,6 +249,16 @@ public sealed partial class TranslationSettingsViewModel(
         }
     }
 
+    public bool WebSearch
+    {
+        get => settings.Current.Translation.WebSearch;
+        set
+        {
+            if (value != WebSearch && Provider == ChatProvider.DeepSeek)
+                UpdateTranslation(t => t with { WebSearch = value });
+        }
+    }
+
     private void UpdateTranslation(Func<TranslationSettings, TranslationSettings> change) =>
         settings.Update(current => current with { Translation = change(current.Translation) });
 }

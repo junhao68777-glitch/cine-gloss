@@ -153,6 +153,15 @@
                         <TextBlock x:Name="ConnectionResultText" Foreground="#555B66" VerticalAlignment="Center" TextWrapping="Wrap" />
                         <Button x:Name="TestConnectionButton" Grid.Column="1" Content="测试连接" Click="OnTestConnectionClick" />
                     </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="联网搜索剧集资料" />
+                            <TextBlock Text="仅 DeepSeek。只发送剧名、年份和季号，用于查找官方中文译名。" Foreground="#555B66" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="WebSearchToggle" Grid.Column="1" Toggled="OnWebSearchToggled"
+                                      AutomationProperties.Name="联网搜索剧集资料" />
+                    </Grid>
                     <Expander Header="高级" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="12" Padding="0,8,0,0">
                             <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">

@@ -108,6 +108,20 @@ public sealed class LookupCardBuilderTests
     }
 
     [Fact]
+    public void Glossary_fallback_for_unlisted()
+    {
+        var segments = CueText.Segment("Winterfell is cold");
+        var analysis = _lexicon.Analyze(segments);
+        var context = new CueGlossContext([], segments, _lexicon)
+        {
+            Glossary = [new("winterfell", "临冬城", "地名")]
+        };
+
+        var card = LookupCardBuilder.Build(0, analysis, 0, context);
+        Assert.Equal(new ContextBox("临冬城（对照表）", IsPending: false), card.Context);
+    }
+
+    [Fact]
     public void Translated_unlisted_without_gloss_shows_missing_note()
     {
         var segments = CueText.Segment("Winterfell is cold");

@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
@@ -21,6 +22,8 @@ public sealed class TranslationQueue : IDisposable
     private readonly Func<double> random;
     private readonly OutputEstimator outputEstimator = new();
     private readonly TranslationCache cache;
+    private readonly SeriesContextPreparer? preparer;
+    private readonly ISeriesContextStore? contexts;
 
     private readonly object gate = new();
     private readonly Dictionary<string, TranslationJob> jobs = new(StringComparer.Ordinal);
@@ -40,7 +43,9 @@ public sealed class TranslationQueue : IDisposable
         IDelay delay,
         IClock clock,
         IAppLog log,
-        Func<double> random)
+        Func<double> random,
+        SeriesContextPreparer? preparer = null,
+        ISeriesContextStore? contexts = null)
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.store = store ?? throw new ArgumentNullException(nameof(store));
@@ -51,6 +56,8 @@ public sealed class TranslationQueue : IDisposable
         this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
         this.log = log ?? throw new ArgumentNullException(nameof(log));
         this.random = random ?? throw new ArgumentNullException(nameof(random));
+        this.preparer = preparer;
+        this.contexts = contexts;
         cache = new TranslationCache(store);
         workerTask = Task.Run(WorkerLoopAsync);
     }
@@ -73,6 +80,28 @@ public sealed class TranslationQueue : IDisposable
         var key = CurrentCacheKey(sourceHash) ?? string.Empty;
         return cache.Resolve(sourceHash, key);
     }
+
+    public SeriesContextRecord? LockedContext(TranslationRevision? revision) =>
+        revision?.Glossary is { } locked ? contexts?.Find(locked.SeriesKey, locked.Revision) : null;
+
+    public SeriesContextRecord? PreparedContext(string seriesKey) => contexts?.LatestReady(seriesKey);
+
+    public bool CanSearchFor(TranslationJobRequest request)
+    {
+        if (preparer is null || contexts is null || request.Series is not { } series ||
+            ModelProfile.TryCreate(settings.Current.Translation) is not { Provider: ChatProvider.DeepSeek } ||
+            !settings.Current.Translation.WebSearch || contexts.LatestReady(series.SeriesKey) is not null)
+            return false;
+
+        return CurrentCacheKey(request.SourceHash) is { } key &&
+               store.Find(key, RevisionState.Building) is null &&
+               (request.Retranslate || store.Find(key, RevisionState.Ready) is null);
+    }
+
+    public bool SearchConsented => settings.Current.Translation.WebSearchConsented;
+
+    public void RememberSearchConsent() => settings.Update(s =>
+        s with { Translation = s.Translation with { WebSearchConsented = true } });
 
     public JobSnapshot? Snapshot(string mediaId)
     {
@@ -121,7 +150,9 @@ public sealed class TranslationQueue : IDisposable
                 clock,
                 log,
                 random,
-                RaiseChanged);
+                RaiseChanged,
+                preparer,
+                contexts);
 
             jobs[request.MediaId] = job;
             activeOrder.RemoveAll(j => j.MediaId == request.MediaId);
