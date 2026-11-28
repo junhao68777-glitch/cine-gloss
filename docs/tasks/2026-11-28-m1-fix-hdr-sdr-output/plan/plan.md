@@ -300,7 +300,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
   3. 仍不满足时停止（执行授权第 3 类），把修复前后证据路径交给用户。
 - 每次退出本任务前都运行 `Set-WindowsHdr.ps1 -State <初始状态>`。
 
-**结果：** Debug 构建 0 错误、0 警告，Infrastructure.Tests 51/51。HDR Off 下冷启动合成／真实 HDR10、P5 和 SDR 均为 SDR/G22／BT.709／203 尼特，交换链 G22/P709，用户确认接受；HDR On 下合成／真实 HDR10 和 P5 均为 PQ／BT.2020／446 尼特，交换链重配 G2084/P2020；HDR On 下 SDR 仍为 bt.1886。七个矩阵条件均完成且截图哈希不同（短片 H-on-syn 的截图间隔提前至 2 秒）。同一进程 HDR → SDR → HDR → SDR 三次切换后 `video.target reason=display` 均随状态正确变化，最后 `pos=90.667643`；日志在 `tmp/hdr-fix/after/toggle/`，冷启动复开证据在 `tmp/hdr-fix/after/toggle-reopen-{on,off}/`。用户报告：HDR 开关后播放可暂停、续播，但窗口失焦后重新点击窗口，空格键未立即恢复，点击播放/暂停按钮后空格又正常；不阻断本修复，建议后续单独排查焦点。测试进程结束时用户显示状态为 Off（应用状态日志确认）；DisplayConfig 查询仍返回 31，因此未能用脚本读回。
+**结果：** Debug 构建 0 错误、0 警告，Infrastructure.Tests 51/51。HDR Off 下冷启动真实 HDR10、P5 和 SDR 均为 SDR/G22／BT.709／203 尼特，交换链 G22/P709，用户确认接受；HDR On 下合成／真实 HDR10 和 P5 均为 PQ／BT.2020／446 尼特，交换链重配 G2084/P2020；HDR On 下 SDR 仍为 bt.1886。七个矩阵条件均完成且截图哈希不同（短片 H-on-syn 的截图间隔提前至 2 秒）。同一进程 HDR → SDR → HDR → SDR 三次切换后 `video.target reason=display` 均随状态正确变化，最后 `pos=90.667643`；日志在 `tmp/hdr-fix/after/toggle/`，冷启动复开证据在 `tmp/hdr-fix/after/toggle-reopen-{on,off}/`。用户报告：HDR 开关后播放可暂停、续播，但窗口失焦后重新点击窗口，空格键未立即恢复，点击播放/暂停按钮后空格又正常；不阻断本修复，建议后续单独排查焦点。测试进程结束时用户显示状态为 Off（应用状态日志确认）；DisplayConfig 查询仍返回 31，因此未能用脚本读回。未启用预案 A 或 B。
 
 ### 实施步骤
 
@@ -434,7 +434,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 ### 实施步骤
 
-- [ ] **步骤 1：同步架构文档**
+- [x] **步骤 1：同步架构文档**
   - architecture-player 1.1 表格：
     - `target-colorspace-hint` 一行说明改为“交换链按目标设置色彩空间”。
     - 新增 `target-colorspace-hint-mode` 为 `target` 的一行。
@@ -445,11 +445,11 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
     - 原因：composition 模式取不到显示器信息，mpv 默认把显示器视为 HDR。
     - 开播和运行中更新使用同一组选项；启用预案 A 时写明切换 HDR 后以当前位置重开。
   - 更新日期行改为 `v1.7（SDR 输出目标）`。
-- [ ] **步骤 2：更新 M1 验收与记录**
+- [x] **步骤 2：更新 M1 验收与记录**
   - 在 acceptance 自动检查表新增 A16：“HDR 开关下的目标选项与运行时更新”。来源写 `MpvVideoOptionsTests`、`MpvPlaybackEngineTests` 和本计划 T02 的矩阵，结果按 T02 实际情况填写。
   - U01、U02 先写“未验证（等待用户复测）”。
   - 在 record 的“T07 HDR 关闭后过曝”末尾写一段：根因（mpv 把未知显示器视为 HDR）、采用的选项、预案启用情况、证据目录名。
-- [ ] **步骤 3：检查文档改动**
+- [x] **步骤 3：检查文档改动**
 
   通读 diff；确认相对链接指向的文件存在、没有链接到 `tmp/`、acceptance 与 architecture-player 均小于 20KB。
 
