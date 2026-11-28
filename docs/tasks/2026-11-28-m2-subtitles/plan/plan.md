@@ -1030,11 +1030,11 @@ public string? ToggleOriginalAssStyle();                    // 不可用时返�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。合成层阴影（`TextBlock.GetAlphaMask` + `DropShadow`）不显示或文字改变后阴影不更新时，改为在同一位置叠 8 个偏移 ±1.5 px 的黑色 `TextBlock` 作描边，在 record 写明；阴影是观感问题，不阻塞合并。
 
-**结果：** 未完成
+**结果：** 已完成（Core 84、Infrastructure 92、Presentation 93 项测试通过，5 秒实机冒烟零崩溃；步骤 6、7 截图因桌面锁定未验证，待解锁桌面或 T07 检查）
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m2/subtitle-view`，写 Core 测试**
+- [x] **步骤 1：建分支 `m2/subtitle-view`，写 Core 测试**
 
 `CueTimelineTests`（条目 A 2～4 s、B 4.5～6.5 s、L 0～10 s 与 C 2～3 s 的重叠组另建一组）：
 - `ActiveAt_is_start_inclusive_end_exclusive`：2 s → [A]；4 s → []；4.2 s → []；
@@ -1044,11 +1044,11 @@ public string? ToggleOriginalAssStyle();                    // 不可用时返�
 
 `CueTextTests.Segment_splits_words_and_line_breaks`：`"Don't stop—now!\nOK"` → `Word "Don't"`、`Other " "`、`Word "stop"`、`Other "—"`、`Word "now"`、`Other "!"`、`LineBreak "\n"`、`Word "OK"`。
 
-- [ ] **步骤 2：实现 `CueTimeline`、`CueText.Segment`，运行 Core 测试通过**
+- [x] **步骤 2：实现 `CueTimeline`、`CueText.Segment`，运行 Core 测试通过**
 
 `ActiveAt` 用二分查找找最后一个 `Start ≤ p` 的条目，借预先计算的“前缀最大 End”向前扫描到不可能再覆盖 p 为止。
 
-- [ ] **步骤 3：写 Presentation 测试**
+- [x] **步骤 3：写 Presentation 测试**
 
 `SubtitleLinePresenterTests`（条目文本 `"<i>Hi</i> there"`）：
 
@@ -1091,7 +1091,7 @@ public string? ToggleOriginalAssStyle();                    // 不可用时返�
 
 `PlayerViewModelTests.M_cycles_subtitle_mode`：按 M 显示提示 `字幕：双语`。
 
-- [ ] **步骤 4：实现 Presentation 与设置，运行测试通过**
+- [x] **步骤 4：实现 Presentation 与设置，运行测试通过**
 
 `PlayerSubtitles` 用一个 15 ms 重复定时器，在播放中且有条目时运行，每次触发按 `Position` 重算当前行；引擎状态到达时 `SubtitleClock.Update`，暂停或跳转后也立即重算一次。
 
@@ -1104,7 +1104,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：全部通过。
 
-- [ ] **步骤 5：实现字幕层与页面接入**
+- [x] **步骤 5：实现字幕层与页面接入**
 
 `SubtitleOverlay`：
 - 根元素 `IsHitTestVisible="False"`、底部居中、带 `TranslateTransform`；
@@ -1153,7 +1153,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 观感好坏留给 T07 U02。
 
-- [ ] **步骤 8：登记、自审、开 PR、合并**
+- [x] **步骤 8：登记、自审、开 PR、合并**
 
 登记 acceptance：
 - A09：T04 测试通过；
@@ -1163,7 +1163,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 提交 `feat: render learning-mode subtitles with display modes (T04)`，PR 同名，按合并条件合并。
 
-- [ ] **步骤 9：填写结果并继续 T05**
+- [x] **步骤 9：填写结果并继续 T05**
 
 ## T05：逐句跳转与单句循环
 

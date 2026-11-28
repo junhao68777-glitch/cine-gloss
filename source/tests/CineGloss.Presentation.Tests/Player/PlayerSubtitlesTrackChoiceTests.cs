@@ -50,7 +50,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
     {
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), SampleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 
@@ -65,7 +65,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         choices.Save(new SubtitleChoice("m1", "mkv:7", false));
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), SampleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices);
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices, new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 
@@ -80,7 +80,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         choices.Save(new SubtitleChoice("m1", "mkv:9", false));
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), SampleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices);
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices, new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 
@@ -94,7 +94,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         var engine = new FakePlaybackEngine();
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), SampleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
-            engine, new ImmediateDispatcher(), log, choices);
+            engine, new ImmediateDispatcher(), log, choices, new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 
@@ -121,7 +121,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         var engine = new FakePlaybackEngine();
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 
@@ -135,7 +135,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
     {
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), SampleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
 

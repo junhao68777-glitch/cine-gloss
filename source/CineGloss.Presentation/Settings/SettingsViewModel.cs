@@ -3,11 +3,28 @@ using CineGloss.Core.Playback;
 
 namespace CineGloss.Presentation.Settings;
 
+public sealed record SettingOption<T>(T Value, string Label);
+
 public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatalog audioDevices)
 {
     public IReadOnlyList<int> WatchedThresholdOptions { get; } = Array.AsReadOnly(new[] { 3, 5, 10 });
     public IReadOnlyList<AudioDevice> AudioDevices { get; } = audioDevices.List()
         .Select(device => device.Name == "auto" ? device with { Description = "系统默认" } : device).ToArray();
+
+    public IReadOnlyList<SettingOption<SubtitleTextSize>> TextSizeOptions { get; } = Array.AsReadOnly(new SettingOption<SubtitleTextSize>[]
+    {
+        new(SubtitleTextSize.Small, "小"),
+        new(SubtitleTextSize.Medium, "中"),
+        new(SubtitleTextSize.Large, "大"),
+        new(SubtitleTextSize.ExtraLarge, "特大"),
+    });
+
+    public IReadOnlyList<SettingOption<SubtitleBottomOffset>> BottomOffsetOptions { get; } = Array.AsReadOnly(new SettingOption<SubtitleBottomOffset>[]
+    {
+        new(SubtitleBottomOffset.Standard, "标准"),
+        new(SubtitleBottomOffset.Higher, "较高"),
+        new(SubtitleBottomOffset.Highest, "更高"),
+    });
 
     public string SelectedAudioDevice
     {
@@ -40,6 +57,39 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         }
     }
 
+    public SubtitleTextSize OriginalSubtitleSize
+    {
+        get => settings.Current.Subtitle.OriginalSize;
+        set
+        {
+            if (value != OriginalSubtitleSize && Enum.IsDefined(value))
+                UpdateSubtitle(subtitle => subtitle with { OriginalSize = value });
+        }
+    }
+
+    public SubtitleTextSize TranslationSubtitleSize
+    {
+        get => settings.Current.Subtitle.TranslationSize;
+        set
+        {
+            if (value != TranslationSubtitleSize && Enum.IsDefined(value))
+                UpdateSubtitle(subtitle => subtitle with { TranslationSize = value });
+        }
+    }
+
+    public SubtitleBottomOffset SubtitleBottomOffset
+    {
+        get => settings.Current.Subtitle.BottomOffset;
+        set
+        {
+            if (value != SubtitleBottomOffset && Enum.IsDefined(value))
+                UpdateSubtitle(subtitle => subtitle with { BottomOffset = value });
+        }
+    }
+
     private void UpdatePlayback(Func<PlaybackSettings, PlaybackSettings> change) =>
         settings.Update(current => current with { Playback = change(current.Playback) });
+
+    private void UpdateSubtitle(Func<SubtitleSettings, SubtitleSettings> change) =>
+        settings.Update(current => current with { Subtitle = change(current.Subtitle) });
 }

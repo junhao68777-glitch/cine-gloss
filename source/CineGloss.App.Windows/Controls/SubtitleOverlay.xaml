@@ -1,0 +1,12 @@
+<UserControl
+    x:Class="CineGloss.App.Windows.Controls.SubtitleOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsHitTestVisible="False">
+    <Grid x:Name="Root" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,48">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="ShiftTransform" Y="-72" />
+        </Grid.RenderTransform>
+        <StackPanel x:Name="LinesHost" Spacing="6" HorizontalAlignment="Center" />
+    </Grid>
+</UserControl>

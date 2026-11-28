@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 
 namespace CineGloss.Infrastructure.Storage;
 
@@ -8,7 +10,8 @@ public sealed class JsonSettingsStore : ISettingsStore
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
     private readonly object gate = new();
@@ -67,6 +70,16 @@ public sealed class JsonSettingsStore : ISettingsStore
         if (playback.WatchedThresholdPercent is not (3 or 5 or 10))
             playback = playback with { WatchedThresholdPercent = 3 };
 
-        return settings with { Playback = playback };
+        var subtitle = settings.Subtitle ?? new SubtitleSettings();
+        if (!Enum.IsDefined(subtitle.DisplayMode))
+            subtitle = subtitle with { DisplayMode = SubtitleDisplayMode.Original };
+        if (!Enum.IsDefined(subtitle.OriginalSize))
+            subtitle = subtitle with { OriginalSize = SubtitleTextSize.Medium };
+        if (!Enum.IsDefined(subtitle.TranslationSize))
+            subtitle = subtitle with { TranslationSize = SubtitleTextSize.Medium };
+        if (!Enum.IsDefined(subtitle.BottomOffset))
+            subtitle = subtitle with { BottomOffset = SubtitleBottomOffset.Standard };
+
+        return settings with { Playback = playback, Subtitle = subtitle };
     }
 }

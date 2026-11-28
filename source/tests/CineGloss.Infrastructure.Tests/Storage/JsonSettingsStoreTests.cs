@@ -1,3 +1,5 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.Storage;
 using Xunit;
 
@@ -55,6 +57,38 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal("auto", settings.AudioDevice);
         Assert.False(settings.AudioPassthrough);
         Assert.Equal(5, settings.WatchedThresholdPercent);
+    }
+
+    [Fact]
+    public void Subtitle_settings_round_trip_as_strings()
+    {
+        var store = new JsonSettingsStore(SettingsFile);
+        store.Update(s => s with
+        {
+            Subtitle = new SubtitleSettings
+            {
+                DisplayMode = SubtitleDisplayMode.Bilingual,
+                OriginalSize = SubtitleTextSize.ExtraLarge,
+                TranslationSize = SubtitleTextSize.Small,
+                BottomOffset = SubtitleBottomOffset.Highest
+            }
+        });
+        var json = File.ReadAllText(SettingsFile);
+        Assert.Contains("\"displayMode\": \"bilingual\"", json);
+        var reloaded = new JsonSettingsStore(SettingsFile).Current.Subtitle;
+        Assert.Equal(SubtitleDisplayMode.Bilingual, reloaded.DisplayMode);
+        Assert.Equal(SubtitleTextSize.ExtraLarge, reloaded.OriginalSize);
+        Assert.Equal(SubtitleTextSize.Small, reloaded.TranslationSize);
+        Assert.Equal(SubtitleBottomOffset.Highest, reloaded.BottomOffset);
+    }
+
+    [Fact]
+    public void Undefined_subtitle_enum_falls_back()
+    {
+        File.WriteAllText(SettingsFile, """{"subtitle":{"originalSize":7,"bottomOffset":9}}""");
+        var subtitle = new JsonSettingsStore(SettingsFile).Current.Subtitle;
+        Assert.Equal(SubtitleTextSize.Medium, subtitle.OriginalSize);
+        Assert.Equal(SubtitleBottomOffset.Standard, subtitle.BottomOffset);
     }
 
     public void Dispose() => Directory.Delete(directory, recursive: true);

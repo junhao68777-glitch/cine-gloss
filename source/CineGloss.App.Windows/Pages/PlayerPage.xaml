@@ -2,11 +2,13 @@
     x:Class="CineGloss.App.Windows.Pages.PlayerPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
         IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
         <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
         <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
+        <controls:SubtitleOverlay x:Name="SubtitlesView" />
         <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -59,6 +61,15 @@
                     <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" Foreground="White" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="ModeButton">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xED1E;" FontSize="14" />
+                            <TextBlock x:Name="ModeButtonText" Text="原文" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout x:Name="ModeMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                        </Button.Flyout>
+                    </Button>
                     <Button x:Name="AudioButton" Content="音轨和字幕">
                         <Button.Flyout>
                             <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />

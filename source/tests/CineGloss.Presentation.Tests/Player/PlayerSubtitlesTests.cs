@@ -44,7 +44,7 @@ public sealed class PlayerSubtitlesTests
 
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -59,7 +59,7 @@ public sealed class PlayerSubtitlesTests
         var source = new FakeSubtitleSource { Tracks = [new("mkv:1", "chi", null, false, SubtitleFormat.Srt)] };
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.NoCandidates);
@@ -72,7 +72,7 @@ public sealed class PlayerSubtitlesTests
         var source = new FakeSubtitleSource { ListError = new InvalidDataException("bad") };
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Failed);
@@ -90,7 +90,7 @@ public sealed class PlayerSubtitlesTests
         var engine = new FakePlaybackEngine();
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -120,7 +120,7 @@ public sealed class PlayerSubtitlesTests
         var engine = new FakePlaybackEngine();
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -142,7 +142,7 @@ public sealed class PlayerSubtitlesTests
         var engine = new FakePlaybackEngine();
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -167,7 +167,7 @@ public sealed class PlayerSubtitlesTests
         source.Cues["mkv:4"] = SampleCues;
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -192,7 +192,7 @@ public sealed class PlayerSubtitlesTests
         source.Cues["mkv:4"] = SampleCues;
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
@@ -218,7 +218,7 @@ public sealed class PlayerSubtitlesTests
         };
         var log = new RecordingLog();
         var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await source.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -239,7 +239,7 @@ public sealed class PlayerSubtitlesTests
         source.Cues["mkv:4"] = SampleCues;
         var log = new RecordingLog();
         await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
-            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices());
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
 
         subs.Start();
         await source.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

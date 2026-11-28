@@ -3,32 +3,60 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Padding="28,24" ColumnSpacing="24">
         <Grid.ColumnDefinitions><ColumnDefinition Width="142" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <StackPanel Spacing="16">
-            <TextBlock Text="设置" FontSize="25" FontWeight="SemiBold" />
-            <Border Background="#E9EFFA" CornerRadius="6" Padding="12,9"><TextBlock Text="播放" /></Border>
+        <StackPanel Spacing="8">
+            <TextBlock Text="设置" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <Button x:Name="PlaybackNav" Content="播放" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnPlaybackNavClick" />
+            <Button x:Name="SubtitleNav" Content="字幕" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnSubtitleNavClick" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="16" MaxWidth="850" HorizontalAlignment="Stretch">
-            <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
-            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock Text="音频输出设备" VerticalAlignment="Center" />
-                <ComboBox x:Name="DevicePicker" Grid.Column="1" MaxWidth="420" DisplayMemberPath="Description"
-                          SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
-            </Grid>
-            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Text="音频直通" />
-                    <TextBlock Text="下次打开视频时生效" Foreground="#555B66" FontSize="12" />
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Stretch" Padding="0,0,12,24">
+                <StackPanel x:Name="PlaybackSection" Spacing="16">
+                    <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="音频输出设备" VerticalAlignment="Center" />
+                        <ComboBox x:Name="DevicePicker" Grid.Column="1" MaxWidth="420" DisplayMemberPath="Description"
+                                  SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="音频直通" />
+                            <TextBlock Text="下次打开视频时生效" Foreground="#555B66" FontSize="12" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="Passthrough" Grid.Column="1" OffContent="关" OnContent="开"
+                                      Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
+                        <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
+                    </Grid>
                 </StackPanel>
-                <ToggleSwitch x:Name="Passthrough" Grid.Column="1" OffContent="关" OnContent="开"
-                              Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
-            </Grid>
-            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
-                <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
-            </Grid>
-        </StackPanel>
+                <StackPanel x:Name="SubtitleSection" Spacing="16">
+                    <TextBlock Text="字幕" FontSize="22" FontWeight="SemiBold" />
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="原文字号" VerticalAlignment="Center" />
+                        <ComboBox x:Name="OriginalSizePicker" Grid.Column="1" DisplayMemberPath="Label"
+                                  SelectionChanged="OnOriginalSizeChanged" AutomationProperties.Name="原文字号" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="译文字号" VerticalAlignment="Center" />
+                        <ComboBox x:Name="TranslationSizePicker" Grid.Column="1" DisplayMemberPath="Label"
+                                  SelectionChanged="OnTranslationSizeChanged" AutomationProperties.Name="译文字号" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="离底部的距离" VerticalAlignment="Center" />
+                        <ComboBox x:Name="BottomOffsetPicker" Grid.Column="1" DisplayMemberPath="Label"
+                                  SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="离底部的距离" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>
