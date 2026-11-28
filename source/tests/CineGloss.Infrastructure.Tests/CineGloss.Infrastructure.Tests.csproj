@@ -7,5 +7,6 @@
     <ProjectReference Include="..\..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\..\CineGloss.DictBuilder\CineGloss.DictBuilder.csproj" />
     <None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="Translation\Fixtures\*.sse" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

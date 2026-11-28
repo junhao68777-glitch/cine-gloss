@@ -1,0 +1,12 @@
+: keep-alive
+data:{"id":"chatcmpl-3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+: keep-alive
+data:{"id":"chatcmpl-3","choices":[{"index":0,"delta":{"content":"{\"items\":["},"finish_reason":null}]}
+
+data:{"id":"chatcmpl-3","choices":[{"index":0,"delta":{"content":"{\"id\":0,\"translation\":\"你"},"finish_reason":null}]}
+
+data:{"id":"chatcmpl-3","choices":[{"index":0,"delta":{"content":"好\"}]}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":30,"prompt_cache_hit_tokens":80,"prompt_cache_miss_tokens":20,"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data:[DONE]
+

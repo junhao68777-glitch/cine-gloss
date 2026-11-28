@@ -111,5 +111,46 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.False(new JsonSettingsStore(SettingsFile).Current.Lookup.AutoPause);
     }
 
+    [Fact]
+    public void Translation_defaults_when_missing()
+    {
+        File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
+        var t = new JsonSettingsStore(SettingsFile).Current.Translation;
+        Assert.Equal(CineGloss.Core.Translation.ChatProvider.DeepSeek, t.Provider);
+        Assert.Equal("https://api.deepseek.com", t.BaseUrl);
+        Assert.Equal("deepseek-flash", t.Model);
+        Assert.Equal(1_000_000, t.ContextTokens);
+        Assert.Equal(393_216, t.MaxOutputTokens);
+        Assert.Equal("low", t.ReasoningEffort);
+        Assert.Equal(40, t.FirstBatchSize);
+        Assert.Equal(150, t.BatchSize);
+        Assert.Equal(10, t.ContextCues);
+        Assert.False(t.WebSearch);
+        Assert.False(t.WebSearchConsented);
+    }
+
+    [Fact]
+    public void Translation_effort_not_offered_by_provider_becomes_null()
+    {
+        File.WriteAllText(SettingsFile, """{"translation":{"provider":"openAiCompatible","reasoningEffort":"max"}}""");
+        Assert.Null(new JsonSettingsStore(SettingsFile).Current.Translation.ReasoningEffort);
+
+        File.WriteAllText(SettingsFile, """{"translation":{"provider":"deepSeek","reasoningEffort":"medium"}}""");
+        Assert.Null(new JsonSettingsStore(SettingsFile).Current.Translation.ReasoningEffort);
+    }
+
+    [Fact]
+    public void Translation_ranges_are_clamped()
+    {
+        File.WriteAllText(SettingsFile, """{"translation":{"baseUrl":"  https://api.deepseek.com  ","firstBatchSize":5,"batchSize":999,"contextCues":-1,"contextTokens":100,"maxOutputTokens":1}}""");
+        var t = new JsonSettingsStore(SettingsFile).Current.Translation;
+        Assert.Equal("https://api.deepseek.com", t.BaseUrl);
+        Assert.Equal(10, t.FirstBatchSize);
+        Assert.Equal(400, t.BatchSize);
+        Assert.Equal(0, t.ContextCues);
+        Assert.Equal(4096, t.ContextTokens);
+        Assert.Equal(256, t.MaxOutputTokens);
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }

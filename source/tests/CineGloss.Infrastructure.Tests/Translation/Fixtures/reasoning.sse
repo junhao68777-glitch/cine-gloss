@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-2","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"step1"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","choices":[{"index":0,"delta":{"reasoning_content":"step2"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","choices":[{"index":0,"delta":{"reasoning_content":"step3"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","choices":[{"index":0,"delta":{"reasoning_content":"step4"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","choices":[{"index":0,"delta":{"content":"{\"items\":[]}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":80,"completion_tokens":50,"completion_tokens_details":{"reasoning_tokens":42}}}
+
+data: [DONE]
+

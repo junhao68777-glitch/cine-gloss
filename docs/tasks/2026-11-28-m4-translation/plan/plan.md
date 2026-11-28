@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-11-28 22:10（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 规格依据
 
@@ -567,11 +567,11 @@ public static class BilingualExporter                                    // T11
 
 ### 实施步骤
 
-- [ ] **步骤 1：提交规划文档并建分支**
+- [x] **步骤 1：提交规划文档并建分支**
 
 若 `git log --oneline -1 -- docs/tasks/2026-11-28-m4-translation/plan/plan.md` 为空：按“规划时改动的文档”逐个 `git add` 这些路径，提交 `docs: plan M4 translation`（带 Co-Authored-By），推送 `main`。然后 `git switch -c m4/chat-transport`。
 
-- [ ] **步骤 2：写 Core 和设置测试**
+- [x] **步骤 2：写 Core 和设置测试**
 
 `ModelProfileTests`：
 
@@ -596,7 +596,7 @@ public void Reserve_tokens(string? effort, int expected) => Assert.Equal(expecte
 
 `JsonSettingsStoreTests` 加：`Translation_defaults_when_missing`（旧设置文件没有 `translation` 组时得到默认值）、`Translation_effort_not_offered_by_provider_becomes_null`（兼容接口配 `max` → null；DeepSeek 配 `medium` → null）、`Translation_ranges_are_clamped`（`firstBatchSize=5` → 10，`batchSize=999` → 400，`contextCues=-1` → 0，`maxOutputTokens=1` → 256）。
 
-- [ ] **步骤 3：写夹具和传输层测试**
+- [x] **步骤 3：写夹具和传输层测试**
 
 按协议附录第 7 节手写 15 个 `.sse` 文件；csproj 加 `<None Include="Translation/Fixtures/*.sse" CopyToOutputDirectory="PreserveNewest" />`。`HttpChatTransportTests` 用测试内的 `ReplayHandler : HttpMessageHandler`（记下请求；返回给定状态、头和内容流；内容流可设为每次只读 1 字节）。每个夹具一个同名测试（`Basic`、`Reasoning`、`KeepaliveCrlf`、`SplitUtf8`、`Length`、`NoFinish`、`NoDone`、`NoUsage`、`ChoiceUsage`、`CacheDetails`、`MidstreamError`、`BadJson`、`ContentFilter`、`UnknownFinish`、`EmptyChoices`），再加：
 
@@ -608,7 +608,7 @@ public void Reserve_tokens(string? effort, int expected) => Assert.Equal(expecte
 
 每个错误测试的响应正文都含 `secret-body-text`，并断言 `exception.Message` 不含它。
 
-- [ ] **步骤 4：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 4：运行测试，确认因目标类型尚未实现而失败**
 
 运行目录 `E:\watch`：
 
@@ -620,18 +620,18 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 预期：编译失败（缺少 `ModelProfile`、`HttpChatTransport` 等）。
 
-- [ ] **步骤 5：实现 Core 类型和设置校正**
+- [x] **步骤 5：实现 Core 类型和设置校正**
 
 按“共享接口”写 `ISecretStore`、`ModelProfile.cs`、`ChatTypes.cs`、`AppSettings` 的 `Translation` 组。`ModelProfile.TryCreate` 只接受 `http`、`https` 的绝对地址，`Model` 去首尾空白后非空。`JsonSettingsStore.Normalize` 按“设置校正”实现。
 
-- [ ] **步骤 6：实现传输层**
+- [x] **步骤 6：实现传输层**
 
 - `SseReader`：`internal static IAsyncEnumerable<string> ReadEventsAsync(Stream stream, Action<int> onBytes, CancellationToken ct)`，按协议附录 2.1 产出每个事件的 `data`（多行已用 `\n` 连接），遇 `[DONE]` 结束；每读到一段字节调用 `onBytes(字节数)`，用来重置空闲计时和累计大小。
 - `HttpChatTransport.StreamAsync`：读 Key → 用 `Utf8JsonWriter` 按顺序写请求体 → `SendAsync(..., HttpCompletionOption.ResponseHeadersRead)`。空闲计时用链接的 `CancellationTokenSource.CancelAfter(IdleTimeout)`，每次收到字节后重新 `CancelAfter`；因空闲计时取消时抛 `Timeout`，因调用方 `ct` 取消时抛 `OperationCanceledException`。非 2xx 交给 `ChatErrorClassifier.FromResponse(status, headers, bodyPrefix)`；事件 JSON 按协议附录 2.2～2.5 处理。
 - `ChatErrorClassifier`：协议附录第 3 节的表和 `Retry-After` 读取规则；只返回 `ChatTransportException`。
 - 传输层不写日志（日志由 T05 的 `BatchRunner` 按白名单写）。
 
-- [ ] **步骤 7：重跑步骤 4 的命令，确认通过**
+- [x] **步骤 7：重跑步骤 4 的命令，确认通过**
 
 预期：新测试全部通过，0 失败；然后 `dotnet build source/CineGloss.slnx -c Debug` 无警告。
 
