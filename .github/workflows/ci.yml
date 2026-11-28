@@ -42,6 +42,20 @@ jobs:
       - name: Generate test samples
         run: ./scripts/New-TestSamples.ps1 -ToolSource deps
         shell: pwsh
+      - uses: actions/cache@v6
+        with:
+          path: |
+            tmp/deps/ecdict
+            tmp/deps/britfone
+            tmp/deps/cmudict
+          key: deps-data-${{ hashFiles('scripts/deps.lock.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: tmp/deps/dict
+          key: dict-${{ hashFiles('scripts/deps.lock.json', 'scripts/Build-Dict.ps1', 'source/CineGloss.DictBuilder/**/*.cs', 'source/CineGloss.DictBuilder/**/*.csproj', 'source/CineGloss.Core/Lexicon/**/*.cs', 'source/CineGloss.Core/Subtitles/CueText.cs') }}
+      - name: Build dictionary
+        run: ./scripts/Build-Dict.ps1
+        shell: pwsh
       - name: Build
         run: dotnet build source/CineGloss.slnx -c Release
       - name: Test

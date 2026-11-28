@@ -18,6 +18,7 @@ public partial class App : Application
     {
         Services = new AppServices(DispatcherQueue.GetForCurrentThread());
         Services.Provider.GetRequiredService<IAppLog>().Write("app.started", $"version={typeof(App).Assembly.GetName().Version}");
+        _ = Services.Provider.GetRequiredService<LexiconHandle>();
         MainWindow = new MainWindow();
         MainWindow.Closed += (_, _) => Services.Dispose();
         MainWindow.Navigator.ShowShell();
