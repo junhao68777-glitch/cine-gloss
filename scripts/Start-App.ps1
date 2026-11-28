@@ -3,7 +3,8 @@ param(
     [string] $File,
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
     [string] $Exe,
-    [switch] $MpvLog
+    [switch] $MpvLog,
+    [ValidateSet('warn', 'v', 'debug')] [string] $MpvLogLevel = 'warn'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,7 @@ if (-not $env:CINEGLOSS_DATA_DIR) {
 }
 if ($MpvLog) {
     $start.Environment['CINEGLOSS_MPV_LOG'] = '1'
+    $start.Environment['CINEGLOSS_MPV_LOG_LEVEL'] = $MpvLogLevel
 }
 if ($File) {
     $start.ArgumentList.Add((Resolve-Path -LiteralPath $File).ProviderPath)

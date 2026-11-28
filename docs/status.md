@@ -14,7 +14,7 @@
 
 ## 未完成
 
-- `m1/fix-hdr-sdr-output`：修复 Windows HDR 关闭后重开 HDR10 或杜比视界 P5 片源过曝（U01、U02）。复测 HDR 开启、关闭及切换后重开。见 [M1 验收](tasks/2026-11-28-m1-playback/acceptance.md)。
+- `m1/fix-hdr-sdr-output`：修复 Windows HDR 关闭后重开 HDR10 或杜比视界 P5 片源过曝（U01、U02）。复测 HDR 开启、关闭及切换后重开。见 [修复计划](tasks/2026-11-28-m1-fix-hdr-sdr-output/plan/plan.md) 和 [M1 验收](tasks/2026-11-28-m1-playback/acceptance.md)。
 - M1 真机验收待补 U05～U07：同一进程内切换直通后重开视频、功放直通和真实片源的 30 分钟续播。
 - 播放控制栏淡出后隐藏指针（T04 按预案保留可见，详见 [M1 记录](tasks/2026-11-28-m1-playback/record.md#t04-指针隐藏偏差)）。
 - 用户提供本机真实片源目录（写进 `CLAUDE.local.md`）：M1 末尾的真机检查和 M2 实测大 mkv 字幕提取都需要。

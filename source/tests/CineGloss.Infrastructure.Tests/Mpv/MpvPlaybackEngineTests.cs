@@ -29,6 +29,18 @@ public sealed class MpvPlaybackEngineTests
     }
 
     [Fact]
+    public async Task Target_peak_accepts_fractional_display_luminance()
+    {
+        await using var engine = NewEngine();
+
+        engine.SetTargetPeak(445.760986328125);
+        Assert.Equal("446", engine.GetPropertyString("target-peak"));
+
+        engine.SetTargetPeak(null);
+        Assert.Equal("auto", engine.GetPropertyString("target-peak"));
+    }
+
+    [Fact]
     public async Task Audio_output_is_reported()
     {
         await using var engine = new MpvPlaybackEngine([new("vo", "null"), new("ao", "null"), new("audio-channels", "5.1")]);

@@ -79,10 +79,13 @@ public sealed partial class PlayerPage : Page
         var settings = services.GetRequiredService<ISettingsStore>().Current.Playback;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
-        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current.TargetPeakNits, audioOptions), CreateMpvLog(services));
+        var mpvLog = CreateMpvLog(services);
+        var mpvLogLevel = Environment.GetEnvironmentVariable("CINEGLOSS_MPV_LOG_LEVEL");
+        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current.TargetPeakNits, audioOptions), mpvLog,
+            mpvLog is not null && mpvLogLevel is "v" or "debug" ? mpvLogLevel : "warn");
         engine = active;
         binder = new SwapChainBinder(VideoPanel, active, DispatcherQueue);
-        hdrMonitor.Changed += ApplyHdrState;
+        hdrMonitor.Changed += OnHdrChanged;
         ApplyHdrState(hdrMonitor.Current);
 
         var queue = DispatcherQueue;
@@ -305,6 +308,19 @@ public sealed partial class PlayerPage : Page
         log.Write("display.hdr", FormattableString.Invariant($"enabled={state.IsHdrEnabled} peak={peak} scale={VideoPanel.CompositionScaleX}"));
     }
 
+    private async void OnHdrChanged(DisplayHdrState state)
+    {
+        ApplyHdrState(state);
+        var active = engine;
+        if (active is null)
+            return;
+        await Task.Delay(1000);
+        if (engine != active)
+            return;
+        var log = ((App)Application.Current).Services.Provider.GetRequiredService<IAppLog>();
+        LogTarget(log, active, "display");
+    }
+
     private static Action<string, string>? CreateMpvLog(IServiceProvider services)
     {
         if (Environment.GetEnvironmentVariable("CINEGLOSS_MPV_LOG") != "1")
@@ -328,14 +344,20 @@ public sealed partial class PlayerPage : Page
         var height = active.GetPropertyString("video-params/h") ?? "0";
         var hwdec = active.GetPropertyString("hwdec-current") ?? "unknown";
         log.Write("playback.started", FormattableString.Invariant($"ms={elapsedMs} codec={codec} width={width} height={height} hwdec={hwdec}"));
-        var (transfer, peak) = ReadTarget(active.GetPropertyString("video-target-params"));
-        log.Write("video.target", $"trc={transfer} peak={peak}");
+        LogTarget(log, active, "start");
     }
 
-    private static (string Transfer, string Peak) ReadTarget(string? value)
+    private static void LogTarget(IAppLog log, MpvPlaybackEngine active, string reason)
+    {
+        var (transfer, primaries, peak) = ReadTarget(active.GetPropertyString("video-target-params"));
+        var position = active.GetPropertyString("time-pos") ?? "unknown";
+        log.Write("video.target", $"reason={reason} trc={transfer} prim={primaries} peak={peak} pos={position}");
+    }
+
+    private static (string Transfer, string Primaries, string Peak) ReadTarget(string? value)
     {
         if (value is null)
-            return ("unknown", "unknown");
+            return ("unknown", "unknown", "unknown");
         try
         {
             using var json = JsonDocument.Parse(value);
@@ -343,13 +365,15 @@ public sealed partial class PlayerPage : Page
             {
                 var transfer = json.RootElement.TryGetProperty("gamma", out var gamma) && gamma.ValueKind == JsonValueKind.String
                     ? gamma.GetString() : null;
+                var primaries = json.RootElement.TryGetProperty("primaries", out var primary) && primary.ValueKind == JsonValueKind.String
+                    ? primary.GetString() : null;
                 var peak = json.RootElement.TryGetProperty("max-luma", out var luma) && luma.ValueKind == JsonValueKind.Number
                     ? luma.GetRawText() : "unknown";
-                return (transfer ?? "unknown", peak);
+                return (transfer ?? "unknown", primaries ?? "unknown", peak);
             }
         }
         catch (JsonException) { }
-        return ("unknown", "unknown");
+        return ("unknown", "unknown", "unknown");
     }
 
     protected override async void OnNavigatedFrom(NavigationEventArgs e) => await CloseAsync();

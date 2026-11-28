@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.5（音频设备、直通与实际输出）。
+更新：2026-11-28，v1.6（HDR 峰值亮度的取整规则）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -38,7 +38,7 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），由应用提供：
 
 1. 窗口中心所在的 DXGI 输出：读 `IDXGIOutput6` 的 `ColorSpace`；值为 `RGB_FULL_G2084_NONE_P2020` 时视为 HDR 开启，再读 `MaxLuminance`。
-2. HDR 开启且取得有效亮度时设 `target-peak=<MaxLuminance>`，其余情况设 `target-peak=auto`。
+2. HDR 开启且取得有效亮度时，将 `MaxLuminance` 四舍五入为整数并限制在 libmpv 支持的 10～10000 尼特，再写入 `target-peak`。其余情况设为 `auto`。开播与运行中更新使用同一规则。
 3. 以下情况重新执行 1、2：窗口移动或缩放后中心所在显示器变了（`AppWindow.Changed`）、`WM_DISPLAYCHANGE`、显示器的高级颜色信息变化。
 
 色调映射、色域映射等参数用 mpv 默认值，不开放给用户。
