@@ -33,7 +33,11 @@
 
 ### T07 HDR 关闭后过曝
 
-用户在开启 Windows HDR 时看到画面正常，关闭 HDR 后重开 HDR10 或杜比视界 P5 片源时出现过曝。修复前合成 HDR10 和 P5 日志均为 `display.hdr enabled=False`、`trc=pq`、`prim=bt.2020`，与交换链无法查询显示器输出信息相符：mpv 将未知目标视为 HDR。修复时启用 `target-colorspace-hint-mode=target`，统一按显示状态写入 `target-trc`、`target-prim` 和 `target-peak`；HDR 关闭时分别为 `bt.1886`、`bt.709`、`auto`，实测 D3D11 输出为 G22/P709 SDR，目标日志为 `gamma2.2`、203 尼特。HDR 开启时 HDR10/P5 输出 PQ、BT.2020，峰值取整为 446 尼特；同一进程切换也随状态更新，未启用预案 A 或 B。矩阵证据保存在 `tmp/hdr-fix/after/`，详见修复计划 T02 结果。U01 高光层次及 U02 与 PotPlayer 的画面对比仍待用户目视。HDR 切换时用户另报告失焦后重新点窗口，空格键未立即恢复，点击播放/暂停后又正常；留待后续输入焦点检查。2026-11-28 用户完成 U01、U02 目视复测并确认均通过：合成与真实 HDR10 的 HDR 高光及 SDR 层次符合预期，P5 在 HDR 开、关时与 PotPlayer 插件对比均无明显偏色或过曝。
+用户在开启 Windows HDR 时看到画面正常，关闭 HDR 后重开 HDR10 或杜比视界 P5 片源时出现过曝。修复前合成 HDR10 和 P5 日志均为 `display.hdr enabled=False`、`trc=pq`、`prim=bt.2020`，与交换链无法查询显示器输出信息相符：mpv 将未知目标视为 HDR。修复时启用 `target-colorspace-hint-mode=target`，统一按显示状态写入 `target-trc`、`target-prim` 和 `target-peak`；HDR 关闭时分别为 `bt.1886`、`bt.709`、`auto`，实测 D3D11 输出为 G22/P709 SDR，目标日志为 `gamma2.2`、203 尼特。HDR 开启时 HDR10/P5 输出 PQ、BT.2020，峰值取整为 446 尼特；同一进程切换也随状态更新，未启用预案 A 或 B。矩阵证据保存在 `tmp/hdr-fix/after/`，详见修复计划 T02 结果。U01 高光层次及 U02 与 PotPlayer 的画面对比仍待用户目视。HDR 切换时用户另报告失焦后重新点窗口，空格键未立即恢复，原因与修复见下文“单击画面后空格键失效”。2026-11-28 用户完成 U01、U02 目视复测并确认均通过：合成与真实 HDR10 的 HDR 高光及 SDR 层次符合预期，P5 在 HDR 开、关时与 PotPlayer 插件对比均无明显偏色或过曝。
+
+### 单击画面后空格键失效
+
+T07 复测时用户报告：切换 HDR 后回到窗口，空格键偶尔不能暂停或恢复，点击播放/暂停按钮后恢复正常。临时焦点日志显示，与 HDR 和窗口失焦无关：单击视频画面时，命中区域没有可聚焦控件，WinUI 把焦点交给窗口内容外层的根 `ScrollViewer`，焦点离开 `PlayerPage`，页面的 `PreviewKeyDown` 不再收到按键。用户切回窗口时点在画面上就会失效，点在标题栏则不会；T04 的焦点脚本点的是标题栏，因此未覆盖这一路径。修复在 `PlayerRoot` 的 `LosingFocus` 中处理：焦点要去的是播放页的外层祖先时，改为留在 `PlayerRoot`；菜单、音量浮层和对话框位于弹出层，不是祖先，仍可获得焦点。复测见验收 A17。
 
 ### T04 指针隐藏偏差
 

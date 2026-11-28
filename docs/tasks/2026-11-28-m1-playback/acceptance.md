@@ -22,7 +22,8 @@
 | A13 | 源文件不存在时最近观看标红，点击弹出“找不到源文件”、不进入播放页，可删除这条记录 | T05 步骤 7 | 通过 | 2026-11-28 | 删除合成副本后，最近观看出现红字。点击显示“找不到源文件”，确认删除后该行消失。 |
 | A14 | 音频选项、设备列表、实际输出文字的测试通过；不重启软件切换直通设置后，下次打开视频时日志 `spdif` 随之变化，界面显示实际输出 | T06 步骤 3、5 | 通过 | 2026-11-28 | Infrastructure 43 项和 Presentation 53 项全部通过。同一进程三次打开样片，日志 `spdif` 依次为 `False`、`True`、`False`。本机默认 WASAPI 端点将 AC3 5.1 和 FLAC 7.1 都输出为 `PCM 2.0`。开启直通时端点拒绝 AC3，播放器等 3 秒后以 PCM 从原起点重试一次，菜单显示 `PCM 2.0`，没有弹出错误。多声道端点和功放留待真机检查。 |
 | A15 | 本机打包后的程序启动 10 秒不退出 | T06 步骤 6 | 通过 | 2026-11-28 | `Build-Package.ps1 -Version 0.1.0-m1` 成功。发布目录含 `libmpv-2.dll`、`e_sqlite3.dll`。`Test-AppStarts.ps1` 返回 `running after 10 s`。 |
-| A16 | Windows HDR 开关下的目标选项、冷启动输出与运行时更新 | HDR 修复 T02 步骤 1～7 | 通过 | 2026-11-28 | `MpvVideoOptionsTests`、`MpvPlaybackEngineTests`；Infrastructure.Tests 51/51。真机七行矩阵：HDR Off 的 HDR10/P5 均输出 SDR/G22、BT.709、203 尼特，HDR On 的 HDR10/P5 输出 PQ、BT.2020、446 尼特，HDR On 的 SDR 保持 bt.1886；同一进程三次切换随 Windows 状态更新并保留播放位置。日志和截图证据见修复计划引用的 `tmp/hdr-fix/after/`（不入库）。显示器 HDR 由用户手动切换；脚本无法读取状态（返回码 31）。用户报告窗口失焦再聚焦后空格键偶尔需先点播放/暂停按钮恢复，单独跟进。 |
+| A16 | Windows HDR 开关下的目标选项、冷启动输出与运行时更新 | HDR 修复 T02 步骤 1～7 | 通过 | 2026-11-28 | `MpvVideoOptionsTests`、`MpvPlaybackEngineTests`；Infrastructure.Tests 51/51。真机七行矩阵：HDR Off 的 HDR10/P5 均输出 SDR/G22、BT.709、203 尼特，HDR On 的 HDR10/P5 输出 PQ、BT.2020、446 尼特，HDR On 的 SDR 保持 bt.1886；同一进程三次切换随 Windows 状态更新并保留播放位置。日志和截图证据见修复计划引用的 `tmp/hdr-fix/after/`（不入库）。显示器 HDR 由用户手动切换；脚本无法读取状态（返回码 31）。用户报告窗口失焦再聚焦后空格键偶尔需先点播放/暂停按钮恢复，见 A17。 |
+| A17 | 单击视频画面后按空格能暂停／恢复；切到其他窗口后，分别点画面、点标题栏、点控制栏空白处或按 Alt+Tab 回到窗口，空格仍有效；音量浮层和倍速菜单仍能获得焦点，Esc 关闭后空格有效 | `m1/fix-player-focus` | 通过 | 2026-11-28 | 修复前五种情形的空格都没有到达播放页，焦点停在根 `ScrollViewer`；修复后五次空格都到达 `PlayerRoot`，截图中按钮依次为“播放”“暂停”“播放”“暂停”“播放”。音量浮层焦点进入音量滑块，倍速菜单焦点进入菜单项，Esc 关闭后焦点回到 `PlayerRoot`，空格有效。 |
 
 
 ## 用户真机检查（T07）
