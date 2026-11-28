@@ -11,6 +11,8 @@
                     Click="OnSubtitleNavClick" />
             <Button x:Name="LookupNav" Content="查词" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="OnLookupNavClick" />
+            <Button x:Name="TranslationNav" Content="AI 翻译" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnTranslationNavClick" />
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
@@ -78,6 +80,95 @@
                         <ToggleSwitch x:Name="AutoPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
                                       Toggled="OnAutoPauseChanged" AutomationProperties.Name="查词时自动暂停" />
                     </Grid>
+                </StackPanel>
+                <StackPanel x:Name="TranslationSection" Spacing="16">
+                    <TextBlock Text="AI 翻译" FontSize="22" FontWeight="SemiBold" />
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="服务" VerticalAlignment="Center" />
+                        <ComboBox x:Name="ProviderPicker" Grid.Column="1" Width="260" DisplayMemberPath="Label"
+                                  SelectionChanged="OnProviderChanged" AutomationProperties.Name="服务" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="接口地址" />
+                            <TextBlock x:Name="BaseUrlErrorText" Foreground="#C42B1C" FontSize="12" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBox x:Name="BaseUrlBox" Grid.Column="1" Width="360" LostFocus="OnBaseUrlLostFocus"
+                                 AutomationProperties.Name="接口地址" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="API Key" />
+                            <TextBlock x:Name="KeyStatusText" Foreground="#555B66" FontSize="12" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <PasswordBox x:Name="ApiKeyBox" Width="240" PlaceholderText="输入 API Key"
+                                         AutomationProperties.Name="API Key" />
+                            <Button x:Name="SaveKeyButton" Content="保存" Click="OnSaveKeyClick" />
+                            <Button x:Name="ClearKeyButton" Content="清除" Click="OnClearKeyClick" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="模型名" />
+                            <TextBlock Text="deepseek-flash 即 DeepSeek V4.1 Flash" Foreground="#555B66" FontSize="12" />
+                        </StackPanel>
+                        <ComboBox x:Name="ModelBox" Grid.Column="1" Width="260" IsEditable="True"
+                                  SelectionChanged="OnModelSelectionChanged" LostFocus="OnModelLostFocus"
+                                  TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="上下文长度（tokens）" VerticalAlignment="Center" />
+                        <NumberBox x:Name="ContextTokensBox" Grid.Column="1" Width="200" Minimum="4096" SpinButtonPlacementMode="Compact"
+                                   ValueChanged="OnContextTokensChanged" AutomationProperties.Name="上下文长度（tokens）" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="最大输出（tokens）" VerticalAlignment="Center" />
+                        <NumberBox x:Name="MaxOutputTokensBox" Grid.Column="1" Width="200" Minimum="256" SpinButtonPlacementMode="Compact"
+                                   ValueChanged="OnMaxOutputTokensChanged" AutomationProperties.Name="最大输出（tokens）" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="思考强度" />
+                            <TextBlock Text="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考" Foreground="#555B66" FontSize="12" />
+                        </StackPanel>
+                        <ComboBox x:Name="EffortPicker" Grid.Column="1" Width="200" DisplayMemberPath="Label"
+                                  SelectionChanged="OnEffortChanged" AutomationProperties.Name="思考强度" />
+                    </Grid>
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ConnectionResultText" Foreground="#555B66" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Button x:Name="TestConnectionButton" Grid.Column="1" Content="测试连接" Click="OnTestConnectionClick" />
+                    </Grid>
+                    <Expander Header="高级" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <StackPanel Spacing="12" Padding="0,8,0,0">
+                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="第一批条数" VerticalAlignment="Center" />
+                                <NumberBox x:Name="FirstBatchSizeBox" Grid.Column="1" Width="160" Minimum="10" Maximum="150" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="OnFirstBatchSizeChanged" AutomationProperties.Name="第一批条数" />
+                            </Grid>
+                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="之后每批最多条数" VerticalAlignment="Center" />
+                                <NumberBox x:Name="BatchSizeBox" Grid.Column="1" Width="160" Minimum="20" Maximum="400" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="OnBatchSizeChanged" AutomationProperties.Name="之后每批最多条数" />
+                            </Grid>
+                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="每批前后各带上下文条数" VerticalAlignment="Center" />
+                                <NumberBox x:Name="ContextCuesBox" Grid.Column="1" Width="160" Minimum="0" Maximum="30" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="OnContextCuesChanged" AutomationProperties.Name="每批前后各带上下文条数" />
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

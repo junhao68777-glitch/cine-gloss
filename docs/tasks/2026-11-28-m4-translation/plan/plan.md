@@ -563,7 +563,7 @@ public static class BilingualExporter                                    // T11
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #32，6a3a367）
 
 ### 实施步骤
 
@@ -635,11 +635,11 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 预期：新测试全部通过，0 失败；然后 `dotnet build source/CineGloss.slnx -c Debug` 无警告。
 
-- [ ] **步骤 8：自审、开 PR、合并**
+- [x] **步骤 8：自审、开 PR、合并**
 
 按“全局约束”的流程开 PR（TRN-01、TRN-21、D10），CI 通过后合并。
 
-- [ ] **步骤 9：填写结果并继续下一个任务**
+- [x] **步骤 9：填写结果并继续下一个任务**
 
 ## T02：模型配置与凭据
 
@@ -695,13 +695,13 @@ App.Windows：`internal sealed class CredentialSecretStore(string? scope) : ISec
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/model-config`，写测试**
+- [x] **步骤 1：建分支 `m4/model-config`，写测试**
 
 - `ConnectionTesterTests.Success_reports_model_and_time`：`FakeChatTransport.EnqueueContent("OK")`，假时间戳从 0 到 120 ms；断言 `Success`、`Elapsed = 120 ms`，请求的 `MaxTokens = min(最大输出, 预留 + 64)`、`JsonObject = false`、系统消息为 appendix-prompt 第 4 节原文。`Failure_reports_kind_and_status`：`EnqueueError(Unauthorized, 401)` → `Success=false`、`Error=Unauthorized`、`StatusCode=401`。
 - `TranslationSettingsViewModelTests`：`Switching_to_deepseek_applies_preset`；`Switching_to_compatible_resets_effort_to_default`；`Effort_options_follow_provider`（兼容接口：`跟随服务默认, none, low, medium, high`）；`Invalid_base_url_is_not_saved`（`CommitBaseUrl("api.x.com")` 后 `BaseUrlError` 为规定文案，设置不变）；`Save_key_writes_secret_only`（`MemorySecretStore` 里有值，`JsonSerializer.Serialize(settings.Current)` 不含该值，`KeyStatusText == "已配置"`）；`Clear_key_deletes_secret`；`Test_connection_shows_failure_text`（`EnqueueError(InsufficientBalance, 402)` → `连接失败：配置错误：账户余额不足（HTTP 402）`）。
 - `SecretLeakTests.Key_is_not_written_to_settings_database_or_logs`：在临时数据目录建 `JsonSettingsStore`、`SqliteDatabase`、`FileAppLog`；Key 取 `"sk-leak-" + Guid.NewGuid()` 写进 `MemorySecretStore`；用 `HttpChatTransport`（假处理器返回 401，正文里回显这个 Key）跑一次 `ConnectionTester.TestAsync`，再保存一次设置、写一条日志；`SqliteConnection.ClearAllPools()` 后逐个读数据目录下所有文件的字节，断言都不含 Key 的 UTF-8 和 UTF-16 编码。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~ConnectionTesterTests"
@@ -711,19 +711,19 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 预期：编译失败。
 
-- [ ] **步骤 3：实现 `ConnectionTester`、`TranslationText`、`TranslationSettingsViewModel`**
+- [x] **步骤 3：实现 `ConnectionTester`、`TranslationText`、`TranslationSettingsViewModel`**
 
 `TranslationText.Failure` 逐字用协议附录第 5 节的文案；`ConnectionResult` 按协议附录第 4 节。数值设置写入前做与 `JsonSettingsStore.Normalize` 相同的范围校正。
 
-- [ ] **步骤 4：实现 `CredentialSecretStore` 并接入设置页**
+- [x] **步骤 4：实现 `CredentialSecretStore` 并接入设置页**
 
 - CsWin32 调用：`Write` 用 `CredWriteW`（`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`、`UserName = "CineGloss"`、UTF-8 字节）；`Read` 用 `CredReadW`，`ERROR_NOT_FOUND` 返回 null，读出后 `CredFree`；`Delete` 用 `CredDeleteW`，不存在时忽略。
 - 设置页左栏加 `AI 翻译` 按钮，组内控件与文案按“设置页 AI 翻译组”；`PasswordBox` 的 `AutomationProperties.Name` 为 `API Key`；测试连接进行中按钮置灰。
 - `AppServices` 注册：`ISecretStore` → `new CredentialSecretStore(Environment.GetEnvironmentVariable("CINEGLOSS_CREDENTIAL_SCOPE"))`；`HttpChatTransport` 单例（`CreateHandler()`、`Default` 选项），同时注册为 `IChatTransport`；`ConnectionTester`（时间戳用 `Stopwatch.GetTimestamp` 换算毫秒）；`TranslationSettingsViewModel` 瞬态。
 
-- [ ] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 6：手动检查设置页和凭据**
+- [x] **步骤 6：手动检查设置页和凭据**
 
 Git Bash 里设 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t02`、`CINEGLOSS_CREDENTIAL_SCOPE=<新 GUID>`，后台运行 `pwsh scripts/Start-App.ps1`；激活窗口，打开设置 → AI 翻译，截图核对 ①～⑦、⑨ 的控件和文案。
 
