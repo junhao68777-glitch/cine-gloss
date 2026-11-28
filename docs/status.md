@@ -16,7 +16,6 @@
 
 - 功放直通（PLY-03，M1 验收 U06）缺设备未验证；有功放时补测，否则写进发布说明。
 - 播放控制栏淡出后隐藏指针（T04 按预案保留可见，详见 [M1 记录](tasks/2026-11-28-m1-playback/record.md#t04-指针隐藏偏差)）。
-- ASS 原样模式（SUB-04）下，mpv 渲染的底部字幕贴近画面下沿，控制栏显示时被进度条压住；待定是否给 mpv 加底部边距（见 [M2 记录](tasks/2026-11-28-m2-subtitles/record.md#用户真机检查2026-11-28)）。
 - 发布前：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码；发布脚本把 `THIRD-PARTY-NOTICES.md` 引用的长许可文本放进发布目录的 `licenses/`，并按锁定的依赖版本核对组件清单。
 - 发布前对新名称 CineGloss（仓库名 `cine-gloss`）做商标和应用商店检索；GitHub 仓库搜索已无同名。
 

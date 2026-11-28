@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.13（3.4 字幕列表已实现）。
+更新：2026-11-28，v1.14（3.4 原样模式随控制栏上移）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -110,7 +110,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 ### 3.4 显示
 
 - **学习模式**（默认，SUB-04）：mpv 不画字幕，由应用用 XAML 排版原文和译文（字体、颜色、字号按 UX-SUB-01）。
-- **原样模式**（只对 ASS 轨开放）：设 `sid=<轨道>`、`sub-visibility=yes`，由 mpv 的 libass 渲染；应用不画原文，也不能查词。
+- **原样模式**（只对 ASS 轨开放）：设 `sid=<轨道>`、`sub-visibility=yes`，由 mpv 的 libass 渲染；应用不画原文，也不能查词。控制栏显示时按“控制栏盖住画面的高度 ÷ 画面高度”设 `sub-pos`（淡出后回到 100），让底部对齐的行让开进度条；libass 不移动顶部对齐或用 `\pos` 定位的行。
 - **当前条目**：在按开始时间排序的数组上二分查找 `time-pos`；同时有多条重叠时按开始时间从上到下排列。位置更新来自 `time-pos` 属性变化，界面在两次更新之间按播放速度插值，保证换句时机误差不超过一帧。
 - **译文来源**：译文和本句释义从当前视频的翻译结果读取，结果的选取规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。
 - **字幕列表**（SUB-09）：用虚拟化的 `ListView`，数据源就是条目数组。
