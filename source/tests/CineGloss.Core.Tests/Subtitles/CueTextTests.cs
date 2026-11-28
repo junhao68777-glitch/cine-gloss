@@ -27,4 +27,17 @@ public sealed class CueTextTests
             new TextSegment("OK", TextSegmentKind.Word),
         ], segments);
     }
+
+    [Fact]
+    public void Segment_treats_digit_chunks_as_other()
+    {
+        var segments = CueText.Segment("Room 101 at 4th");
+        Assert.Equal(
+        [
+            new TextSegment("Room", TextSegmentKind.Word),
+            new TextSegment(" 101 ", TextSegmentKind.Other),
+            new TextSegment("at", TextSegmentKind.Word),
+            new TextSegment(" 4th", TextSegmentKind.Other),
+        ], segments);
+    }
 }

@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-28 17:55（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -409,7 +409,7 @@ public sealed record LookupSettings {
 
 ### 实施步骤
 
-- [ ] **步骤 1：提交规划文档（如未提交）、建分支、建验收与记录文件**
+- [x] **步骤 1：提交规划文档（如未提交）、建分支、建验收与记录文件**
 
 ```bash
 git switch main && git pull --ff-only
@@ -420,7 +420,7 @@ git status --short
 
 `acceptance.md`：开头两行（用途：记录 M3 的自动检查、开发者检查与用户真机检查结果，检查步骤见[实施计划](plan/plan.md)；更新日期），一张“自动检查与开发者检查”表（编号、检查、来源、结果、日期、依据），一节“用户真机检查（T05）”。`record.md`：开头两行，一节“规划时的决定”（4～6 条要点，引用[计划的规格依据](plan/plan.md#规格依据)）。
 
-- [ ] **步骤 2：写 `LexiconFixture` 和 Core 测试**
+- [x] **步骤 2：写 `LexiconFixture` 和 Core 测试**
 
 `LexiconFixture` 是 `internal static class`，公开三个只读成员 `IReadOnlyList<WordEntry> Words`、`IReadOnlyDictionary<string, string> Lemmas`、`IReadOnlyList<(string Key, PhraseEntry Phrase)> Phrases`，以及 `MemoryLexiconStore Create()`（每次新建，装入这三项）。它不引用 DictBuilder 的类型，所以能编译进所有测试项目。内容（音标不带斜杠；`Tags` 用 `ExamTags` 组合）：
 
@@ -498,7 +498,7 @@ git status --short
 
 `CueTextTests.Segment_treats_digit_chunks_as_other`：`"Room 101 at 4th"` → `Word "Room"`、`Other " 101 "`、`Word "at"`、`Other " 4th"`。
 
-- [ ] **步骤 3：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 3：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet build source/tests/CineGloss.Core.Tests -c Debug
@@ -506,7 +506,7 @@ dotnet build source/tests/CineGloss.Core.Tests -c Debug
 
 预期：编译失败，缺少 `CineGloss.Core.Lexicon` 的类型；`CueText` 新用例尚未运行。
 
-- [ ] **步骤 4：实现 Core.Lexicon 与 `CueText` 修改**
+- [x] **步骤 4：实现 Core.Lexicon 与 `CueText` 修改**
 
 - `StoreLexicon.Lookup` 按 architecture-lexicon 第 3 节的 5 步；第 1 步的“原词本身”由 `SenseRules.Own(WordEntry surface, string lemma)` 过滤（去掉含 `<lemma>的` 的行和以 `[` 开头的行，比较不区分大小写）。
 - `InflectionRules.Candidates(string w)` 按第 3 节第 3 步的顺序产生候选；“去掉重复的末辅音”只在去掉后缀后的最后两个字母是同一辅音时生效。
@@ -522,7 +522,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Debug --no-bu
 
 预期：全部通过（Presentation 用到 `CueText.Segment`，确认 M2 测试不受影响）。
 
-- [ ] **步骤 5：登记、自审、开 PR、合并**
+- [x] **步骤 5：登记、自审、开 PR、合并**
 
 acceptance 登记 A01：T01 Core 测试通过（数量和 CI 链接）。提交 `feat: add word lookup rules (T01)`，PR 同名，按合并条件合并。
 
