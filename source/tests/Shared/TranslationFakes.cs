@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 
 public sealed class MemorySecretStore : ISecretStore
@@ -101,5 +103,110 @@ public sealed class FakeChatTransport : IChatTransport
     {
         await Task.Delay(Timeout.Infinite, ct);
         yield break;
+    }
+}
+
+public sealed class MemoryTranslationStore : ITranslationStore
+{
+    private readonly object gate = new();
+    private long nextId = 1;
+    private long promoteSeq = 1;
+    private readonly List<(TranslationRevision Rev, long CompletedSeq)> revisions = [];
+    private readonly Dictionary<long, Dictionary<int, CueResult>> results = [];
+    private readonly Dictionary<string, (string TrackId, string SourceHash)> links = new(StringComparer.Ordinal);
+
+    public TranslationRevision? Find(string cacheKey, RevisionState state)
+    {
+        lock (gate)
+        {
+            for (var i = revisions.Count - 1; i >= 0; i--)
+            {
+                if (revisions[i].Rev.CacheKey == cacheKey && revisions[i].Rev.State == state)
+                    return revisions[i].Rev;
+            }
+            return null;
+        }
+    }
+
+    public TranslationRevision? LatestReadyForSource(string sourceHash, string excludeCacheKey)
+    {
+        lock (gate)
+        {
+            return revisions
+                .Where(r => r.Rev.SourceHash == sourceHash && r.Rev.State == RevisionState.Ready && r.Rev.CacheKey != excludeCacheKey)
+                .OrderByDescending(r => r.CompletedSeq)
+                .Select(r => r.Rev)
+                .FirstOrDefault();
+        }
+    }
+
+    public TranslationRevision CreateBuilding(
+        string sourceHash,
+        string fingerprint,
+        string cacheKey,
+        GlossaryLock? glossary,
+        int cueCount,
+        DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            if (revisions.Any(r => r.Rev.CacheKey == cacheKey && r.Rev.State == RevisionState.Building))
+                throw new InvalidOperationException("Duplicate building revision for cache key.");
+            var rev = new TranslationRevision(nextId++, sourceHash, fingerprint, cacheKey, glossary, RevisionState.Building, cueCount, now);
+            revisions.Add((rev, 0));
+            results[rev.Id] = [];
+            return rev;
+        }
+    }
+
+    public void SaveResults(long revisionId, IReadOnlyList<CueResult> items)
+    {
+        lock (gate)
+        {
+            var dict = results[revisionId];
+            foreach (var item in items)
+                dict[item.CueIndex] = item;
+        }
+    }
+
+    public IReadOnlyDictionary<int, CueResult> LoadResults(long revisionId)
+    {
+        lock (gate)
+            return new Dictionary<int, CueResult>(results[revisionId]);
+    }
+
+    public int CountResults(long revisionId)
+    {
+        lock (gate)
+            return results[revisionId].Count;
+    }
+
+    public void Promote(long revisionId)
+    {
+        lock (gate)
+        {
+            var idx = revisions.FindIndex(r => r.Rev.Id == revisionId);
+            if (idx < 0)
+                throw new InvalidOperationException($"Revision {revisionId} not found.");
+            var cacheKey = revisions[idx].Rev.CacheKey;
+            for (var i = 0; i < revisions.Count; i++)
+            {
+                if (i != idx && revisions[i].Rev.CacheKey == cacheKey && revisions[i].Rev.State == RevisionState.Ready)
+                    revisions[i] = (revisions[i].Rev with { State = RevisionState.Superseded }, revisions[i].CompletedSeq);
+            }
+            revisions[idx] = (revisions[idx].Rev with { State = RevisionState.Ready }, promoteSeq++);
+        }
+    }
+
+    public void LinkMedia(string mediaId, string trackId, string sourceHash)
+    {
+        lock (gate)
+            links[mediaId] = (trackId, sourceHash);
+    }
+
+    public string? LinkedSourceHash(string mediaId)
+    {
+        lock (gate)
+            return links.TryGetValue(mediaId, out var v) ? v.SourceHash : null;
     }
 }

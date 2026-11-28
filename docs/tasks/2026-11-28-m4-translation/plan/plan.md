@@ -766,7 +766,7 @@ Git Bash 里设 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t02`、`CINEGLOSS_CREDENTIAL_
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #34，69f83d9）
 
 ### 实施步骤
 
@@ -831,9 +831,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 - [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
-- [ ] **步骤 5：自审、开 PR、合并（TRN-06、TRN-17、TRN-20）**
+- [x] **步骤 5：自审、开 PR、合并（TRN-06、TRN-17、TRN-20）**
 
-- [ ] **步骤 6：填写结果并继续下一个任务**
+- [x] **步骤 6：填写结果并继续下一个任务**
 
 ## T04：翻译缓存
 
@@ -897,26 +897,26 @@ CREATE TABLE media_translation (
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/translation-cache`，写测试**
+- [x] **步骤 1：建分支 `m4/translation-cache`，写测试**
 
 - `CacheIdentityTests`：`Non_fingerprint_settings_keep_key`、`Model_host_and_versions_change_key`、`Host_case_is_ignored`。
 - `TranslationCacheTests`（用 `MemoryTranslationStore`）：`Current_ready_wins`；`Old_config_ready_is_shown_with_flag`（只有另一个指纹的 ready → `OldConfig`）；`Partial_building_is_shown`（当前键的 building 有 3 条结果 → `Partial`，`Results.Count == 3`）；`Other_key_building_is_not_shown`（只有另一个键的 building → `None`）；`Glossary_change_does_not_hide_results`（修订锁定的对照表修订号为 1，存在修订号 2 时结果照常返回）；`Status_values`（无结果 → `NotTranslated`；当前键 building 50/100 → `Partial` 且 `Done=50`；`OldConfig` → `Translated`）。
 - `SqliteTranslationStoreTests`（临时库）：`Second_ready_for_same_key_is_rejected`（直接插第二个 ready 违反唯一索引）、`Promote_supersedes_previous_ready`、`Save_results_overwrites_same_cue`、`Results_round_trip_with_glosses`（中文、引号、换行原样）、`Link_media_overwrites`、`Latest_ready_for_source_excludes_key`（两个旧 ready 时取 `completed_utc` 最新的）、`Migration_is_idempotent`（同一文件打开两次）。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~CacheIdentityTests|FullyQualifiedName~TranslationCacheTests"
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~SqliteTranslationStoreTests|FullyQualifiedName~SqliteMigratorTests"
 ```
 
-- [ ] **步骤 3：实现**
+- [x] **步骤 3：实现**
 
 - `CacheIdentity.Fingerprint`：对 `<小写主机名>\n<模型名>\n<PromptVersion>\n<OutputFormatVersion>\n<GlossRuleVersion>\n<基础词表版本>` 的 UTF-8 字节取 SHA-256，小写十六进制；`CacheKey` 对 `<source_hash>\n<fingerprint>` 取 SHA-256。
 - `TranslationCache.Resolve` 按架构 5.2 的顺序；`StatusOf` 按架构 5.2“视频的翻译状态”。
 - `SqliteTranslationStore`：每个方法一个连接；`SaveResults` 在一个事务里 `INSERT … ON CONFLICT(revision_id, cue_index) DO UPDATE`；`Promote` 在一个事务里先把同键的 ready 改为 superseded，再把本修订改为 ready 并写 `completed_utc`。
 
-- [ ] **步骤 4：重跑步骤 2 的命令，确认通过**
+- [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
 - [ ] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08）**
 
