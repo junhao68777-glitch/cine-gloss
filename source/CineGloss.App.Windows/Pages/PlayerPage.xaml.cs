@@ -36,6 +36,7 @@ public sealed partial class PlayerPage : Page
     private IDisposable? audioObservation;
     private CancellationTokenSource? audioRetry;
     private SwapChainBinder? binder;
+    private EngineSubtitleLift? subtitleLift;
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
     private Task? closing;
@@ -117,6 +118,7 @@ public sealed partial class PlayerPage : Page
             mpvLog is not null && mpvLogLevel is "v" or "debug" ? mpvLogLevel : "warn");
         engine = active;
         binder = new SwapChainBinder(VideoPanel, active, DispatcherQueue);
+        subtitleLift = new EngineSubtitleLift(VideoPanel, Controls, active, DispatcherQueue, controlsVisible);
         hdrMonitor.Changed += OnHdrChanged;
         ApplyHdrState(hdrMonitor.Current);
 
@@ -240,6 +242,7 @@ public sealed partial class PlayerPage : Page
         controlsAnimation = next;
         next.Begin();
         SubtitlesView.SetControlsVisible(visible);
+        subtitleLift?.SetControlsVisible(visible);
     }
 
     private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => viewModel?.ReportActivity();
@@ -528,6 +531,8 @@ public sealed partial class PlayerPage : Page
         hdrMonitor = null;
         binder?.Detach();
         binder = null;
+        subtitleLift?.Detach();
+        subtitleLift = null;
         if (active is not null)
             await active.DisposeAsync();
     }
