@@ -9,3 +9,10 @@ SetWindowSubclass
 RemoveWindowSubclass
 DefSubclassProc
 WM_DISPLAYCHANGE
+CredWriteW
+CredReadW
+CredDeleteW
+CredFree
+CRED_TYPE
+CRED_PERSIST
+WIN32_ERROR

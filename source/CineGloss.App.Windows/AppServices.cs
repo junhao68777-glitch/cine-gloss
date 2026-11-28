@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using CineGloss.App.Windows.Files;
+using CineGloss.App.Windows.Security;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
@@ -9,11 +11,13 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Chat;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Infrastructure.Subtitles;
+using CineGloss.Infrastructure.Translation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CineGloss.App.Windows;
@@ -33,6 +37,15 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IClock, SystemClock>()
             .AddSingleton<IAppLog>(services => new FileAppLog(paths.LogsDirectory, services.GetRequiredService<IClock>()))
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
+            .AddSingleton<ISecretStore>(_ => new CredentialSecretStore(Environment.GetEnvironmentVariable("CINEGLOSS_CREDENTIAL_SCOPE")))
+            .AddSingleton(services => new HttpChatTransport(
+                HttpChatTransport.CreateHandler(),
+                services.GetRequiredService<ISecretStore>(),
+                HttpChatTransportOptions.Default))
+            .AddSingleton<IChatTransport>(services => services.GetRequiredService<HttpChatTransport>())
+            .AddSingleton(services => new ConnectionTester(
+                services.GetRequiredService<IChatTransport>(),
+                () => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
@@ -51,6 +64,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<VideoFilePicker>()
             .AddTransient<SettingsViewModel>()
+            .AddTransient<TranslationSettingsViewModel>()
             .AddTransient(services => new RecentViewModel(services.GetRequiredService<IWatchHistoryRepository>(), File.Exists, TimeZoneInfo.Local))
             .BuildServiceProvider();
     }

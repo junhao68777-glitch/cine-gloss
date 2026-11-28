@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Translation;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -10,11 +11,17 @@ namespace CineGloss.App.Windows.Pages;
 public sealed partial class SettingsPage : Page
 {
     private readonly SettingsViewModel viewModel;
+    private readonly TranslationSettingsViewModel translation;
+    private bool syncingTranslation;
+    private CancellationTokenSource? testCts;
 
     public SettingsPage()
     {
-        viewModel = ((App)Application.Current).Services.Provider.GetRequiredService<SettingsViewModel>();
+        var services = ((App)Application.Current).Services.Provider;
+        viewModel = services.GetRequiredService<SettingsViewModel>();
+        translation = services.GetRequiredService<TranslationSettingsViewModel>();
         InitializeComponent();
+
         DevicePicker.ItemsSource = viewModel.AudioDevices;
         DevicePicker.SelectedItem = viewModel.AudioDevices.FirstOrDefault(device => device.Name == viewModel.SelectedAudioDevice);
         Passthrough.IsOn = viewModel.AudioPassthrough;
@@ -35,11 +42,82 @@ public sealed partial class SettingsPage : Page
         MarkKaoyanToggle.IsOn = viewModel.MarkKaoyan;
         MarkCet6Toggle.IsOn = viewModel.MarkCet6;
         AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
+
+        ProviderPicker.ItemsSource = translation.ProviderOptions;
+        SyncTranslationUi();
+        ModelBox.Loaded += (_, _) =>
+        {
+            syncingTranslation = true;
+            try
+            {
+                if (translation.ModelSuggestions.Contains(translation.Model, StringComparer.Ordinal))
+                    ModelBox.SelectedItem = translation.Model;
+                ModelBox.Text = translation.Model;
+            }
+            finally
+            {
+                syncingTranslation = false;
+            }
+        };
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        testCts?.Cancel();
+        testCts?.Dispose();
+        testCts = null;
+    }
+
+    private void SyncTranslationUi()
+    {
+        syncingTranslation = true;
+        try
+        {
+            ProviderPicker.SelectedItem = translation.ProviderOptions.FirstOrDefault(o => o.Value == translation.Provider);
+            BaseUrlBox.Text = translation.BaseUrl;
+            UpdateBaseUrlError();
+            KeyStatusText.Text = translation.KeyStatusText;
+            ClearKeyButton.IsEnabled = translation.HasKey;
+
+            ModelBox.ItemsSource = translation.ModelSuggestions;
+            ModelBox.SelectedItem = translation.ModelSuggestions.Contains(translation.Model, StringComparer.Ordinal)
+                ? translation.Model
+                : null;
+            ModelBox.Text = translation.Model;
+
+            ContextTokensBox.Value = translation.ContextTokens;
+            MaxOutputTokensBox.Maximum = translation.ContextTokens;
+            MaxOutputTokensBox.Value = translation.MaxOutputTokens;
+
+            var efforts = translation.EffortOptions;
+            EffortPicker.ItemsSource = efforts;
+            EffortPicker.SelectedItem = efforts.FirstOrDefault(o => o.Value == translation.ReasoningEffort) ?? efforts[0];
+
+            FirstBatchSizeBox.Value = translation.FirstBatchSize;
+            BatchSizeBox.Value = translation.BatchSize;
+            ContextCuesBox.Value = translation.ContextCues;
+
+            TestConnectionButton.IsEnabled = !translation.IsTesting;
+            ConnectionResultText.Text = translation.ConnectionResultText ?? string.Empty;
+        }
+        finally
+        {
+            syncingTranslation = false;
+        }
+    }
+
+    private void UpdateBaseUrlError()
+    {
+        var err = translation.BaseUrlError;
+        BaseUrlErrorText.Text = err ?? string.Empty;
+        BaseUrlErrorText.Visibility = string.IsNullOrEmpty(err) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnPlaybackNavClick(object sender, RoutedEventArgs e) => PlaybackSection.StartBringIntoView();
     private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
     private void OnLookupNavClick(object sender, RoutedEventArgs e) => LookupSection.StartBringIntoView();
+    private void OnTranslationNavClick(object sender, RoutedEventArgs e) => TranslationSection.StartBringIntoView();
 
     private void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -82,4 +160,125 @@ public sealed partial class SettingsPage : Page
 
     private void OnAutoPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.LookupAutoPause = ((ToggleSwitch)sender).IsOn;
+
+    private void OnProviderChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingTranslation)
+            return;
+        if (ProviderPicker.SelectedItem is SettingOption<ChatProvider> option)
+        {
+            translation.Provider = option.Value;
+            SyncTranslationUi();
+        }
+    }
+
+    private void OnBaseUrlLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (syncingTranslation)
+            return;
+        translation.CommitBaseUrl(BaseUrlBox.Text);
+        UpdateBaseUrlError();
+    }
+
+    private void OnSaveKeyClick(object sender, RoutedEventArgs e)
+    {
+        translation.SaveKey(ApiKeyBox.Password);
+        ApiKeyBox.Password = string.Empty;
+        KeyStatusText.Text = translation.KeyStatusText;
+        ClearKeyButton.IsEnabled = translation.HasKey;
+    }
+
+    private void OnClearKeyClick(object sender, RoutedEventArgs e)
+    {
+        translation.ClearKey();
+        KeyStatusText.Text = translation.KeyStatusText;
+        ClearKeyButton.IsEnabled = translation.HasKey;
+    }
+
+    private void OnModelSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingTranslation)
+            return;
+        if (ModelBox.SelectedItem is string model)
+            translation.Model = model;
+    }
+
+    private void OnModelLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (syncingTranslation)
+            return;
+        translation.Model = ModelBox.Text;
+    }
+
+    private void OnModelTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (syncingTranslation)
+            return;
+        translation.Model = args.Text;
+    }
+
+    private void OnContextTokensChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (syncingTranslation || double.IsNaN(args.NewValue))
+            return;
+        translation.ContextTokens = (int)Math.Round(args.NewValue);
+        SyncTranslationUi();
+    }
+
+    private void OnMaxOutputTokensChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (syncingTranslation || double.IsNaN(args.NewValue))
+            return;
+        translation.MaxOutputTokens = (int)Math.Round(args.NewValue);
+        SyncTranslationUi();
+    }
+
+    private void OnEffortChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingTranslation)
+            return;
+        if (EffortPicker.SelectedItem is SettingOption<string?> option)
+            translation.ReasoningEffort = option.Value;
+    }
+
+    private void OnFirstBatchSizeChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (syncingTranslation || double.IsNaN(args.NewValue))
+            return;
+        translation.FirstBatchSize = (int)Math.Round(args.NewValue);
+    }
+
+    private void OnBatchSizeChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (syncingTranslation || double.IsNaN(args.NewValue))
+            return;
+        translation.BatchSize = (int)Math.Round(args.NewValue);
+    }
+
+    private void OnContextCuesChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (syncingTranslation || double.IsNaN(args.NewValue))
+            return;
+        translation.ContextCues = (int)Math.Round(args.NewValue);
+    }
+
+    private async void OnTestConnectionClick(object sender, RoutedEventArgs e)
+    {
+        testCts?.Cancel();
+        testCts?.Dispose();
+        testCts = new CancellationTokenSource();
+        TestConnectionButton.IsEnabled = false;
+        ConnectionResultText.Text = "正在测试连接…";
+        try
+        {
+            await translation.TestConnectionAsync(testCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        TestConnectionButton.IsEnabled = !translation.IsTesting;
+        ConnectionResultText.Text = translation.ConnectionResultText ?? string.Empty;
+    }
 }
