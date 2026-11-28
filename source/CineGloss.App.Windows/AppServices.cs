@@ -11,6 +11,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Playback;
@@ -53,6 +54,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
+            .AddSingleton<ITranslationStore, SqliteTranslationStore>()
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
             .AddSingleton<LexiconHandle>(services =>
             {
