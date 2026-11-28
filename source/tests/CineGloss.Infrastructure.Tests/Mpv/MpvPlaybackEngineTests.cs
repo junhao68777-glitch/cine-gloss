@@ -33,11 +33,37 @@ public sealed class MpvPlaybackEngineTests
     {
         await using var engine = NewEngine();
 
-        engine.SetTargetPeak(445.760986328125);
+        engine.ApplyDisplayHdr(new DisplayHdrState(true, 445.760986328125));
         Assert.Equal("446", engine.GetPropertyString("target-peak"));
 
-        engine.SetTargetPeak(null);
+        engine.ApplyDisplayHdr(new DisplayHdrState(false, 445.760986328125));
         Assert.Equal("auto", engine.GetPropertyString("target-peak"));
+    }
+
+    [Fact]
+    public async Task Display_hdr_state_updates_target_properties_at_runtime()
+    {
+        await using var engine = NewEngine();
+
+        engine.ApplyDisplayHdr(new DisplayHdrState(false, 445.760986328125));
+        Assert.Equal(("bt.1886", "bt.709", "auto"), ReadTargetOptions(engine));
+
+        engine.ApplyDisplayHdr(new DisplayHdrState(true, 445.760986328125));
+        Assert.Equal(("auto", "auto", "446"), ReadTargetOptions(engine));
+    }
+
+    [Fact]
+    public async Task Initial_display_options_are_accepted()
+    {
+        await using var engine = new MpvPlaybackEngine(
+        [
+            new("vo", "null"), new("ao", "null"), new("hwdec", "no"), new("target-colorspace-hint", "yes"),
+            new("target-colorspace-hint-mode", "target"),
+            .. MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 0))
+        ]);
+
+        Assert.Equal(("bt.1886", "bt.709", "auto"), ReadTargetOptions(engine));
+        Assert.Equal("target", engine.GetPropertyString("target-colorspace-hint-mode"));
     }
 
     [Fact]
@@ -146,6 +172,9 @@ public sealed class MpvPlaybackEngineTests
 
     private static MpvPlaybackEngine NewEngine(Action<string, string>? log = null) =>
         new([new("vo", "null"), new("ao", "null"), new("hwdec", "no")], log);
+
+    private static (string?, string?, string?) ReadTargetOptions(MpvPlaybackEngine engine) =>
+        (engine.GetPropertyString("target-trc"), engine.GetPropertyString("target-prim"), engine.GetPropertyString("target-peak"));
 
     private static async Task OpenSampleAsync(IPlaybackEngine engine, string name, TimeSpan? startAt = null)
     {

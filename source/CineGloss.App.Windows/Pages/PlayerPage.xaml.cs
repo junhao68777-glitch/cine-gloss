@@ -81,7 +81,7 @@ public sealed partial class PlayerPage : Page
         var audioOptions = MpvAudioOptions.Create(settings, devices);
         var mpvLog = CreateMpvLog(services);
         var mpvLogLevel = Environment.GetEnvironmentVariable("CINEGLOSS_MPV_LOG_LEVEL");
-        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current.TargetPeakNits, audioOptions), mpvLog,
+        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current, audioOptions), mpvLog,
             mpvLog is not null && mpvLogLevel is "v" or "debug" ? mpvLogLevel : "warn");
         engine = active;
         binder = new SwapChainBinder(VideoPanel, active, DispatcherQueue);
@@ -302,7 +302,7 @@ public sealed partial class PlayerPage : Page
     {
         if (engine is not { } active)
             return;
-        active.SetTargetPeak(state.TargetPeakNits);
+        active.ApplyDisplayHdr(state);
         var log = ((App)Application.Current).Services.Provider.GetRequiredService<IAppLog>();
         var peak = state.TargetPeakNits is { } nits ? FormattableString.Invariant($"{nits}") : "auto";
         log.Write("display.hdr", FormattableString.Invariant($"enabled={state.IsHdrEnabled} peak={peak} scale={VideoPanel.CompositionScaleX}"));

@@ -44,6 +44,7 @@
 7. **诊断：** mpv 日志级别可调（默认 `warn`，诊断用 `v`），`video.target` 日志补色域、播放位置和触发原因；HDR 状态变化后 1 秒再记一次，用来判断运行时更新是否生效。
 8. **切换 Windows HDR：** 由新脚本 `scripts/Set-WindowsHdr.ps1` 通过 DisplayConfig API 完成，使复测矩阵不必等用户逐次切换；脚本失败时才请用户手动切换。
 9. **用户目视：** U01 的高光层次、U02 与 PotPlayer 加杜比视界插件的对比由用户确认（roadmap 2.3）。目视通过、CI 绿灯后才合并。
+10. **实际 SDR 输出：** `target-trc` 属性仍设置为 `bt.1886`。D3D11 的 SDR 交换链实测为 `RGB_FULL_G22_NONE_P709`，`video-target-params` 读回 `gamma2.2`。用户确认按非 PQ、BT.709 与 203 尼特验收 SDR 输出。
 
 ### 规划时核实的事实（2026-11-28）
 
@@ -195,7 +196,7 @@ $env:NUGET_PACKAGES='E:\watch\tmp\nuget\packages'; $env:NUGET_HTTP_CACHE_PATH='E
 - 代码问题修复后重跑本任务检查。
 - 若 `Set-WindowsHdr.ps1` 两种设置方式都失败，或 5 秒内读回不一致：脚本退出码为 1。本计划后续所有切换都改为请用户手动切换，以应用日志 `display.hdr enabled=` 为准，并在结果行注明。
 
-**结果：** 诊断与切换脚本已实现，构建通过且 Infrastructure.Tests 44 项通过；HDR 初始状态由用户确认关闭，脚本查询/切换 API 返回错误（查询 31、设置 122），按预案改为手动保持关闭；HDR10 与 P5 修复前均复现 `trc=pq`，交换链日志详见 `tmp/hdr-fix/before/`。
+**结果：** 诊断与切换脚本已实现，构建通过且 Infrastructure.Tests 44 项通过；HDR 初始状态由用户确认关闭，脚本查询／切换 API 返回错误（查询 31、设置 122），按预案改为手动保持关闭；修复前用合成 HDR10 和 P5 均复现 `trc=pq`，证据在 `tmp/hdr-fix/before/`。本轮修复前采集使用了合成片，真实 HDR10 在修复后矩阵复测。提交 `483b627`。
 
 ### 实施步骤
 
@@ -299,11 +300,11 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
   3. 仍不满足时停止（执行授权第 3 类），把修复前后证据路径交给用户。
 - 每次退出本任务前都运行 `Set-WindowsHdr.ps1 -State <初始状态>`。
 
-**结果：** 未完成
+**结果：** Debug 构建 0 错误、0 警告，Infrastructure.Tests 51/51。HDR Off 下冷启动合成／真实 HDR10、P5 和 SDR 均为 SDR/G22／BT.709／203 尼特，交换链 G22/P709，用户确认接受；HDR On 下合成／真实 HDR10 和 P5 均为 PQ／BT.2020／446 尼特，交换链重配 G2084/P2020；HDR On 下 SDR 仍为 bt.1886。七个矩阵条件均完成且截图哈希不同（短片 H-on-syn 的截图间隔提前至 2 秒）。同一进程 HDR → SDR → HDR → SDR 三次切换后 `video.target reason=display` 均随状态正确变化，最后 `pos=90.667643`；日志在 `tmp/hdr-fix/after/toggle/`，冷启动复开证据在 `tmp/hdr-fix/after/toggle-reopen-{on,off}/`。用户报告：HDR 开关后播放可暂停、续播，但窗口失焦后重新点击窗口，空格键未立即恢复，点击播放/暂停按钮后空格又正常；不阻断本修复，建议后续单独排查焦点。测试进程结束时用户显示状态为 Off（应用状态日志确认）；DisplayConfig 查询仍返回 31，因此未能用脚本读回。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写 `MpvVideoOptionsTests`**
+- [x] **步骤 1：写 `MpvVideoOptionsTests`**
 
 ```csharp
 public sealed class MpvVideoOptionsTests
@@ -332,11 +333,11 @@ public sealed class MpvVideoOptionsTests
 }
 ```
 
-- [ ] **步骤 2：改写和新增 `MpvPlaybackEngineTests` 的原生回归**
+- [x] **步骤 2：改写和新增 `MpvPlaybackEngineTests` 的原生回归**
   - `Target_peak_accepts_fractional_display_luminance`：`SetTargetPeak(445.760986328125)` 改为 `ApplyDisplayHdr(new DisplayHdrState(true, 445.760986328125))`，`SetTargetPeak(null)` 改为 `ApplyDisplayHdr(new DisplayHdrState(false, 445.760986328125))`；两条断言 `"446"`、`"auto"` 不变。
   - 新增 `Display_hdr_state_updates_target_properties_at_runtime`：同一引擎先应用 `(false, 445.760986328125)`，断言 `target-trc`、`target-prim`、`target-peak` 读回 `("bt.1886", "bt.709", "auto")`；再应用 `(true, 445.760986328125)`，断言 `("auto", "auto", "446")`。
   - 新增 `Initial_display_options_are_accepted`：以 `vo=null`、`ao=null`、`hwdec=no`、`target-colorspace-hint=yes`、`target-colorspace-hint-mode=target` 加 `.. MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 0))` 构造引擎，断言三项读回 `("bt.1886", "bt.709", "auto")`，并且 `target-colorspace-hint-mode` 为 `"target"`。
-- [ ] **步骤 3：运行测试，确认因目标行为未实现而失败**
+- [x] **步骤 3：运行测试，确认因目标行为未实现而失败**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug 2>&1 | Tee-Object tmp/hdr-fix/t02-red.log
@@ -344,11 +345,11 @@ dotnet build source/CineGloss.slnx -c Debug 2>&1 | Tee-Object tmp/hdr-fix/t02-re
 
 预期：编译失败，错误只指向缺少 `ForDisplay` 和 `ApplyDisplayHdr`。若出现与此无关的错误，先修复环境。
 
-- [ ] **步骤 4：实现**
+- [x] **步骤 4：实现**
 
   按 Interfaces 实现 `ForDisplay`、`ApplyDisplayHdr`，删除 `SetTargetPeak`，并修改 `WindowsMpvOptions.Create`。`PlayerPage` 改用 `WindowsMpvOptions.Create(width, height, hdrMonitor.Current, audioOptions)`，`ApplyHdrState` 改调用 `active.ApplyDisplayHdr(state)`；`display.hdr` 日志格式不变。
 
-- [ ] **步骤 5：构建并运行测试**
+- [x] **步骤 5：构建并运行测试**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug 2>&1 | Tee-Object tmp/hdr-fix/t02-build.log
@@ -357,7 +358,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：构建 0 错误；测试全部通过，包括步骤 1、2 的 6 个测试方法（其中 Theory 有 3 组数据）。
 
-- [ ] **步骤 6：冷启动复测矩阵**
+- [x] **步骤 6：冷启动复测矩阵**
   - 每行用独立的 `CINEGLOSS_DATA_DIR=E:\watch\tmp\hdr-fix\after\<行号>`。
   - 先用 `Set-WindowsHdr.ps1` 设好 HDR 状态，再冷启动并等待 8 秒。
   - 每次运行间隔 2 秒，用 `Invoke-AppWindow.ps1 -Action Screenshot` 截两张图；两张图的 SHA-256 不同，作为“画面在播放”的依据。
@@ -368,19 +369,19 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
   | H-on-syn | 开 | HDR10 合成样片 | `display.hdr enabled=True`；`playback.started` 为 3840×2160、`hwdec=d3d11va`；`video.target` 为 `trc=pq`，`peak` 等于 `display.hdr` 中的峰值四舍五入 |
   | H-on-real | 开 | 真实 HDR10 | 尺寸 3840×2160；`trc=pq`，峰值同上 |
   | P-on | 开 | P5 | 尺寸 1920×1080；`trc=pq` |
-  | H-off-real | 关 | 真实 HDR10 | `display.hdr enabled=False`；`trc=bt.1886 prim=bt.709 peak=203` 或 `peak=203.000000`；mpv 日志的交换链色彩空间（若有）不是 G2084 |
+  | H-off-real | 关 | 真实 HDR10 | `display.hdr enabled=False`；`trc=gamma2.2 prim=bt.709 peak=203.000000`（或 `peak=203`）；交换链为 `RGB_FULL_G22_NONE_P709` |
   | P-off | 关 | P5 | 同 H-off-real，尺寸 1920×1080 |
   | S-on | 开 | SDR 参照 | `trc=bt.1886`（与修复前相同） |
-  | S-off | 关 | SDR 参照 | `trc=bt.1886 prim=bt.709` |
+  | S-off | 关 | SDR 参照 | 同 H-off-real |
 
-- [ ] **步骤 7：同一进程双向切换**
+- [x] **步骤 7：同一进程双向切换**
   1. 在 HDR 开启时启动真实 HDR10 片源，数据目录 `after\toggle`，等待 5 秒。
-  2. `Set-WindowsHdr.ps1 -State Off`，等待 3 秒：日志依次出现 `display.hdr enabled=False` 和 `video.target reason=display trc=bt.1886 prim=bt.709`，后者的 `pos` 大于开播时的位置。
-  3. `Set-WindowsHdr.ps1 -State On`，等待 3 秒：出现 `reason=display trc=pq`，`peak` 与取整峰值一致。
+  2. 手动关闭 Windows HDR，等待 3 秒：日志依次出现 `display.hdr enabled=False` 和 `video.target reason=display trc=gamma2.2 prim=bt.709 peak=203.000000`，交换链改为 `RGB_FULL_G22_NONE_P709`，且 `pos` 大于开播时的位置。
+  3. 手动开启 Windows HDR，等待 3 秒：出现 `reason=display trc=pq`，`peak` 与取整峰值一致。
   4. 每次切换后，用 `Invoke-AppWindow.ps1 -Action Key -Keys Space` 暂停再恢复，确认界面可操作；再关掉该进程，冷启动同一片源，记录到 `after\toggle-reopen-<off|on>`，确认得到对应的传输。
   5. 不满足时按预案 A 或 B 处理。
-- [ ] **步骤 8：恢复 HDR、自审并提交**
-  1. 运行 `Set-WindowsHdr.ps1 -State <initial-state.txt 中的状态>`。
+- [x] **步骤 8：恢复 HDR、自审并提交**
+  1. 恢复 `initial-state.txt` 记录的状态（Off）；脚本设置／查询均失败时，以 `display.hdr enabled=False` 日志确认。
   2. 对照本任务目标、写入边界和全局约束检查 diff。
   3. 显式暂存本任务改动的文件和本计划，提交信息 `fix: map HDR sources to SDR when Windows HDR is off (T02)`。
   4. 填写结果行，注明是否启用了预案 A 或 B。

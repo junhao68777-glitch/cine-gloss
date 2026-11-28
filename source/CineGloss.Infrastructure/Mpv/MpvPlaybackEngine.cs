@@ -130,7 +130,11 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     public void SetCompositionSize(int width, int height) =>
         SetProperty("d3d11-composition-size", FormattableString.Invariant($"{width}x{height}"));
 
-    public void SetTargetPeak(double? nits) => SetProperty("target-peak", MpvVideoOptions.FormatTargetPeak(nits));
+    public void ApplyDisplayHdr(DisplayHdrState state)
+    {
+        foreach (var (name, value) in MpvVideoOptions.ForDisplay(state))
+            SetProperty(name, value);
+    }
 
     public string? GetPropertyString(string name)
     {
