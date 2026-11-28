@@ -1,0 +1,293 @@
+using CineGloss.Core.Lexicon;
+using CineGloss.Core.Subtitles;
+using CineGloss.Presentation.Player.Lookup;
+using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Tests.Fakes;
+
+namespace CineGloss.Presentation.Tests.Player;
+
+public sealed class PlayerLookupTests
+{
+    private static readonly SubtitleLine Line0 = Present(0, "She looked up the word");
+    private static readonly SubtitleLine Line1 = Present(1, "The throne");
+    private static readonly SubtitleLine Line2 = Present(2, "a well-known man");
+    private static readonly SubtitleLine Line3 = Present(3, "Winterfell is cold");
+
+    private static SubtitleLine Present(int index, string text) =>
+        SubtitleLinePresenter.Present(new Cue(index, TimeSpan.FromSeconds(index * 2), TimeSpan.FromSeconds(index * 2 + 1), text, null),
+            SubtitleDisplayMode.Original, null, false);
+
+    private static (PlayerLookup Lookup, FakePlaybackEngine Engine, MemorySettings Settings, ManualTimerFactory Timers)
+        Create(ILexicon? lexicon = null, MemorySettings? settings = null)
+    {
+        var engine = new FakePlaybackEngine();
+        settings ??= new MemorySettings();
+        var timers = new ManualTimerFactory();
+        var lookup = new PlayerLookup(lexicon ?? new StoreLexicon(LexiconFixture.Create()), settings, engine, timers);
+        lookup.OnLinesChanged([Line0]);
+        lookup.OnPausedChanged(false);
+        return (lookup, engine, settings, timers);
+    }
+
+    [Fact]
+    public void Opens_after_200ms()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(199));
+        Assert.Null(lookup.Card);
+        timers.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.NotNull(lookup.Card);
+        Assert.Equal("look", lookup.Card.Headword);
+        Assert.Equal(new WordSpan(0, 1, 1), lookup.Card.Span);
+    }
+
+    [Fact]
+    public void Gap_closes_after_250ms()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.NotNull(lookup.Card);
+
+        lookup.PointerAt(null);
+        timers.Advance(TimeSpan.FromMilliseconds(249));
+        Assert.NotNull(lookup.Card);
+        timers.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void Returning_cancels_close()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        lookup.PointerAt(null);
+        timers.Advance(TimeSpan.FromMilliseconds(100));
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(lookup.Card);
+    }
+
+    [Fact]
+    public void Pointer_over_card_keeps_open()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        lookup.PointerAt(null);
+        lookup.PointerOverCard(true);
+        timers.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(lookup.Card);
+
+        lookup.PointerOverCard(false);
+        timers.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void Moving_to_other_word_replaces_card()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal("look", lookup.Card?.Headword);
+
+        lookup.PointerAt(new WordRef(0, 4));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal("word", lookup.Card?.Headword);
+    }
+
+    [Fact]
+    public void Compound_parts_do_not_restart()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.OnLinesChanged([Line2]);
+
+        lookup.PointerAt(new WordRef(2, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(150));
+        lookup.PointerAt(new WordRef(2, 2));
+        timers.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.NotNull(lookup.Card);
+        Assert.Equal(new WordSpan(2, 1, 2), lookup.Card.Span);
+    }
+
+    [Fact]
+    public void Auto_pause_and_resume()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.True(lookup.IsPausedByLookup);
+        Assert.Equal(("SetPaused", true), engine.Calls[^1]);
+
+        lookup.CloseCard();
+        Assert.False(lookup.IsPausedByLookup);
+        Assert.Equal(("SetPaused", false), engine.Calls[^1]);
+    }
+
+    [Fact]
+    public void Already_paused_stays_paused()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.OnPausedChanged(true);
+
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        lookup.CloseCard();
+        Assert.DoesNotContain(engine.Calls, static c => c.Method == "SetPaused");
+    }
+
+    [Fact]
+    public void Manual_toggle_cancels_resume()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        lookup.NotifyManualPlayToggle();
+        lookup.CloseCard();
+
+        Assert.DoesNotContain(engine.Calls, static c => c.Method == "SetPaused" && c.Value is false);
+    }
+
+    [Fact]
+    public void Close_resumes_only_after_lookup_pause()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        lookup.PointerAt(new WordRef(0, 4));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal("word", lookup.Card?.Headword);
+
+        lookup.CloseCard();
+        Assert.Single(engine.Calls, static c => c.Method == "SetPaused" && c.Value is false);
+    }
+
+    [Fact]
+    public void Auto_pause_setting_off()
+    {
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Lookup = s.Lookup with { AutoPause = false } });
+        var (lookup, engine, _, timers) = Create(settings: settings);
+        using var _ = lookup;
+
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        lookup.CloseCard();
+        Assert.DoesNotContain(engine.Calls, static c => c.Method == "SetPaused");
+    }
+
+    [Fact]
+    public void Unrecorded_card_does_not_pause()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.OnLinesChanged([Line3]);
+
+        lookup.PointerAt(new WordRef(3, 0));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.NotNull(lookup.Card);
+        Assert.Equal("Winterfell", lookup.Card.Headword);
+        Assert.DoesNotContain(engine.Calls, static c => c.Method == "SetPaused");
+    }
+
+    [Fact]
+    public void Line_change_closes_and_resumes()
+    {
+        var (lookup, engine, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        lookup.OnLinesChanged([Line1]);
+        Assert.Null(lookup.Card);
+        Assert.Equal(("SetPaused", false), engine.Calls[^1]);
+    }
+
+    [Fact]
+    public void Lines_without_words_close()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        lookup.OnLinesChanged([new SubtitleLine(0, null, "译文", true, null, false)]);
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void Close_card_reports_result()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.True(lookup.CloseCard());
+        Assert.Null(lookup.Card);
+        Assert.False(lookup.CloseCard());
+    }
+
+    [Fact]
+    public void Unavailable_lexicon_ignores_pointer()
+    {
+        var engine = new FakePlaybackEngine();
+        var timers = new ManualTimerFactory();
+        using var lookup = new PlayerLookup(null, new MemorySettings(), engine, timers);
+        lookup.OnLinesChanged([Line0]);
+
+        Assert.False(lookup.IsAvailable);
+        Assert.Null(lookup.ForLine(Line0));
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void Analysis_is_cached_per_cue()
+    {
+        var inner = new StoreLexicon(LexiconFixture.Create());
+        var counting = new CountingLexicon(inner);
+        var (lookup, _, _, _) = Create(lexicon: counting);
+        using var disposable = lookup;
+
+        _ = lookup.ForLine(Line0);
+        _ = lookup.ForLine(Line0);
+        Assert.Equal(1, counting.AnalyzeCalls);
+
+        for (var i = 1; i <= 17; i++)
+            _ = lookup.ForLine(Present(i, "The throne"));
+
+        var before = counting.AnalyzeCalls;
+        _ = lookup.ForLine(Line0);
+        Assert.Equal(before + 1, counting.AnalyzeCalls);
+    }
+
+    private sealed class CountingLexicon(ILexicon inner) : ILexicon
+    {
+        public int AnalyzeCalls { get; private set; }
+        public LookupResult? Lookup(string surfaceWord) => inner.Lookup(surfaceWord);
+        public bool IsBasicWord(string lemma) => inner.IsBasicWord(lemma);
+        public SentenceAnalysis Analyze(IReadOnlyList<TextSegment> segments)
+        {
+            AnalyzeCalls++;
+            return inner.Analyze(segments);
+        }
+    }
+}

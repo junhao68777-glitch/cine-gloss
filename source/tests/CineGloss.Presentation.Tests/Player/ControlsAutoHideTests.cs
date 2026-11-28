@@ -52,6 +52,7 @@ public sealed class ControlsAutoHideTests
     [InlineData("paused")]
     [InlineData("menu")]
     [InlineData("pointer")]
+    [InlineData("card")]
     public void Inhibitors_keep_controls_visible_then_restart_the_countdown(string inhibitor)
     {
         using var controls = new ControlsAutoHide(timers);
@@ -59,6 +60,7 @@ public sealed class ControlsAutoHideTests
         {
             "paused" => controls.SetPaused,
             "menu" => controls.SetMenuOpen,
+            "card" => controls.SetCardOpen,
             _ => controls.SetPointerOverControls,
         };
         change(true);

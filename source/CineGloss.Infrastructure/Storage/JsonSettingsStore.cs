@@ -80,6 +80,7 @@ public sealed class JsonSettingsStore : ISettingsStore
         if (!Enum.IsDefined(subtitle.BottomOffset))
             subtitle = subtitle with { BottomOffset = SubtitleBottomOffset.Standard };
 
-        return settings with { Playback = playback, Subtitle = subtitle };
+        var lookup = settings.Lookup ?? new LookupSettings();
+        return settings with { Playback = playback, Subtitle = subtitle, Lookup = lookup };
     }
 }

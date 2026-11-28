@@ -87,9 +87,22 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         }
     }
 
+    public bool LookupAutoPause
+    {
+        get => settings.Current.Lookup.AutoPause;
+        set
+        {
+            if (value != LookupAutoPause)
+                UpdateLookup(lookup => lookup with { AutoPause = value });
+        }
+    }
+
     private void UpdatePlayback(Func<PlaybackSettings, PlaybackSettings> change) =>
         settings.Update(current => current with { Playback = change(current.Playback) });
 
     private void UpdateSubtitle(Func<SubtitleSettings, SubtitleSettings> change) =>
         settings.Update(current => current with { Subtitle = change(current.Subtitle) });
+
+    private void UpdateLookup(Func<LookupSettings, LookupSettings> change) =>
+        settings.Update(current => current with { Lookup = change(current.Lookup) });
 }

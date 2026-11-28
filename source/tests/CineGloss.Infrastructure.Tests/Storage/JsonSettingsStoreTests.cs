@@ -91,5 +91,25 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal(SubtitleBottomOffset.Standard, subtitle.BottomOffset);
     }
 
+    [Fact]
+    public void Lookup_settings_default_when_missing()
+    {
+        File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
+        var lookup = new JsonSettingsStore(SettingsFile).Current.Lookup;
+        Assert.True(lookup.MarkKaoyan);
+        Assert.True(lookup.MarkCet6);
+        Assert.True(lookup.AutoPause);
+    }
+
+    [Fact]
+    public void Lookup_settings_round_trip()
+    {
+        var store = new JsonSettingsStore(SettingsFile);
+        store.Update(s => s with { Lookup = s.Lookup with { AutoPause = false } });
+        var json = File.ReadAllText(SettingsFile);
+        Assert.Contains("\"autoPause\": false", json);
+        Assert.False(new JsonSettingsStore(SettingsFile).Current.Lookup.AutoPause);
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }

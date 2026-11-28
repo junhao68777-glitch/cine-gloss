@@ -7,6 +7,7 @@
         <Grid.RenderTransform>
             <TranslateTransform x:Name="ShiftTransform" Y="-72" />
         </Grid.RenderTransform>
+        <Canvas x:Name="WordLayer" />
         <StackPanel x:Name="LinesHost" Spacing="6" HorizontalAlignment="Center" />
     </Grid>
 </UserControl>

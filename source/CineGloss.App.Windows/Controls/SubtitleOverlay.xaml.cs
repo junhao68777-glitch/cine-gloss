@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -8,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace CineGloss.App.Windows.Controls;
@@ -22,17 +24,30 @@ public sealed partial class SubtitleOverlay : UserControl
     private static readonly SolidColorBrush StatusBgBrush = new(Color.FromArgb(0x8C, 0x00, 0x00, 0x00));
     private static readonly SolidColorBrush FallbackTextBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
     private static readonly SolidColorBrush FallbackBgBrush = new(Color.FromArgb(0x99, 0x00, 0x00, 0x00));
+    private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x80, 0x4C, 0x7D, 0xFF));
 
+    private readonly List<(WordRef Word, TextBlock Block, Run Run)> wordRuns = [];
+    private IReadOnlyList<(WordRef Word, Rect Bounds)> wordBoxes = [];
     private IReadOnlyList<SubtitleLine> currentLines = [];
     private string? currentStatus;
     private SubtitleSettings currentStyle = new();
+    private WordSpan? highlightSpan;
+    private Border? highlightRect;
+    private bool boxesDirty;
     private bool controlsVisible = true;
     private Storyboard? shiftAnimation;
 
     public SubtitleOverlay()
     {
         InitializeComponent();
+        LayoutUpdated += OnLayoutUpdated;
+        SizeChanged += (_, _) => boxesDirty = true;
     }
+
+    public UIElement WordRoot => Root;
+
+    public event EventHandler? WordBoxesChanged;
+    public event EventHandler? Shifted;
 
     public void SetLines(IReadOnlyList<SubtitleLine> lines)
     {
@@ -69,7 +84,10 @@ public sealed partial class SubtitleOverlay : UserControl
     public void SetMaxWidth(double videoWidth)
     {
         if (videoWidth > 0)
+        {
             Root.MaxWidth = videoWidth * 0.82;
+            boxesDirty = true;
+        }
     }
 
     public void SetControlsVisible(bool visible)
@@ -88,18 +106,67 @@ public sealed partial class SubtitleOverlay : UserControl
         Storyboard.SetTarget(anim, ShiftTransform);
         Storyboard.SetTargetProperty(anim, nameof(TranslateTransform.Y));
         storyboard.Children.Add(anim);
+        storyboard.Completed += (_, _) => Shifted?.Invoke(this, EventArgs.Empty);
         shiftAnimation?.Stop();
         shiftAnimation = storyboard;
         storyboard.Begin();
     }
 
+    public WordRef? HitTest(Point inRoot)
+    {
+        foreach (var (word, bounds) in wordBoxes)
+        {
+            if (inRoot.X >= bounds.Left - 1 && inRoot.X <= bounds.Right + 1 &&
+                inRoot.Y >= bounds.Top && inRoot.Y <= bounds.Bottom)
+            {
+                return word;
+            }
+        }
+        return null;
+    }
+
+    public Rect? BoundsOf(WordSpan span)
+    {
+        Rect? union = null;
+        foreach (var (word, bounds) in wordBoxes)
+        {
+            if (word.CueIndex != span.CueIndex || word.WordIndex < span.FirstWord || word.WordIndex > span.LastWord)
+                continue;
+            if (union is { } existing)
+            {
+                var left = Math.Min(existing.Left, bounds.Left);
+                var top = Math.Min(existing.Top, bounds.Top);
+                var right = Math.Max(existing.Right, bounds.Right);
+                var bottom = Math.Max(existing.Bottom, bounds.Bottom);
+                union = new Rect(left, top, right - left, bottom - top);
+            }
+            else
+            {
+                union = bounds;
+            }
+        }
+        return union;
+    }
+
+    public void SetHighlight(WordSpan? span)
+    {
+        highlightSpan = span;
+        RedrawHighlight();
+    }
+
     private void Rebuild()
     {
         LinesHost.Children.Clear();
+        wordRuns.Clear();
+        wordBoxes = [];
+        ClearHighlightVisual();
+
         if (currentLines.Count == 0)
         {
+            boxesDirty = false;
             if (!string.IsNullOrEmpty(currentStatus))
                 LinesHost.Children.Add(CreateStatusBadge(currentStatus));
+            WordBoxesChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -124,12 +191,20 @@ public sealed partial class SubtitleOverlay : UserControl
                     TextWrapping = TextWrapping.Wrap,
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
+                var wordIndex = 0;
                 foreach (var segment in words)
                 {
                     if (segment.Kind == TextSegmentKind.LineBreak)
+                    {
                         block.Inlines.Add(new LineBreak());
+                    }
                     else
-                        block.Inlines.Add(new Run { Text = segment.Text });
+                    {
+                        var run = new Run { Text = segment.Text };
+                        block.Inlines.Add(run);
+                        if (segment.Kind == TextSegmentKind.Word)
+                            wordRuns.Add((new WordRef(line.CueIndex, wordIndex++), block, run));
+                    }
                 }
 
                 var shadowed = WrapWithShadow(block);
@@ -188,6 +263,71 @@ public sealed partial class SubtitleOverlay : UserControl
             }
 
             LinesHost.Children.Add(container);
+        }
+
+        boxesDirty = wordRuns.Count > 0;
+        if (!boxesDirty)
+            WordBoxesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnLayoutUpdated(object? sender, object e)
+    {
+        if (!boxesDirty || wordRuns.Count == 0 || LinesHost.ActualWidth <= 0)
+            return;
+
+        boxesDirty = false;
+        var boxes = new List<(WordRef Word, Rect Bounds)>(wordRuns.Count);
+        foreach (var (word, block, run) in wordRuns)
+        {
+            if (block.ActualWidth <= 0)
+                continue;
+            var startRect = run.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+            var endRect = run.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+            var width = endRect.Right - startRect.Left;
+            if (width <= 0)
+            {
+                var altEnd = run.ContentEnd.GetCharacterRect(LogicalDirection.Forward);
+                width = altEnd.Left - startRect.Left;
+            }
+            if (width <= 0 || startRect.Height <= 0)
+                continue;
+
+            var local = new Rect(startRect.Left, startRect.Top, width, startRect.Height);
+            var inRoot = block.TransformToVisual(Root).TransformBounds(local);
+            boxes.Add((word, inRoot));
+        }
+
+        wordBoxes = boxes;
+        RedrawHighlight();
+        WordBoxesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RedrawHighlight()
+    {
+        ClearHighlightVisual();
+        if (highlightSpan is not { } span || BoundsOf(span) is not { } bounds)
+            return;
+
+        var rect = new Border
+        {
+            Background = HighlightBrush,
+            CornerRadius = new CornerRadius(4),
+            Width = bounds.Width + 2,
+            Height = bounds.Height,
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(rect, bounds.Left - 1);
+        Canvas.SetTop(rect, bounds.Top);
+        WordLayer.Children.Add(rect);
+        highlightRect = rect;
+    }
+
+    private void ClearHighlightVisual()
+    {
+        if (highlightRect is not null)
+        {
+            WordLayer.Children.Remove(highlightRect);
+            highlightRect = null;
         }
     }
 

@@ -1,0 +1,20 @@
+<UserControl
+    x:Class="CineGloss.App.Windows.Controls.LookupCardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False"
+    AllowFocusOnInteraction="False">
+    <Border
+        x:Name="CardBorder"
+        Width="350"
+        Background="#F71C1C20"
+        BorderBrush="#1FFFFFFF"
+        BorderThickness="1"
+        CornerRadius="10"
+        Padding="16,14"
+        AllowFocusOnInteraction="False"
+        PointerEntered="OnCardPointerEntered"
+        PointerExited="OnCardPointerExited">
+        <StackPanel x:Name="ContentStack" AllowFocusOnInteraction="False" />
+    </Border>
+</UserControl>

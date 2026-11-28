@@ -52,4 +52,15 @@ public sealed class SettingsViewModelTests
         Assert.Equal(SubtitleTextSize.Small, store.Current.Subtitle.TranslationSize);
         Assert.Equal(SubtitleBottomOffset.Highest, store.Current.Subtitle.BottomOffset);
     }
+
+    [Fact]
+    public void Lookup_auto_pause_updates_settings()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+
+        Assert.True(vm.LookupAutoPause);
+        vm.LookupAutoPause = false;
+        Assert.False(store.Current.Lookup.AutoPause);
+    }
 }

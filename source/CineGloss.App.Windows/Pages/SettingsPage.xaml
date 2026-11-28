@@ -9,9 +9,11 @@
                     Click="OnPlaybackNavClick" />
             <Button x:Name="SubtitleNav" Content="字幕" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="OnSubtitleNavClick" />
+            <Button x:Name="LookupNav" Content="查词" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnLookupNavClick" />
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Stretch" Padding="0,0,12,24">
+            <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
                 <StackPanel x:Name="PlaybackSection" Spacing="16">
                     <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
                     <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
@@ -54,6 +56,15 @@
                         <TextBlock Text="离底部的距离" VerticalAlignment="Center" />
                         <ComboBox x:Name="BottomOffsetPicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="离底部的距离" />
+                    </Grid>
+                </StackPanel>
+                <StackPanel x:Name="LookupSection" Spacing="16">
+                    <TextBlock Text="查词" FontSize="22" FontWeight="SemiBold" />
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="查词时自动暂停" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="AutoPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
+                                      Toggled="OnAutoPauseChanged" AutomationProperties.Name="查词时自动暂停" />
                     </Grid>
                 </StackPanel>
             </StackPanel>

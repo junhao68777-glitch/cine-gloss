@@ -565,7 +565,7 @@ acceptance 登记 A01：T01 Core 测试通过（数量和 CI 链接）。提交 
 - 覆盖率低于验收阈值：先查抽查样本找原因并修规则；修完仍差不到 0.5 个百分点的，照实记“失败”和数值，继续后续任务，T05 交用户决定。
 - CI 首次生成超过 20 分钟：在 record 记录耗时，照常合并（缓存命中后不再生成）；超过 30 分钟导致超时，改为在 CI 里给生成步骤单独设 `timeout-minutes: 40` 并把作业超时调到 60。
 
-**结果：** 未完成
+**结果：** 已完成（PR #29，SHA `a2c89e4`；DictBuilder 69 项、Infrastructure 104 项及 4 项全量显式测试通过，CI 首次生成 37 秒、二次命中 `dict: cached`，`package-smoke` 通过）
 
 ### 实施步骤
 
@@ -768,14 +768,14 @@ ls source/CineGloss.App.Windows/bin/Debug/net10.0-windows10.0.19041.0/win-x64/di
 
 acceptance 登记 A07：启动日志与缺词典时照常播放。
 
-- [ ] **步骤 12：文档、自审、开 PR、合并**
+- [x] **步骤 12：文档、自审、开 PR、合并**
 
 - architecture.md 第 6 节“词典数据”一项删掉括号里的“目标规则，M3 实现”；architecture-lexicon 7.5 写入实测的文件大小和 CI 首次生成耗时。
 - 提交 `feat: build and ship the offline dictionary (T02)`，开 PR。
 - 等 `ci` 和 `package-smoke` 都通过。CI 日志里要有 `dict.db bytes=`；对同一 PR 再推一次只改 record 的提交（或在 Actions 里重跑），确认生成步骤输出 `dict: cached`，把首次耗时写进 record。
 - acceptance 登记 A08：CI 词典大小、缓存命中、`package-smoke` 通过。按合并条件合并。
 
-- [ ] **步骤 13：填写结果并继续 T03**
+- [x] **步骤 13：填写结果并继续 T03**
 
 ## T03：查词卡片
 
@@ -807,7 +807,7 @@ acceptance 登记 A07：启动日志与缺词典时照常播放。
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m3/lookup-card`，写卡片组装测试**
+- [x] **步骤 1：建分支 `m3/lookup-card`，写卡片组装测试**
 
 `LookupCardBuilderTests`（`StoreLexicon(LexiconFixture.Create())` 分析句子，再 `Build`）：
 
@@ -822,7 +822,7 @@ acceptance 登记 A07：启动日志与缺词典时照常播放。
 | `Unrecorded_word` | `"Winterfell is cold"` / Winterfell | `Headword == "Winterfell"`；`Note == "词典未收录"`；`Context` 待生成；`Senses`、`Tags` 为空；`Phonetics`、`InflectionHint`、`Own` 为 null；`PausesPlayback` 为假 |
 | `Compound_card` | `"a well-known man"` / 单元 1 | `Headword == "well-known"`；`Span == new WordSpan(cue, 1, 2)`；`Tags == [Cet6]` |
 
-- [ ] **步骤 2：写 `PlayerLookup` 测试**
+- [x] **步骤 2：写 `PlayerLookup` 测试**
 
 用 `ManualTimerFactory`、`FakePlaybackEngine`、`MemorySettings`、`StoreLexicon(LexiconFixture.Create())`；行由 `SubtitleLinePresenter.Present` 生成：条目 0 `"She looked up the word"`，条目 1 `"The throne"`，条目 2 `"a well-known man"`，条目 3 `"Winterfell is cold"`。每个测试先 `OnLinesChanged([条目 0 的行])`、`OnPausedChanged(false)`。
 
@@ -858,7 +858,7 @@ acceptance 登记 A07：启动日志与缺词典时照常播放。
 
 设置：`JsonSettingsStoreTests.Lookup_settings_default_when_missing`（旧文件没有 `lookup` → 三项都为 true）、`Lookup_settings_round_trip`（`"autoPause": false` 存取）；`SettingsViewModelTests.Lookup_auto_pause_updates_settings`。
 
-- [ ] **步骤 3：实现 Presentation 与设置，运行测试通过**
+- [x] **步骤 3：实现 Presentation 与设置，运行测试通过**
 
 - `LookupCardBuilder.Build`：按“卡片内容顺序”和“卡片文字”组装；`Tags` 用 `ExamRules.LabelsOf`；短语框释义取短语第一条，没有释义时为空串；`PausesPlayback` = 有 `Lookup` 或有短语框。
 - `PlayerLookup`：
@@ -887,7 +887,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Debug --no-build
 
 预期：全部通过。
 
-- [ ] **步骤 4：字幕层的单词矩形、命中与高亮**
+- [x] **步骤 4：字幕层的单词矩形、命中与高亮**
 
 `SubtitleOverlay`：
 - 根 `Grid` 里在 `LinesHost` 之前加 `Canvas x:Name="WordLayer"`（在文字下层），对外暴露 `UIElement WordRoot => Root`；
@@ -899,11 +899,11 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Debug --no-build
 - `SetHighlight(WordSpan? span)`：在 `WordLayer` 画“高亮”矩形，矩形重算后重画；
 - 位移动画 `Completed` 时触发 `Shifted`。
 
-- [ ] **步骤 5：卡片控件**
+- [x] **步骤 5：卡片控件**
 
 `LookupCardView`：根 `Border`（宽 350，样式见“卡片样式”），`Show(LookupCard card)` 按顺序用代码生成子元素（`TextBlock`、`Border`、`StackPanel`），`Hide()` 收起。控件和子元素都不可获得焦点；`PointerEntered`、`PointerExited` 事件转给页面。
 
-- [ ] **步骤 6：播放页接入**
+- [x] **步骤 6：播放页接入**
 
 `PlayerPage`：
 - `StartIfReady` 在建 `PlayerSubtitles` 之后建 `PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers)`，传给 `PlayerViewModel`；
@@ -925,7 +925,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 预期：构建通过。
 
-- [ ] **步骤 7：合成样片截图检查**
+- [x] **步骤 7：合成样片截图检查**
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m3-t03`，`Start-App.ps1 -File tmp/samples/sample.mkv`（后台），`Activate`。单词位置从截图读出后用 `MoveCursor`；期望内容对照 `tmp/m3-t02/sample-lookup.txt`。截图存到 `tmp/m3-t03/`。
 
@@ -945,7 +945,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 检查完把“查词时自动暂停”恢复为开。
 
-- [ ] **步骤 8：真实片源与缺词典检查**
+- [x] **步骤 8：真实片源与缺词典检查**
 
 1. 打开 S05E09（`CINEGLOSS_REAL_MKV`），在约 30% 处开始，每 2 秒截图一张直到出现带人名或地名的句子（读图判断），指向这个名字，截图 `real-unrecorded.png`：卡片显示原文和“词典未收录”、“本句中”框为“翻译这一句后生成”，视频继续播放。
 2. 再指向同一屏里的一个普通单词，截图 `real-card.png`：卡片在 4K 画面上清晰、不出画面。
