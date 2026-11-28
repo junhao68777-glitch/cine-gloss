@@ -277,7 +277,7 @@ public sealed partial class PlayerPage : Page
             }
             foreach (var track in vm.AudioTracks)
             {
-                var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Audio" };
+                var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Audio", IsChecked = track.IsSelected };
                 item.Click += (_, _) => vm.SelectAudioTrack(track.Id);
                 AudioMenu.Items.Add(item);
             }
@@ -301,7 +301,7 @@ public sealed partial class PlayerPage : Page
                     {
                         if (track.IsEnabled)
                         {
-                            var item = new RadioMenuFlyoutItem { Text = track.Label, IsChecked = track.IsSelected, GroupName = "Subtitle" };
+                            var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Subtitle", IsChecked = track.IsSelected };
                             item.Click += (_, _) => vm.SelectSubtitleTrack(track.Id);
                             AudioMenu.Items.Add(item);
                         }
@@ -337,9 +337,9 @@ public sealed partial class PlayerPage : Page
                 var item = new RadioMenuFlyoutItem
                 {
                     Text = label,
+                    GroupName = "SubtitleMode",
                     IsChecked = modeSubs.Mode == mode,
-                    IsEnabled = !modeSubs.IsOriginalAssStyle,
-                    GroupName = "SubtitleMode"
+                    IsEnabled = !modeSubs.IsOriginalAssStyle
                 };
                 item.Click += (_, _) => vm.SetSubtitleMode(mode);
                 ModeMenu.Items.Add(item);
@@ -352,7 +352,7 @@ public sealed partial class PlayerPage : Page
             {
                 var item = new RadioMenuFlyoutItem
                 {
-                    Text = $"{speed.ToString("0.0#", CultureInfo.InvariantCulture)}×", IsChecked = speed == vm.Speed, GroupName = "Speed"
+                    Text = $"{speed.ToString("0.0#", CultureInfo.InvariantCulture)}×", GroupName = "Speed", IsChecked = speed == vm.Speed
                 };
                 item.Click += (_, _) => vm.SetSpeed(speed);
                 SpeedMenu.Items.Add(item);

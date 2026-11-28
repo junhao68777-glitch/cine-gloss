@@ -27,6 +27,11 @@ public sealed partial class SubtitleListPanel : UserControl
     public SubtitleListPanel()
     {
         InitializeComponent();
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+        {
+            if (Visibility == Visibility.Visible && currentIndex is { } index && !pointerOver && CueList.Visibility == Visibility.Visible)
+                ScrollToCenter(index);
+        });
     }
 
     public void SetItems(IReadOnlyList<SubtitleListItem> items)
@@ -68,11 +73,14 @@ public sealed partial class SubtitleListPanel : UserControl
 
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (args.InRecycleQueue || args.Item is not SubtitleListItem item || args.ItemContainer is not ListViewItem container)
+        // Rows and the highlight live on the template's Border root: the event only fires when the
+        // ListView has an ItemTemplate, and ListViewItem.Background is not painted by the default template.
+        if (args.InRecycleQueue || args.Item is not SubtitleListItem item ||
+            args.ItemContainer is not ListViewItem { ContentTemplateRoot: Border root })
             return;
 
-        container.Background = item.CueIndex == currentIndex ? HighlightBrush : TransparentBrush;
-        container.Content = BuildRow(item);
+        root.Background = item.CueIndex == currentIndex ? HighlightBrush : TransparentBrush;
+        root.Child = BuildRow(item);
         args.Handled = true;
     }
 
@@ -142,12 +150,12 @@ public sealed partial class SubtitleListPanel : UserControl
     private void ApplyHighlight(int? previous, int? next)
     {
         if (previous is { } prev && prev >= 0 && prev < currentItems.Count &&
-            CueList.ContainerFromIndex(prev) is ListViewItem oldContainer)
-            oldContainer.Background = TransparentBrush;
+            CueList.ContainerFromIndex(prev) is ListViewItem { ContentTemplateRoot: Border oldRoot })
+            oldRoot.Background = TransparentBrush;
 
         if (next is { } curr && curr >= 0 && curr < currentItems.Count &&
-            CueList.ContainerFromIndex(curr) is ListViewItem newContainer)
-            newContainer.Background = HighlightBrush;
+            CueList.ContainerFromIndex(curr) is ListViewItem { ContentTemplateRoot: Border newRoot })
+            newRoot.Background = HighlightBrush;
     }
 
     private void ScrollToCenter(int index)
@@ -159,6 +167,8 @@ public sealed partial class SubtitleListPanel : UserControl
         {
             if (pointerOver || index != currentIndex || index >= currentItems.Count)
                 return;
+            // ScrollIntoView applies on the next layout pass; measure only after it has landed.
+            CueList.UpdateLayout();
             if (CueList.ContainerFromIndex(index) is not FrameworkElement container)
                 return;
             if (FindScrollViewer(CueList) is not { } scrollViewer)

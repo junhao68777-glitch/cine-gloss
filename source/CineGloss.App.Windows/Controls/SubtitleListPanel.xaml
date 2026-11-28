@@ -19,11 +19,16 @@
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="10,8" />
+                    <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,1" />
                     <Setter Property="CornerRadius" Value="6" />
                 </Style>
             </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Border Padding="10,8" CornerRadius="6" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
         </ListView>
         <Grid x:Name="TranslationPlaceholder" Grid.Row="1" Visibility="Collapsed" Padding="24">
             <TextBlock Text="尚未接入翻译" Foreground="#9A9AA6" VerticalAlignment="Top" HorizontalAlignment="Left" />
