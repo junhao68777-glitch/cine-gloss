@@ -1,7 +1,7 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.5（音频设备、直通与实际输出）。
+更新：2026-11-28，v1.7（HDR／SDR 输出目标）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -19,8 +19,9 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 | `d3d11-output-mode` | `composition` | 不建窗口 |
 | `d3d11-composition-size` | 面板的物理像素尺寸 | 之后随面板尺寸更新 |
 | `hwdec` | `auto-safe` | 本机实测走 D3D11VA |
-| `target-colorspace-hint` | `yes` | 交换链按片源切到 PQ/BT.2020 |
-| `target-peak` | HDR 显示器的峰值亮度，SDR 时为 `auto` | 见 1.2 |
+| `target-colorspace-hint` | `yes` | 交换链按目标设置色彩空间 |
+| `target-colorspace-hint-mode` | `target` | 明确按应用提供的目标显示属性设置交换链 |
+| `target-trc`、`target-prim`、`target-peak` | 见 1.2 | 开播和运行中更新使用同一组目标值 |
 | `sub-visibility`、`secondary-sub-visibility` | `no` | 学习模式下字幕由应用画，见 3.4 |
 | `keep-open` | `yes` | 播完停在最后一帧，由应用处理“看完” |
 | `input-default-bindings`、`input-vo-keyboard`、`osc` | `no` | 输入只由应用处理 |
@@ -35,11 +36,12 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 
 ### 1.2 HDR 与显示器亮度
 
-composition 模式下 mpv 查不到显示器，读不到峰值亮度（T14），由应用提供：
+composition 模式下 mpv 无法查询交换链的目标显示器信息；未知目标会被当作 HDR，因此 Windows HDR 关闭时，默认输出仍可能是 PQ。应用用 `target-colorspace-hint=yes` 和 `target-colorspace-hint-mode=target` 明确指定目标，再由 `MpvVideoOptions.ForDisplay` 统一提供开播及运行时目标：
 
 1. 窗口中心所在的 DXGI 输出：读 `IDXGIOutput6` 的 `ColorSpace`；值为 `RGB_FULL_G2084_NONE_P2020` 时视为 HDR 开启，再读 `MaxLuminance`。
-2. HDR 开启且取得有效亮度时设 `target-peak=<MaxLuminance>`，其余情况设 `target-peak=auto`。
-3. 以下情况重新执行 1、2：窗口移动或缩放后中心所在显示器变了（`AppWindow.Changed`）、`WM_DISPLAYCHANGE`、显示器的高级颜色信息变化。
+2. HDR 开启：`target-trc=auto`、`target-prim=auto`；有效 `MaxLuminance` 四舍五入为整数并限制在 libmpv 支持的 10～10000 尼特，写入 `target-peak`，否则为 `auto`。
+3. HDR 关闭：`target-trc=bt.1886`、`target-prim=bt.709`、`target-peak=auto`，令 HDR 片源映射至 SDR。D3D11 实测 SDR 交换链为 `RGB_FULL_G22_NONE_P709`，视频目标读回 `gamma2.2`、BT.709、203 尼特（mpv 的 SDR 参考峰值）；用户确认按非 PQ 的 SDR/G22 输出验收。
+4. 窗口移动或缩放后中心所在显示器变了（`AppWindow.Changed`）、`WM_DISPLAYCHANGE` 或显示器高级颜色信息变化时，重新读显示状态，并通过同一组选项更新正在播放的引擎。
 
 色调映射、色域映射等参数用 mpv 默认值，不开放给用户。
 

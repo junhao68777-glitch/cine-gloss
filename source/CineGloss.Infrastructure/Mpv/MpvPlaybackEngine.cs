@@ -30,7 +30,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     private PendingOpen? pending;
     private Exception? eventFailure;
 
-    public MpvPlaybackEngine(IEnumerable<KeyValuePair<string, string>> options, Action<string, string>? mpvLog = null)
+    public MpvPlaybackEngine(IEnumerable<KeyValuePair<string, string>> options, Action<string, string>? mpvLog = null, string mpvLogLevel = "warn")
     {
         this.mpvLog = mpvLog;
         handle = MpvNative.Create();
@@ -53,7 +53,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
 
             MpvException.Check(MpvNative.Initialize(handle));
             if (mpvLog is not null || monitorAudioInitialization)
-                MpvException.Check(MpvNative.RequestLogMessages(handle, "warn"));
+                MpvException.Check(MpvNative.RequestLogMessages(handle, mpvLog is not null ? mpvLogLevel : "warn"));
 
             for (var i = 0; i < ObservedProperties.Length; i++)
             {
@@ -130,7 +130,11 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     public void SetCompositionSize(int width, int height) =>
         SetProperty("d3d11-composition-size", FormattableString.Invariant($"{width}x{height}"));
 
-    public void SetTargetPeak(double? nits) => SetProperty("target-peak", nits is { } peak ? FormatNumber(peak) : "auto");
+    public void ApplyDisplayHdr(DisplayHdrState state)
+    {
+        foreach (var (name, value) in MpvVideoOptions.ForDisplay(state))
+            SetProperty(name, value);
+    }
 
     public string? GetPropertyString(string name)
     {
