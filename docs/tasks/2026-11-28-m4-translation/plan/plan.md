@@ -1460,7 +1460,7 @@ CREATE TABLE series_context (
 
 **失败与回滚：** 真实检查用 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t12`（T12 接着用），只翻第一批后停止。搜索接口或背景请求失败时界面应显示“失败，已跳过”，这本身是被检查的行为，记录后继续。
 
-**结果：** 未完成
+**结果：** 完成（PR #41，f202f46）。真实搜索成功 3 次，背景就绪，首批 40 条已缓存。
 
 ### 实施步骤
 
@@ -1501,9 +1501,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t12`；设置里打开“联网搜索剧集资料”。用 `Start-App.ps1 -File <第 2 集路径>` 打开真实片源第 2 集（路径只在命令行里，从 `CLAUDE.local.md` 读出）→ 翻译过程 → `开始翻译` → 确认框文字核对后点 `允许并记住` → 背景区先 `生成中` 后 `已生成`，展开有对照表；日志 `series.context … status=ready … searches=3`（或 2）；第一批成功后点 `停止翻译`。截图只在本地读图，不提交。结束本次进程。
 
-- [ ] **步骤 8：自审、开 PR、合并（TRN-18、LIB-05 的识别部分）**
+- [x] **步骤 8：自审、开 PR、合并（TRN-18、LIB-05 的识别部分）**
 
-- [ ] **步骤 9：填写结果并继续下一个任务**
+- [x] **步骤 9：填写结果并继续下一个任务**
 
 ## T11：导出双语字幕
 
@@ -1535,7 +1535,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/export`，写测试**
+- [x] **步骤 1：建分支 `m4/export`，写测试**
 
 ```csharp
 [Fact] public void Srt_has_original_then_translation()
@@ -1548,20 +1548,20 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 （SRT 行尾用 `\r\n`。）另加本任务“目标与验收”列出的 ASS 用例和 `ExportPlaybackTests.Srt_shows_both_lines`、`Ass_shows_both_lines`。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~BilingualExporterTests"
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~ExportPlaybackTests"
 ```
 
-- [ ] **步骤 3：实现导出和界面**
+- [x] **步骤 3：实现导出和界面**
 
 `更多 ▾` 菜单加 `导出双语字幕` 子菜单 `SRT`、`ASS`（小字 `srt 或 ass`）；`SubtitleExportPicker` 用 `FileSavePicker(windowId)`，`SuggestedFileName` 为建议名，类型选项 `SRT 字幕 (*.srt)` 或 `ASS 字幕 (*.ass)`；写入 UTF-8 带 BOM；成功后 toast `已导出：<文件名>`，失败 toast `导出失败`。
 
-- [ ] **步骤 4：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 4：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 5：截图检查**
+- [x] **步骤 5：截图检查**
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t09`（T09 已翻译合成样片），打开样片 → 翻译过程 → `更多 ▾ → 导出双语字幕 → SRT`，保存到 `tmp/m4-t11/`：截图菜单、对话框、toast；用 `head` 看文件开头的序号、时间、两行。再导出 ASS 一次。用一个未翻译的样片确认菜单项置灰。
 

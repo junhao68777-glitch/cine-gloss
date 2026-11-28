@@ -51,6 +51,39 @@ public sealed class TranslationPanelViewModelTests
         return (vm, queue, transport, store, settings, secrets, translations);
     }
 
+    [Fact]
+    public void Export_disabled_without_results()
+    {
+        var (vm, queue, _, _, _, _, translations) = Create();
+        using var ownedQueue = queue;
+        using var ownedTranslations = translations;
+        using var ownedVm = vm;
+        Assert.False(vm.CanExport);
+        Assert.Null(vm.Export("srt"));
+    }
+
+    [Theory]
+    [InlineData("srt")]
+    [InlineData("ass")]
+    public void Export_file_name(string extension)
+    {
+        var (vm, queue, _, store, _, _, translations) = Create();
+        using var ownedQueue = queue;
+        using var ownedTranslations = translations;
+        using var ownedVm = vm;
+        var track = MakeTrack();
+        var revision = store.CreateBuilding(track.SourceHash, "fp", queue.CurrentCacheKey(track.SourceHash)!, null, 2, DateTimeOffset.UnixEpoch);
+        store.SaveResults(revision.Id, [new(0, "你好", [])]);
+        translations.SetTrack(track);
+        Assert.True(vm.CanExport);
+        var file = Assert.IsType<CineGloss.Core.Translation.Export.ExportFile>(vm.Export(extension));
+        Assert.Equal($"Sample.zh-en.{extension}", file.SuggestedName);
+        Assert.Equal(extension, file.Extension);
+        Assert.Contains("你好", file.Content);
+        Assert.Contains("Hello line 1", file.Content);
+        Assert.Null(vm.Export("vtt"));
+    }
+
     [Theory]
     [InlineData(true, "已生成")]
     [InlineData(false, "失败，已跳过")]

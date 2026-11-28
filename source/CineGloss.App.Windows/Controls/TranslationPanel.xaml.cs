@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using CineGloss.App.Windows.Files;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
@@ -76,12 +77,32 @@ public sealed partial class TranslationPanel : UserControl
         MainActionButton.Content = vm.MainButtonText;
         MainActionButton.IsEnabled = vm.IsMainEnabled;
         RetranslateMenuItem.IsEnabled = vm.CanRetranslate;
+        ExportMenuItem.IsEnabled = vm.CanExport;
 
         DrawSegments(vm.Segments);
         RenderStats(vm.Stats);
         RenderContext(vm);
         RenderBatchRows(vm.Rows);
         RenderQueue(vm.Queue);
+    }
+
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string extension } || viewModel is not { } vm)
+            return;
+        try
+        {
+            if (vm.Export(extension) is not { } file)
+                return;
+            var windowId = ((App)Application.Current).MainWindow.AppWindow.Id;
+            if (await new SubtitleExportPicker().SaveAsync(windowId, file) is { } name && viewModel == vm)
+                ToastRequested?.Invoke($"已导出：{name}");
+        }
+        catch (Exception)
+        {
+            if (viewModel == vm)
+                ToastRequested?.Invoke("导出失败");
+        }
     }
 
     private void OnSummarySegmentsSizeChanged(object sender, SizeChangedEventArgs e)
