@@ -166,6 +166,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             SetProperty(name, value);
     }
 
+    public void SetSubtitlePosition(double subPos) => SetProperty("sub-pos", FormatNumber(Math.Clamp(subPos, 0, 150)));
+
     public string? GetPropertyString(string name)
     {
         lock (gate)
