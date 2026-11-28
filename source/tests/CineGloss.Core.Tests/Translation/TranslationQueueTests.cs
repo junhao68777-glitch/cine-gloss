@@ -1,0 +1,505 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Cache;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
+using Xunit;
+
+namespace CineGloss.Core.Tests.Translation;
+
+public sealed class TranslationQueueTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+
+    private static IReadOnlyList<Cue> MakeCues(int count) =>
+        Enumerable.Range(0, count)
+            .Select(i => new Cue(i, TimeSpan.FromSeconds(i * 2), TimeSpan.FromSeconds(i * 2 + 1), $"Line {i} hello world.", null))
+            .ToArray();
+
+    private static int[] ItemIds(ChatRequest request)
+    {
+        using var doc = JsonDocument.Parse(request.UserContent);
+        return doc.RootElement.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetInt32()).ToArray();
+    }
+
+    private static IEnumerable<ChatStreamUpdate> AnswerAll(ChatRequest request, ChatUsage? usage = null)
+    {
+        var ids = ItemIds(request);
+        var itemsJson = string.Join(',', ids.Select(id => $"{{\"id\":{id},\"translation\":\"译文{id}\",\"glosses\":[]}}"));
+        return
+        [
+            new ChatStreamUpdate.Content($"{{\"items\":[{itemsJson}]}}"),
+            new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", usage)
+        ];
+    }
+
+    private static (TranslationQueue Queue, FakeChatTransport Transport, MemoryTranslationStore Store, TestSettings Settings, MemorySecretStore Secrets, MemoryLog Log) Create(
+        int firstBatchSize = 10,
+        int batchSize = 10,
+        bool withKey = true)
+    {
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings
+        {
+            Translation = new TranslationSettings { FirstBatchSize = firstBatchSize, BatchSize = batchSize }
+        });
+        var secrets = new MemorySecretStore();
+        if (withKey)
+            secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var delay = new ManualDelay();
+        var clock = new FixedClock(T0);
+        var log = new MemoryLog();
+        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5);
+        return (queue, transport, store, settings, secrets, log);
+    }
+
+    private static async Task<JobSnapshot> WaitForStateAsync(TranslationQueue queue, string mediaId, Func<JobSnapshot?, bool> predicate, int timeoutMs = 5000)
+    {
+        var tcs = new TaskCompletionSource<JobSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Handler(object? _, TranslationChanged e)
+        {
+            if (e.MediaId != mediaId) return;
+            var snap = queue.Snapshot(mediaId);
+            if (predicate(snap))
+                tcs.TrySetResult(snap!);
+        }
+
+        queue.Changed += Handler;
+        try
+        {
+            var initial = queue.Snapshot(mediaId);
+            if (predicate(initial))
+                return initial!;
+            using var cts = new CancellationTokenSource(timeoutMs);
+            return await tcs.Task.WaitAsync(cts.Token);
+        }
+        finally
+        {
+            queue.Changed -= Handler;
+        }
+    }
+
+    [Fact]
+    public async Task First_batch_is_requesting_within_one_second()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.EnqueueHang();
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+            var snap = await WaitForStateAsync(queue, "m1",
+                s => s is not null && s.Rows.Any(r => r.State == BatchState.Requesting), timeoutMs: 1000);
+            Assert.Equal(JobState.Running, snap.State);
+            Assert.Contains(snap.Rows, r => r.State == BatchState.Requesting);
+        }
+    }
+
+    [Fact]
+    public async Task Two_batches_in_flight_per_video()
+    {
+        var gated = new GatedTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings { Translation = new TranslationSettings { FirstBatchSize = 10, BatchSize = 10 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(gated, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), new MemoryLog(), () => 0.5);
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(30), "hash1", 0, false));
+        await gated.WaitForInFlightCountAsync(2);
+        Assert.Equal(2, gated.MaxConcurrent);
+
+        gated.ReleaseAll();
+        var snap = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+        Assert.Equal(2, gated.MaxConcurrent);
+        Assert.Equal(30, snap.DoneCues);
+    }
+
+    [Fact]
+    public async Task Second_video_waits_for_first()
+    {
+        var gated = new GatedTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings { Translation = new TranslationSettings { FirstBatchSize = 10, BatchSize = 10 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(gated, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), new MemoryLog(), () => 0.5);
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+        queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(10), "hash2", 0, false));
+
+        await gated.WaitForInFlightCountAsync(1);
+        Assert.Equal(JobState.Queued, queue.Snapshot("m2")?.State);
+        Assert.Equal(2, queue.ActiveJobs.Count);
+
+        gated.ReleaseAll();
+        await WaitForStateAsync(queue, "m2", s => s?.State == JobState.Completed);
+        Assert.Empty(queue.ActiveJobs);
+    }
+
+    [Fact]
+    public async Task Seek_reorders_pending_batches_only()
+    {
+        var gated = new GatedTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings { Translation = new TranslationSettings { FirstBatchSize = 10, BatchSize = 10 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(gated, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), new MemoryLog(), () => 0.5);
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(40), "hash1", 0, false));
+        await gated.WaitForInFlightCountAsync(2);
+
+        queue.UpdatePosition("m1", 35);
+        gated.ReleaseOne();
+        await gated.WaitForTotalStartedAsync(3);
+
+        var thirdIds = ItemIds(gated.Requests[2]);
+        Assert.Contains(35, thirdIds);
+
+        gated.ReleaseAll();
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+    }
+
+    [Fact]
+    public async Task Stop_keeps_results_and_continue_requests_only_missing()
+    {
+        var gated = new GatedTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings { Translation = new TranslationSettings { FirstBatchSize = 10, BatchSize = 10 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(gated, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), new MemoryLog(), () => 0.5);
+
+        var cues = MakeCues(30);
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+        await gated.WaitForInFlightCountAsync(2);
+
+        // Let batch 1 finish and wait until its results are stored, then stop.
+        gated.ReleaseOne();
+        await WaitForStateAsync(queue, "m1", s => s is not null && s.DoneCues >= 10);
+        queue.Stop("m1");
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped);
+
+        var doneBeforeContinue = queue.Display("hash1").Results.Keys.ToHashSet();
+        Assert.True(doneBeforeContinue.Count >= 10);
+        var requestsBeforeContinue = gated.Requests.Count;
+
+        gated.AutoRelease = true;
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+
+        var requestedAfter = gated.Requests.Skip(requestsBeforeContinue).SelectMany(ItemIds).ToList();
+        Assert.DoesNotContain(requestedAfter, id => doneBeforeContinue.Contains(id));
+        Assert.Equal(30, queue.Display("hash1").Results.Count);
+    }
+
+    [Fact]
+    public async Task Ready_cache_sends_nothing()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req);
+            var cues = MakeCues(10);
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            var countAfterFirst = transport.Requests.Count;
+
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            Assert.Equal(countAfterFirst, transport.Requests.Count);
+        }
+    }
+
+    [Fact]
+    public async Task Passthrough_cues_are_saved_without_requests()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            var cues = new Cue[]
+            {
+                new(0, TimeSpan.Zero, TimeSpan.FromSeconds(1), "♪ ♪", null),
+                new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "1984", null)
+            };
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash-pt", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+
+            Assert.Empty(transport.Requests);
+            var display = queue.Display("hash-pt");
+            Assert.Equal(DisplaySource.CurrentReady, display.Source);
+            Assert.Equal("♪ ♪", display.Results[0].Translation);
+            Assert.Equal("1984", display.Results[1].Translation);
+        }
+    }
+
+    [Fact]
+    public async Task Retranslate_keeps_previous_until_complete()
+    {
+        var gated = new GatedTransport { AutoRelease = true };
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings { Translation = new TranslationSettings { FirstBatchSize = 10, BatchSize = 10 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(gated, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), new MemoryLog(), () => 0.5);
+
+        var cues = MakeCues(10);
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+        var firstRevId = queue.Display("hash1").Revision!.Id;
+
+        gated.AutoRelease = false;
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, Retranslate: true));
+        await gated.WaitForInFlightCountAsync(1);
+
+        Assert.Equal(firstRevId, queue.Display("hash1").Revision!.Id);
+
+        gated.ReleaseAll();
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+        Assert.NotEqual(firstRevId, queue.Display("hash1").Revision!.Id);
+    }
+
+    [Fact]
+    public async Task Retranslate_failure_keeps_previous_ready()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req);
+            var cues = MakeCues(10);
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            var firstRevId = queue.Display("hash1").Revision!.Id;
+
+            transport.Fallback = null;
+            transport.EnqueueError(ChatErrorKind.BadRequest, 400);
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, Retranslate: true));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
+
+            Assert.Equal(firstRevId, queue.Display("hash1").Revision!.Id);
+        }
+    }
+
+    [Fact]
+    public async Task Config_error_stops_job()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.EnqueueError(ChatErrorKind.Unauthorized, 401);
+            transport.EnqueueHang();
+
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(40), "hash1", 0, false));
+            var snap = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.ConfigurationError);
+
+            Assert.Equal(ChatErrorKind.Unauthorized, snap.ConfigurationError);
+            Assert.Equal(401, snap.ConfigurationStatus);
+            Assert.True(transport.Requests.Count <= 2);
+        }
+    }
+
+    [Fact]
+    public async Task Retry_failed_batches_resets_attempts()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.EnqueueError(ChatErrorKind.BadRequest, 400);
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+            var failed = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
+            Assert.Contains(failed.Rows, r => r.State == BatchState.Failed);
+
+            transport.Fallback = req => AnswerAll(req);
+            queue.RetryFailed("m1");
+            var done = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            Assert.Equal(10, done.DoneCues);
+        }
+    }
+
+    [Fact]
+    public async Task Dispose_cancels_in_flight()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        transport.EnqueueHang();
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+        await WaitForStateAsync(queue, "m1", s => s is not null && s.Rows.Any(r => r.State == BatchState.Requesting));
+
+        queue.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() =>
+            queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(10), "hash2", 0, false)));
+    }
+
+    [Fact]
+    public async Task Results_event_follows_store_write()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req);
+            var verified = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            queue.Changed += (_, e) =>
+            {
+                if (e.Kind == TranslationChangeKind.Results && e.CueIndices is { Count: > 0 })
+                {
+                    var display = queue.Display("hash1");
+                    var allPresent = e.CueIndices.All(id => display.Results.ContainsKey(id));
+                    verified.TrySetResult(allPresent);
+                }
+            };
+
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+            Assert.True(await verified.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task Snapshot_counts_tokens_and_progress()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req, new ChatUsage(100, 40, 10, 50, 50));
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(20), "hash1", 0, false));
+            var snap = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+
+            Assert.Equal(20, snap.DoneCues);
+            Assert.Equal(20, snap.TotalCues);
+            Assert.Equal(200, snap.InputTokens);
+            Assert.Equal(80, snap.OutputTokens);
+            Assert.Equal(20, snap.ReasoningTokens);
+        }
+    }
+
+    private sealed class TestSettings(AppSettings initial) : ISettingsStore
+    {
+        private AppSettings current = initial;
+        public AppSettings Current => current;
+        public event EventHandler? Changed;
+        public void Update(Func<AppSettings, AppSettings> change)
+        {
+            current = change(current);
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
+
+    private sealed class GatedTransport : IChatTransport
+    {
+        private readonly object gate = new();
+        private readonly List<ChatRequest> requests = [];
+        private readonly Queue<TaskCompletionSource> waiters = new();
+        private int inFlight;
+        private int maxConcurrent;
+        private int totalStarted;
+        private TaskCompletionSource? waitInFlight;
+        private int waitInFlightTarget;
+        private TaskCompletionSource? waitStarted;
+        private int waitStartedTarget;
+
+        public bool AutoRelease { get; set; }
+        public int MaxConcurrent { get { lock (gate) return maxConcurrent; } }
+        public IReadOnlyList<ChatRequest> Requests { get { lock (gate) return requests.ToArray(); } }
+
+        public Task WaitForInFlightCountAsync(int count)
+        {
+            lock (gate)
+            {
+                if (inFlight >= count)
+                    return Task.CompletedTask;
+                waitInFlightTarget = count;
+                waitInFlight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return waitInFlight.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        public Task WaitForTotalStartedAsync(int count)
+        {
+            lock (gate)
+            {
+                if (totalStarted >= count)
+                    return Task.CompletedTask;
+                waitStartedTarget = count;
+                waitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return waitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        public void ReleaseOne()
+        {
+            TaskCompletionSource? tcs = null;
+            lock (gate)
+            {
+                if (waiters.Count > 0)
+                    tcs = waiters.Dequeue();
+            }
+            tcs?.TrySetResult();
+        }
+
+        public void ReleaseAll()
+        {
+            List<TaskCompletionSource> all;
+            lock (gate)
+            {
+                AutoRelease = true;
+                all = waiters.ToList();
+                waiters.Clear();
+            }
+            foreach (var tcs in all)
+                tcs.TrySetResult();
+        }
+
+        public async IAsyncEnumerable<ChatStreamUpdate> StreamAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken ct)
+        {
+            TaskCompletionSource? tcs = null;
+            lock (gate)
+            {
+                requests.Add(request);
+                totalStarted++;
+                inFlight++;
+                if (inFlight > maxConcurrent)
+                    maxConcurrent = inFlight;
+                if (waitInFlight is not null && inFlight >= waitInFlightTarget)
+                {
+                    waitInFlight.TrySetResult();
+                    waitInFlight = null;
+                }
+                if (waitStarted is not null && totalStarted >= waitStartedTarget)
+                {
+                    waitStarted.TrySetResult();
+                    waitStarted = null;
+                }
+                if (!AutoRelease)
+                {
+                    tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    waiters.Enqueue(tcs);
+                }
+            }
+
+            try
+            {
+                if (tcs is not null)
+                    await tcs.Task.WaitAsync(ct);
+
+                foreach (var update in AnswerAll(request))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    yield return update;
+                }
+            }
+            finally
+            {
+                lock (gate)
+                    inFlight--;
+            }
+        }
+    }
+}

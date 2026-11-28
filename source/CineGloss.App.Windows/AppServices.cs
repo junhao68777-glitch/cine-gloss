@@ -13,11 +13,13 @@ using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Infrastructure.Subtitles;
+using CineGloss.Infrastructure.Threading;
 using CineGloss.Infrastructure.Translation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +38,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IUiDispatcher>(new DispatcherQueueUiDispatcher(dispatcher))
             .AddSingleton<ITimerFactory>(new DispatcherQueueTimerFactory(dispatcher))
             .AddSingleton<IClock, SystemClock>()
+            .AddSingleton<IDelay, TaskDelay>()
             .AddSingleton<IAppLog>(services => new FileAppLog(paths.LogsDirectory, services.GetRequiredService<IClock>()))
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton<ISecretStore>(_ => new CredentialSecretStore(Environment.GetEnvironmentVariable("CINEGLOSS_CREDENTIAL_SCOPE")))
@@ -55,6 +58,16 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
+            .AddSingleton(services => new TranslationQueue(
+                services.GetRequiredService<IChatTransport>(),
+                services.GetRequiredService<ITranslationStore>(),
+                () => services.GetRequiredService<LexiconHandle>().Lexicon,
+                services.GetRequiredService<ISettingsStore>(),
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IClock>(),
+                services.GetRequiredService<IAppLog>(),
+                () => Random.Shared.NextDouble()))
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
             .AddSingleton<LexiconHandle>(services =>
             {
