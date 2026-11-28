@@ -52,7 +52,7 @@ public static class LookupCardBuilder
             }
             else if (FindGlossaryTarget(glossContext.Glossary, unit.Text) is { } target)
             {
-                contextBox = new ContextBox(target, IsPending: false);
+                contextBox = new ContextBox($"{target}（对照表）", IsPending: false);
             }
             else
             {

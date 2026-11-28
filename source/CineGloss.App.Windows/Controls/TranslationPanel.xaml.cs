@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using System.Globalization;
+using CineGloss.Core.SeriesContext;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -32,6 +35,8 @@ public sealed partial class TranslationPanel : UserControl
 
     private readonly HashSet<string> expandedLabels = new(StringComparer.Ordinal);
     private TranslationPanelViewModel? viewModel;
+    private SeriesContextRecord? renderedContext;
+    private bool askingSearchConsent;
 
     public event EventHandler? GoToSettingsRequested;
     public event EventHandler? RetranslateRequested;
@@ -47,6 +52,8 @@ public sealed partial class TranslationPanel : UserControl
         if (viewModel is not null)
             viewModel.PropertyChanged -= OnViewModelChanged;
         viewModel = vm;
+        ContextSection.IsExpanded = false;
+        ResetSpoiler();
         if (viewModel is not null)
             viewModel.PropertyChanged += OnViewModelChanged;
         Render();
@@ -72,6 +79,7 @@ public sealed partial class TranslationPanel : UserControl
 
         DrawSegments(vm.Segments);
         RenderStats(vm.Stats);
+        RenderContext(vm);
         RenderBatchRows(vm.Rows);
         RenderQueue(vm.Queue);
     }
@@ -261,9 +269,101 @@ public sealed partial class TranslationPanel : UserControl
         }
     }
 
-    private void OnMainActionClick(object sender, RoutedEventArgs e)
+    private void RenderContext(TranslationPanelViewModel vm)
     {
-        if (viewModel?.ExecuteMain() is { } toast)
+        ContextSection.Visibility = vm.ContextStatus is null ? Visibility.Collapsed : Visibility.Visible;
+        ContextStatus.Text = vm.ContextStatus ?? "";
+        ContextSources.Text = vm.ContextSourcesText ?? "";
+        ContextContent.Visibility = vm.ContextRecord is null ? Visibility.Collapsed : Visibility.Visible;
+        if (ReferenceEquals(renderedContext, vm.ContextRecord))
+            return;
+
+        renderedContext = vm.ContextRecord;
+        ResetSpoiler();
+        GlossaryRows.Children.Clear();
+        BackgroundText.Text = renderedContext?.Background ?? "";
+        if (renderedContext is not { Glossary.Count: > 0 } context)
+            return;
+
+        AddGlossaryRow("原文", "译名", "备注", header: true);
+        foreach (var entry in context.Glossary)
+            AddGlossaryRow(entry.Source, entry.Target, entry.Note ?? "", header: false);
+    }
+
+    private void AddGlossaryRow(string source, string target, string note, bool header)
+    {
+        var row = new Grid { ColumnSpacing = 6 };
+        foreach (var (text, column) in new[] { source, target, note }.Select((text, column) => (text, column)))
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var cell = new TextBlock
+            {
+                Text = text,
+                FontSize = 12,
+                Foreground = header ? MutedBrush : WhiteBrush,
+                TextWrapping = TextWrapping.Wrap
+            };
+            Grid.SetColumn(cell, column);
+            row.Children.Add(cell);
+        }
+        GlossaryRows.Children.Add(row);
+    }
+
+    private void ResetSpoiler()
+    {
+        BackgroundToggle.IsChecked = false;
+        RenderSpoiler(revealed: false);
+    }
+
+    private void OnBackgroundToggle(object sender, RoutedEventArgs e) =>
+        RenderSpoiler(BackgroundToggle.IsChecked == true);
+
+    private void RenderSpoiler(bool revealed)
+    {
+        BackgroundToggle.Content = revealed ? "隐藏剧情背景" : "剧情背景（可能剧透，点击显示）";
+        BackgroundText.Opacity = revealed ? 1 : 0.15;
+        BackgroundCover.Visibility = revealed ? Visibility.Collapsed : Visibility.Visible;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(
+            BackgroundText, revealed ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+    }
+
+    public async Task StartWithSearchConsentAsync(TranslationJobRequest request)
+    {
+        if (viewModel is not { } vm || askingSearchConsent)
+            return;
+        bool? searchDecision = null;
+        if (vm.NeedsSearchConsent(request) && request.Series is { } series)
+        {
+            askingSearchConsent = true;
+            try
+            {
+                var year = series.Year?.ToString(CultureInfo.InvariantCulture) ?? "无";
+                var season = series.Season?.ToString(CultureInfo.InvariantCulture) ?? "无";
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = "联网搜索剧集资料",
+                    Content = $"将向 DeepSeek 搜索服务发送：剧名“{series.Title}”、年份“{year}”、季号“{season}”，用来查找官方中文译名。不会发送字幕内容和文件路径。",
+                    PrimaryButtonText = "允许并记住",
+                    CloseButtonText = "这次不搜索",
+                    DefaultButton = ContentDialogButton.Close
+                };
+                searchDecision = await dialog.ShowAsync() == ContentDialogResult.Primary;
+            }
+            finally
+            {
+                askingSearchConsent = false;
+            }
+        }
+        if (ReferenceEquals(viewModel, vm))
+            vm.Start(request, searchDecision);
+    }
+
+    private async void OnMainActionClick(object sender, RoutedEventArgs e)
+    {
+        if (viewModel?.CreateMainRequest() is { } request)
+            await StartWithSearchConsentAsync(request);
+        else if (viewModel?.ExecuteMain() is { } toast)
             ToastRequested?.Invoke(toast);
     }
 

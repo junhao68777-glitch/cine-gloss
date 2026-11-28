@@ -76,6 +76,8 @@ public sealed partial class SettingsPage : Page
         try
         {
             ProviderPicker.SelectedItem = translation.ProviderOptions.FirstOrDefault(o => o.Value == translation.Provider);
+            WebSearchToggle.IsEnabled = translation.Provider == ChatProvider.DeepSeek;
+            WebSearchToggle.IsOn = WebSearchToggle.IsEnabled && translation.WebSearch;
             BaseUrlBox.Text = translation.BaseUrl;
             UpdateBaseUrlError();
             KeyStatusText.Text = translation.KeyStatusText;
@@ -174,6 +176,12 @@ public sealed partial class SettingsPage : Page
             translation.Provider = option.Value;
             SyncTranslationUi();
         }
+    }
+
+    private void OnWebSearchToggled(object sender, RoutedEventArgs e)
+    {
+        if (!syncingTranslation)
+            translation.WebSearch = WebSearchToggle.IsOn;
     }
 
     private void OnBaseUrlLostFocus(object sender, RoutedEventArgs e)

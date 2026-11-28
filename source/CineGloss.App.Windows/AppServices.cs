@@ -12,6 +12,7 @@ using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
@@ -60,6 +61,12 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
+            .AddSingleton<ISeriesContextStore, SqliteSeriesContextStore>()
+            .AddSingleton<ISearchProvider>(services => new DeepSeekSearchProvider(
+                HttpChatTransport.CreateHandler(),
+                services.GetRequiredService<ISecretStore>(),
+                HttpChatTransportOptions.Default))
+            .AddSingleton<SeriesContextPreparer>()
             .AddSingleton(services => new TranslationQueue(
                 services.GetRequiredService<IChatTransport>(),
                 services.GetRequiredService<ITranslationStore>(),
@@ -69,7 +76,9 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IDelay>(),
                 services.GetRequiredService<IClock>(),
                 services.GetRequiredService<IAppLog>(),
-                () => Random.Shared.NextDouble()))
+                () => Random.Shared.NextDouble(),
+                services.GetRequiredService<SeriesContextPreparer>(),
+                services.GetRequiredService<ISeriesContextStore>()))
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
             .AddSingleton<LexiconHandle>(services =>
             {

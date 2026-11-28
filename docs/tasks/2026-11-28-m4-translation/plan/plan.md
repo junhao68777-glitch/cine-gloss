@@ -1331,7 +1331,7 @@ public sealed partial class TranslationTasksViewModel(TranslationQueue queue, IU
 
 **失败与回滚：** 截图检查用 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t09` 和用户的 Key；检查错误模型名时只在该数据目录的设置里改，检查完改回（凭据不动）。
 
-**结果：** 未完成
+**结果：** 完成（PR #40，831f9bd）
 
 ### 实施步骤
 
@@ -1380,9 +1380,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 每张截图读图核对上述文字；结束本次进程。
 
-- [ ] **步骤 7：自审、开 PR、合并（TRN-09、TRN-13、TRN-14、TRN-16、TRN-19、TRN-21）**
+- [x] **步骤 7：自审、开 PR、合并（TRN-09、TRN-13、TRN-14、TRN-16、TRN-19、TRN-21）**
 
-- [ ] **步骤 8：填写结果并继续下一个任务**
+- [x] **步骤 8：填写结果并继续下一个任务**
 
 ## T10：文件名识别与剧集背景
 
@@ -1464,11 +1464,11 @@ CREATE TABLE series_context (
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/series-context`，写测试**
+- [x] **步骤 1：建分支 `m4/series-context`，写测试**
 
 本任务“目标与验收”列出的测试，另加：`SqliteSeriesContextStoreTests.Revisions_increment_and_latest_ready_skips_failed`、`Glossary_round_trip`；`SqliteMediaItemRepositoryTests.Identification_is_written_on_add`、`Existing_rows_are_backfilled`；`DeepSeekSearchProviderTests.Request_body_and_mapping`（地址 `https://api.deepseek.com/v1/tools/search`，请求体 `query`、`count`、`need_content:false`，`Snippet` 取 `summary`）、`Long_query_is_truncated_to_128`、`Errors_are_classified`；`TranslationPanelViewModelTests.Context_section_states`、`Context_sources_text`；`SeriesContextPreparerTests.Search_queries_contain_only_title_year_season`（断言查询串只由剧名、年份、季号和固定词组成）。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~FileNameIdentifierTests|FullyQualifiedName~SeriesContextPreparerTests|FullyQualifiedName~TranslationQueueTests"
@@ -1476,28 +1476,28 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~TranslationPanelViewModelTests|FullyQualifiedName~LookupCardBuilderTests"
 ```
 
-- [ ] **步骤 3：实现识别与存储**
+- [x] **步骤 3：实现识别与存储**
 
 - `FileNameIdentifier.Identify(path)`：按 architecture-player 6.2 和“`series_key`”规则。季集标记：文件名里先 `S(\d{1,2})E(\d{1,3})`，再 `(\d{1,2})x(\d{2,3})`，两侧为边界（非字母数字或开头结尾）；父目录名匹配 `^Season\s*(\d{1,2})$`（不区分大小写）时只补季号，此时文件名里的 `E(\d{1,3})` 也算集号；两处季号不同 → 返回 null。剧名 = 标记前的文字，点号和下划线换成空格；剧名末尾的年份 `(19|20)\d{2}` 留在剧名里并作 `Year`。电影：去掉已知标签（`480p`、`720p`、`1080p`、`2160p`、`4K`、`WEB-DL`、`WEBRip`、`BluRay`、`BDRip`、`HDTV`、`REMUX`、`x264`、`x265`、`H.264`、`H.265`、`HEVC`、`AVC`、`HDR`、`HDR10`、`DV`、`DDP5.1`、`DD5.1`、`AAC`、`Atmos`，不区分大小写）和末尾 `-组名`，取第一个标签之前的文字；末尾年份作 `Year`，去掉年份后片名为空时片名保留原样、`Year` 为 null。`FileNameIdentifier.Version = 1`。
 - `SqliteMediaItemRepository`：新增行时写识别字段；读到 `identify_version` 为 null 或过期的行时重新识别并写回。
 - `SqliteSeriesContextStore`：`Save` 的修订号为该键已有最大值 + 1。
 
-- [ ] **步骤 4：实现背景准备并接进队列**
+- [x] **步骤 4：实现背景准备并接进队列**
 
 - `SeriesContextPreparer.PrepareAsync`：有 `LatestReady` → 写 `series.context status=reused` 返回它；否则在 60 秒限时内（`Task.WhenAny(工作, delay.DelayAsync(TimeLimit))`，到时取消工作）：`allowSearch` 且设置 `WebSearch` 打开且 `profile.Provider == DeepSeek` 时按“搜索查询词”依次搜索（单次失败记日志后继续）；再按 appendix-prompt 第 3 节发一次请求，按“背景请求”解析和截断；成功保存 `isReady=true` 并返回；任何失败保存 `isReady=false` 并返回 null。
 - `TranslationJob`：新建修订且 `request.Series` 不为 null 时，状态 `PreparingContext`、`Context=Generating` → 准备 → 锁定 `GlossaryLock(seriesKey, revision)` 或 null；继续已有修订时按它锁定的修订从 `contexts.Find` 取对照表。`BatchWork.Glossary` 由锁定的记录生成。背景请求的 usage 计入任务 token 合计。
 - `PlayerTranslations.CreateRequest`：从 `IMediaItemRepository.Find(mediaId)` 的识别结果生成 `SeriesRequest`（识别失败时为 null）；`AllowSearch` 由调用方传入。
 
-- [ ] **步骤 5：实现界面**
+- [x] **步骤 5：实现界面**
 
 - 面板背景区（UX-TRN-07）：标题 `剧集背景与人名术语对照表`，状态标签 `未生成` / `生成中` / `已生成` / `失败，已跳过`；默认折叠；展开后来源行 `整部剧共用，每部剧只生成一次。来源：模型知识` + （用过搜索时）`、DeepSeek 搜索（<n> 条结果）`；对照表三列（原文、译名、备注）；剧情背景框 `剧情背景（可能剧透，点击显示）`，默认模糊（`Opacity` 0.15 的文字上叠半透明遮罩），点击切换。
 - 首次搜索确认框：按“首次搜索确认”在调用 `queue.Start` 之前弹出。
 - 设置页 ⑧ 开关，服务不是 DeepSeek 时置灰。
 - `PlayerLookup`：未收录词没有释义时，若锁定的对照表里有 `Source` 与单元原文（不区分大小写）相同的项，“本句中”显示 `<Target>（对照表）`。
 
-- [ ] **步骤 6：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 6：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 7：真实检查**
+- [x] **步骤 7：真实检查**
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t12`；设置里打开“联网搜索剧集资料”。用 `Start-App.ps1 -File <第 2 集路径>` 打开真实片源第 2 集（路径只在命令行里，从 `CLAUDE.local.md` 读出）→ 翻译过程 → `开始翻译` → 确认框文字核对后点 `允许并记住` → 背景区先 `生成中` 后 `已生成`，展开有对照表；日志 `series.context … status=ready … searches=3`（或 2）；第一批成功后点 `停止翻译`。截图只在本地读图，不提交。结束本次进程。
 

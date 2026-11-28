@@ -1,4 +1,7 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Core.Playback;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
@@ -22,7 +25,9 @@ public sealed class TranslationPanelViewModelTests
 
     private static (TranslationPanelViewModel Vm, TranslationQueue Queue, FakeChatTransport Transport, MemoryTranslationStore Store, MemorySettings Settings, MemorySecretStore Secrets, PlayerTranslations Translations) Create(
         bool configured = true,
-        int cueCount = 2)
+        int cueCount = 2,
+        ISeriesContextStore? contexts = null,
+        ISearchProvider? search = null)
     {
         var settings = new MemorySettings();
         var secrets = new MemorySecretStore();
@@ -30,15 +35,112 @@ public sealed class TranslationPanelViewModelTests
             secrets.Write(TranslationSecrets.ApiKey, "sk-test");
         var transport = new FakeChatTransport();
         var store = new MemoryTranslationStore();
-        var queue = new TranslationQueue(
-            transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5);
+        var delay = new ManualDelay();
+        if (contexts is not null)
+            delay.HoldNext();
+        var clock = new FixedClock();
+        var log = new RecordingLog();
+        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, search ?? new ExampleSearch(), contexts, settings, delay, clock, log);
+        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts);
         var dispatcher = new ImmediateDispatcher();
-        var translations = new PlayerTranslations("m1", queue, dispatcher);
+        var translations = new PlayerTranslations("m1", queue, dispatcher, contexts is null ? null : new ExampleMedia());
         var track = MakeTrack(cueCount);
         translations.SetTrack(track);
         var vm = new TranslationPanelViewModel(
             "m1", queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher);
         return (vm, queue, transport, store, settings, secrets, translations);
+    }
+
+    [Theory]
+    [InlineData(true, "已生成")]
+    [InlineData(false, "失败，已跳过")]
+    public async Task Context_section_states(bool valid, string terminalStatus)
+    {
+        var (vm, queue, transport, _, _, _, translations) = Create(contexts: new ExampleContexts());
+        using var ownedQueue = queue;
+        using var ownedTranslations = translations;
+        using var ownedVm = vm;
+        Assert.Equal("未生成", vm.ContextStatus);
+        var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Enqueue(_ =>
+        [
+            new ChatStreamUpdate.Content(response.Task.GetAwaiter().GetResult()),
+            new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null)
+        ]);
+        transport.EnqueueHang();
+        var preparing = WaitForContext(vm, "生成中");
+        var terminal = WaitForContext(vm, terminalStatus);
+        try
+        {
+            vm.ExecuteMain();
+            await preparing;
+        }
+        finally
+        {
+            response.TrySetResult(valid ? """{"background":"背景","glossary":[]}""" : "{}");
+        }
+        await terminal;
+    }
+
+    [Theory]
+    [InlineData(false, "整部剧共用，每部剧只生成一次。来源：模型知识")]
+    [InlineData(true, "整部剧共用，每部剧只生成一次。来源：模型知识、DeepSeek 搜索（3 条结果）")]
+    public void Context_sources_text(bool usedSearch, string expected)
+    {
+        var contexts = new ExampleContexts();
+        contexts.Save("tv:sample", true, "背景", [new("Sample", "样例", null)], new(usedSearch, usedSearch ? 3 : 0), DateTimeOffset.UnixEpoch);
+        var (vm, queue, _, _, _, _, translations) = Create(contexts: contexts);
+        using var ownedQueue = queue;
+        using var ownedTranslations = translations;
+        using var ownedVm = vm;
+        Assert.Equal("已生成", vm.ContextStatus);
+        Assert.Equal(expected, vm.ContextSourcesText);
+        Assert.Equal("样例", Assert.Single(vm.ContextRecord!.Glossary).Target);
+    }
+
+    private static async Task WaitForContext(TranslationPanelViewModel vm, string status)
+    {
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Handle(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(vm.ContextStatus) && vm.ContextStatus == status)
+                changed.TrySetResult();
+        }
+        vm.PropertyChanged += Handle;
+        try
+        {
+            if (vm.ContextStatus != status)
+                await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            vm.PropertyChanged -= Handle;
+        }
+    }
+
+    private sealed class ExampleMedia : IMediaItemRepository
+    {
+        public MediaItem GetOrAdd(VideoIdentity identity) => throw new NotSupportedException();
+        public MediaItem Find(string id) => new(id, "Sample.S01E01.mkv", 0, DateTimeOffset.UnixEpoch, "Sample")
+        {
+            Identification = FileNameIdentifier.Identify("Sample.S01E01.mkv")
+        };
+    }
+
+    private sealed class ExampleSearch : ISearchProvider
+    {
+        public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, int maxResults, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SearchHit>>([]);
+    }
+
+    private sealed class ExampleContexts : ISeriesContextStore
+    {
+        private SeriesContextRecord? record;
+        public SeriesContextRecord? LatestReady(string seriesKey) => record is { IsReady: true } ? Latest(seriesKey) : null;
+        public SeriesContextRecord? Latest(string seriesKey) => record?.SeriesKey == seriesKey ? record : null;
+        public SeriesContextRecord? Find(string seriesKey, int revision) => Latest(seriesKey) is { } item && item.Revision == revision ? item : null;
+        public SeriesContextRecord Save(string seriesKey, bool isReady, string background, IReadOnlyList<GlossaryEntry> glossary,
+            SeriesContextSources sources, DateTimeOffset now) => record = new(seriesKey, 1, isReady, background, glossary, sources, now);
     }
 
     [Fact]

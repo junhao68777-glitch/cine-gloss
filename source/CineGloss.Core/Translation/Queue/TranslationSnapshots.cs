@@ -1,3 +1,4 @@
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
@@ -81,7 +82,11 @@ public sealed record JobSnapshot(
     int? ReasoningTokens,
     ChatErrorKind? ConfigurationError,
     int? ConfigurationStatus,
-    ContextState Context);
+    ContextState Context)
+{
+    public SeriesContextRecord? ContextRecord { get; init; }
+    public ChatUsage? ContextUsage { get; init; }
+}
 
 public enum TranslationChangeKind
 {

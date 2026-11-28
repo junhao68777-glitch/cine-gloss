@@ -1,3 +1,5 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
@@ -17,15 +19,20 @@ public sealed class PlayerTranslations : IDisposable
     private TimeSpan duration;
     private bool disposed;
 
-    public PlayerTranslations(string mediaId, TranslationQueue queue, IUiDispatcher dispatcher)
+    public PlayerTranslations(string mediaId, TranslationQueue queue, IUiDispatcher dispatcher, IMediaItemRepository? media = null)
     {
         this.mediaId = mediaId;
         this.queue = queue;
         this.dispatcher = dispatcher;
+        if (media?.Find(mediaId)?.Identification is { } identity)
+            Series = new(identity.SeriesKey, identity.Title, identity.Year, identity.Season);
         Display = EmptyDisplay;
         queue.Changed += OnQueueChanged;
     }
 
+    public SeriesRequest? Series { get; }
+    public SeriesContextRecord? LockedContext { get; private set; }
+    public IReadOnlyList<GlossaryEntry> Glossary => LockedContext?.Glossary ?? [];
     public LoadedSubtitleTrack? Track { get; private set; }
     public TranslationDisplay Display { get; private set; }
     public IReadOnlyList<ProgressSegment> Segments { get; private set; } = [];
@@ -48,7 +55,7 @@ public sealed class PlayerTranslations : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public TranslationJobRequest? CreateRequest(string title, int startCue, bool retranslate)
+    public TranslationJobRequest? CreateRequest(string title, int startCue, bool retranslate, bool allowSearch = false)
     {
         if (Track is not { Cues.Count: > 0 } track)
             return null;
@@ -59,7 +66,11 @@ public sealed class PlayerTranslations : IDisposable
             track.Cues,
             track.SourceHash,
             Math.Clamp(startCue, 0, track.Cues.Count - 1),
-            retranslate);
+            retranslate)
+        {
+            Series = Series,
+            AllowSearch = allowSearch
+        };
     }
 
     public CueResult? ResultFor(int cueIndex) =>
@@ -107,6 +118,7 @@ public sealed class PlayerTranslations : IDisposable
         Display = Track is { } track
             ? queue.Display(track.SourceHash)
             : EmptyDisplay;
+        LockedContext = queue.LockedContext(Display.Revision);
         Segments = BuildSegments();
     }
 

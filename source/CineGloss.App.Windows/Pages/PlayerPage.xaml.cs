@@ -172,14 +172,15 @@ public sealed partial class PlayerPage : Page
         var clockWatch = Stopwatch.StartNew();
         var translationQueue = services.GetRequiredService<TranslationQueue>();
         this.translationQueue = translationQueue;
-        var translations = new PlayerTranslations(opening.MediaId, translationQueue, uiDispatcher);
+        var translations = new PlayerTranslations(opening.MediaId, translationQueue, uiDispatcher,
+            services.GetRequiredService<IMediaItemRepository>());
         playerTranslations = translations;
         var reveal = new LineTranslationReveal(settingsStore);
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
             active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>(),
             settingsStore, timers, () => clockWatch.Elapsed, translations, reveal);
         var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers,
-            translations.ResultFor);
+            translations.ResultFor, () => translations.Glossary);
         translations.Changed += OnTranslationsChanged;
         var panelVm = new TranslationPanelViewModel(
             opening.MediaId,
@@ -366,7 +367,7 @@ public sealed partial class PlayerPage : Page
             DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            panel.Retranslate(request);
+            await SidePanel.TranslationPanel.StartWithSearchConsentAsync(request);
     }
 
     private void UpdateVisibility(bool visible)
