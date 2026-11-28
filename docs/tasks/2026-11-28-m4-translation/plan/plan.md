@@ -893,7 +893,7 @@ CREATE TABLE media_translation (
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #35，1519de2）
 
 ### 实施步骤
 
@@ -918,9 +918,9 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 - [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
-- [ ] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08）**
+- [x] **步骤 5：自审、开 PR、合并（TRN-07、TRN-08）**
 
-- [ ] **步骤 6：填写结果并继续下一个任务**
+- [x] **步骤 6：填写结果并继续下一个任务**
 
 ## T05：单批重试、修补与拆分
 
@@ -957,7 +957,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/retry-split`，写测试**
+- [x] **步骤 1：建分支 `m4/retry-split`，写测试**
 
 `BatchRunnerTests`（`FakeChatTransport` 的应答函数按请求里的 `items` 生成合法 JSON，用 `Answer(req, skip: …)` 之类的测试内辅助函数构造缺条、全对等情形）：
 
@@ -976,17 +976,17 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 另有：`Truncation_publishes_nothing_and_splits`、`Single_cue_truncation_fails`、`Retries_whole_batch_with_backoff`（3 次 503 后成功，`random` 固定为 0.5 → 等待正好 2、4、8 秒）、`Retry_after_is_honoured`（429 带 7 秒 → 等 7 秒）、`Retry_after_over_60_seconds_fails`（120 秒 → `Failed`，失败种类 `RetryAfterTooLong`、`WaitSeconds=120`）、`Gives_up_after_three_retries_and_keeps_accepted`（首次缺 2 条，3 次修补都还缺 1 条 → `Failed(false)`，共交出 39 条）、`Configuration_error_is_not_retried`（401 → `Failed(true)`，只有 1 次请求）、`Content_filter_fails_without_retry`、`Blank_stop_and_unparsable_are_retried`、`Cancellation_stops_immediately`、`Reports_received_count_from_stream`（分 3 段送出共含 5 个 `"id":` 的内容 → `Received` 依次 2、4、5）、`Usage_is_recorded_for_estimates`（`OutputEstimator.PerCue` 由 92 变为样本平均 × 1.2）、`Log_lines_are_whitelisted`（每行以 `translation.request`、`translation.response`、`translation.failure` 开头，不含条目文字）、`TRN04_1500_cues_with_one_truncation_complete`（用 `BatchPlanner.Plan` 规划 1500 条，逐批调用 `RunAsync`，第 3 批首次应答 `Length`；遇到 `Split` 依次执行两小批；最终每个条目都恰好被 `Accepted` 一次）。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~BatchRunnerTests"
 ```
 
-- [ ] **步骤 3：实现 `BatchRunner`**
+- [x] **步骤 3：实现 `BatchRunner`**
 
 流程：`attempt = 1`，待译条目为本批全部 → 构造请求（修补时按协议附录 1.3）→ 读流：`Content` 累加，数 `"id":` 次数调用 `Received`；`Completed` 按协议附录 2.4 分流 → 校验 → 合格条目调用 `Accepted`，前 3 条合格译文作 `previewLine`（`<序号+1>｜<译文首行>`）→ 有不合格条目时 `attempt + 1` 发修补请求；整批重试同样 `attempt + 1`，先等待；`attempt − 1 > MaxRetries` 时返回 `Failed`。传输层异常：配置错误立即 `Failed(true)`；可重试的整批重试；`BadRequest`、`ResponseTooLarge` 直接 `Failed(false)`。每次请求结束调用 `Usage`（估算输入 = 固定输入 + 条目输入，估算输出 = 1.5 × n × q_out）；有 usage 时 `estimator.Record`。日志按白名单写三种事件。
 
-- [ ] **步骤 4：重跑步骤 2 的命令，确认通过**
+- [x] **步骤 4：重跑步骤 2 的命令，确认通过**
 
 - [ ] **步骤 5：自审、开 PR、合并（TRN-04、TRN-05）**
 
