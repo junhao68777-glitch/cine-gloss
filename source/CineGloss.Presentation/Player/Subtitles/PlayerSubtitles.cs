@@ -49,7 +49,9 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial string? StatusText { get; private set; }
     [ObservableProperty] public partial bool IsOriginalAssStyle { get; private set; }
     [ObservableProperty] public partial bool CanUseOriginalAssStyle { get; private set; }
-    [ObservableProperty] public partial CueTimeline? Timeline { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCues))]
+    public partial CueTimeline? Timeline { get; private set; }
+    [ObservableProperty] public partial bool IsLooping { get; private set; }
 
     public PlayerSubtitles(
         PlayerSession session,
@@ -80,6 +82,46 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     }
 
     public TimeSpan Position => clock.Now;
+    public bool HasCues => Timeline is { Cues.Count: > 0 };
+
+    public string? JumpPrevious() => JumpToTarget(CueNavigation.Previous);
+    public string? JumpNext() => JumpToTarget(CueNavigation.Next);
+    public string? Replay() => JumpToTarget(CueNavigation.Replay);
+
+    public string? ToggleLoop()
+    {
+        if (IsLooping)
+            return ClearLoop();
+        if (Timeline is not { Cues.Count: > 0 } timeline)
+            return "没有可用的字幕";
+        if (CueNavigation.Replay(timeline, Position) is not { } target)
+            return null;
+        IsLooping = true;
+        engine.SetLoop(target.Start, target.End);
+        engine.Seek(target.Start);
+        return "单句循环：开";
+    }
+
+    public string? ClearLoop()
+    {
+        if (!IsLooping)
+            return null;
+        IsLooping = false;
+        engine.SetLoop(null, null);
+        return "单句循环：关";
+    }
+
+    private string? JumpToTarget(Func<CueTimeline, TimeSpan, Cue?> select)
+    {
+        if (Timeline is not { Cues.Count: > 0 } timeline)
+            return "没有可用的字幕";
+        if (select(timeline, Position) is not { } target)
+            return null;
+        if (IsLooping)
+            engine.SetLoop(target.Start, target.End);
+        engine.Seek(target.Start);
+        return null;
+    }
 
     public void Start()
     {
@@ -100,6 +142,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             string.Equals(SelectedTrack?.Track.Id, trackId, StringComparison.Ordinal))
             return null;
 
+        ClearLoop();
         IsOriginalAssStyle = false;
         SetSelectedTrack(loaded);
         choices.Save(new SubtitleChoice(session.MediaId, trackId, UseOriginalAssStyle: false));

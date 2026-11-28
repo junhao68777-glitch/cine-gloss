@@ -16,6 +16,7 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine, IObservable<Playback
     public void SelectAudioTrack(string id) => Calls.Add((nameof(SelectAudioTrack), id));
     public void SetEngineSubtitle(string? trackId, bool visible) => Calls.Add((nameof(SetEngineSubtitle), (trackId, visible)));
     public void AddSubtitleFile(string path) => Calls.Add((nameof(AddSubtitleFile), path));
+    public void SetLoop(TimeSpan? start, TimeSpan? end) => Calls.Add((nameof(SetLoop), (start, end)));
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     public void Push(PlaybackState state)
     {

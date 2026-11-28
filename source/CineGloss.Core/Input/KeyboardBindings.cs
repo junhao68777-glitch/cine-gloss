@@ -10,6 +10,7 @@ public static class KeyboardBindings
         [new(InputKey.A)] = new(InputAction.PreviousCue),
         [new(InputKey.D)] = new(InputAction.NextCue),
         [new(InputKey.S)] = new(InputAction.ReplayCue),
+        [new(InputKey.R)] = new(InputAction.ToggleCueLoop),
         [new(InputKey.T)] = new(InputAction.ShowLineTranslation),
         [new(InputKey.M)] = new(InputAction.CycleSubtitleMode),
         [new(InputKey.L)] = new(InputAction.ToggleSidePanel),

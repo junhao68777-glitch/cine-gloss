@@ -50,6 +50,8 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
+                    <Button x:Name="PrevCueButton" Content="上一句" Click="OnPrevCueClick" IsEnabled="False" />
+                    <Button x:Name="NextCueButton" Content="下一句" Click="OnNextCueClick" IsEnabled="False" />
                     <Button Content="音量">
                         <Button.Flyout>
                             <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">

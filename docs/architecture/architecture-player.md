@@ -1,11 +1,11 @@
 # 架构：播放、字幕、查词、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、查词与词典数据、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.11（3.4 学习模式字幕与原样模式已实现，字幕列表除外）。
+更新：2026-11-28，v1.12（1.3 逐句跳转与单句循环已实现）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
-已实现（M1）。1.3 的字幕轨切换、上一句、下一句、单句重放和 AB 循环留到 M2。
+已实现（M1、M2）。
 
 ### 1.1 嵌入方式
 
@@ -51,7 +51,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 - 用 `mpv_observe_property` 订阅 `time-pos`、`duration`、`pause`、`track-list`、`speed`、`eof-reached`、`video-params`，通过事件线程推给界面线程。
 - 切音轨、切字幕轨、调倍速都直接设置属性，不重新加载文件（PLY-05）。
 - 上一句、下一句：用应用自己的条目时间轴找到目标条目，再 `seek <Start> absolute+exact`（PLY-06）。
-- 单句重放、AB 循环用 `ab-loop-a`、`ab-loop-b`（PLY-07）。
+- 单句重放与单句循环用 `ab-loop-a`、`ab-loop-b`（PLY-07）。
 
 ### 1.4 观看历史与断点续播（PLY-10、PLY-11）
 
@@ -168,7 +168,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ### 5.1 统一动作
 
-输入由 `InputCommand` 携带动作及数值，页面按当前状态处理。跳转的数值为秒数，音量的数值为步长。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
+输入由 `InputCommand` 携带动作及数值，页面按当前状态处理。跳转的数值为秒数，音量的数值为步长。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
 
 ### 5.2 手柄
 

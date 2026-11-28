@@ -135,6 +135,16 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         }
     }
 
+    public void SetLoop(TimeSpan? start, TimeSpan? end)
+    {
+        lock (gate)
+        {
+            ThrowIfStopped();
+            MpvException.Check(MpvNative.SetPropertyString(handle, "ab-loop-a", start is { } s ? FormatNumber(s.TotalSeconds) : "no"));
+            MpvException.Check(MpvNative.SetPropertyString(handle, "ab-loop-b", end is { } e ? FormatNumber(e.TotalSeconds) : "no"));
+        }
+    }
+
     public void Seek(TimeSpan position)
     {
         lock (gate)

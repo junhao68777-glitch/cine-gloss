@@ -23,6 +23,7 @@ internal static class VirtualKeyMap
             VirtualKey.F => InputKey.F,
             VirtualKey.Escape => InputKey.Escape,
             VirtualKey.O => InputKey.O,
+            VirtualKey.R => InputKey.R,
             _ => null
         };
         return input is { } value ? new KeyChord(value, control) : null;
