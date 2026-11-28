@@ -3,6 +3,10 @@
 用途：M1 过程中的决定和问题；里程碑完成后在开头写 3～5 行摘要，之后不再修改。
 更新：2026-11-28。
 
+- T01～T06 已合并，覆盖 WinUI 播放、本地媒体打开、最近观看、续播和 WASAPI 音频。合成 4K HEVC 样片三次开播耗时的中位数为 321 ms。
+- 真机检查中，U03、U04 通过。U01、U02 在 Windows HDR 关闭后重开影片时过曝，M1 继续进行。
+- U05～U07 未验证，分别涉及直通开关后重开、功放解码和真实片源的 30 分钟续播。
+
 ## 规划时的决定（2026-11-28）
 
 用户在方案讨论中选了“按推荐来”，并说明本计划不需要执行授权节：
@@ -27,6 +31,10 @@
 
 ## 执行中的决定和问题
 
-## T04 指针隐藏偏差
+### T07 HDR 关闭后过曝
+
+用户在开启 Windows HDR 时看到画面正常，关闭 HDR 后重开 HDR10 或杜比视界 P5 片源时出现过曝。同一轮日志有两次 HEVC 开播报告 `display.hdr enabled=False peak=auto`，同时渲染目标仍为 `trc=pq`，峰值分别为约 1001 和 1200 尼特。后续在 `m1/fix-hdr-sdr-output` 核对交换链输出色彩空间和 HDR 到 SDR 色调映射。
+
+### T04 指针隐藏偏差
 
 淡出后前台仍是 CineGloss，`GetCursorInfo` 仍返回 `showing=True`，光标句柄在淡出前后相同。试过平衡调用 `ShowCursor`、WinUI `ProtectedCursor` 和 `WM_SETCURSOR` 子类绑定透明光标，均未通过。按计划保留指针可见。后续可用 Windows App SDK 的 `IInputCursorStaticsInterop.CreateFromHCursor` 将透明光标直接交给 WinUI 命中区域，再验证指针恢复和窗口失焦行为。

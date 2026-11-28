@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-28 02:34（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-11-28，最终 SHA e0fd8ec）
 
 “计划状态”只取三种值：`待执行`、`执行中`、`已完成（<本地日期>，最终 SHA <短 SHA>）`。它是判断计划是否仍在进行的唯一标记，执行开始和整体交付时各更新一次。
 
@@ -1224,7 +1224,7 @@ PR 描述写明：真实 30 分钟片源的续播留给 T07。检查通过后合
 - `MpvAudioDeviceCatalogTests` 在 CI 运行器上没有声卡：测试只断言第一项为 `auto`，不断言 WASAPI 项数量。
 - 步骤 6 打包或启动检查失败时，先看是否缺 `e_sqlite3.dll` 等原生文件（`tmp/package/publish/`）。修 App.Windows 的发布设置后重跑；打包脚本不在写入范围内，确需修改时属于计划外操作，按“执行交接约定”停下。
 
-**结果：** 未完成
+**结果：** PR #12 已合并（`e0fd8ec`），CI 通过。`main` 的 Debug 构建通过，U01～U07 结果见 T07。
 
 ### 实施步骤
 
@@ -1278,7 +1278,7 @@ pwsh scripts/Test-AppStarts.ps1 -Exe tmp/package/publish/CineGloss.exe
 
 预期：两条命令都返回 0，输出 `running after 10 s`；`tmp/package/publish/` 里有 `libmpv-2.dll` 和 SQLite 原生库。
 
-- [ ] **步骤 7：登记 A14、A15，更新 architecture-player 第 2 节，提交、开 PR、合并**
+- [x] **步骤 7：登记 A14、A15，更新 architecture-player 第 2 节，提交、开 PR、合并**
 
 ```powershell
 git add source docs/architecture/architecture-player.md docs/tasks/2026-11-28-m1-playback
@@ -1289,7 +1289,7 @@ gh pr create --title "feat: audio device and passthrough (T06)" --body-file tmp/
 
 检查通过后合并，SHA 写进“结果”行。
 
-- [ ] **步骤 8：交给用户做真机检查**
+- [x] **步骤 8：交给用户做真机检查**
 
 在 `main` 上本机构建 Debug。然后在回复里给用户列出 `acceptance.md` 的 U01～U07：每项写要用的文件、启动命令（`pwsh scripts/Start-App.ps1 -File <文件>`）、怎么判断通过。还要说明需要的真实片源：HDR10、杜比视界 P5、4K HEVC 或 AV1、带 TrueHD 或 DTS-HD 的片子，以及可选的片源目录。
 
@@ -1320,11 +1320,11 @@ gh pr create --title "feat: audio device and passthrough (T06)" --body-file tmp/
 
 **失败与回滚：** 不适用（只改文档）。用户检查发现缺陷时只登记，不在本任务里修代码。
 
-**结果：** 未完成
+**结果：** 已登记 U01～U07。U01、U02 失败，U03、U04 通过，U05～U07 未验证。M1 保持进行中，由 `m1/fix-hdr-sdr-output` 修复并复测过曝。
 
 ### 实施步骤
 
-- [ ] **步骤 1：开分支，登记结果**
+- [x] **步骤 1：开分支，登记结果**
 
 ```powershell
 git switch main; git pull --ff-only; git switch -c m1/acceptance
@@ -1332,7 +1332,7 @@ git switch main; git pull --ff-only; git switch -c m1/acceptance
 
 按用户原话的结论填 U01～U07：通过 / 失败 / 未验证，以及日期和依据。没有设备或片源的项记“未验证”并写原因。用户给了片源目录时写进 `CLAUDE.local.md`；路径不进入入库文档。
 
-- [ ] **步骤 2：写摘要和状态**
+- [x] **步骤 2：写摘要和状态**
 
 - `record.md` 开头写 3～5 行摘要：做成了什么、关键数值（开播耗时中位数）、未验证项。
 - `status.md`：
@@ -1341,7 +1341,7 @@ git switch main; git pull --ff-only; git switch -c m1/acceptance
   - “进行中任务”在 M1 完成时改为“无”。
 - 本计划“计划状态”改为 `已完成（<日期>，最终 SHA <T06 合并提交>）`，填写 T07 结果行。
 
-- [ ] **步骤 3：提交、开 PR、合并**
+- [x] **步骤 3：提交、开 PR、合并**
 
 ```powershell
 git add docs/tasks/2026-11-28-m1-playback docs/status.md
