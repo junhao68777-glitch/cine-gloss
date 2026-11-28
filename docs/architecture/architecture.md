@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放与查词见 [architecture-player.md](architecture-player.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.6（M1 数据目录、主库迁移、设置和日志）。
+更新：2026-11-28，v1.7（M2 字幕条目模型与 ISubtitleSource 签名）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -84,9 +84,13 @@ App.Windows → Infrastructure → Core
 // Subtitles
 public sealed record Cue(int Index, TimeSpan Start, TimeSpan End, string Text, string? RawAss);
 public sealed record SubtitleTrack(string Id, string? Language, string? Title, bool IsForced, SubtitleFormat Format);
+public sealed record SubtitleReadResult(
+    IReadOnlyDictionary<string, IReadOnlyList<Cue>> Cues,
+    IReadOnlyDictionary<string, string> Failures,
+    string Method);
 public interface ISubtitleSource {
     ValueTask<IReadOnlyList<SubtitleTrack>> ListTracksAsync(CancellationToken ct);
-    IAsyncEnumerable<Cue> ReadCuesAsync(string trackId, CancellationToken ct);
+    ValueTask<SubtitleReadResult> ReadCuesAsync(IReadOnlyCollection<string> trackIds, IProgress<double>? progress, CancellationToken ct);
 }
 
 // 视频来源（NFR-07）：V1 只有 LocalFileVideoSource

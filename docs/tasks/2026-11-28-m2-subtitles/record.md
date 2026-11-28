@@ -11,3 +11,8 @@
 - ASS 样式对比和真实 4K 字幕观感集中在 T07 检查。
 
 具体规则见[计划的规格依据](plan/plan.md#规格依据)。
+
+## 真实片源提取实测
+
+- T01（`RealSource_paths_agree`，S05E09，2160p MKV）：打开头部 4 ms；英文轨（415 条）Cues 路径 197 ms，顺序扫描 9286 ms，两种路径逐条一致（`equal=True`）。
+- 偏差记录：`sample.mkv` 由 mkvmerge 103.0 写入了 `LanguageBCP47=en`，读取器按规格优先 `LanguageBCP47` 返回 `"en"`（无 `Language`/`LanguageBCP47` 时默认 `"eng"`），`Lists_subtitle_tracks` 据此断言 `"en"`。

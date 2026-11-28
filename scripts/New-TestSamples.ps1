@@ -75,7 +75,8 @@ try {
     $ffprobe = Find-Tool ffprobe ffmpeg
     $mkvmerge = Find-Tool mkvmerge mkvtoolnix
     $mkvinfo = Find-Tool mkvinfo mkvtoolnix
-    Write-Output $ffmpeg, $ffprobe, $mkvmerge, $mkvinfo
+    $mkvextract = Find-Tool mkvextract mkvtoolnix
+    Write-Output $ffmpeg, $ffprobe, $mkvmerge, $mkvinfo, $mkvextract
     Invoke-Tool $ffmpeg @('-version') | Select-Object -First 1
     Invoke-Tool $mkvmerge @('--version')
 
@@ -92,10 +93,22 @@ try {
             throw "OutDir cannot traverse a reparse point: $path"
         }
     }
-    if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
+    $artifacts = @('sample.mkv', 'sample-nocues.mkv', 'sample.mp4', 'tracks.json', 'expected', 'work',
+        'external/clip.mp4', 'external/clip.srt', 'external/clip.ass')
+    foreach ($relative in ($artifacts + 'external')) {
+        $item = Get-Item -LiteralPath (Join-Path $OutDir $relative) -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Sample output cannot traverse a reparse point: $relative"
+        }
+    }
+    foreach ($relative in $artifacts) {
+        $path = Join-Path $OutDir $relative
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+    }
     $workDir = Join-Path $OutDir 'work'
     $external = Join-Path $OutDir 'external'
-    New-Item -ItemType Directory -Path $workDir, $external -Force | Out-Null
+    $expectedDir = Join-Path $OutDir 'expected'
+    New-Item -ItemType Directory -Path $workDir, $external, $expectedDir -Force | Out-Null
 
     $full = Join-Path $workDir 'full.srt'
     $forced = Join-Path $workDir 'forced.srt'
@@ -128,6 +141,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         Add-SrtCue $fullCues $start $end $text
         $text = $text.Replace('|', '\N')
         if ($i -eq 4) { $text = "{\i1}$text{\i0}" }
+        if ($i -eq 8) { $text = "{\an8}$text" }
+        if ($i -eq 12) { $text = "{\c&H00FFFF&}$text" }
         "Dialogue: 0,$(Format-AssTime $start),$(Format-AssTime $end),Default,,0,0,0,,$text"
     }
     Set-Content -LiteralPath $full -Value $fullCues -Encoding utf8
@@ -147,6 +162,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     $sampleMkv = Join-Path $OutDir 'sample.mkv'
     $noCuesMkv = Join-Path $OutDir 'sample-nocues.mkv'
     New-Mkv $sampleMkv $true
+    $exports = 4..7 | ForEach-Object {
+        $extension = if ($_ -eq 5) { 'ass' } else { 'srt' }
+        Join-Path $expectedDir "sample-track$_.$extension"
+    }
+    $extractArgs = for ($i = 0; $i -lt $exports.Count; $i++) { "$($i + 3):$($exports[$i])" }
+    Invoke-Tool $mkvextract (@($sampleMkv, 'tracks') + $extractArgs) | Out-Null
+    foreach ($file in $exports) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "mkvextract did not create $file" }
+    }
     New-Mkv $noCuesMkv $false
     $mp4AudioVideo = @('-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'copy', '-metadata:s:a:0', 'language=eng')
     Invoke-Ffmpeg (@('-i', $video, '-i', $stereo, '-i', $full) + $mp4AudioVideo +

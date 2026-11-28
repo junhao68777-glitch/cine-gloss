@@ -7,8 +7,8 @@
 
 | 编号 | 检查 | 来源 | 结果 | 日期 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| A01 | Core 和 Infrastructure 字幕测试 | T01 步骤 3、4、8、11 | 未验证 | — | — |
-| A02 | 真实片源的 Cues 与顺序扫描结果一致 | T01 步骤 9 | 未验证 | — | — |
+| A01 | Core 和 Infrastructure 字幕测试 | T01 步骤 3、4、8、11 | 通过（待补 CI 链接） | 2026-11-28 | 本地 Core 45 项、Infrastructure 74 项通过（1 项显式跳过） |
+| A02 | 真实片源的 Cues 与顺序扫描结果一致 | T01 步骤 9 | 通过 | 2026-11-28 | `RealSource_paths_agree` 通过：`open_ms=4 cues_ms=197 scan_ms=9286 tracks=1 cues=415 equal=True` |
 
 ## 用户真机检查（T07）
 

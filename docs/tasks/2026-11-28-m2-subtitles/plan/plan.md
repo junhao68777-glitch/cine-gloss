@@ -433,7 +433,7 @@ public enum PlayerViewAction { None, CloseMenu, ExitPlayer, ToggleFullScreen }  
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。CI 上 mkvextract 导出失败时读日志修脚本参数，不跳过导出。真实片源测试里两种路径不一致时：以扫描结果为准定位差异（第一处不同的条目序号和时间），修读取器后重跑；确实是文件本身的 Cues 没覆盖全部字幕块时，在 record 写明现象，T07 交用户决定是否把 `Auto` 改为总是扫描，T01 照常合并。
 
-**结果：** 未完成
+**结果：** 已完成（Core 45 项、Infrastructure 74 项及真实片源双路径实测通过：open 4 ms、cues 197 ms、scan 9286 ms、415 条一致）
 
 ### 实施步骤
 
@@ -446,7 +446,7 @@ git switch main && git pull --ff-only && git switch -c m2/mkv-reader
 
 把“计划状态”改为“执行中”，建 `acceptance.md`、`record.md`，然后显式暂存 `docs/tasks/2026-11-28-m2-subtitles/`、`docs/roadmap.md`、`docs/requirements.md`、`docs/product-design/product-design-player.md`、`docs/status.md`，提交 `docs: plan M2 subtitles (T01)`。改 `CLAUDE.local.md` 的字幕轨数（不暂存）。
 
-- [ ] **步骤 2：写 Core 测试**
+- [x] **步骤 2：写 Core 测试**
 
 `CuesTests`：
 - `Build_sorts_by_start_and_keeps_input_order_for_ties`：输入 (3 s,"c")、(1 s,"a1")、(1 s,"a2")，结果文本依次为 `a1`、`a2`、`c`，`Index` 为 0、1、2。
@@ -463,7 +463,7 @@ Assert.Equal("Dialogue: 0,0:00:02.00,0:00:04.00,Default,,0,0,0,,Hi, you",
     AssText.FormatDialogue("0", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), "Default", "", "0", "0", "0", "", "Hi, you"));
 ```
 
-- [ ] **步骤 3：实现 `Cue.cs`、`SubtitleTrack.cs`、`ISubtitleSource.cs`、`AssText.cs`，运行 Core 测试**
+- [x] **步骤 3：实现 `Cue.cs`、`SubtitleTrack.cs`、`ISubtitleSource.cs`、`AssText.cs`，运行 Core 测试**
 
 ```bash
 dotnet build source/CineGloss.slnx -c Debug
@@ -472,7 +472,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Debug --no-build
 
 预期：先因类型缺失编译失败；实现后全部通过。
 
-- [ ] **步骤 4：写并实现 SRT、ASS 解析器**
+- [x] **步骤 4：写并实现 SRT、ASS 解析器**
 
 `SrtParser` 规则：
 - 输入先去掉开头的 `\uFEFF`，统一换行为 LF；
@@ -507,7 +507,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：新测试全部通过，已有测试不受影响。
 
-- [ ] **步骤 5：改样片脚本并重新生成样片**
+- [x] **步骤 5：改样片脚本并重新生成样片**
 
 先备份不是本脚本生成的文件，再运行：
 
@@ -526,7 +526,7 @@ Get-ChildItem tmp/samples/expected, tmp/samples/decode, tmp/samples/external
 
 若这些文件少了，从 `tmp/samples-keep/` 复制回原处，修脚本后重跑。核对无误后删除 `tmp/samples-keep/`。
 
-- [ ] **步骤 6：写 `EbmlTestWriter` 和 `MatroskaSubtitleReaderTests`**
+- [x] **步骤 6：写 `EbmlTestWriter` 和 `MatroskaSubtitleReaderTests`**
 
 `EbmlTestWriter`：写元素 ID、长度（8 字节 vint 或指定的“未知长度”）和数据；`BuildFile(…)` 生成 EBML 头 + `Segment`（含 `Info`、`Tracks`、可选的 `Cues`，`Cues` 放在 `Cluster` 之前，不写 `SeekHead`）+ 若干 `Cluster`。测试（全部用 `TestPaths.SamplesDir` 或内存流）：
 
@@ -545,7 +545,7 @@ Get-ChildItem tmp/samples/expected, tmp/samples/decode, tmp/samples/external
 | `Cancellation_stops_read` | 已取消的 token → 抛 `OperationCanceledException` |
 | `Rejects_non_matroska_stream` | 随机字节 → `InvalidDataException` |
 
-- [ ] **步骤 7：实现 `EbmlReader`、`MatroskaSubtitleReader`**
+- [x] **步骤 7：实现 `EbmlReader`、`MatroskaSubtitleReader`**
 
 规格限定的行为（其余由实现者决定）：
 - `Open`：读 EBML 头和 `Segment`；顺序读 `Segment` 的一级元素直到第一个 `Cluster`，记下 `SeekHead` 给出的 `Cues` 位置（`SeekPosition` 相对 `Segment` 数据起点）、`Info`、`Tracks`；在 `Cluster` 之前遇到 `Cues` 也记下。`Segment` 和 `Cluster` 允许未知长度，其他元素未知长度时抛 `InvalidDataException`。
@@ -557,7 +557,7 @@ Get-ChildItem tmp/samples/expected, tmp/samples/decode, tmp/samples/external
 - 进度：Cues 路径按“已读块数 / 总块数”，扫描路径按“当前位置 / 文件长度”；最后报 1。每读一个块检查一次取消。
 - 结果经 `Cues.Build` 编号。`Method` 取实际使用的路径：所有请求轨都走 Cues 时为 `cues`，否则 `scan`。
 
-- [ ] **步骤 8：运行 Infrastructure 测试**
+- [x] **步骤 8：运行 Infrastructure 测试**
 
 ```bash
 dotnet build source/CineGloss.slnx -c Debug
@@ -566,7 +566,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Debug --no-
 
 预期：全部通过，0 失败；`RealSourceExtractionTests` 是显式测试，此处不运行。
 
-- [ ] **步骤 9：在真实片源上实测两种路径**
+- [x] **步骤 9：在真实片源上实测两种路径**
 
 `RealSourceExtractionTests.RealSource_paths_agree` 标 `[Fact(Explicit = true)]`：
 - 从环境变量 `CINEGLOSS_REAL_MKV` 取路径，未设置时 `Assert.Skip`；
@@ -584,7 +584,7 @@ Get-Content tmp/m2-real/t01-extract.txt
 
 若 `--explicit`、`--filter-class` 不被接受，先运行同一 exe 的 `--help`，按 xunit v3 列出的显式测试和过滤选项改写后照跑。预期：1 项通过，`equal=True`，`tracks=1`、`cues=` 为英文轨条数。
 
-- [ ] **步骤 10：同步文档并登记**
+- [x] **步骤 10：同步文档并登记**
 
 改 architecture.md 2.2 片段和版本行、architecture-player 第 3 节标注（见 Files）。在 `acceptance.md` 登记：
 - A01：Core、Infrastructure 字幕测试本地通过（写测试项数）；
@@ -592,11 +592,11 @@ Get-Content tmp/m2-real/t01-extract.txt
 
 在 `record.md` 写“真实片源提取实测”一节（两种路径耗时、条数、是否一致）。
 
-- [ ] **步骤 11：自审、开 PR、合并**
+- [x] **步骤 11：自审、开 PR、合并**
 
 只对照本任务目标、验收和写入边界自审 `git diff main`；显式暂存本任务文件，提交 `feat: read Matroska subtitle tracks (T01)`；推送，`gh pr create --base main --head m2/mkv-reader --title "feat: read Matroska subtitle tracks (T01)" --body-file tmp/pr-body.md`；按“全局约束”的合并条件合并。合并后在 `acceptance.md` A01 补 CI 运行链接（随 T02 提交）。
 
-- [ ] **步骤 12：填写结果并继续 T02**
+- [x] **步骤 12：填写结果并继续 T02**
 
 ## T02：MP4、外挂字幕、缓存与后台加载
 
