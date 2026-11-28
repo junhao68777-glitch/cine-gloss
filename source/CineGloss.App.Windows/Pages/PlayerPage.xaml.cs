@@ -8,6 +8,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 using CoreVirtualKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
@@ -61,6 +62,25 @@ public sealed partial class PlayerPage : Page
     {
         if (session is not null)
             await FocusManager.TryFocusAsync(PlayerRoot, FocusState.Programmatic);
+    }
+
+    // Clicking the video hits no focusable control, so WinUI hands focus to the window's root ScrollViewer,
+    // outside this page, and the page stops receiving keys. Keep focus on the page instead.
+    // Flyouts and dialogs live in popups, not ancestors, so they still take focus.
+    private void OnRootLosingFocus(UIElement sender, LosingFocusEventArgs e)
+    {
+        if (e.NewFocusedElement is DependencyObject next && IsAncestorOfRoot(next))
+            e.TrySetNewFocusedElement(PlayerRoot);
+    }
+
+    private bool IsAncestorOfRoot(DependencyObject element)
+    {
+        for (var parent = VisualTreeHelper.GetParent(PlayerRoot); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent == element)
+                return true;
+        }
+        return false;
     }
 
     private void OnPanelLoaded(object sender, RoutedEventArgs e) => StartIfReady();

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
-        IsTabStop="True" Loaded="OnRootLoaded" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
+        IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
         <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
         <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
         <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
