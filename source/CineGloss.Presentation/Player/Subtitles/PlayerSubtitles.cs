@@ -2,6 +2,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -21,6 +22,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private readonly IAppLog log;
     private readonly ISubtitleChoiceRepository choices;
     private readonly ISettingsStore settings;
+    private readonly PlayerTranslations? translations;
+    private readonly LineTranslationReveal? reveal;
     private readonly SubtitleClock clock;
     private readonly ITimer tickTimer;
 
@@ -36,6 +39,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private int[] lastActiveIndices = [];
     private SubtitleDisplayMode lastLinesMode;
     private bool lastLinesOriginalAss;
+    private int? lastRevealedCue;
 
     [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
     [ObservableProperty] public partial double? LoadProgress { get; private set; }
@@ -65,7 +69,9 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         ISubtitleChoiceRepository choices,
         ISettingsStore settings,
         ITimerFactory timers,
-        Func<TimeSpan> elapsed)
+        Func<TimeSpan> elapsed,
+        PlayerTranslations? translations = null,
+        LineTranslationReveal? reveal = null)
     {
         this.session = session;
         this.source = source;
@@ -75,16 +81,43 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         this.log = log;
         this.choices = choices;
         this.settings = settings;
+        this.translations = translations;
+        this.reveal = reveal;
         clock = new SubtitleClock(elapsed);
         Style = settings.Current.Subtitle;
         Mode = Style.DisplayMode;
         lastLinesMode = Mode;
         tickTimer = timers.Create(TimeSpan.FromMilliseconds(15), repeating: true);
         tickTimer.Tick += OnTick;
+        if (translations is not null)
+            translations.Changed += OnTranslationsChanged;
     }
 
     public TimeSpan Position => clock.Now;
     public bool HasCues => Timeline is { Cues.Count: > 0 };
+
+    public string? ToggleLineTranslation()
+    {
+        if (reveal is null)
+            return null;
+        var hint = reveal.Toggle(Mode, ActiveCueIndex());
+        RefreshCurrentLines(force: true);
+        return hint;
+    }
+
+    public void OnManualPause()
+    {
+        if (reveal is null)
+            return;
+        reveal.OnManualPause(Mode, ActiveCueIndex());
+        RefreshCurrentLines(force: true);
+    }
+
+    private int? ActiveCueIndex()
+    {
+        var active = Timeline?.ActiveAt(clock.Now);
+        return active is { Count: > 0 } ? active[0].Index : null;
+    }
 
     public string? JumpPrevious() => JumpToTarget(CueNavigation.Previous);
     public string? JumpNext() => JumpToTarget(CueNavigation.Next);
@@ -244,6 +277,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (!disposed)
         {
             disposed = true;
+            if (translations is not null)
+                translations.Changed -= OnTranslationsChanged;
             tickTimer.Tick -= OnTick;
             tickTimer.Dispose();
             if (loadCts is { } cts)
@@ -254,6 +289,14 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             }
         }
         return ValueTask.CompletedTask;
+    }
+
+    private void OnTranslationsChanged(object? sender, EventArgs e)
+    {
+        if (disposed)
+            return;
+        RebuildListItems();
+        RefreshCurrentLines(force: true);
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -361,6 +404,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         CanUseOriginalAssStyle = track?.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
         Timeline = track is not null ? new CueTimeline(track.Cues) : null;
         aligner = track is { Track.IsExternal: false } ? new CueTimeAligner(track.Cues) : null;
+        translations?.SetTrack(track);
         RebuildListItems();
     }
 
@@ -375,8 +419,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         for (var i = 0; i < timeline.Cues.Count; i++)
         {
             var cue = timeline.Cues[i];
-            items[i] = new SubtitleListItem(cue.Index, TimeText.Format(cue.Start),
-                SubtitleLinePresenter.Present(cue, Mode, null, false));
+            items[i] = new SubtitleListItem(cue.Index, TimeText.Format(cue.Start), PresentCue(cue, allowReveal: false));
         }
         ListItems = items;
     }
@@ -417,16 +460,31 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         }
 
         var active = Timeline.ActiveAt(clock.Now);
+        int? activeCue = active.Count > 0 ? active[0].Index : null;
+        reveal?.OnCurrentCueChanged(activeCue, lastState?.IsPaused == true);
+        var currentRevealed = reveal?.RevealedCue;
+
         if (!force &&
             lastLinesMode == Mode &&
             lastLinesOriginalAss == IsOriginalAssStyle &&
+            lastRevealedCue == currentRevealed &&
             SameIndices(lastActiveIndices, active))
             return;
 
         lastActiveIndices = active.Select(c => c.Index).ToArray();
         lastLinesMode = Mode;
         lastLinesOriginalAss = IsOriginalAssStyle;
-        CurrentLines = active.Select(c => SubtitleLinePresenter.Present(c, Mode, null, false)).ToArray();
+        lastRevealedCue = currentRevealed;
+        CurrentLines = active.Select(c => PresentCue(c, allowReveal: true)).ToArray();
+    }
+
+    private SubtitleLine PresentCue(Cue cue, bool allowReveal)
+    {
+        var result = translations?.ResultFor(cue.Index);
+        var text = result is not null ? CueText.ForDisplay(result.Translation) : null;
+        var isTranslating = translations?.IsTranslating(cue.Index) == true;
+        var revealed = allowReveal && reveal?.RevealedCue == cue.Index;
+        return SubtitleLinePresenter.Present(cue, Mode, text, isTranslating, revealed);
     }
 
     private static bool SameIndices(int[] previous, IReadOnlyList<Cue> active)

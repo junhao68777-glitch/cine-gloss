@@ -8,7 +8,7 @@ public sealed record WordSpan(int CueIndex, int FirstWord, int LastWord);
 
 public sealed record LineLookup(SentenceAnalysis Analysis, IReadOnlyList<ExamMark> Marks);
 
-public sealed record PhraseBox(string Phrase, string Meaning, string ContextText);
+public sealed record PhraseBox(string Phrase, string Meaning, string? ContextText);
 
 public sealed record ContextBox(string Text, bool IsPending);
 

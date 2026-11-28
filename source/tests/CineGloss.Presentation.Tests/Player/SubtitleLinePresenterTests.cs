@@ -59,4 +59,25 @@ public sealed class SubtitleLinePresenterTests
         Assert.True(line.ShowFallbackTag);
         Assert.Null(line.StatusText);
     }
+
+    [Fact]
+    public void Original_with_reveal_shows_translation_below()
+    {
+        var line = SubtitleLinePresenter.Present(Sample, SubtitleDisplayMode.Original, "你好", false, revealed: true);
+        Assert.Equal(["Hi", " ", "there"], line.Words!.Select(w => w.Text).ToArray());
+        Assert.Equal("你好", line.Translation);
+        Assert.False(line.TranslationUsesOriginalSize);
+        Assert.Null(line.StatusText);
+    }
+
+    [Fact]
+    public void Original_with_reveal_untranslated_shows_status()
+    {
+        var untranslated = SubtitleLinePresenter.Present(Sample, SubtitleDisplayMode.Original, null, false, revealed: true);
+        Assert.Equal("未翻译", untranslated.StatusText);
+        Assert.Null(untranslated.Translation);
+
+        var translating = SubtitleLinePresenter.Present(Sample, SubtitleDisplayMode.Original, null, true, revealed: true);
+        Assert.Equal("翻译中…", translating.StatusText);
+    }
 }

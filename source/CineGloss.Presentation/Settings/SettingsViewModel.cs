@@ -87,6 +87,16 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         }
     }
 
+    public bool ShowTranslationOnManualPause
+    {
+        get => settings.Current.Subtitle.ShowTranslationOnManualPause;
+        set
+        {
+            if (value != ShowTranslationOnManualPause)
+                UpdateSubtitle(subtitle => subtitle with { ShowTranslationOnManualPause = value });
+        }
+    }
+
     public bool MarkKaoyan
     {
         get => settings.Current.Lookup.MarkKaoyan;

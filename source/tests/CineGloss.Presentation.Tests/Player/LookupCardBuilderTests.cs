@@ -1,5 +1,6 @@
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
 using CineGloss.Presentation.Player.Lookup;
 
 namespace CineGloss.Presentation.Tests.Player;
@@ -93,5 +94,64 @@ public sealed class LookupCardBuilderTests
         Assert.Equal("well-known", card.Headword);
         Assert.Equal(new WordSpan(7, 1, 2), card.Span);
         Assert.Equal([ExamLabel.Cet6], card.Tags);
+    }
+
+    [Fact]
+    public void Translated_with_gloss_shows_context()
+    {
+        var segments = CueText.Segment("The throne");
+        var analysis = _lexicon.Analyze(segments);
+        var ctx = new CueGlossContext([new Gloss("throne", "铁王座")], segments, _lexicon);
+
+        var card = LookupCardBuilder.Build(0, analysis, 1, ctx);
+        Assert.Equal(new ContextBox("铁王座", IsPending: false), card.Context);
+    }
+
+    [Fact]
+    public void Translated_unlisted_without_gloss_shows_missing_note()
+    {
+        var segments = CueText.Segment("Winterfell is cold");
+        var analysis = _lexicon.Analyze(segments);
+        var ctx = new CueGlossContext([], segments, _lexicon);
+
+        var card = LookupCardBuilder.Build(0, analysis, 0, ctx);
+        Assert.Equal(new ContextBox("没有生成这个词的本句释义", IsPending: true), card.Context);
+        Assert.False(card.PausesPlayback);
+    }
+
+    [Fact]
+    public void Translated_listed_without_gloss_hides_context()
+    {
+        var segments = CueText.Segment("The throne");
+        var analysis = _lexicon.Analyze(segments);
+        var ctx = new CueGlossContext([], segments, _lexicon);
+
+        var card = LookupCardBuilder.Build(0, analysis, 1, ctx);
+        Assert.Null(card.Context);
+    }
+
+    [Fact]
+    public void Phrase_context_line_from_gloss_or_removed()
+    {
+        var segments = CueText.Segment("She looked up the word");
+        var analysis = _lexicon.Analyze(segments);
+
+        var withGloss = LookupCardBuilder.Build(0, analysis, 1, new CueGlossContext([new Gloss("look up", "查阅")], segments, _lexicon));
+        Assert.Equal("查阅", withGloss.Phrase?.ContextText);
+
+        var withoutGloss = LookupCardBuilder.Build(0, analysis, 1, new CueGlossContext([], segments, _lexicon));
+        Assert.Null(withoutGloss.Phrase?.ContextText);
+    }
+
+    [Fact]
+    public void Card_with_gloss_pauses()
+    {
+        var segments = CueText.Segment("Winterfell is cold");
+        var analysis = _lexicon.Analyze(segments);
+        var ctx = new CueGlossContext([new Gloss("Winterfell", "临冬城")], segments, _lexicon);
+
+        var card = LookupCardBuilder.Build(0, analysis, 0, ctx);
+        Assert.Equal(new ContextBox("临冬城", IsPending: false), card.Context);
+        Assert.True(card.PausesPlayback);
     }
 }

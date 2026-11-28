@@ -50,4 +50,5 @@ public sealed record SubtitleSettings
     public SubtitleTextSize OriginalSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleTextSize TranslationSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleBottomOffset BottomOffset { get; init; } = SubtitleBottomOffset.Standard;
+    public bool ShowTranslationOnManualPause { get; init; }
 }

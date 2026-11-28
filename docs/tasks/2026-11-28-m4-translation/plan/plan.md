@@ -1099,7 +1099,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 **失败与回滚：** 开始前若 `cmdkey /list:CineGloss/ai/default` 没有列出凭据，停下请用户在设置里保存 Key（“执行授权”第 3 类）。某个组合因网络或 5xx 中途失败时重跑该组合一次；仍失败则在 record 写明并按已有数据决策（缺数据的组合视为不达标）。试验只写 `tmp/m4-trial/` 和临时数据目录，不需要回滚。
 
-**结果：** 未完成
+**结果：** 完成（PR #38，6ea3a94）
 
 ### 实施步骤
 
@@ -1143,7 +1143,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 record.md 的“T07 真实接口试验”节：每个组合一行数字（条数、请求数、截断、修补、失败、首次不合格率、各类 tokens、耗时、费用、合格样本数）和决定。PR 描述只写数字和决定。
 
-- [ ] **步骤 8：填写结果并继续下一个任务**
+- [x] **步骤 8：填写结果并继续下一个任务**
 
 ## T08：译文显示与本句释义
 
@@ -1204,7 +1204,7 @@ public sealed record CueGlossContext(IReadOnlyList<Gloss> Glosses, IReadOnlyList
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/translation-display`，写测试**
+- [x] **步骤 1：建分支 `m4/translation-display`，写测试**
 
 - `GlossMatcherTests`：`Matches_surface_word`、`Matches_by_lemma`（单元 `went`，释义 `go`）、`Phrase_gloss_goes_to_phrase_box`（句中短语 `give up on`，释义 term `gave up on` 不匹配原文时仍按短语词条匹配）、`Multiword_gloss_covering_unit_is_used_when_no_single`、`Case_is_ignored`。
 - `SubtitleLinePresenterTests` 加 `Original_with_reveal_shows_translation_below`、`Original_with_reveal_untranslated_shows_status`。
@@ -1214,14 +1214,14 @@ public sealed record CueGlossContext(IReadOnlyList<Gloss> Glosses, IReadOnlyList
 - `LookupCardBuilderTests` 加：`Translated_with_gloss_shows_context`、`Translated_unlisted_without_gloss_shows_missing_note`（`没有生成这个词的本句释义`）、`Translated_listed_without_gloss_hides_context`、`Phrase_context_line_from_gloss_or_removed`、`Card_with_gloss_pauses`。
 - `PlayerViewModelTests` 加：`T_key_toggles_line_translation`、`Manual_pause_reveals_when_setting_on`、`Lookup_pause_does_not_reveal`。
 
-- [ ] **步骤 2：运行测试，确认因目标行为尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标行为尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~GlossMatcherTests"
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~CineGloss.Presentation.Tests.Player"
 ```
 
-- [ ] **步骤 3：实现 Core 与 Presentation**
+- [x] **步骤 3：实现 Core 与 Presentation**
 
 - `GlossMatcher` 按“本句中”匹配。
 - `PlayerTranslations`：`SetTrack` 时 `Display = queue.Display(track.SourceHash)`；订阅 `queue.Changed`，只处理本 `mediaId` 或本 `SourceHash` 的事件，经 `dispatcher.Post` 重算 `Display` 后触发 `Changed`；`IsTranslating` 用 `queue.Snapshot(mediaId)` 的状态（排队、准备、翻译中）且 `ResultFor == null`。
@@ -1230,20 +1230,20 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 - `PlayerViewModel.Handle`：`ShowLineTranslation` → `subtitles.ToggleLineTranslation()` 的提示显示为 toast；`TogglePlay` 且当前在播放（将要暂停）时，在 `SetPaused(true)` 后调 `subtitles.OnManualPause()`。
 - `SettingsViewModel` 加 `ShowTranslationOnManualPause`。
 
-- [ ] **步骤 4：实现 App.Windows 部分**
+- [x] **步骤 4：实现 App.Windows 部分**
 
 - `PlayerPage.StartIfReady`：从服务取 `TranslationQueue`，构造 `PlayerTranslations`、`LineTranslationReveal`，传给 `PlayerSubtitles`、`PlayerLookup`（`resultFor` = `translations.ResultFor`），页面卸载时 `Dispose`。
 - “译”按钮：放在 `CardLayer`，文字 `译`，13 px，内边距 6,2，底 `#33FFFFFF`；只在“只显示原文”模式、鼠标位于当前原文行矩形（横向外扩 48 px）内时显示在行右侧 8 px、垂直居中；字幕位移、换句、模式切换时更新或隐藏；点击调用 `ToggleLineTranslation`。
 - `LookupCardView`：“本句中”框按 `ContextBox.IsPending` 选两种样式（M3 已定义）；短语框 `ContextText` 为 null 时不显示“本句中：”一行。
 - 设置页“字幕”组加 `手动暂停时自动显示译文` `ToggleSwitch`（关 / 开）。
 
-- [ ] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 6：截图检查（不需要译文）**
+- [x] **步骤 6：截图检查（不需要译文）**
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t08`，用合成样片启动：原文模式字幕和下划线与 M3 一致；鼠标移到原文上出现“译”按钮，按 T 显示灰色小字 `未翻译`；切到双语显示 `未翻译`；设置页“字幕”组有新开关。结束本次进程。
 
-- [ ] **步骤 7：自审、开 PR、合并（SUB-02、SUB-07、TRN-17、DIC-07）**
+- [x] **步骤 7：自审、开 PR、合并（SUB-02、SUB-07、TRN-17、DIC-07）**
 
 - [ ] **步骤 8：填写结果并继续下一个任务**
 

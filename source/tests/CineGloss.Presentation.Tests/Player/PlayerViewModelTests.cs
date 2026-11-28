@@ -1,9 +1,12 @@
 using CineGloss.Core.Input;
+using CineGloss.Core.Lexicon;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Tests.Fakes;
 
 namespace CineGloss.Presentation.Tests.Player;
@@ -143,6 +146,71 @@ public sealed class PlayerViewModelTests
         engine.Push(Loaded with { IsPaused = true });
         timers.Advance(TimeSpan.FromSeconds(10));
         Assert.True(vm.AreControlsVisible);
+    }
+
+    [Fact]
+    public async Task T_key_toggles_line_translation()
+    {
+        var (vm, subs, _) = await CreateWithSubtitlesAsync(revealOnPause: false);
+        await using var _ = vm;
+
+        Assert.Null(Assert.Single(subs.CurrentLines).StatusText);
+        vm.Handle(new(InputAction.ShowLineTranslation));
+        Assert.Equal("未翻译", Assert.Single(subs.CurrentLines).StatusText);
+
+        vm.Handle(new(InputAction.ShowLineTranslation));
+        Assert.Null(Assert.Single(subs.CurrentLines).StatusText);
+    }
+
+    [Fact]
+    public async Task Manual_pause_reveals_when_setting_on()
+    {
+        var (vm, subs, _) = await CreateWithSubtitlesAsync(revealOnPause: true);
+        await using var _ = vm;
+
+        vm.Handle(new(InputAction.TogglePlay));
+        Assert.Equal("未翻译", Assert.Single(subs.CurrentLines).StatusText);
+    }
+
+    [Fact]
+    public async Task Lookup_pause_does_not_reveal()
+    {
+        var (vm, subs, lookup) = await CreateWithSubtitlesAsync(revealOnPause: true);
+        await using var _ = vm;
+
+        lookup.PointerAt(new WordRef(0, 0));
+        timers.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.True(lookup.IsPausedByLookup);
+        Assert.Null(Assert.Single(subs.CurrentLines).StatusText);
+    }
+
+    private async Task<(PlayerViewModel Vm, PlayerSubtitles Subs, PlayerLookup Lookup)> CreateWithSubtitlesAsync(bool revealOnPause)
+    {
+        var session = new PlayerSession("media", "sample", new TestSource(), null);
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Subtitle = s.Subtitle with { DisplayMode = SubtitleDisplayMode.Original, ShowTranslationOnManualPause = revealOnPause } });
+        var log = new RecordingLog();
+        var track = new SubtitleTrack("t1", "eng", "English", false, SubtitleFormat.Srt);
+        var cues = new Cue[] { new(0, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), "The throne", null) };
+        var source = new FakeSubtitleSource { Tracks = [track] };
+        source.Cues["t1"] = cues;
+        var reveal = new LineTranslationReveal(settings);
+        var subs = new PlayerSubtitles(session, source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            engine, new ImmediateDispatcher(), log, new MemorySubtitleChoices(), settings, timers, () => TimeSpan.Zero,
+            translations: null, reveal: reveal);
+        var lookup = new PlayerLookup(new StoreLexicon(LexiconFixture.Create()), settings, engine, timers);
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        subs.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerSubtitles.Status) && subs.Status == SubtitleLoadStatus.Ready)
+                loaded.TrySetResult();
+        };
+        subs.Start();
+        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var vm = new PlayerViewModel(session, engine, new ImmediateDispatcher(), timers, subtitles: subs, lookup: lookup);
+        engine.Push(Loaded with { Position = TimeSpan.FromSeconds(2), IsPaused = false });
+        return (vm, subs, lookup);
     }
 
     private PlayerViewModel Create()
