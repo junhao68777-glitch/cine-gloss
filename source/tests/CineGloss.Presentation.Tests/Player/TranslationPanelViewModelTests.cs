@@ -89,17 +89,26 @@ public sealed class TranslationPanelViewModelTests
         transport.Enqueue(_ => [new ChatStreamUpdate.Content(gate.Task.GetAwaiter().GetResult()), new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null)]);
 
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Stop) running.TrySetResult(); };
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.Title) && vm.Title == "翻译中")
+                running.TrySetResult();
+        };
 
-        vm.ExecuteMain();
-        await running.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        try
+        {
+            vm.ExecuteMain();
+            await running.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(MainActionKind.Stop, vm.MainAction);
-        Assert.Equal("停止翻译", vm.MainButtonText);
-        Assert.True(vm.IsMainEnabled);
-        Assert.Equal("翻译中", vm.Title);
-
-        gate.SetResult("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+            Assert.Equal(MainActionKind.Stop, vm.MainAction);
+            Assert.Equal("停止翻译", vm.MainButtonText);
+            Assert.True(vm.IsMainEnabled);
+            Assert.Equal("翻译中", vm.Title);
+        }
+        finally
+        {
+            gate.TrySetResult("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        }
     }
 
     [Fact]
