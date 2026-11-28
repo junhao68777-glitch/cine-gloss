@@ -5,12 +5,12 @@
     xmlns:controls="using:CineGloss.App.Windows.Controls"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
-        IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity">
+        IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity" PointerExited="OnRootPointerExited">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <Grid x:Name="VideoStage" Grid.Column="0">
+        <Grid x:Name="VideoStage" Grid.Column="0" SizeChanged="OnVideoStageSizeChanged">
             <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
             <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
             <controls:SubtitleOverlay x:Name="SubtitlesView" />
@@ -92,6 +92,9 @@
                     </StackPanel>
                 </Grid>
             </Grid>
+            <Canvas x:Name="CardLayer">
+                <controls:LookupCardView x:Name="CardView" Visibility="Collapsed" />
+            </Canvas>
         </Grid>
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
     </Grid>

@@ -21,11 +21,13 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.Foundation;
 
 namespace CineGloss.App.Windows.Pages;
 
@@ -46,6 +48,12 @@ public sealed partial class PlayerPage : Page
     private bool syncingVolume;
     private bool seeking;
     private bool controlsVisible = true;
+    private bool pointerInRoot;
+    private Point lastPointerInRoot;
+    private LookupCard? displayedCard;
+    private long cardOpenStamp;
+    private int cardLogCount;
+    private IAppLog? appLog;
 
     private static MainWindow HostWindow => ((App)Application.Current).MainWindow;
 
@@ -55,6 +63,12 @@ public sealed partial class PlayerPage : Page
         Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
         Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
+        SubtitlesView.WordBoxesChanged += OnWordBoxesChanged;
+        SubtitlesView.Shifted += OnSubtitlesShifted;
+        CardView.SizeChanged += OnCardViewSizeChanged;
+        CardView.LayoutUpdated += OnCardViewLayoutUpdated;
+        CardView.CardPointerEntered += OnCardPointerEntered;
+        CardView.CardPointerExited += OnCardPointerExited;
     }
 
     internal UIElement TitleBarElement => PlayerTitleBar;
@@ -106,6 +120,7 @@ public sealed partial class PlayerPage : Page
         var app = (App)Application.Current;
         var services = app.Services.Provider;
         var log = services.GetRequiredService<IAppLog>();
+        appLog = log;
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
         var settingsStore = services.GetRequiredService<ISettingsStore>();
@@ -146,9 +161,11 @@ public sealed partial class PlayerPage : Page
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
             active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>(),
             settingsStore, timers, () => clockWatch.Elapsed);
-        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles);
+        var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers);
+        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup);
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
+        lookup.PropertyChanged += OnLookupPropertyChanged;
         SubtitlesView.SetStyle(subtitles.Style);
         SubtitlesView.SetMaxWidth(VideoPanel.ActualWidth);
         UpdateView();
@@ -245,7 +262,123 @@ public sealed partial class PlayerPage : Page
         subtitleLift?.SetControlsVisible(visible);
     }
 
-    private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => viewModel?.ReportActivity();
+    private void OnPointerActivity(object sender, PointerRoutedEventArgs e)
+    {
+        viewModel?.ReportActivity();
+        pointerInRoot = true;
+        lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
+        UpdateHover();
+    }
+
+    private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        pointerInRoot = false;
+        viewModel?.Lookup?.PointerAt(null);
+    }
+
+    private void OnVideoStageSizeChanged(object sender, SizeChangedEventArgs e) =>
+        viewModel?.Lookup?.CloseCard();
+
+    private void OnWordBoxesChanged(object? sender, EventArgs e)
+    {
+        UpdateHover();
+        if (displayedCard is not null)
+            PositionCard(displayedCard);
+    }
+
+    private void OnSubtitlesShifted(object? sender, EventArgs e)
+    {
+        UpdateHover();
+        if (displayedCard is not null)
+            PositionCard(displayedCard);
+    }
+
+    private void UpdateHover()
+    {
+        if (viewModel?.Lookup is not { IsAvailable: true } lookup)
+            return;
+        if (!pointerInRoot)
+        {
+            lookup.PointerAt(null);
+            return;
+        }
+        try
+        {
+            var inRoot = PlayerRoot.TransformToVisual(SubtitlesView.WordRoot).TransformPoint(lastPointerInRoot);
+            lookup.PointerAt(SubtitlesView.HitTest(inRoot));
+        }
+        catch (ArgumentException)
+        {
+            lookup.PointerAt(null);
+        }
+    }
+
+    private void OnLookupPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerLookup.Card) || viewModel?.Lookup is not { } lookup)
+            return;
+
+        var card = lookup.Card;
+        displayedCard = card;
+        SubtitlesView.SetHighlight(card?.Span);
+        if (card is null)
+        {
+            cardOpenStamp = 0;
+            CardView.Hide();
+            return;
+        }
+
+        cardOpenStamp = lookup.CardOpeningTimestamp;
+        CardView.Show(card);
+        PositionCard(card);
+    }
+
+    private void OnCardViewSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (displayedCard is not null)
+            PositionCard(displayedCard);
+    }
+
+    private void OnCardViewLayoutUpdated(object? sender, object e)
+    {
+        if (cardOpenStamp == 0 || CardView.Visibility != Visibility.Visible)
+            return;
+        var ms = (long)Stopwatch.GetElapsedTime(cardOpenStamp).TotalMilliseconds;
+        cardOpenStamp = 0;
+        if (cardLogCount < 20 && appLog is not null)
+        {
+            cardLogCount++;
+            appLog.Write("lookup.card", FormattableString.Invariant($"ms={ms}"));
+        }
+    }
+
+    private void PositionCard(LookupCard card)
+    {
+        if (SubtitlesView.BoundsOf(card.Span) is not { } unitRect)
+            return;
+
+        Rect stageRect;
+        try
+        {
+            stageRect = SubtitlesView.WordRoot.TransformToVisual(VideoStage).TransformBounds(unitRect);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        var cardWidth = CardView.ActualWidth > 0 ? CardView.ActualWidth : 350;
+        var cardHeight = CardView.ActualHeight;
+        var maxLeft = Math.Max(8, VideoStage.ActualWidth - cardWidth - 8);
+        var left = Math.Clamp(stageRect.Left + (stageRect.Width - cardWidth) / 2.0, 8, maxLeft);
+        var top = Math.Max(8, stageRect.Top - cardHeight - 14);
+        Canvas.SetLeft(CardView, left);
+        Canvas.SetTop(CardView, top);
+    }
+
+    private void OnCardPointerEntered(object? sender, EventArgs e) => viewModel?.Lookup?.PointerOverCard(true);
+    private void OnCardPointerExited(object? sender, EventArgs e) => viewModel?.Lookup?.PointerOverCard(false);
+
     private void OnControlsEntered(object sender, PointerRoutedEventArgs e) => viewModel?.SetPointerOverControls(true);
     private void OnControlsExited(object sender, PointerRoutedEventArgs e) => viewModel?.SetPointerOverControls(false);
 
@@ -519,8 +652,14 @@ public sealed partial class PlayerPage : Page
         {
             viewModel = null;
             vm.PropertyChanged -= OnViewModelChanged;
+            if (vm.Subtitles is { } subs)
+                subs.PropertyChanged -= OnViewModelChanged;
+            if (vm.Lookup is { } lookup)
+                lookup.PropertyChanged -= OnLookupPropertyChanged;
             await vm.DisposeAsync();
         }
+        displayedCard = null;
+        CardView.Hide();
         var active = engine;
         engine = null;
         audioObservation?.Dispose();

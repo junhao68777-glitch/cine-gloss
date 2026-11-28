@@ -32,10 +32,12 @@ public sealed partial class SettingsPage : Page
         TranslationSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.TranslationSubtitleSize);
         BottomOffsetPicker.ItemsSource = viewModel.BottomOffsetOptions;
         BottomOffsetPicker.SelectedItem = viewModel.BottomOffsetOptions.FirstOrDefault(o => o.Value == viewModel.SubtitleBottomOffset);
+        AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
     }
 
     private void OnPlaybackNavClick(object sender, RoutedEventArgs e) => PlaybackSection.StartBringIntoView();
     private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
+    private void OnLookupNavClick(object sender, RoutedEventArgs e) => LookupSection.StartBringIntoView();
 
     private void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -69,4 +71,7 @@ public sealed partial class SettingsPage : Page
         if (BottomOffsetPicker.SelectedItem is SettingOption<SubtitleBottomOffset> option)
             viewModel.SubtitleBottomOffset = option.Value;
     }
+
+    private void OnAutoPauseChanged(object sender, RoutedEventArgs e) =>
+        viewModel.LookupAutoPause = ((ToggleSwitch)sender).IsOn;
 }

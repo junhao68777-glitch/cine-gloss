@@ -1,0 +1,276 @@
+using System.Diagnostics;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Lexicon;
+using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
+using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ITimer = CineGloss.Presentation.Threading.ITimer;
+
+namespace CineGloss.Presentation.Player.Lookup;
+
+public sealed partial class PlayerLookup : ObservableObject, IDisposable
+{
+    private const int MaxCachedLines = 16;
+
+    private readonly ILexicon? lexicon;
+    private readonly ISettingsStore settings;
+    private readonly IPlaybackEngine engine;
+    private readonly ITimer openTimer;
+    private readonly ITimer closeTimer;
+    private readonly Dictionary<int, LineLookup> cache = [];
+    private readonly Queue<int> cacheOrder = [];
+
+    private IReadOnlyList<SubtitleLine> currentLines = [];
+    private string? currentTrackId;
+    private (int CueIndex, int UnitIndex)? currentCardTarget;
+    private (int CueIndex, int UnitIndex)? pendingTarget;
+    private (int CueIndex, int UnitIndex)? hoveredTarget;
+    private bool overCard;
+    private bool closeTimerRunning;
+    private bool isPaused;
+    private bool autoPause;
+    private bool disposed;
+
+    [ObservableProperty] public partial LookupCard? Card { get; private set; }
+
+    public PlayerLookup(ILexicon? lexicon, ISettingsStore settings, IPlaybackEngine engine, ITimerFactory timers)
+    {
+        this.lexicon = lexicon;
+        this.settings = settings;
+        this.engine = engine;
+        autoPause = settings.Current.Lookup.AutoPause;
+        settings.Changed += OnSettingsChanged;
+
+        openTimer = timers.Create(TimeSpan.FromMilliseconds(200), repeating: false);
+        openTimer.Tick += OnOpenTick;
+        closeTimer = timers.Create(TimeSpan.FromMilliseconds(250), repeating: false);
+        closeTimer.Tick += OnCloseTick;
+    }
+
+    public bool IsAvailable => lexicon is not null;
+    public bool IsPausedByLookup { get; private set; }
+    public long CardOpeningTimestamp { get; private set; }
+
+    public LineLookup? ForLine(SubtitleLine line)
+    {
+        if (lexicon is null || line.Words is null)
+            return null;
+
+        if (cache.TryGetValue(line.CueIndex, out var cached))
+            return cached;
+
+        var analysis = lexicon.Analyze(line.Words);
+        var wordCount = 0;
+        foreach (var seg in line.Words)
+        {
+            if (seg.Kind == TextSegmentKind.Word)
+                wordCount++;
+        }
+        var marks = wordCount == 0 ? Array.Empty<ExamMark>() : new ExamMark[wordCount];
+        var result = new LineLookup(analysis, marks);
+
+        cache[line.CueIndex] = result;
+        cacheOrder.Enqueue(line.CueIndex);
+        while (cache.Count > MaxCachedLines)
+        {
+            var oldest = cacheOrder.Dequeue();
+            cache.Remove(oldest);
+        }
+
+        return result;
+    }
+
+    public void PointerAt(WordRef? word)
+    {
+        if (!IsAvailable || disposed)
+            return;
+
+        var target = ResolveTarget(word);
+        if (target == hoveredTarget)
+            return;
+
+        hoveredTarget = target;
+
+        openTimer.Stop();
+        pendingTarget = null;
+        if (target is not null && target != currentCardTarget)
+        {
+            pendingTarget = target;
+            openTimer.Start();
+        }
+
+        if (Card is not null)
+        {
+            if (target == currentCardTarget || overCard)
+            {
+                closeTimer.Stop();
+                closeTimerRunning = false;
+            }
+            else if (!closeTimerRunning)
+            {
+                closeTimer.Start();
+                closeTimerRunning = true;
+            }
+        }
+    }
+
+    public void PointerOverCard(bool over)
+    {
+        if (disposed || over == overCard)
+            return;
+
+        overCard = over;
+        if (Card is null)
+            return;
+
+        if (over)
+        {
+            closeTimer.Stop();
+            closeTimerRunning = false;
+        }
+        else if (hoveredTarget != currentCardTarget)
+        {
+            closeTimer.Stop();
+            closeTimer.Start();
+            closeTimerRunning = true;
+        }
+    }
+
+    public void OnLinesChanged(IReadOnlyList<SubtitleLine> lines, string? trackId = null)
+    {
+        currentLines = lines;
+        if (!string.Equals(currentTrackId, trackId, StringComparison.Ordinal))
+        {
+            currentTrackId = trackId;
+            cache.Clear();
+            cacheOrder.Clear();
+            openTimer.Stop();
+            pendingTarget = null;
+            hoveredTarget = null;
+            overCard = false;
+            CloseCard();
+            return;
+        }
+
+        if (Card is not null && currentCardTarget is { } ct)
+        {
+            var stillPresent = false;
+            foreach (var line in lines)
+            {
+                if (line.CueIndex == ct.CueIndex && line.Words is not null)
+                {
+                    stillPresent = true;
+                    break;
+                }
+            }
+            if (!stillPresent)
+                CloseCard();
+        }
+    }
+
+    public void OnPausedChanged(bool paused) => isPaused = paused;
+
+    public void NotifyManualPlayToggle() => IsPausedByLookup = false;
+
+    public bool CloseCard()
+    {
+        if (Card is null)
+            return false;
+
+        openTimer.Stop();
+        pendingTarget = null;
+        closeTimer.Stop();
+        closeTimerRunning = false;
+        currentCardTarget = null;
+        Card = null;
+
+        if (IsPausedByLookup)
+        {
+            IsPausedByLookup = false;
+            engine.SetPaused(false);
+        }
+
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        settings.Changed -= OnSettingsChanged;
+        openTimer.Tick -= OnOpenTick;
+        openTimer.Dispose();
+        closeTimer.Tick -= OnCloseTick;
+        closeTimer.Dispose();
+    }
+
+    private (int CueIndex, int UnitIndex)? ResolveTarget(WordRef? word)
+    {
+        if (word is not { } wr)
+            return null;
+
+        foreach (var line in currentLines)
+        {
+            if (line.CueIndex == wr.CueIndex && line.Words is not null)
+            {
+                var lookup = ForLine(line);
+                if (lookup?.Analysis.UnitIndexOfWord(wr.WordIndex) is { } unitIndex)
+                    return (wr.CueIndex, unitIndex);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void OnOpenTick(object? sender, EventArgs e)
+    {
+        var startedAt = Stopwatch.GetTimestamp();
+        openTimer.Stop();
+        var target = pendingTarget;
+        pendingTarget = null;
+        if (target is not { } t)
+            return;
+
+        SubtitleLine? line = null;
+        foreach (var candidate in currentLines)
+        {
+            if (candidate.CueIndex == t.CueIndex && candidate.Words is not null)
+            {
+                line = candidate;
+                break;
+            }
+        }
+        if (line is null)
+            return;
+
+        var lineLookup = ForLine(line);
+        if (lineLookup is null || t.UnitIndex >= lineLookup.Analysis.Units.Count)
+            return;
+
+        var card = LookupCardBuilder.Build(t.CueIndex, lineLookup.Analysis, t.UnitIndex);
+        closeTimer.Stop();
+        closeTimerRunning = false;
+        currentCardTarget = t;
+        CardOpeningTimestamp = startedAt;
+        Card = card;
+
+        if (card.PausesPlayback && autoPause && !isPaused && !IsPausedByLookup)
+        {
+            IsPausedByLookup = true;
+            engine.SetPaused(true);
+        }
+    }
+
+    private void OnCloseTick(object? sender, EventArgs e)
+    {
+        closeTimer.Stop();
+        closeTimerRunning = false;
+        CloseCard();
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e) =>
+        autoPause = settings.Current.Lookup.AutoPause;
+}

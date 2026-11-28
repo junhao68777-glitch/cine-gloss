@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using System.Globalization;
 using CineGloss.Core.Input;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
@@ -21,9 +23,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly IDisposable subscription;
     private readonly WatchProgressTracker? tracker;
     private readonly PlayerSubtitles? subtitles;
+    private readonly PlayerLookup? lookup;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
     private bool menuOpen;
+    private bool missingDictionaryNotified;
     private bool disposed;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PositionText))]
@@ -40,24 +44,30 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool IsSidePanelOpen { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
 
-    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null)
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null)
     {
         this.session = session;
         this.engine = engine;
         this.dispatcher = dispatcher;
         this.tracker = tracker;
         this.subtitles = subtitles;
+        this.lookup = lookup;
         AudioTracks = [];
         controls = new ControlsAutoHide(timers);
         AreControlsVisible = controls.IsVisible;
         controls.Changed += OnControlsChanged;
         toastTimer = timers.Create(TimeSpan.FromSeconds(2), repeating: false);
         toastTimer.Tick += OnToastTick;
+        if (lookup is not null)
+            lookup.PropertyChanged += OnLookupChanged;
+        if (subtitles is not null)
+            subtitles.PropertyChanged += OnSubtitlesChanged;
         subscription = engine.State.Subscribe(this);
     }
 
     public string Title => session.Title;
     public PlayerSubtitles? Subtitles => subtitles;
+    public PlayerLookup? Lookup => lookup;
     public bool HasCues => subtitles?.HasCues == true;
     public string PositionText => TimeText.Format(Position);
     public string DurationText => TimeText.Format(Duration);
@@ -70,7 +80,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         ReportActivity();
         switch (command.Action)
         {
-            case InputAction.TogglePlay: engine.SetPaused(!IsPaused); break;
+            case InputAction.TogglePlay:
+                lookup?.NotifyManualPlayToggle();
+                engine.SetPaused(!IsPaused);
+                break;
             case InputAction.SeekBack: SeekTo(Position - TimeSpan.FromSeconds(command.Amount)); break;
             case InputAction.SeekForward: SeekTo(Position + TimeSpan.FromSeconds(command.Amount)); break;
             case InputAction.RaiseVolume: SetVolume(Volume + command.Amount); break;
@@ -101,6 +114,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public PlayerViewAction Back()
     {
+        if (lookup?.CloseCard() == true)
+            return PlayerViewAction.None;
         if (menuOpen)
             return PlayerViewAction.CloseMenu;
         if (IsSidePanelOpen)
@@ -188,6 +203,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         Speed = state.Speed;
         Volume = state.Volume;
         controls.SetPaused(state.IsPaused);
+        lookup?.OnPausedChanged(state.IsPaused);
         AudioOutputText = Text.AudioOutputText.Format(state.AudioOutput);
         var passthrough = state.AudioOutput?.IsPassthrough == true;
         if (!ReferenceEquals(lastTracks, state.Tracks) || lastAudioId != state.SelectedAudioTrackId || lastAudioPassthrough != passthrough)
@@ -216,6 +232,27 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private void OnToastTick(object? sender, EventArgs args) => Toast = null;
     private void OnControlsChanged(object? sender, EventArgs args) => AreControlsVisible = controls.IsVisible;
 
+    private void OnLookupChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerLookup.Card) && lookup is not null)
+            controls.SetCardOpen(lookup.Card is not null);
+    }
+
+    private void OnSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerSubtitles.CurrentLines) || subtitles is null)
+            return;
+
+        var lines = subtitles.CurrentLines;
+        lookup?.OnLinesChanged(lines, subtitles.SelectedTrack?.Track.Id);
+        if (!missingDictionaryNotified && lookup is { IsAvailable: false } &&
+            lines.Any(static line => line.Words is { Count: > 0 }))
+        {
+            missingDictionaryNotified = true;
+            ShowToast("没有找到词典文件，查词不可用");
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (!disposed)
@@ -226,9 +263,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             controls.Dispose();
             toastTimer.Tick -= OnToastTick;
             toastTimer.Dispose();
-            tracker?.Stop();
+            if (lookup is not null)
+            {
+                lookup.PropertyChanged -= OnLookupChanged;
+                lookup.Dispose();
+            }
             if (subtitles is not null)
+            {
+                subtitles.PropertyChanged -= OnSubtitlesChanged;
                 await subtitles.DisposeAsync();
+            }
+            tracker?.Stop();
         }
     }
 }
