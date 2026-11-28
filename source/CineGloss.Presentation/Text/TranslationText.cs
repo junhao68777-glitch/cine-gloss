@@ -1,4 +1,7 @@
+using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Running;
 
 namespace CineGloss.Presentation.Text;
 
@@ -28,5 +31,53 @@ public static class TranslationText
         return result.Success
             ? $"连接成功：{result.Model}，{(int)Math.Round(result.Elapsed.TotalMilliseconds)} ms"
             : $"连接失败：{Failure(result.Error ?? ChatErrorKind.InvalidStream, result.StatusCode)}";
+    }
+
+    public static string VideoStatus(VideoTranslationStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        if (status.IsActive)
+        {
+            var pct = status.Total > 0 ? (int)Math.Floor(status.Done * 100.0 / status.Total) : 0;
+            return $"翻译中 {pct}%";
+        }
+        return status.State switch
+        {
+            VideoTranslationState.Translated => "已翻译",
+            VideoTranslationState.Partial => "部分翻译",
+            _ => "未翻译"
+        };
+    }
+
+    public static string BatchStateLabel(BatchState state, int attempt) => state switch
+    {
+        BatchState.Waiting => "等待",
+        BatchState.Requesting => "请求中",
+        BatchState.Retrying => $"重试中 {Math.Clamp(attempt, 1, 3)}/3",
+        BatchState.Succeeded => "成功",
+        BatchState.Cached => "缓存",
+        BatchState.Failed => "失败",
+        BatchState.Split => "已拆分",
+        BatchState.Cancelled => "已取消",
+        _ => "等待"
+    };
+
+    public static string BatchFailureLine(BatchAttemptFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        if (failure.Transport is { } error)
+            return $"第 {failure.Attempt} 次：{Failure(error, failure.StatusCode)}";
+        return failure.Kind switch
+        {
+            BatchFailureKind.Truncated => $"第 {failure.Attempt} 次：输出被截断，已拆分重试",
+            BatchFailureKind.TruncatedSingle => $"第 {failure.Attempt} 次：单条输出被截断",
+            BatchFailureKind.Unparsable => $"第 {failure.Attempt} 次：响应不是有效 JSON",
+            BatchFailureKind.Empty => $"第 {failure.Attempt} 次：响应内容为空",
+            BatchFailureKind.ContentFilter => $"第 {failure.Attempt} 次：触发内容过滤",
+            BatchFailureKind.ToolCalls => $"第 {failure.Attempt} 次：模型返回了工具调用而非译文",
+            BatchFailureKind.RetryAfterTooLong => $"第 {failure.Attempt} 次：服务要求等待过久（{failure.WaitSeconds ?? 0} 秒）",
+            BatchFailureKind.Validation => $"第 {failure.Attempt} 次：校验未通过（合格 {failure.Accepted}/{failure.Expected}，问题 {failure.Cues.Count} 处）",
+            _ => $"第 {failure.Attempt} 次：请求失败"
+        };
     }
 }

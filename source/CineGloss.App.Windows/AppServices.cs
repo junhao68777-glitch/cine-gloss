@@ -4,6 +4,8 @@ using CineGloss.App.Windows.Security;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
+using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Text;
 using CineGloss.App.Windows.Threading;
 using CineGloss.Presentation.Threading;
 using Microsoft.UI.Dispatching;
@@ -77,10 +79,19 @@ internal sealed class AppServices : IDisposable
             })
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<PlaybackLauncher>()
+            .AddSingleton<TranslationTasksViewModel>()
             .AddSingleton<VideoFilePicker>()
             .AddTransient<SettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
-            .AddTransient(services => new RecentViewModel(services.GetRequiredService<IWatchHistoryRepository>(), File.Exists, TimeZoneInfo.Local))
+            .AddTransient(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                return new RecentViewModel(
+                    services.GetRequiredService<IWatchHistoryRepository>(),
+                    File.Exists,
+                    TimeZoneInfo.Local,
+                    id => TranslationText.VideoStatus(queue.StatusOf(id)));
+            })
             .BuildServiceProvider();
     }
 

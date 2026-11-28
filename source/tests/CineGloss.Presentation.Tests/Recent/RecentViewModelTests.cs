@@ -35,6 +35,27 @@ public sealed class RecentViewModelTests
         Assert.True(vm.IsEmpty);
     }
 
+    [Fact]
+    public void Translation_text_per_status()
+    {
+        var store = new MemoryHistory();
+        var id1 = Add(store, "a.mkv");
+        var id2 = Add(store, "b.mkv");
+        var id3 = Add(store, "c.mkv");
+        var map = new Dictionary<string, string>
+        {
+            [id1] = "翻译中 40%",
+            [id2] = "已翻译",
+            [id3] = "部分翻译"
+        };
+        var vm = new RecentViewModel(store, _ => true, TimeZoneInfo.Utc, id => map[id]);
+        vm.Reload();
+        var byId = vm.Items.ToDictionary(x => x.MediaId);
+        Assert.EndsWith(" · 翻译中 40%", byId[id1].Detail);
+        Assert.Equal("已翻译", byId[id2].TranslationText);
+        Assert.EndsWith(" · 部分翻译", byId[id3].Detail);
+    }
+
     private static string Add(MemoryHistory store, string name)
     {
         var id = store.GetOrAdd(new VideoIdentity(name, 1, DateTimeOffset.UnixEpoch)).Id;

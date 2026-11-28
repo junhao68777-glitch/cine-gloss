@@ -1200,7 +1200,7 @@ public sealed record CueGlossContext(IReadOnlyList<Gloss> Glosses, IReadOnlyList
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #39，9fb4d21）
 
 ### 实施步骤
 
@@ -1245,7 +1245,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 - [x] **步骤 7：自审、开 PR、合并（SUB-02、SUB-07、TRN-17、DIC-07）**
 
-- [ ] **步骤 8：填写结果并继续下一个任务**
+- [x] **步骤 8：填写结果并继续下一个任务**
 
 ## T09：翻译过程面板与任务标记
 
@@ -1335,25 +1335,25 @@ public sealed partial class TranslationTasksViewModel(TranslationQueue queue, IU
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支 `m4/translate-panel`，写测试**
+- [x] **步骤 1：建分支 `m4/translate-panel`，写测试**
 
 - `TranslationPanelViewModelTests`（真 `TranslationQueue` + 假传输层）：`Never_translated_shows_start`、`Partial_shows_continue_with_percent`、`Running_shows_stop`、`Failures_show_retry_count`、`Ready_shows_translated_disabled`、`Old_config_title`、`Not_configured_disables_and_warns`、`Config_error_banner_text`、`Stop_returns_toast`、`Filter_failed_only`、`Retried_success_meta`、`Reasoning_not_provided_text`、`Current_position_row_marked`、`Retranslate_confirm_counts_full_track_batches`、`Control_button_text_and_dot`。
 - `TranslationTasksViewModelTests`：`Hidden_without_jobs`、`Badge_counts_active_jobs`、`Row_status_texts`（`翻译中 第 2 / 5 批`、`正在准备剧集背景`、`排队中`）。
 - `RecentViewModelTests` 加 `Translation_text_per_status`。
 - `TranslationQueueTests.Status_of_media`。
 
-- [ ] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 2：运行测试，确认因目标类型尚未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~TranslationPanelViewModelTests|FullyQualifiedName~TranslationTasksViewModelTests|FullyQualifiedName~RecentViewModelTests"
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~TranslationQueueTests"
 ```
 
-- [ ] **步骤 3：实现 Presentation 与 Core 扩展**
+- [x] **步骤 3：实现 Presentation 与 Core 扩展**
 
 主按钮规则（UX-TRN-02）：未配置 → 置灰；任务排队 / 准备 / 翻译中 → `Stop`；显示来源为 `CurrentReady` 或 `OldConfig` → `Translated`（置灰）；任务结束且有失败批次 → `RetryFailed`；有部分结果（`Partial`）或任务已停止 → `Continue`；否则 `Start`。`ExecuteMain`：`Start`/`Continue` → `queue.Start(createRequest(false))`；`Stop` → `queue.Stop`，返回 `已停止`；`RetryFailed` → `queue.RetryFailed`。`CreateRequest` 的起点为当前播放位置的 `ReferenceIndex`。播放位置变化（跳转超过一条）时调用 `queue.UpdatePosition`。
 
-- [ ] **步骤 4：实现 App.Windows 部分**
+- [x] **步骤 4：实现 App.Windows 部分**
 
 - `TranslationPanel` 按原型布局：顶部横幅 → 汇总卡片（标题、说明、按批次着色的进度条、进度、统计两列、主按钮、`更多 ▾`）→ 批次卡片（筛选、列表，点行展开）→ 后台翻译任务卡片。颜色取原型 `:root` 变量（`--ok #3ccf7f`、`--accent #4c7dff`、`--bad #ff6b6b`、`--warn #f2b040`）和 `.c-*` 标签样式；背景区（UX-TRN-07）留到 T10。
 - `SubtitleListPanel` 去掉占位，承载 `TranslationPanel`；加 `ShowTranslationTab()`。
@@ -1362,9 +1362,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 - `RecentPage` 行的说明加 ` · <翻译状态>`。
 - `AppServices` 注册 `TranslationTasksViewModel` 单例；`RecentViewModel` 的工厂传入 `queue.StatusOf` 的文字转换。
 
-- [ ] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
+- [x] **步骤 5：重跑步骤 2 的命令，确认通过；构建解决方案无警告**
 
-- [ ] **步骤 6：真实接口截图检查**
+- [x] **步骤 6：真实接口截图检查**
 
 前提：用户的 Key 已保存（T07 已确认）。`CINEGLOSS_DATA_DIR=tmp/appdata-m4-t09`，用合成样片（`tmp/samples/` 下 `New-TestSamples.ps1` 生成的 mkv，不存在时先运行该脚本）启动。依次：
 

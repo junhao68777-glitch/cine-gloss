@@ -134,6 +134,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public void ToggleSidePanel() => IsSidePanelOpen = !IsSidePanelOpen;
 
+    public void OpenSidePanel() => IsSidePanelOpen = true;
+
+    public void ShowToastMessage(string message) => ShowToast(message);
+
     public void JumpToCue(int cueIndex)
     {
         if (subtitles?.JumpTo(cueIndex) is { } toast)

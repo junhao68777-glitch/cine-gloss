@@ -375,6 +375,39 @@ public sealed class TranslationQueueTests
         }
     }
 
+    [Fact]
+    public async Task Status_of_media()
+    {
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var settings = new TestSettings(new AppSettings());
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        using var queue = new TranslationQueue(
+            transport, store, () => null, settings, secrets,
+            new ManualDelay(), new FixedClock(DateTimeOffset.UnixEpoch), new MemoryLog(), () => 0.5);
+
+        Assert.Equal(VideoTranslationState.NotTranslated, queue.StatusOf("m1").State);
+
+        var cues = MakeCues(2);
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        queue.Changed += (_, e) =>
+        {
+            if (e.MediaId == "m1" && queue.Snapshot("m1")?.State == JobState.Completed)
+                done.TrySetResult();
+        };
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash-status", 0, false));
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var status = queue.StatusOf("m1");
+        Assert.Equal(VideoTranslationState.Translated, status.State);
+        Assert.False(status.IsActive);
+        Assert.Equal(2, status.Done);
+        Assert.Equal(2, status.Total);
+    }
+
     private sealed class TestSettings(AppSettings initial) : ISettingsStore
     {
         private AppSettings current = initial;

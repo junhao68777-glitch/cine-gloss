@@ -43,6 +43,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Slider x:Name="Progress" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
                     <Slider.Resources>
@@ -51,7 +52,9 @@
                         <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#EEEEEE" />
                     </Slider.Resources>
                 </Slider>
-                <Grid Grid.Row="1" ColumnSpacing="10">
+                <Canvas x:Name="ProgressSegments" Grid.Row="1" Height="3" Margin="0,-6,0,6" Visibility="Collapsed"
+                        IsHitTestVisible="False" SizeChanged="OnProgressSegmentsSizeChanged" />
+                <Grid Grid.Row="2" ColumnSpacing="10">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
@@ -86,6 +89,12 @@
                             <Button.Flyout>
                                 <MenuFlyout x:Name="SpeedMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
                             </Button.Flyout>
+                        </Button>
+                        <Button x:Name="TranslateButton" Click="OnTranslateButtonClick" AutomationProperties.Name="翻译">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse x:Name="TranslateDot" Width="8" Height="8" Visibility="Collapsed" VerticalAlignment="Center" />
+                                <TextBlock x:Name="TranslateButtonText" Text="翻译 · 0%" />
+                            </StackPanel>
                         </Button>
                         <Button x:Name="PanelButton" Content="面板" Click="OnPanelClick" />
                         <Button x:Name="FullscreenButton" Content="全屏" Click="OnFullscreenClick" />

@@ -3,7 +3,11 @@ using CineGloss.Presentation.Text;
 
 namespace CineGloss.Presentation.Recent;
 
-public sealed class RecentViewModel(IWatchHistoryRepository history, Func<string, bool> fileExists, TimeZoneInfo timeZone)
+public sealed class RecentViewModel(
+    IWatchHistoryRepository history,
+    Func<string, bool> fileExists,
+    TimeZoneInfo timeZone,
+    Func<string, string>? translationStatus = null)
 {
     public IReadOnlyList<RecentItem> Items { get; private set; } = [];
     public bool IsEmpty => Items.Count == 0;
@@ -26,8 +30,9 @@ public sealed class RecentViewModel(IWatchHistoryRepository history, Func<string
     {
         var (item, record) = entry;
         var localTime = TimeZoneInfo.ConvertTime(record.LastWatchedUtc, timeZone);
-        var detail = FormattableString.Invariant($"看到 {TimeText.Format(record.Position)} · {localTime:yyyy-MM-dd HH:mm} · 未翻译");
+        var translationText = translationStatus?.Invoke(item.Id) ?? "未翻译";
+        var detail = FormattableString.Invariant($"看到 {TimeText.Format(record.Position)} · {localTime:yyyy-MM-dd HH:mm} · {translationText}");
         var progress = record.Duration is { Ticks: > 0 } total ? Math.Clamp((double)record.Position.Ticks / total.Ticks, 0, 1) : 0;
-        return new(item.Id, item.Path, item.Title, detail, progress, !fileExists(item.Path));
+        return new(item.Id, item.Path, item.Title, detail, progress, !fileExists(item.Path), translationText);
     }
 }

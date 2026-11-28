@@ -1,3 +1,10 @@
 namespace CineGloss.Presentation.Recent;
 
-public sealed record RecentItem(string MediaId, string Path, string Title, string Detail, double Progress, bool IsSourceMissing);
+public sealed record RecentItem(
+    string MediaId,
+    string Path,
+    string Title,
+    string Detail,
+    double Progress,
+    bool IsSourceMissing,
+    string TranslationText = "未翻译");

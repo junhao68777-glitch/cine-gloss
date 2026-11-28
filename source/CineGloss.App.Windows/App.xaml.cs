@@ -28,11 +28,12 @@ public partial class App : Application
             await OpenPathAsync(path, await MainWindow.GetXamlRootAsync());
     }
 
-    internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null)
+    internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null, bool openTranslationPanel = false)
     {
         if (Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path) is LaunchResult.Ready ready)
         {
-            MainWindow.Navigator.Play(ready.Session);
+            var session = openTranslationPanel ? ready.Session with { OpenTranslationPanel = true } : ready.Session;
+            MainWindow.Navigator.Play(session);
             return;
         }
 

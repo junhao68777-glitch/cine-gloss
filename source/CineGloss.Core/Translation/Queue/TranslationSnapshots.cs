@@ -97,3 +97,9 @@ public sealed record TranslationChanged(
     TranslationChangeKind Kind,
     string? BatchLabel,
     IReadOnlyList<int>? CueIndices);
+
+public sealed record VideoTranslationStatus(
+    Cache.VideoTranslationState State,
+    int Done,
+    int Total,
+    bool IsActive);

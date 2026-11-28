@@ -1,8 +1,10 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
+using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Requests;
 
 namespace CineGloss.Core.Translation.Queue;
 
@@ -158,6 +160,56 @@ public sealed class TranslationQueue : IDisposable
         lock (gate)
             jobs.TryGetValue(mediaId, out job);
         job?.UpdatePosition(cueIndex);
+    }
+
+    public VideoTranslationStatus StatusOf(string mediaId)
+    {
+        var snap = Snapshot(mediaId);
+        if (snap is { State: JobState.Queued or JobState.PreparingContext or JobState.Running })
+            return new VideoTranslationStatus(VideoTranslationState.Partial, snap.DoneCues, snap.TotalCues, IsActive: true);
+
+        var sourceHash = store.LinkedSourceHash(mediaId);
+        if (string.IsNullOrEmpty(sourceHash))
+            return new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, IsActive: false);
+
+        var display = Display(sourceHash);
+        if (display.Source is DisplaySource.CurrentReady or DisplaySource.OldConfig && display.Revision is { } readyRev)
+            return new VideoTranslationStatus(VideoTranslationState.Translated, readyRev.CueCount, readyRev.CueCount, IsActive: false);
+
+        if (display.Source == DisplaySource.Partial && display.Revision is { } partialRev)
+        {
+            var done = display.Results.Count;
+            var total = partialRev.CueCount;
+            var state = done <= 0
+                ? VideoTranslationState.NotTranslated
+                : (total > 0 && done >= total ? VideoTranslationState.Translated : VideoTranslationState.Partial);
+            return new VideoTranslationStatus(state, done, total, IsActive: false);
+        }
+
+        return new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, IsActive: false);
+    }
+
+    public int PlanFullTrackBatchCount(IReadOnlyList<Cue> cues, int startCue = 0)
+    {
+        if (cues.Count == 0)
+            return 0;
+        var ts = settings.Current.Translation;
+        var profile = ModelProfile.TryCreate(ts);
+        var contextTokens = profile?.ContextTokens ?? Math.Max(4096, ts.ContextTokens);
+        var maxOutputTokens = profile?.MaxOutputTokens ?? Math.Clamp(ts.MaxOutputTokens, 256, contextTokens);
+        var reserve = ReasoningEfforts.ReserveTokens(profile?.ReasoningEffort ?? ts.ReasoningEffort);
+        var fp = profile is not null ? CacheIdentity.Fingerprint(profile, LexiconSchema.Version) : string.Empty;
+        var qOut = string.IsNullOrEmpty(fp) ? TokenEstimator.InitialOutputPerCue : outputEstimator.PerCue(fp);
+        var limits = new BatchLimits(ts.FirstBatchSize, ts.BatchSize, ts.ContextCues, contextTokens, maxOutputTokens, reserve, qOut);
+        var fixedInput = (TranslationPrompt.System.Length + 3) / 4 + 64;
+        var rows = BatchPlanner.Plan(cues, new HashSet<int>(), startCue, limits, fixedInput);
+        var count = 0;
+        foreach (var row in rows)
+        {
+            if (row.Kind == TranslationRowKind.Batch)
+                count++;
+        }
+        return count;
     }
 
     public void Dispose()

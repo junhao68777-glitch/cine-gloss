@@ -14,6 +14,7 @@ public sealed class PlayerTranslations : IDisposable
     private readonly string mediaId;
     private readonly TranslationQueue queue;
     private readonly IUiDispatcher dispatcher;
+    private TimeSpan duration;
     private bool disposed;
 
     public PlayerTranslations(string mediaId, TranslationQueue queue, IUiDispatcher dispatcher)
@@ -27,6 +28,7 @@ public sealed class PlayerTranslations : IDisposable
 
     public LoadedSubtitleTrack? Track { get; private set; }
     public TranslationDisplay Display { get; private set; }
+    public IReadOnlyList<ProgressSegment> Segments { get; private set; } = [];
 
     public event EventHandler? Changed;
 
@@ -35,6 +37,29 @@ public sealed class PlayerTranslations : IDisposable
         Track = track;
         RefreshDisplay();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetDuration(TimeSpan totalDuration)
+    {
+        if (duration == totalDuration)
+            return;
+        duration = totalDuration;
+        Segments = BuildSegments();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public TranslationJobRequest? CreateRequest(string title, int startCue, bool retranslate)
+    {
+        if (Track is not { Cues.Count: > 0 } track)
+            return null;
+        return new TranslationJobRequest(
+            mediaId,
+            title,
+            track.Track.Id,
+            track.Cues,
+            track.SourceHash,
+            Math.Clamp(startCue, 0, track.Cues.Count - 1),
+            retranslate);
     }
 
     public CueResult? ResultFor(int cueIndex) =>
@@ -82,5 +107,65 @@ public sealed class PlayerTranslations : IDisposable
         Display = Track is { } track
             ? queue.Display(track.SourceHash)
             : EmptyDisplay;
+        Segments = BuildSegments();
+    }
+
+    private IReadOnlyList<ProgressSegment> BuildSegments()
+    {
+        if (Track is not { Cues.Count: > 0 } track)
+            return [];
+
+        var cues = track.Cues;
+        var totalSeconds = Math.Max(duration.TotalSeconds, cues[^1].End.TotalSeconds);
+        if (totalSeconds <= 0)
+            return [];
+
+        var snap = queue.Snapshot(mediaId);
+        if (snap is { Rows.Count: > 0 })
+        {
+            var list = new List<ProgressSegment>(snap.Rows.Count);
+            foreach (var row in snap.Rows)
+            {
+                SegmentKind? kind = row.State switch
+                {
+                    BatchState.Cached or BatchState.Succeeded => SegmentKind.Done,
+                    BatchState.Requesting or BatchState.Retrying => SegmentKind.Active,
+                    BatchState.Failed => SegmentKind.Failed,
+                    _ => null
+                };
+                if (kind is null)
+                    continue;
+                if (row.FirstCue < 0 || row.LastCue >= cues.Count || row.LastCue < row.FirstCue)
+                    continue;
+                var start = Math.Clamp(cues[row.FirstCue].Start.TotalSeconds / totalSeconds, 0, 1);
+                var end = Math.Clamp(cues[row.LastCue].End.TotalSeconds / totalSeconds, start, 1);
+                if (end > start)
+                    list.Add(new ProgressSegment(start, end - start, kind.Value));
+            }
+            return list;
+        }
+
+        if (Display.Results.Count == 0)
+            return [];
+
+        var segments = new List<ProgressSegment>();
+        var i = 0;
+        while (i < cues.Count)
+        {
+            if (!Display.Results.ContainsKey(cues[i].Index))
+            {
+                i++;
+                continue;
+            }
+            var first = i;
+            while (i + 1 < cues.Count && Display.Results.ContainsKey(cues[i + 1].Index))
+                i++;
+            var start = Math.Clamp(cues[first].Start.TotalSeconds / totalSeconds, 0, 1);
+            var end = Math.Clamp(cues[i].End.TotalSeconds / totalSeconds, start, 1);
+            if (end > start)
+                segments.Add(new ProgressSegment(start, end - start, SegmentKind.Done));
+            i++;
+        }
+        return segments;
     }
 }

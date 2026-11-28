@@ -55,11 +55,24 @@ public sealed partial class SubtitleListPanel : UserControl
             ScrollToCenter(target);
     }
 
-    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    public TranslationPanel TranslationPanel => TranslationView;
+
+    public void ShowTranslationTab() => Tabs.SelectedItem = TranslationTab;
+
+    private void OnTabsLoaded(object sender, RoutedEventArgs e)
     {
-        var showList = sender.SelectedItem == ListTab;
-        CueList.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
-        TranslationPlaceholder.Visibility = showList ? Visibility.Collapsed : Visibility.Visible;
+        Tabs.SelectedItem ??= ListTab;
+        UpdateTabContent(Tabs.SelectedItem);
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+        UpdateTabContent(sender.SelectedItem);
+
+    private void UpdateTabContent(SelectorBarItem? selectedItem)
+    {
+        var showTranslation = selectedItem == TranslationTab;
+        CueList.Visibility = showTranslation ? Visibility.Collapsed : Visibility.Visible;
+        TranslationView.Visibility = showTranslation ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnItemClick(object sender, ItemClickEventArgs e)

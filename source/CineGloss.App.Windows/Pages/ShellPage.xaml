@@ -15,7 +15,7 @@
     <Grid Background="#E9EDF4">
         <Grid.RowDefinitions><RowDefinition Height="44" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="56" /><ColumnDefinition Width="*" /><ColumnDefinition Width="145" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="56" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="145" /></Grid.ColumnDefinitions>
             <Button HorizontalAlignment="Center" Click="OnToggleNavigation" AutomationProperties.Name="收起或展开导航">
                 <FontIcon Glyph="&#xE700;" FontSize="16" />
             </Button>
@@ -25,6 +25,15 @@
                     <TextBlock Text="CineGloss" FontWeight="SemiBold" />
                 </StackPanel>
             </Grid>
+            <Button x:Name="TasksButton" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0"
+                    Padding="10,4" FontSize="12" Visibility="Collapsed" AutomationProperties.Name="后台翻译任务">
+                <TextBlock x:Name="TasksBadgeText" Foreground="#275EBD" FontWeight="SemiBold" />
+                <Button.Flyout>
+                    <Flyout x:Name="TasksFlyout" Placement="BottomEdgeAlignedRight">
+                        <StackPanel x:Name="TasksListHost" Width="280" Spacing="10" />
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
         </Grid>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationWidth" Width="208" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

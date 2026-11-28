@@ -1,0 +1,77 @@
+using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Tests.Fakes;
+
+namespace CineGloss.Presentation.Tests.Shell;
+
+public sealed class TranslationTasksViewModelTests
+{
+    private static TranslationQueue CreateQueue(FakeChatTransport transport)
+    {
+        var settings = new MemorySettings();
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        return new TranslationQueue(
+            transport, new MemoryTranslationStore(), () => null, settings, secrets,
+            new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5);
+    }
+
+    private static Cue[] MakeCues(int count) =>
+        Enumerable.Range(0, count).Select(i => new Cue(i, TimeSpan.FromSeconds(i * 2), TimeSpan.FromSeconds(i * 2 + 1), $"Line {i}", null)).ToArray();
+
+    [Fact]
+    public void Hidden_without_jobs()
+    {
+        using var queue = CreateQueue(new FakeChatTransport());
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
+        Assert.False(vm.IsVisible);
+        Assert.Empty(vm.Items);
+    }
+
+    [Fact]
+    public async Task Badge_counts_active_jobs()
+    {
+        var transport = new FakeChatTransport();
+        transport.EnqueueHang();
+        transport.EnqueueHang();
+        using var queue = CreateQueue(transport);
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
+
+        var two = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Items.Count == 2) two.TrySetResult(); };
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false));
+        queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "h2", 0, false));
+        await two.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.True(vm.IsVisible);
+        Assert.Equal("● 翻译中 2", vm.BadgeText);
+    }
+
+    [Fact]
+    public async Task Row_status_texts()
+    {
+        var transport = new FakeChatTransport();
+        transport.EnqueueHang();
+        transport.EnqueueHang();
+        using var queue = CreateQueue(transport);
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
+
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) =>
+        {
+            if (vm.Items.Count == 2 && vm.Items[0].StatusText.StartsWith("翻译中 第 ", StringComparison.Ordinal))
+                ready.TrySetResult();
+        };
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false));
+        queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "h2", 0, false));
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("翻译中 第 1 / 1 批", vm.Items[0].StatusText);
+        Assert.Equal("排队中", vm.Items[1].StatusText);
+    }
+}
