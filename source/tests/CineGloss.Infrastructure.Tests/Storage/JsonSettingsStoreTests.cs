@@ -121,7 +121,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal("deepseek-flash", t.Model);
         Assert.Equal(1_000_000, t.ContextTokens);
         Assert.Equal(393_216, t.MaxOutputTokens);
-        Assert.Equal("low", t.ReasoningEffort);
+        Assert.Equal("none", t.ReasoningEffort);
         Assert.Equal(40, t.FirstBatchSize);
         Assert.Equal(150, t.BatchSize);
         Assert.Equal(10, t.ContextCues);

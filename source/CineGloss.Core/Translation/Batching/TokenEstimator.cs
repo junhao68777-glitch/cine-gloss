@@ -13,7 +13,7 @@ public sealed record BatchLimits(
 
 public static class TokenEstimator
 {
-    public const double InitialOutputPerCue = 92;
+    public const double InitialOutputPerCue = 40;
 
     public static int InputTokens(string text)
     {

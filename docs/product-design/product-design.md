@@ -166,7 +166,7 @@
 | | TMDB API Key，附申请方法：在 TMDB 官网注册账号 → 账户设置 → API → 申请个人用途的 Key（免费）→ 复制到这里 | 未配置 | LIB-02 |
 | AI 翻译 | 服务（DeepSeek / 兼容 OpenAI 的接口，选 DeepSeek 时填好预设）、接口地址、API Key、模型名（DeepSeek 预设 `deepseek-flash`，即 DeepSeek V4.1 Flash，也可自填）、“测试连接”（发一条很短的请求检查是否可用） | DeepSeek 预设，Key 未配置 | TRN-01、TRN-02 |
 | | 上下文长度、最大输出 tokens（选 DeepSeek 预设时自动填好） | 按预设 | TRN-20 |
-| | 思考强度：跟随服务默认，加该服务接受的英文取值（DeepSeek：`none`、`low`、`high`、`max`；兼容接口：`none`、`low`、`medium`、`high`），原样发送 | DeepSeek 预设为 `low`，其他为“跟随服务默认” | TRN-21 |
+| | 思考强度：跟随服务默认，加该服务接受的英文取值（DeepSeek：`none`、`low`、`high`、`max`；兼容接口：`none`、`low`、`medium`、`high`），原样发送 | DeepSeek 预设为 `none`，其他为“跟随服务默认” | TRN-21 |
 | | 联网搜索剧集资料：只在服务为 DeepSeek 时可用，使用同一个 Key；首次搜索前的确认里列出发送的内容（剧名、年份、季号） | 关 | TRN-18 |
 | | 高级（折叠）：第一批条数、之后每批最多条数、每批前后各带上下文条数 | 40 / 150 / 10 | TRN-20 |
 | 播放 | 音频输出设备 | 系统默认 | PLY-03 |

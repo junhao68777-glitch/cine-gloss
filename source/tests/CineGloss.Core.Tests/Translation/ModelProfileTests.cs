@@ -22,12 +22,12 @@ public sealed class ModelProfileTests
     }
 
     [Theory]
-    [InlineData(null, 16384)]
+    [InlineData(null, 21504)]
     [InlineData("none", 0)]
-    [InlineData("low", 4096)]
-    [InlineData("medium", 16384)]
-    [InlineData("high", 16384)]
-    [InlineData("max", 32768)]
+    [InlineData("low", 17408)]
+    [InlineData("medium", 21504)]
+    [InlineData("high", 21504)]
+    [InlineData("max", 43008)]
     public void Reserve_tokens(string? effort, int expected) =>
         Assert.Equal(expected, ReasoningEfforts.ReserveTokens(effort));
 
@@ -43,7 +43,7 @@ public sealed class ModelProfileTests
             BatchSize = 99
         });
         Assert.Equal(
-            (ChatProvider.DeepSeek, "https://api.deepseek.com", "deepseek-flash", 1_000_000, 393_216, "low", 99),
+            (ChatProvider.DeepSeek, "https://api.deepseek.com", "deepseek-flash", 1_000_000, 393_216, "none", 99),
             (preset.Provider, preset.BaseUrl, preset.Model, preset.ContextTokens, preset.MaxOutputTokens, preset.ReasoningEffort, preset.BatchSize));
     }
 }

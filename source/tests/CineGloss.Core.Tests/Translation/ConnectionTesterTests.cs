@@ -26,7 +26,7 @@ public sealed class ConnectionTesterTests
         Assert.Null(result.StatusCode);
 
         var req = Assert.Single(transport.Requests);
-        Assert.Equal(4096 + 64, req.MaxTokens);
+        Assert.Equal(17408 + 64, req.MaxTokens);
         Assert.False(req.JsonObject);
         Assert.Equal("You are a connectivity check. Reply with the single word OK.", req.SystemPrompt);
         Assert.Equal("ping", req.UserContent);

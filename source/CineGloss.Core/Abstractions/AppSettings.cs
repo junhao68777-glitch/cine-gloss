@@ -22,7 +22,7 @@ public sealed record TranslationSettings
     public string Model { get; init; } = "deepseek-flash";
     public int ContextTokens { get; init; } = 1_000_000;
     public int MaxOutputTokens { get; init; } = 393_216;
-    public string? ReasoningEffort { get; init; } = "low";
+    public string? ReasoningEffort { get; init; } = "none";
     public int FirstBatchSize { get; init; } = 40;
     public int BatchSize { get; init; } = 150;
     public int ContextCues { get; init; } = 10;
