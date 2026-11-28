@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [ValidateSet('Screenshot', 'Resize', 'Click', 'Key', 'Type', 'MoveCursor', 'CursorState')]
+    [Parameter(Mandatory)] [ValidateSet('Activate', 'Screenshot', 'Resize', 'Click', 'Key', 'Type', 'MoveCursor', 'CursorState')]
     [string] $Action,
     [string] $Out,
     [int] $Width,
@@ -46,6 +46,7 @@ public static class AppWindowInput
     [DllImport("user32.dll", SetLastError = true)] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool GetCursorInfo(ref CursorInfo info);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
 
@@ -62,6 +63,30 @@ public static class AppWindowInput
         if (!SetWindowPos(window, new IntPtr(topmost ? -1 : -2), 0, 0, 0, 0, 0x0013))
             throw new Win32Exception();
         Marshal.ThrowExceptionForHR(DwmFlush());
+    }
+
+    public static void Activate(IntPtr window)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            bool wasTopmost = IsTopmost(window);
+            try
+            {
+                SetTopmost(window, true);
+                Rect bounds = Bounds(window);
+                SetCursorPos(bounds.Left + 220, bounds.Top + 20);
+                mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                System.Threading.Thread.Sleep(150);
+            }
+            finally
+            {
+                if (!wasTopmost) SetTopmost(window, false);
+            }
+            if (GetForegroundWindow() == window) return;
+            System.Threading.Thread.Sleep(200);
+        }
+        throw new InvalidOperationException("Failed to activate the requested app window after 3 attempts.");
     }
 
     public static void Resize(IntPtr window, int width, int height)
@@ -135,6 +160,7 @@ $window = $process.MainWindowHandle
 [void] [AppWindowInput]::SetForegroundWindow($window)
 
 switch ($Action) {
+    'Activate' { [AppWindowInput]::Activate($window) }
     'Screenshot' {
         $repo = Split-Path -Parent $PSScriptRoot
         $tmp = [IO.Path]::GetFullPath((Join-Path $repo 'tmp')) + [IO.Path]::DirectorySeparatorChar

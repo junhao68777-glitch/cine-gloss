@@ -2,6 +2,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -15,7 +16,8 @@ public sealed partial class PlayerSubtitles(
     SubtitleLoader loader,
     IPlaybackEngine engine,
     IUiDispatcher dispatcher,
-    IAppLog log) : ObservableObject, IAsyncDisposable
+    IAppLog log,
+    ISubtitleChoiceRepository choices) : ObservableObject, IAsyncDisposable
 {
     private CancellationTokenSource? loadCts;
     private PlaybackState? lastState;
@@ -30,6 +32,8 @@ public sealed partial class PlayerSubtitles(
     [ObservableProperty] public partial double? LoadProgress { get; private set; }
     [ObservableProperty] public partial SubtitleLoadResult? Result { get; private set; }
     [ObservableProperty] public partial LoadedSubtitleTrack? SelectedTrack { get; private set; }
+    [ObservableProperty] public partial string? AutoTrackId { get; private set; }
+    [ObservableProperty] public partial IReadOnlyList<SubtitleTrackItem> TrackItems { get; private set; } = [];
 
     public void Start()
     {
@@ -40,6 +44,21 @@ public sealed partial class PlayerSubtitles(
         loadCts = cts;
         var progress = new SyncProgress(OnProgressReported);
         _ = Task.Run(() => RunLoadAsync(progress, cts.Token));
+    }
+
+    public string? SelectTrack(string trackId)
+    {
+        if (Result is null ||
+            !Result.Loaded.TryGetValue(trackId, out var loaded) ||
+            string.Equals(SelectedTrack?.Track.Id, trackId, StringComparison.Ordinal))
+            return null;
+
+        SelectedTrack = loaded;
+        aligner = loaded.Track.IsExternal ? null : new CueTimeAligner(loaded.Cues);
+        choices.Save(new SubtitleChoice(session.MediaId, trackId, UseOriginalAssStyle: false));
+        RebuildTrackItems();
+        SyncEngine();
+        return $"字幕：{SubtitleTrackLabel.Name(loaded.Track)}";
     }
 
     public void OnPlaybackState(PlaybackState state)
@@ -118,17 +137,25 @@ public sealed partial class PlayerSubtitles(
         LoadProgress = null;
         Result = result;
 
+        var cueCounts = result.Loaded.ToDictionary(kv => kv.Key, kv => kv.Value.Cues.Count, StringComparer.Ordinal);
+        AutoTrackId = SubtitleTrackScorer.Choose(result.Tracks, cueCounts);
+
         LoadedSubtitleTrack? chosen = null;
-        foreach (var track in result.Tracks)
+        var saved = choices.Find(session.MediaId);
+        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack))
+            chosen = savedTrack;
+        else if (AutoTrackId is not null && result.Loaded.TryGetValue(AutoTrackId, out var autoTrack))
+            chosen = autoTrack;
+        else
         {
-            if (!result.Loaded.TryGetValue(track.Id, out var loaded))
-                continue;
-            if (!track.IsForced)
+            foreach (var track in result.Tracks)
             {
-                chosen = loaded;
-                break;
+                if (result.Loaded.TryGetValue(track.Id, out var fallback))
+                {
+                    chosen = fallback;
+                    break;
+                }
             }
-            chosen ??= loaded;
         }
 
         SelectedTrack = chosen;
@@ -137,6 +164,7 @@ public sealed partial class PlayerSubtitles(
             ? SubtitleLoadStatus.Ready
             : (result.Failed.Count > 0 ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
 
+        RebuildTrackItems();
         SyncEngine();
     }
 
@@ -146,7 +174,33 @@ public sealed partial class PlayerSubtitles(
             return;
         LoadProgress = null;
         Status = SubtitleLoadStatus.Failed;
+        TrackItems = [];
         log.Write("subtitle.failed", $"track=all reason={ex.GetType().Name}");
+    }
+
+    private void RebuildTrackItems()
+    {
+        if (Result is null)
+        {
+            TrackItems = [];
+            return;
+        }
+        var failedSet = new HashSet<string>(Result.Failed, StringComparer.Ordinal);
+        var items = new List<SubtitleTrackItem>();
+        foreach (var track in Result.Tracks)
+        {
+            if (!SubtitleLanguage.IsEnglishOrUnknown(track.Language))
+                continue;
+            var isLoaded = Result.Loaded.TryGetValue(track.Id, out var loaded);
+            var isFailed = failedSet.Contains(track.Id);
+            var isAuto = string.Equals(track.Id, AutoTrackId, StringComparison.Ordinal);
+            var isSelected = string.Equals(track.Id, SelectedTrack?.Track.Id, StringComparison.Ordinal);
+            var isEnabled = isLoaded && track.Format != SubtitleFormat.Graphic;
+            var isAss = track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
+            var label = SubtitleTrackLabel.Format(track, loaded?.Cues.Count, isAuto, isFailed);
+            items.Add(new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss));
+        }
+        TrackItems = items;
     }
 
     private void SyncEngine()
