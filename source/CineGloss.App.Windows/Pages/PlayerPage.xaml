@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CineGloss.App.Windows.Controls"
+    RequestedTheme="Dark"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
         IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerExited="OnRootPointerExited">
