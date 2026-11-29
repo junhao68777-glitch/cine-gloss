@@ -5,6 +5,8 @@ using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 
 namespace CineGloss.App.Windows.Pages;
 
@@ -21,6 +23,7 @@ public sealed partial class SettingsPage : Page
         viewModel = services.GetRequiredService<SettingsViewModel>();
         translation = services.GetRequiredService<TranslationSettingsViewModel>();
         InitializeComponent();
+        RenderGamepadKeyTable();
 
         DevicePicker.ItemsSource = viewModel.AudioDevices;
         DevicePicker.SelectedItem = viewModel.AudioDevices.FirstOrDefault(device => device.Name == viewModel.SelectedAudioDevice);
@@ -121,6 +124,34 @@ public sealed partial class SettingsPage : Page
     private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
     private void OnLookupNavClick(object sender, RoutedEventArgs e) => LookupSection.StartBringIntoView();
     private void OnTranslationNavClick(object sender, RoutedEventArgs e) => TranslationSection.StartBringIntoView();
+    private void OnGamepadNavClick(object sender, RoutedEventArgs e) => GamepadSection.StartBringIntoView();
+
+    private void RenderGamepadKeyTable()
+    {
+        var secondary = new SolidColorBrush(Color.FromArgb(255, 85, 91, 102));
+        var background = new SolidColorBrush(Color.FromArgb(255, 240, 243, 248));
+        foreach (var section in GamepadKeyTable.Sections)
+        {
+            var rows = new StackPanel { Background = background, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 16, 12), Spacing = 8 };
+            rows.Children.Add(new TextBlock { Text = section.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            if (section.Note is { } note)
+                rows.Children.Add(new TextBlock { Text = note, Foreground = secondary, TextWrapping = TextWrapping.Wrap });
+
+            foreach (var row in section.Rows)
+            {
+                var grid = new Grid { ColumnSpacing = 12 };
+                grid.ColumnDefinitions.Add(new() { Width = new GridLength(132) });
+                grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+                var action = new TextBlock { Text = row.Action, TextWrapping = TextWrapping.Wrap };
+                Grid.SetColumn(action, 1);
+                grid.Children.Add(new TextBlock { Text = row.Keys, TextWrapping = TextWrapping.Wrap });
+                grid.Children.Add(action);
+                rows.Children.Add(grid);
+            }
+
+            GamepadKeySections.Children.Add(rows);
+        }
+    }
 
     private void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
     {

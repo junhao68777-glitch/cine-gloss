@@ -1,3 +1,4 @@
+using CineGloss.App.Windows.Input;
 using CineGloss.Core.Abstractions;
 using CineGloss.Presentation.Playback;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +13,12 @@ public partial class App : Application
     internal MainWindow MainWindow { get; private set; } = null!;
     internal AppServices Services { get; private set; } = null!;
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+        FocusVisualKind = FocusVisualKind.HighVisibility;
+        FocusVisuals.Attach();
+    }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
