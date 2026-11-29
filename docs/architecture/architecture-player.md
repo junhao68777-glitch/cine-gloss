@@ -1,7 +1,7 @@
 # 架构：播放、字幕、输入与媒体库
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、输入、媒体库的技术方案；总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。
-更新：2026-11-28，v1.16（写 M4 计划时 6.2 的识别规则提前到 M4 实现，补季目录集号和 `series_key` 的年份规则；v1.15 为第 4 节拆到 architecture-lexicon.md）。
+更新：2026-11-29，v1.17（写 M5 计划时第 5 节改写为动作与上下文、手柄读取、焦点导航、虚拟光标四小节；v1.16 为 6.2 识别规则提前到 M4）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -128,24 +128,43 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ## 5. 输入（INP 系列）
 
+### 5.1 统一动作与上下文
+
 目标规则，尚未实现。
 
-### 5.1 统一动作
+- 输入由 `InputCommand(Action, Amount, Direction, Phase)` 携带：跳转的数值为秒数，音量为步长，`SwitchSection` 为 ±1；`Navigate` 带方向；`Phase` 区分按下和松开，只有按住类动作（RT 的 `TemporarySpeedUp`）发出松开。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`、`SwitchSection`、`More`、`OpenSettings`。
+- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`；每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节写在代码里，设置里的只读按键表由它生成。INP-05 以后改绑时替换这张表。
+- 播放页的上下文由焦点区域 `PlayerFocus` 决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换；面板打开时进入面板，关闭时回到视频。
 
-输入由 `InputCommand` 携带动作及数值，页面按当前状态处理。跳转的数值为秒数，音量的数值为步长。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`。默认映射按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节。INP-05 的完整改绑放在以后的版本，V1 的映射表放在代码里，但已经按“设备按键 → 动作”的结构组织。
+### 5.2 手柄读取
 
-### 5.2 手柄
+目标规则，尚未实现。
 
-- 用 WGI `Gamepad`：只取第一个已连接的手柄；用 `GamepadAdded`、`GamepadRemoved` 维护。
-- 只在应用窗口激活时读取。失焦、断开、关窗时释放持续动作（如 RT 临时 2 倍速）；恢复后以当前读数为基线，按住的键要先松开才会再次触发（T03）。
-- 不启用 WinUI 的手柄转键盘路由（`GamepadKeyRouting`）。播放页和浏览页的焦点移动由应用的状态机控制。
+- 用 WGI `Gamepad`：只取第一个已连接的手柄；用 `GamepadAdded`、`GamepadRemoved` 维护，事件回到界面线程处理。
+- 窗口激活时，界面线程上 16 ms 的定时器读取；Core 的 `GamepadInterpreter` 把读数转成按下、连发、松开：扳机 ≥ 0.5 按下、< 0.3 松开；左摇杆按主轴转成四个方向，幅度 ≥ 0.5 按下、< 0.3 松开；方向键和左摇杆方向按住 400 ms 后每 100 ms 连发一次，其余按键不连发。
+- 窗口失活、手柄断开、换页时释放持续动作；恢复后以当前读数为基线，按住的键要先松开才会再次触发（T03）。
+- 不启用 WinUI 的手柄转键盘路由（`GamepadKeyRouting`）。XAML 收不到手柄按键，焦点移动和确认由 5.3 的焦点驱动完成。
+- 开发调试：环境变量 `CINEGLOSS_GAMEPAD_EMULATION=1` 时，应用从命名管道 `CineGloss.GamepadEmulation` 读入模拟按键（脚本 `scripts/Send-Gamepad.ps1`），与真实读数合并后走同一条路径；未设置时不建管道。
 
-### 5.3 虚拟光标（INP-03、UX-DIC-02）
+### 5.3 焦点导航（UX-NAV-09、UX-VIS-03）
 
-- 径向死区 0.20，输出 `t = clamp((r − 0.20) / 0.80, 0, 1)`。每帧位移 = 方向 × t^1.7 × 用户速度 × Δt；Δt 用单调时钟，最大取 50 ms。
-- 光标坐标用 XAML 逻辑像素。离单词矩形不到 28 px 时吸附；离开超过 36 px 才解除吸附，防止来回跳。
-- 3 秒没有移动就隐藏；换句或字幕隐藏时清除吸附。
-- 光标是播放页最上层的 XAML 元素，和字幕在同一个坐标系里，不需要换算。
+目标规则，尚未实现。
+
+- 方向：`FocusManager.TryMoveFocus`。搜索范围依次为打开的对话框、焦点所在的弹出菜单、页面给出的范围（浏览页为整个外壳，播放页为控制栏或右侧面板）。焦点不在范围内时，第一次按键只放置焦点。移动后焦点为键盘状态，显示双层描边。
+- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框由应用直接打开、选中；其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
+- 返回：先关对话框、弹出菜单、下拉框，再走页面的返回顺序。弹出菜单由焦点驱动登记，打开时聚焦已勾选项或第一项，关闭后焦点回到打开它的按钮。
+- 焦点描边：获得焦点的元素统一设为外层黑色 2 px、内层白色 2 px。
+- 键盘：浏览页开启 XAML 自带的方向键焦点导航（`XYFocusKeyboardNavigation`）；播放页的方向键仍是快捷键。
+
+### 5.4 虚拟光标（INP-03、UX-DIC-02）
+
+目标规则，尚未实现。
+
+- 径向死区 0.20，输出 `t = clamp((r − 0.20) / 0.80, 0, 1)`。每帧位移 = 方向 × t^1.7 × 速度 × Δt；Δt 用单调时钟，最大取 50 ms。速度（摇杆推满时）：慢 600、中 1000、快 1600 逻辑像素 / 秒。
+- 光标坐标用视频区的 XAML 逻辑像素，单词矩形换算到同一坐标系。点落在单词矩形内或离矩形不到 28 px 时吸附；离开超过 36 px 才解除吸附，防止来回跳。吸附时光标画在单词下方，单词高亮。
+- 第一次出现在当前原文行中央，之后从上次的位置出现；出现那一帧只放置不移动。3 秒没有移动就隐藏，卡片打开期间不隐藏；鼠标移动时立即隐藏。
+- A 立即打开吸附单词的卡片；同一个词再按 A 关闭；吸附的词变化时关闭由光标打开的卡片。只在观看状态、有词典时响应。
+- 光标是播放页最上层的 XAML 元素（卡片层），和卡片在同一个坐标系里。
 
 ## 6. 媒体库（LIB 系列）
 

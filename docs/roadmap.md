@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-28，v1.7（写 M4 计划时重排 M4 任务并加真实接口试验，文件名识别和 `series_key` 从 m6/identify 提前到 m4/series-context；v1.6 为 M3 任务调整；更早的版本见 git 历史）。
+更新：2026-11-29，v1.8（写 M5 计划时把 M5 拆成 4 个任务；v1.7 为重排 M4 任务；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -133,11 +133,14 @@ M4 收尾时，用默认预设在应用里完整翻译真实剧集的两集，�
 
 ### M5 手柄
 
+规则见 [architecture-player.md](architecture/architecture-player.md) 第 5 节。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m5/gamepad | WGI 读取（[architecture-player.md](architecture/architecture-player.md) 5.2）；播放页按键表 6.1，含 RT 按住 2 倍速、A 键按情况切换 | 用户逐项检查 INP-02 |
-| m5/virtual-cursor | Core 光标算法（5.3）、按下右摇杆跳到第一个词、光标速度设置 | 算法单元测试；用户检查 INP-03 手感 |
-| m5/focus-nav | 方向焦点导航（UX-NAV-09）、焦点描边（UX-VIS-03）、播放页菜单状态、面板焦点（UX-SUB-14）、浏览页按键表 6.2、设置“手柄”组只读按键表 | 首页、最近观看、设置页可用手柄走通；INP-01 的键盘部分 |
+| m5/gamepad | WGI 读取、按键边沿、上下文映射表；观看状态全部按键；开发用模拟管道 | 单元测试；模拟手柄逐键检查 |
+| m5/focus-nav | 焦点驱动与描边（UX-VIS-03）；首页、最近观看、设置页的导航（UX-NAV-09、6.2，Y 和切季随 M6）；设置“手柄”组按键表 | 模拟手柄与键盘走通浏览页 |
+| m5/player-menu | 菜单状态、弹出菜单、右侧面板（UX-SUB-14）、B 的顺序 | 状态机测试；模拟手柄走通 |
+| m5/virtual-cursor | 光标算法、吸附与 A 查词、R3、速度设置 | 算法测试；用户检查 INP-02、INP-03 |
 
 从 M6 起，每个新页面都要能用手柄操作才算验收通过。
 
