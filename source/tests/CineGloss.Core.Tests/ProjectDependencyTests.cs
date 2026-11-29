@@ -11,14 +11,18 @@ public sealed class ProjectDependencyTests
         ["CineGloss.Infrastructure"] = ["CineGloss.Core"],
         ["CineGloss.DictBuilder"] = ["CineGloss.Core"],
         ["CineGloss.App.Windows"] = ["CineGloss.Core", "CineGloss.Infrastructure", "CineGloss.Presentation"],
+        // The installer ships alone inside Setup.exe, so it must not pull in app code.
+        ["CineGloss.Installer"] = [],
     };
+
+    private static readonly string[] WindowsOnlyProjects = ["CineGloss.App.Windows", "CineGloss.Installer"];
 
     private static readonly IReadOnlyDictionary<string, XDocument> Projects = ReadProjects();
 
     public static TheoryData<string> ProjectNames => new(AllowedProjectReferences.Keys);
 
     public static TheoryData<string> PortableProjectNames => new(
-        AllowedProjectReferences.Keys.Where(name => name != "CineGloss.App.Windows"));
+        AllowedProjectReferences.Keys.Where(name => !WindowsOnlyProjects.Contains(name)));
 
     [Fact]
     public void Every_source_project_has_a_rule() =>
