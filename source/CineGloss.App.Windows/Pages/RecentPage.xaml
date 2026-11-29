@@ -7,7 +7,7 @@
             <TextBlock Text="最近观看" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button x:Name="ClearButton" Content="全部清空" HorizontalAlignment="Right" Click="OnClear" />
         </Grid>
-        <TextBlock x:Name="EmptyMessage" Grid.Row="1" Text="还没有观看记录" Foreground="#4E5C70"
+        <TextBlock x:Name="EmptyMessage" Grid.Row="1" Text="还没有观看记录" Foreground="{ThemeResource BrowseTextSecondaryBrush}"
             VerticalAlignment="Center" HorizontalAlignment="Center" />
         <ListView x:Name="Rows" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnRowClicked">
             <ListView.ItemContainerStyle>
@@ -27,9 +27,9 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                             <TextBlock TextTrimming="CharacterEllipsis">
                                 <Run Text="{Binding Item.Title}" FontWeight="SemiBold" />
-                                <Run Text="{Binding MissingText}" Foreground="#B32727" />
+                                <Run Text="{Binding MissingText}" Foreground="{ThemeResource BrowseDangerBrush}" />
                             </TextBlock>
-                            <TextBlock Text="{Binding Item.Detail}" Foreground="#4E5C70" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Item.Detail}" Foreground="{ThemeResource BrowseTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <Button Grid.Column="2" Content="删除" VerticalAlignment="Center" Click="OnDelete" />
                     </Grid>

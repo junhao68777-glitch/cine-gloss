@@ -88,4 +88,21 @@ public sealed class SettingsViewModelTests
         Assert.False(store.Current.Lookup.MarkKaoyan);
         Assert.False(store.Current.Lookup.MarkCet6);
     }
+
+    [Fact]
+    public void Appearance_settings_are_saved()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+
+        Assert.Equal(["跟随系统", "浅色", "深色"], vm.ThemeOptions.Select(o => o.Label).ToArray());
+        Assert.Equal(AppTheme.System, vm.Theme);
+        Assert.False(vm.ReduceMotion);
+
+        vm.Theme = AppTheme.Dark;
+        vm.ReduceMotion = true;
+
+        Assert.Equal(AppTheme.Dark, store.Current.Appearance.Theme);
+        Assert.True(store.Current.Appearance.ReduceMotion);
+    }
 }

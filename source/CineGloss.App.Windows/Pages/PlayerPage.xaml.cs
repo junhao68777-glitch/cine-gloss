@@ -375,6 +375,7 @@ public sealed partial class PlayerPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ElementTheme.Dark,
             Title = "重新翻译整集？",
             Content = panel.RetranslateConfirmText,
             PrimaryButtonText = "重新翻译",
@@ -390,23 +391,35 @@ public sealed partial class PlayerPage : Page
         if (visible == controlsVisible)
             return;
         controlsVisible = visible;
-        var next = new Storyboard();
-        foreach (var element in new[] { Header, Controls })
-        {
-            var fade = new DoubleAnimation
-            {
-                From = element.Opacity,
-                To = visible ? 1 : 0,
-                Duration = new Duration(TimeSpan.FromMilliseconds(200))
-            };
-            Storyboard.SetTarget(fade, element);
-            Storyboard.SetTargetProperty(fade, nameof(Opacity));
-            next.Children.Add(fade);
-            element.IsHitTestVisible = visible;
-        }
         controlsAnimation?.Stop();
-        controlsAnimation = next;
-        next.Begin();
+        controlsAnimation = null;
+        if (Themes.Motion.IsReduced)
+        {
+            foreach (var element in new[] { Header, Controls })
+            {
+                element.Opacity = visible ? 1 : 0;
+                element.IsHitTestVisible = visible;
+            }
+        }
+        else
+        {
+            var next = new Storyboard();
+            foreach (var element in new[] { Header, Controls })
+            {
+                var fade = new DoubleAnimation
+                {
+                    From = element.Opacity,
+                    To = visible ? 1 : 0,
+                    Duration = new Duration(TimeSpan.FromMilliseconds(200))
+                };
+                Storyboard.SetTarget(fade, element);
+                Storyboard.SetTargetProperty(fade, nameof(Opacity));
+                next.Children.Add(fade);
+                element.IsHitTestVisible = visible;
+            }
+            controlsAnimation = next;
+            next.Begin();
+        }
         SubtitlesView.SetControlsVisible(visible);
         subtitleLift?.SetControlsVisible(visible);
     }

@@ -9,6 +9,14 @@ public enum SubtitleBottomOffset { Standard, Higher, Highest }
 
 public enum GamepadCursorSpeed { Slow, Medium, Fast }
 
+public enum AppTheme { System, Light, Dark }
+
+public sealed record AppearanceSettings
+{
+    public AppTheme Theme { get; init; } = AppTheme.System;
+    public bool ReduceMotion { get; init; }
+}
+
 public sealed record GamepadSettings
 {
     public GamepadCursorSpeed CursorSpeed { get; init; } = GamepadCursorSpeed.Medium;
@@ -16,6 +24,7 @@ public sealed record GamepadSettings
 
 public sealed record AppSettings
 {
+    public AppearanceSettings Appearance { get; init; } = new();
     public PlaybackSettings Playback { get; init; } = new();
     public SubtitleSettings Subtitle { get; init; } = new();
     public LookupSettings Lookup { get; init; } = new();

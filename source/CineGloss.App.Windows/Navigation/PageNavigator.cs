@@ -1,4 +1,5 @@
 using CineGloss.App.Windows.Pages;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
 using Microsoft.UI.Xaml.Controls;
@@ -12,7 +13,7 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
 
     public void ShowShell()
     {
-        root.Navigate(typeof(ShellPage));
+        Motion.Navigate(root, typeof(ShellPage));
         ShowContent(stack.Current);
     }
 
@@ -29,7 +30,7 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
 
     public void Play(PlayerSession session)
     {
-        if (stack.Current.Page == PageKey.Player || !root.Navigate(typeof(PlayerPage), session))
+        if (stack.Current.Page == PageKey.Player || !Motion.Navigate(root, typeof(PlayerPage), session))
             return;
         stack.Navigate(new PageRequest(PageKey.Player), false);
         window.SetTitleBar(((PlayerPage)root.Content).TitleBarElement);
@@ -41,7 +42,7 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
         if (!stack.GoBack())
             return;
         if (wasPlayer)
-            root.GoBack();
+            Motion.GoBack(root);
         ShowContent(stack.Current);
     }
 

@@ -270,7 +270,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         try
         {
             var vm = new RematchViewModel(viewModel.TitleId, viewModel.Kind, viewModel.Title, metadata);
-            var dialog = new RematchDialog(vm) { XamlRoot = XamlRoot };
+            var dialog = new RematchDialog(vm) { XamlRoot = XamlRoot, RequestedTheme = ActualTheme };
             await dialog.ShowAsync();
             if (dialog.RequestedSettings)
                 ((App)Application.Current).MainWindow.Navigator.Navigate(new PageRequest(PageKey.Settings), true);

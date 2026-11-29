@@ -373,6 +373,7 @@ public sealed partial class TranslationPanel : UserControl
                 var dialog = new ContentDialog
                 {
                     XamlRoot = XamlRoot,
+                    RequestedTheme = ElementTheme.Dark,
                     Title = "联网搜索剧集资料",
                     Content = $"将向 DeepSeek 搜索服务发送：剧名“{series.Title}”、年份“{year}”、季号“{season}”，用来查找官方中文译名。不会发送字幕内容和文件路径。",
                     PrimaryButtonText = "允许并记住",

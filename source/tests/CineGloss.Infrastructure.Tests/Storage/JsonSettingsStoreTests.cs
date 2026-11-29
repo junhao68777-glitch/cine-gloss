@@ -170,5 +170,23 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal(256, t.MaxOutputTokens);
     }
 
+    [Fact]
+    public void Reads_settings_without_appearance_as_defaults()
+    {
+        File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
+        var appearance = new JsonSettingsStore(SettingsFile).Current.Appearance;
+        Assert.Equal(AppTheme.System, appearance.Theme);
+        Assert.False(appearance.ReduceMotion);
+    }
+
+    [Fact]
+    public void Normalizes_unknown_theme_to_system()
+    {
+        File.WriteAllText(SettingsFile, """{"appearance":{"theme":"sepia","reduceMotion":true}}""");
+        var appearance = new JsonSettingsStore(SettingsFile).Current.Appearance;
+        Assert.Equal(AppTheme.System, appearance.Theme);
+        Assert.True(appearance.ReduceMotion);
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }

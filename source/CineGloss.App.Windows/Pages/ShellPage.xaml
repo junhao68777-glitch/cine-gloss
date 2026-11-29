@@ -2,7 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CineGloss.App.Windows.Controls"
-    NavigationCacheMode="Required" RequestedTheme="Light" PreviewKeyDown="OnKeyDown">
+    NavigationCacheMode="Required" PreviewKeyDown="OnKeyDown">
     <Page.Resources>
         <Style x:Key="NavigationButtonStyle" TargetType="Button">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -13,7 +13,7 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
     </Page.Resources>
-    <Grid x:Name="ShellRoot" Background="#E9EDF4" XYFocusKeyboardNavigation="Enabled">
+    <Grid x:Name="ShellRoot" Background="{ThemeResource BrowseWindowBrush}" XYFocusKeyboardNavigation="Enabled">
         <Grid.RowDefinitions><RowDefinition Height="44" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -28,7 +28,7 @@
             </Button>
             <Grid x:Name="ShellTitleBar" Grid.Column="1" Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE8B2;" FontSize="16" Foreground="#275EBD" />
+                    <FontIcon Glyph="&#xE8B2;" FontSize="16" Foreground="{ThemeResource BrowseAccentBrush}" />
                     <TextBlock Text="CineGloss" FontWeight="SemiBold" />
                 </StackPanel>
             </Grid>
@@ -48,7 +48,7 @@
             </Button>
             <Button x:Name="TasksButton" Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0"
                     Padding="10,4" FontSize="12" Visibility="Collapsed" AutomationProperties.Name="后台翻译任务">
-                <TextBlock x:Name="TasksBadgeText" Foreground="#275EBD" FontWeight="SemiBold" />
+                <TextBlock x:Name="TasksBadgeText" Foreground="{ThemeResource BrowseAccentBrush}" FontWeight="SemiBold" />
                 <Button.Flyout>
                     <Flyout x:Name="TasksFlyout" Placement="BottomEdgeAlignedRight">
                         <StackPanel x:Name="TasksListHost" Width="280" Spacing="10" />
@@ -60,7 +60,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationWidth" Width="208" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Grid Padding="8,12,8,12">
                 <StackPanel Spacing="4">
-                    <TextBlock x:Name="GroupName" Text="媒体库" Foreground="#4E5C70" Margin="9,3,0,5" />
+                    <TextBlock x:Name="GroupName" Text="媒体库" Foreground="{ThemeResource BrowseTextSecondaryBrush}" Margin="9,3,0,5" />
                     <Button x:Name="HomeButton" Click="OnHome" AutomationProperties.Name="首页" Style="{StaticResource NavigationButtonStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
                             <FontIcon Glyph="&#xE80F;" FontSize="16" /><TextBlock x:Name="HomeLabel" Text="首页" />
@@ -88,7 +88,7 @@
                     </StackPanel>
                 </Button>
             </Grid>
-            <Border Grid.Column="1" CornerRadius="14,0,0,0" Background="#FAFBFD">
+            <Border Grid.Column="1" CornerRadius="14,0,0,0" Background="{ThemeResource BrowseContentBrush}">
                 <Frame x:Name="ContentFrame" IsNavigationStackEnabled="False" />
             </Border>
         </Grid>

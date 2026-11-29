@@ -99,7 +99,7 @@ public sealed partial class RecentPage : Page, IGamepadTarget
     {
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "全部清空观看记录？",
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = "全部清空观看记录？",
             Content = "所有观看记录和播放位置都会被删除，翻译缓存不受影响",
             PrimaryButtonText = "清空", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close
         };

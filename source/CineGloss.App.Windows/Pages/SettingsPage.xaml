@@ -6,6 +6,8 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="142" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <StackPanel Spacing="8">
             <TextBlock Text="设置" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <Button x:Name="AppearanceNav" Content="外观" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnAppearanceNavClick" />
             <Button x:Name="LibraryNav" Content="媒体库" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="OnLibraryNavClick" />
             <Button x:Name="PlaybackNav" Content="播放" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
@@ -21,25 +23,26 @@
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
+                <controls:AppearanceSettingsPanel x:Name="AppearanceSection" />
                 <controls:LibrarySettingsPanel x:Name="LibrarySection" />
                 <StackPanel x:Name="PlaybackSection" Spacing="16">
                     <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="音频输出设备" VerticalAlignment="Center" />
                         <ComboBox x:Name="DevicePicker" Grid.Column="1" MaxWidth="420" DisplayMemberPath="Description"
                                   SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="音频直通" />
-                            <TextBlock Text="下次打开视频时生效" Foreground="#555B66" FontSize="12" />
+                            <TextBlock Text="下次打开视频时生效" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
                         </StackPanel>
                         <ToggleSwitch x:Name="Passthrough" Grid.Column="1" OffContent="关" OnContent="开"
                                       Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
                         <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
@@ -47,25 +50,25 @@
                 </StackPanel>
                 <StackPanel x:Name="SubtitleSection" Spacing="16">
                     <TextBlock Text="字幕" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="原文字号" VerticalAlignment="Center" />
                         <ComboBox x:Name="OriginalSizePicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnOriginalSizeChanged" AutomationProperties.Name="原文字号" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="译文字号" VerticalAlignment="Center" />
                         <ComboBox x:Name="TranslationSizePicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnTranslationSizeChanged" AutomationProperties.Name="译文字号" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="离底部的距离" VerticalAlignment="Center" />
                         <ComboBox x:Name="BottomOffsetPicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="离底部的距离" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="手动暂停时自动显示译文" VerticalAlignment="Center" />
                         <ToggleSwitch x:Name="RevealOnPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
@@ -74,19 +77,19 @@
                 </StackPanel>
                 <StackPanel x:Name="LookupSection" Spacing="16">
                     <TextBlock Text="查词" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="标出考研词汇（橙色下划线）" VerticalAlignment="Center" />
                         <ToggleSwitch x:Name="MarkKaoyanToggle" Grid.Column="1" OffContent="关" OnContent="开"
                                       Toggled="OnMarkKaoyanChanged" AutomationProperties.Name="标出考研词汇（橙色下划线）" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="标出六级词汇（蓝色下划线）" VerticalAlignment="Center" />
                         <ToggleSwitch x:Name="MarkCet6Toggle" Grid.Column="1" OffContent="关" OnContent="开"
                                       Toggled="OnMarkCet6Changed" AutomationProperties.Name="标出六级词汇（蓝色下划线）" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="查词时自动暂停" VerticalAlignment="Center" />
                         <ToggleSwitch x:Name="AutoPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
@@ -95,26 +98,26 @@
                 </StackPanel>
                 <StackPanel x:Name="TranslationSection" Spacing="16">
                     <TextBlock Text="AI 翻译" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="服务" VerticalAlignment="Center" />
                         <ComboBox x:Name="ProviderPicker" Grid.Column="1" Width="260" DisplayMemberPath="Label"
                                   SelectionChanged="OnProviderChanged" AutomationProperties.Name="服务" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="接口地址" />
-                            <TextBlock x:Name="BaseUrlErrorText" Foreground="#C42B1C" FontSize="12" Visibility="Collapsed" />
+                            <TextBlock x:Name="BaseUrlErrorText" Foreground="{ThemeResource BrowseDangerBrush}" FontSize="12" Visibility="Collapsed" />
                         </StackPanel>
                         <TextBox x:Name="BaseUrlBox" Grid.Column="1" Width="360" LostFocus="OnBaseUrlLostFocus"
                                  AutomationProperties.Name="接口地址" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="API Key" />
-                            <TextBlock x:Name="KeyStatusText" Foreground="#555B66" FontSize="12" />
+                            <TextBlock x:Name="KeyStatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <PasswordBox x:Name="ApiKeyBox" Width="240" PlaceholderText="输入 API Key"
@@ -123,66 +126,66 @@
                             <Button x:Name="ClearKeyButton" Content="清除" Click="OnClearKeyClick" />
                         </StackPanel>
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="模型名" />
-                            <TextBlock Text="deepseek-flash 即 DeepSeek V4.1 Flash" Foreground="#555B66" FontSize="12" />
+                            <TextBlock Text="deepseek-flash 即 DeepSeek V4.1 Flash" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
                         </StackPanel>
                         <ComboBox x:Name="ModelBox" Grid.Column="1" Width="260" IsEditable="True"
                                   SelectionChanged="OnModelSelectionChanged" LostFocus="OnModelLostFocus"
                                   TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="上下文长度（tokens）" VerticalAlignment="Center" />
                         <NumberBox x:Name="ContextTokensBox" Grid.Column="1" Width="200" Minimum="4096" SpinButtonPlacementMode="Compact"
                                    ValueChanged="OnContextTokensChanged" AutomationProperties.Name="上下文长度（tokens）" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="最大输出（tokens）" VerticalAlignment="Center" />
                         <NumberBox x:Name="MaxOutputTokensBox" Grid.Column="1" Width="200" Minimum="256" SpinButtonPlacementMode="Compact"
                                    ValueChanged="OnMaxOutputTokensChanged" AutomationProperties.Name="最大输出（tokens）" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="思考强度" />
-                            <TextBlock Text="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考" Foreground="#555B66" FontSize="12" />
+                            <TextBlock Text="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
                         </StackPanel>
                         <ComboBox x:Name="EffortPicker" Grid.Column="1" Width="200" DisplayMemberPath="Label"
                                   SelectionChanged="OnEffortChanged" AutomationProperties.Name="思考强度" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock x:Name="ConnectionResultText" Foreground="#555B66" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ConnectionResultText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
                         <Button x:Name="TestConnectionButton" Grid.Column="1" Content="测试连接" Click="OnTestConnectionClick" />
                     </Grid>
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="联网搜索剧集资料" />
-                            <TextBlock Text="仅 DeepSeek。只发送剧名、年份和季号，用于查找官方中文译名。" Foreground="#555B66" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock Text="仅 DeepSeek。只发送剧名、年份和季号，用于查找官方中文译名。" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch x:Name="WebSearchToggle" Grid.Column="1" Toggled="OnWebSearchToggled"
                                       AutomationProperties.Name="联网搜索剧集资料" />
                     </Grid>
                     <Expander Header="高级" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="12" Padding="0,8,0,0">
-                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="第一批条数" VerticalAlignment="Center" />
                                 <NumberBox x:Name="FirstBatchSizeBox" Grid.Column="1" Width="160" Minimum="10" Maximum="150" SpinButtonPlacementMode="Compact"
                                            ValueChanged="OnFirstBatchSizeChanged" AutomationProperties.Name="第一批条数" />
                             </Grid>
-                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="之后每批最多条数" VerticalAlignment="Center" />
                                 <NumberBox x:Name="BatchSizeBox" Grid.Column="1" Width="160" Minimum="20" Maximum="400" SpinButtonPlacementMode="Compact"
                                            ValueChanged="OnBatchSizeChanged" AutomationProperties.Name="之后每批最多条数" />
                             </Grid>
-                            <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="每批前后各带上下文条数" VerticalAlignment="Center" />
                                 <NumberBox x:Name="ContextCuesBox" Grid.Column="1" Width="160" Minimum="0" Maximum="30" SpinButtonPlacementMode="Compact"
@@ -193,16 +196,16 @@
                 </StackPanel>
                 <StackPanel x:Name="GamepadSection" Spacing="16">
                     <TextBlock Text="手柄" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="虚拟光标速度" />
-                            <TextBlock Text="推满右摇杆时光标移动的快慢" Foreground="#555B66" FontSize="12" />
+                            <TextBlock Text="推满右摇杆时光标移动的快慢" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
                         </StackPanel>
                         <ComboBox x:Name="CursorSpeedPicker" Grid.Column="1" DisplayMemberPath="Label"
                                   SelectionChanged="OnCursorSpeedChanged" AutomationProperties.Name="虚拟光标速度" />
                     </Grid>
-                    <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="#555B66" />
+                    <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
                     <StackPanel x:Name="GamepadKeySections" Spacing="16" />
                 </StackPanel>
             </StackPanel>
