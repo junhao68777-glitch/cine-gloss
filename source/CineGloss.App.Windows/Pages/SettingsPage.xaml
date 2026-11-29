@@ -20,6 +20,10 @@
                     Click="OnTranslationNavClick" />
             <Button x:Name="GamepadNav" Content="手柄" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="OnGamepadNavClick" />
+            <Button x:Name="CacheNav" Content="缓存管理" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnCacheNavClick" />
+            <Button x:Name="AboutNav" Content="关于" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnAboutNavClick" />
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
@@ -208,6 +212,8 @@
                     <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
                     <StackPanel x:Name="GamepadKeySections" Spacing="16" />
                 </StackPanel>
+                <controls:CacheSettingsPanel x:Name="CacheSection" />
+                <controls:AboutSettingsPanel x:Name="AboutSection" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

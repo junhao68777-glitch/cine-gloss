@@ -107,6 +107,51 @@ public sealed class TranslationQueueTests
     }
 
     [Fact]
+    public async Task StopAndWait_returns_after_running_job_stops()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            Assert.True(await queue.StopAndWaitAsync("none", TimeSpan.FromSeconds(1), CancellationToken.None));
+
+            transport.EnqueueHang();
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
+
+            var stopped = await queue.StopAndWaitAsync("m1", TimeSpan.FromSeconds(10), CancellationToken.None);
+            Assert.True(stopped);
+            Assert.Equal(JobState.Stopped, queue.Snapshot("m1")?.State);
+        }
+    }
+
+    [Fact]
+    public async Task Forget_removes_inactive_job_snapshot()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.EnqueueHang();
+            queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
+
+            queue.Forget("m1");
+            Assert.NotNull(queue.Snapshot("m1"));
+
+            Assert.True(await queue.StopAndWaitAsync("m1", TimeSpan.FromSeconds(10), CancellationToken.None));
+
+            var removedCount = 0;
+            queue.Changed += (_, e) =>
+            {
+                if (e.MediaId == "m1" && e.Kind == TranslationChangeKind.JobRemoved)
+                    removedCount++;
+            };
+            queue.Forget("m1");
+            Assert.Null(queue.Snapshot("m1"));
+            Assert.Equal(1, removedCount);
+        }
+    }
+
+    [Fact]
     public async Task First_batch_is_requesting_within_one_second()
     {
         var (queue, transport, _, _, _, _) = Create();

@@ -29,6 +29,10 @@
     <None Include="$(DepsDir)dict\dict.db" Link="dict.db"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false"
           Condition="Exists('$(DepsDir)dict\dict.db')" />
+    <None Include="..\..\LICENSE" Link="LICENSE"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <Target Name="CheckLibmpv" BeforeTargets="PrepareForBuild"
           Condition="!Exists('$(DepsDir)libmpv\extracted\libmpv-2.dll')">

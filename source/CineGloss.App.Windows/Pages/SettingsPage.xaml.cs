@@ -129,6 +129,8 @@ public sealed partial class SettingsPage : Page
     private void OnLookupNavClick(object sender, RoutedEventArgs e) => LookupSection.StartBringIntoView();
     private void OnTranslationNavClick(object sender, RoutedEventArgs e) => TranslationSection.StartBringIntoView();
     private void OnGamepadNavClick(object sender, RoutedEventArgs e) => GamepadSection.StartBringIntoView();
+    private void OnCacheNavClick(object sender, RoutedEventArgs e) => CacheSection.StartBringIntoView();
+    private void OnAboutNavClick(object sender, RoutedEventArgs e) => AboutSection.StartBringIntoView();
 
     private void RenderGamepadKeyTable()
     {

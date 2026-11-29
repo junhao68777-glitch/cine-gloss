@@ -40,10 +40,9 @@ try {
         Invoke-Checked pwsh @('-NoProfile', '-File', "$PSScriptRoot/Build-Dict.ps1", '-DepsDir', $depsDir)
         Invoke-Checked dotnet @('publish', 'source/CineGloss.App.Windows', '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', $publish,
             "-p:CINEGLOSS_DEPS_DIR=$depsDir")
-        foreach ($name in 'CineGloss.exe', 'libmpv-2.dll', 'dict.db') {
+        foreach ($name in 'CineGloss.exe', 'libmpv-2.dll', 'dict.db', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
             if (-not (Test-Path -LiteralPath (Join-Path $publish $name) -PathType Leaf)) { throw "Missing published file: $name" }
         }
-        Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $publish
         Invoke-Checked dotnet @('tool', 'restore')
         $packTemp = Join-Path $OutDir 'work'
         New-Item -ItemType Directory -Path $packTemp | Out-Null
