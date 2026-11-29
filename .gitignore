@@ -3,6 +3,10 @@
 CLAUDE.local.md
 .claude/settings.local.json
 
+# Agent 规则（只保留在本机）
+/AGENTS.md
+/CLAUDE.md
+
 # 密钥
 .env
 .env.*
