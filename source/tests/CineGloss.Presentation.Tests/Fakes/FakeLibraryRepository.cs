@@ -28,4 +28,11 @@ internal sealed class FakeLibraryRepository : ILibraryRepository
     public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
         string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc) { }
     public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc) { }
+
+    public IReadOnlyList<LibraryTitleSummary> Search(string text, int limit) =>
+        Details.Values
+            .Select(d => d.Summary)
+            .Where(s => s.Title.Contains(text, StringComparison.OrdinalIgnoreCase))
+            .Take(limit)
+            .ToArray();
 }

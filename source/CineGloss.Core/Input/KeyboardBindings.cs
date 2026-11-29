@@ -21,5 +21,6 @@ public static class KeyboardBindings
         [new(InputKey.F)] = new(InputAction.ToggleFullScreen),
         [new(InputKey.Escape)] = new(InputAction.Back),
         [new(InputKey.O, true)] = new(InputAction.OpenFile),
+        [new(InputKey.F, true)] = new(InputAction.Search),
     }.ToFrozenDictionary();
 }

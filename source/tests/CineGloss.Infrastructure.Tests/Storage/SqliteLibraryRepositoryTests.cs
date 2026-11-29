@@ -243,6 +243,85 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         Assert.Equal("黑与白之屋", Assert.Single(detail.Files).EpisodeName);
     }
 
+    [Fact]
+    public void Search_matches_title_original_title_and_file_name()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Movies\Alpha.Movie.2019.1080p.WEB-DL.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show.S01E01.mkv", 200, BaseTime.AddMinutes(1))
+        ], []), _ => true, BaseTime);
+        var tvId = Assert.Single(repository.ListTitles(MediaKind.Tv)).Id;
+        repository.SaveMetadata(tvId, new MediaMetadata(MediaKind.Tv, 202, "权力的游戏", "Game of Thrones", null, 9.0,
+            [], "2011-04-17", null, 8, null, null, []), [], null, null, false, BaseTime);
+
+        Assert.Single(repository.Search("权力的游戏", 20));
+        Assert.Single(repository.Search("Thrones", 20));
+        Assert.Single(repository.Search("1080p", 20));
+        Assert.Single(repository.Search("alpha", 20));
+    }
+
+    [Fact]
+    public void Search_ranks_prefix_matches_first()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\The.Star.Wars.2019.mkv", 100, BaseTime)
+        ], []), _ => true, BaseTime.AddMinutes(10));
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Star.Trek.2020.mkv", 200, BaseTime)
+        ], []), _ => true, BaseTime);
+
+        var results = repository.Search("Star", 20);
+        Assert.Equal(2, results.Count);
+        Assert.Equal("Star Trek", results[0].Title);
+        Assert.Equal("The Star Wars", results[1].Title);
+    }
+
+    [Fact]
+    public void Search_excludes_items_outside_walls()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Visible.2020.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\Gone.2020.mkv", 200, BaseTime)
+        ], []), _ => true, BaseTime);
+        var goneId = repository.ListFiles(root.Id).Single(f => f.Path.Contains("Gone")).MediaId;
+        repository.ApplyScan(root.Id, new ScanChanges([], [goneId]), _ => false, BaseTime.AddMinutes(1));
+        _ = mediaItems.GetOrAdd(new VideoIdentity(Path.GetFullPath(@"D:\Loose\SingleFile.mkv"), 100, BaseTime));
+
+        Assert.Empty(repository.Search("Gone", 20));
+        Assert.Empty(repository.Search("SingleFile", 20));
+        Assert.Single(repository.Search("Visible", 20));
+    }
+
+    [Fact]
+    public void Search_escapes_like_wildcards()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Normal.Movie.2020.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\100%.Special.2020.mkv", 200, BaseTime)
+        ], []), _ => true, BaseTime);
+
+        var percentHits = repository.Search("%", 20);
+        Assert.Single(percentHits);
+        Assert.Contains("%", percentHits[0].Title);
+        Assert.Empty(repository.Search("_", 20));
+    }
+
+    [Fact]
+    public void Search_limits_results()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        var files = Enumerable.Range(1, 25)
+            .Select(i => Scanned($@"D:\Media\Item.{i}.2020.mkv", i * 100, BaseTime))
+            .ToArray();
+        repository.ApplyScan(root.Id, new ScanChanges(files, []), _ => true, BaseTime);
+
+        Assert.Equal(20, repository.Search("Item", 20).Count);
+    }
+
     private static ScannedFile Scanned(string path, long size, DateTimeOffset lastWrite) =>
         new(new MediaFileInfo(path, size, lastWrite), FileNameIdentifier.Identify(path), FileNameIdentifier.Version);
 

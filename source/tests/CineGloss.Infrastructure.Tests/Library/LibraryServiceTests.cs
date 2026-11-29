@@ -203,6 +203,7 @@ public sealed class LibraryServiceTests : IDisposable
             inner.SaveMetadata(titleId, metadata, episodes, posterFile, backdropFile, isManual, utc);
         public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc) =>
             inner.SetMetadataState(titleId, state, utc);
+        public IReadOnlyList<LibraryTitleSummary> Search(string text, int limit) => inner.Search(text, limit);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : IClock

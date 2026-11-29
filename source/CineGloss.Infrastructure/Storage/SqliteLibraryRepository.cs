@@ -490,6 +490,91 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         command.ExecuteNonQuery();
     }
 
+    public IReadOnlyList<LibraryTitleSummary> Search(string text, int limit)
+    {
+        var trimmed = (text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed) || limit <= 0)
+            return [];
+
+        var escaped = trimmed
+            .Replace(@"\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal)
+            .Replace("_", @"\_", StringComparison.Ordinal);
+        var pattern = $"%{escaped}%";
+        var prefix = $"{escaped}%";
+
+        using var connection = database.OpenConnection();
+        var seasonsByTitle = ReadAllSeasonsByTitle(connection);
+        var framesByTitle = ReadAllLatestFramesByTitle(connection);
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT t.id, t.kind, COALESCE(t.display_title, t.title) AS display_name, t.year,
+                   MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count,
+                   t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
+                   CASE
+                       WHEN COALESCE(t.display_title, t.title) LIKE $prefix ESCAPE '\'
+                         OR t.title LIKE $prefix ESCAPE '\'
+                       THEN 0 ELSE 1
+                   END AS rank_group
+            FROM library_title t
+            JOIN media_item m ON m.title_id = t.id
+            WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+              AND (
+                  COALESCE(t.display_title, t.title) LIKE $pattern ESCAPE '\'
+                  OR t.title LIKE $pattern ESCAPE '\'
+                  OR t.original_title LIKE $pattern ESCAPE '\'
+                  OR m.title LIKE $pattern ESCAPE '\'
+              )
+            GROUP BY t.id, t.kind, display_name, t.year, t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state
+            ORDER BY rank_group ASC, added_utc DESC, t.id DESC
+            LIMIT $limit;
+            """;
+        command.Parameters.AddWithValue("$pattern", pattern);
+        command.Parameters.AddWithValue("$prefix", prefix);
+        command.Parameters.AddWithValue("$limit", limit);
+
+        var titles = new List<LibraryTitleSummary>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var id = reader.GetInt64(0);
+            titles.Add(new LibraryTitleSummary(
+                id,
+                reader.GetString(1) == "tv" ? MediaKind.Tv : MediaKind.Movie,
+                reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)),
+                reader.GetInt32(5),
+                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : [])
+            {
+                OriginalTitle = reader.IsDBNull(6) ? null : reader.GetString(6),
+                ReleaseDate = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Rating = reader.IsDBNull(8) ? null : reader.GetDouble(8),
+                PosterFile = reader.IsDBNull(9) ? null : reader.GetString(9),
+                FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null,
+                IsMatched = reader.GetString(10) == "matched"
+            });
+        }
+        return titles;
+    }
+
+    private static Dictionary<long, string> ReadAllLatestFramesByTitle(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT m.title_id, m.frame_file
+            FROM media_item m
+            WHERE m.title_id IS NOT NULL AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.frame_file IS NOT NULL
+            ORDER BY m.created_utc DESC, m.id DESC;
+            """;
+        var map = new Dictionary<long, string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            map.TryAdd(reader.GetInt64(0), reader.GetString(1));
+        return map;
+    }
+
     private static Dictionary<long, IReadOnlyList<int>> ReadAllSeasonsByTitle(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();

@@ -5,7 +5,7 @@ public enum InputAction
     Point, Confirm, Back, TogglePlay, ShowLineTranslation, CycleSubtitleMode, PreviousCue, NextCue,
     RaiseVolume, LowerVolume, SeekBack, SeekForward, ReplayCue, TemporarySpeedUp, PointFirstWord,
     ToggleControls, ToggleSidePanel, Navigate, ToggleFullScreen, OpenFile, ToggleCueLoop,
-    SwitchSection, More, OpenSettings
+    SwitchSection, More, OpenSettings, Search
 }
 
 public enum InputDirection { None, Left, Right, Up, Down }

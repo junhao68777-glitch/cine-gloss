@@ -956,7 +956,7 @@ internal interface IGamepadSwitchTarget { bool TrySwitch(int amount); }
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已合并（`e2f4e8c`，PR #53；CI 通过；桌面锁屏未抓屏，视觉留 T07 真机覆盖）
 
 ### 实施步骤
 
@@ -1046,14 +1046,14 @@ public sealed class SearchViewModel(ILibraryRepository library, LibraryImages im
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m6/search`；写测试**
+- [x] **步骤 1：从 `main` 拉分支 `m6/search`；写测试**
 
 - `SqliteLibraryRepositoryTests`：`Search_matches_title_original_title_and_file_name`（片名 `Sample Show`、TMDB 原名、文件名 `Alpha.Movie.2019.1080p…` 各能命中；`alpha` 忽略大小写命中）；`Search_ranks_prefix_matches_first`；`Search_excludes_items_outside_walls`（缺失文件、单独打开的文件不命中）；`Search_escapes_like_wildcards`（输入 `%` 和 `_` 按字面匹配）；`Search_limits_results`（limit 20）；
 - `SearchViewModelTests`：`Blank_query_has_no_results`；`No_match_says_not_found`；`Result_detail_shows_kind_and_year`（`"电影 · 2019"`；没有年份时 `"电影"`）；
 - `KeyboardBindingsTests.Ctrl_F_maps_to_search`、`GamepadBindingsTests.Browse_Y_maps_to_search`；
 - `GamepadKeyTableTests` 加浏览页 Y 行。
 
-- [ ] **步骤 2：运行测试，确认失败**
+- [x] **步骤 2：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~SqliteLibraryRepositoryTests"
@@ -1061,11 +1061,11 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~Input"
 ```
 
-- [ ] **步骤 3：实现，重跑步骤 2 的命令确认通过**
+- [x] **步骤 3：实现，重跑步骤 2 的命令确认通过**
 
 `Search` 按“规划时定下的实现决定”的“搜索”：SQL `LIKE ... ESCAPE '\'`，对显示片名、`library_title.title`、`original_title` 和海报墙文件的 `media_item.title` 匹配。
 
-- [ ] **步骤 4：界面**
+- [x] **步骤 4：界面**
 
 标题栏中间放一个按钮样式的搜索框（放大镜图标和“搜索片名或文件名”，宽 320），点击、Ctrl+F（`ShellPage.OnKeyDown` 处理 `Search`）或手柄 Y（`IGamepadHandler.OnGamepad` 处理 `Search`）打开 `SearchFlyout`（`Flyout`，`FocusDriver.Track` 跟踪）。浮层宽 420：顶部 `TextBox` 自动获得焦点，`TextChanged` 时设置 `Query`；下方结果列表（48×72 海报、片名、`Detail`），方向键 ↓ 从输入框进入列表；A / Enter 选中结果 → 关闭浮层 → 导航到 `PageRequest(Detail, id)`；Esc 和手柄 B 关闭浮层，且不触发页面返回。
 
@@ -1073,11 +1073,11 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 dotnet build source/CineGloss.slnx -c Debug
 ```
 
-- [ ] **步骤 5：开发者检查**
+- [x] **步骤 5：开发者检查**
 
 数据目录 `tmp/appdata-m6-t04`：Ctrl+F 打开浮层，输入 `sam` 截图显示 `Sample Show`；输入 `alpha` 显示 Alpha 电影；Enter 进入详情。模拟手柄：Y 打开浮层，↓ 到结果，A 进入详情；再 Y 打开，B 关闭浮层且仍停在当前页。`acceptance.md` 登记 A11（搜索测试与检查）。
 
-- [ ] **步骤 6：开 PR、合并**
+- [x] **步骤 6：开 PR、合并**
 
 PR 写 LIB-01（搜索）、UX-BRW-10。CI 通过后合并并登记。
 

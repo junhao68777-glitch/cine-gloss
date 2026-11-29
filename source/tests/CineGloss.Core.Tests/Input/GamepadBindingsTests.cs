@@ -66,7 +66,7 @@ public sealed class GamepadBindingsTests
     {
         Assert.Equal(new InputCommand(InputAction.OpenSettings), GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.Menu, GamepadEdge.Pressed)));
         Assert.Equal(new InputCommand(InputAction.More), GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.X, GamepadEdge.Pressed)));
-        Assert.Null(GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.Y, GamepadEdge.Pressed)));
+        Assert.Equal(new InputCommand(InputAction.Search), GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.Y, GamepadEdge.Pressed)));
         Assert.Null(GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.View, GamepadEdge.Pressed)));
         Assert.Null(GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.RightTrigger, GamepadEdge.Pressed)));
     }
@@ -93,4 +93,8 @@ public sealed class GamepadBindingsTests
         foreach (var control in unbound)
             Assert.Null(GamepadBindings.Resolve(InputContext.PlayerWatch, new(control, GamepadEdge.Pressed)));
     }
+
+    [Fact]
+    public void Browse_Y_maps_to_search() =>
+        Assert.Equal(new InputCommand(InputAction.Search), GamepadBindings.Resolve(InputContext.Browse, new(GamepadControl.Y, GamepadEdge.Pressed)));
 }
