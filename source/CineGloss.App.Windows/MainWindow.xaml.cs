@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         var services = ((App)Application.Current).Services.Provider;
         themeController = new ThemeController(
             this,

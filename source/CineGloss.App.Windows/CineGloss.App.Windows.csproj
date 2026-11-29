@@ -6,6 +6,7 @@
     <RootNamespace>CineGloss.App.Windows</RootNamespace>
     <AssemblyName>CineGloss</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
@@ -25,6 +26,8 @@
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
+    <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(DepsDir)libmpv\extracted\libmpv-2.dll" Link="libmpv-2.dll"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
     <None Include="$(DepsDir)dict\dict.db" Link="dict.db"

@@ -1,7 +1,7 @@
 # 架构：构建、发布与更新
 
-用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design.md](../product-design/product-design.md) 第 4 节）和进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.0（写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
+用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
+更新：2026-11-29，v1.1（加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
 
 ## 1. CI
 
@@ -32,7 +32,7 @@ GitHub Actions，`windows-latest`：
   1. `dotnet publish` 自包含 win-x64，传 `-p:Version=<版本>`；
   2. 发布目录放入 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和第 4 节的 `licenses/`；
   3. 核对组件清单（第 4 节），不一致就中止；
-  4. `vpk pack`（packId `CineGloss.App`，显示名 CineGloss，主程序 `CineGloss.exe`）生成安装包 `CineGloss.App-win-Setup.exe`、便携包 `CineGloss.App-win-Portable.zip`、完整包 `CineGloss.App-<版本>-full.nupkg` 和更新清单 `releases.win.json` 等；V1 不生成增量包。
+  4. `vpk pack`（packId `CineGloss.App`，显示名 CineGloss，主程序 `CineGloss.exe`，安装包图标 `--icon` 用第 9 节的 `AppIcon.ico`）生成安装包 `CineGloss.App-win-Setup.exe`、便携包 `CineGloss.App-win-Portable.zip`、完整包 `CineGloss.App-<版本>-full.nupkg` 和更新清单 `releases.win.json` 等；V1 不生成增量包。
 - **CI 额外步骤**：在 CI 机器上静默安装、检查能启动、静默卸载（`scripts/Test-Installer.ps1`）；生成 `SHA256SUMS.txt`；用 `scripts/New-ReleaseNotes.ps1` 生成说明；`gh release create <tag> --verify-tag` 上传 `releases/` 下全部文件和 `SHA256SUMS.txt`。
 - **发布说明**：有 `docs/releases/<tag>.md` 时用它作正文，否则正文为“测试版本，仅用于验证发布流程。”；之后固定附上：下载说明（安装包 / 便携版）、未签名提示（SmartScreen 可能提示“未知发布者”）、各资产的 SHA-256 表、libmpv 对应源码的获取位置（第 5 节）。
 
@@ -100,3 +100,8 @@ GitHub Actions，`windows-latest`：
 | CMUdict | BSD 式 | 合成进 `dict.db` |
 | xUnit | Apache-2.0 | 只用于测试，不分发 |
 | ffmpeg、mkvtoolnix | GPL / LGPL | 只作开发工具，在本机和 CI 生成测试样片，不分发 |
+
+## 9. 软件图标
+
+- 外观见 [product-design.md](../product-design/product-design.md) UX-VIS-12。`scripts/New-AppIcon.ps1` 用 System.Drawing 按 64×64 网格绘制，生成 `source/CineGloss.App.Windows/Assets/AppIcon.ico`（16、20、24、32、40、48、64、256 八个尺寸；256 存 PNG，其余存 32 位 DIB）和标题栏用的 48px `AppIcon.png`。两个文件入库；改图标时改脚本再重新生成，不手工编辑。
+- 使用：csproj 的 `ApplicationIcon` 把图标写进 `CineGloss.exe`；两个文件作为 Content 复制到输出目录，`MainWindow` 用 `AppWindow.SetIcon` 设置窗口和任务栏图标，`ShellPage` 标题栏用 `ms-appx:///Assets/AppIcon.png`；`Build-Package.ps1` 把 `.ico` 传给 `vpk pack --icon`。
