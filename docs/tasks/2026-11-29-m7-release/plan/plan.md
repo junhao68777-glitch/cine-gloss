@@ -941,7 +941,7 @@ public sealed class AboutViewModel(string informationalVersion, IAppUpdater upda
 - 某一轮升级没有发生（版本没变）：读 `E:\watch\tmp\installed\CineGloss.App\` 下的 Velopack 日志（`Velopack.log` 或安装目录里的 `*.log`）和 `tmp/appdata-m7-update/Logs/`，修代码后重新打包被测的两个版本，重跑这一轮；修不好则该项记“失败”并在结果行写原因，继续后续检查。
 - 结束时一律卸载测试安装（同上写法），删除 `tmp/portable-m7`。
 
-**结果：** 未完成
+**结果：** 完成（`52f31e1`，PR #59）：自动更新接口、状态机、Velopack 实现、提示条与关于页更新行均已完成，25 项定向测试与 A15 便携版通过，安装版 10s 后台检查命中新版；锁屏下点击升级留 T06 验证。
 
 ### 实施步骤
 
@@ -1051,7 +1051,7 @@ pwsh -NoProfile -File scripts/Start-App.ps1 -Exe E:\watch\tmp\installed\CineGlos
 
 按进程 ID 结束本任务启动的 CineGloss；卸载测试安装（步骤 8 的卸载命令），确认目录已删；删除 `tmp/portable-m7`。
 
-- [ ] **步骤 13：改 architecture-release 第 6 节，自审、提交、开 PR、等 CI、合并**
+- [x] **步骤 13：改 architecture-release 第 6 节，自审、提交、开 PR、等 CI、合并**
 
 提交 `feat: add update check, banner, and restart install (T05)`。PR 写明三项本机检查结果和“真实 GitHub 更新源在 T06 验证”。
 
@@ -1081,7 +1081,7 @@ pwsh -NoProfile -File scripts/Start-App.ps1 -Exe E:\watch\tmp\installed\CineGlos
 
 ### 实施步骤
 
-- [ ] **步骤 1：发布前核查**
+- [x] **步骤 1：发布前核查**
 
 - Windows App SDK：读 `licenses/WindowsAppSDK-LICENSE.txt`（打包产物里的那份）中关于“Distributable Code”的条款，逐条对照本项目做法（非打包自包含、随安装包和便携 ZIP 分发、不修改、附条款），结论和条款原文的节号写进 `record.md`；
 - 商标与商店：网页检索 “CineGloss” 的商标（USPTO、WIPO 品牌数据库、中国商标网的公开检索结果）、Microsoft Store、Apple App Store、Google Play 同名应用，结论和检索日期写进 `record.md`；
@@ -1096,11 +1096,11 @@ git log --format='%an <%ae>' | sort -u
 
 判据：前三条无输出（命中时逐条判断是否为测试夹具或文档示例，真实密钥、个人路径、字幕原文按“失败与回滚”停下）；第四条的作者邮箱在步骤 5 的检查单里告知用户。登记 A18。
 
-- [ ] **步骤 2：删除过期的“目标规则，尚未实现”标注**
+- [x] **步骤 2：删除过期的“目标规则，尚未实现”标注**
 
 `grep -rn "尚未实现" docs/architecture`，逐个对照代码：已实现的删掉标注（内容与代码不符的按代码改写）；仍未实现的保留并在 `status.md`“未完成”写一条。只改文档，提交 `docs: drop implemented target-rule labels (T06)` 并推送。
 
-- [ ] **步骤 3：需求逐条结果**
+- [x] **步骤 3：需求逐条结果**
 
 在 `acceptance.md`“需求逐条结果”节列 `requirements.md` 里每条“必须”“应当”需求（不含“不做”节）：`ID | 优先级 | 结果 | 依据`。依据写里程碑验收编号（如“M4 A05、U02”）或本里程碑的 A / U 编号；没有证据的写“未验证”和原因。M7 新增的 TRN-15、NFR-05、C-01、C-02、C-04、C-06 指向本里程碑的编号。
 

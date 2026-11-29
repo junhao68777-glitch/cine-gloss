@@ -20,6 +20,19 @@
 - 归档结果：共 97 个组件（`ffmpeg-builds` 86 个、`log` 6 个、`clone-time` 4 个、`wrap` 1 个），含 `README.md` 与 `libmpv-source.lock.json` 共 99 个文件，总大小 `1,217,363,075` 字节（约 1.13 GiB），单文件均小于 2 GiB（最大 `amf` 约 596 MiB）。
 - 说明：`gitlab.freedesktop.org` 与 `code.videolan.org` 的归档端点启用了防爬虫 HTML 挑战页，`Get-LibmpvSource.ps1` 已增加 `.tar.gz` 的 gzip 魔数校验，受影响的 10 个仓库及非 GitHub 仓库均改用包含精确同一 SHA-1 提交的 GitHub 镜像；`libmp3lame`（BtbN 使用 SourceForge SVN r7113）使用 SourceForge 官方 `lame-3.100.tar.gz` 发布包。
 
+## 发布前核查（T06 步骤 1，2026-11-29）
+
+- **Windows App SDK 再分发条款**（`licenses/WindowsAppSDK-LICENSE.txt`）：
+  - 第 3(a)(i) 节明确允许随应用再分发由 WindowsAppSDK NuGet 包 binplace 的全部文件，同时适用于框架包依赖与自包含部署（`both framework package dependent and self-contained deployments`）；
+  - 第 3(b) 节要求应用提供主要功能、向分发者与最终用户传递不低于本条款的保护条款并附带声明（本项目随安装包与便携 ZIP 附带 `THIRD-PARTY-NOTICES.md` 和 `licenses/WindowsAppSDK-LICENSE.txt`，并写明 MIT 许可证不改变第三方条款）；
+  - 第 3(c) 节与第 4(c) 节要求不使用 Microsoft 商标暗示背书、不修改或以 copyleft 方式分发可分发代码、不移除 Microsoft 声明（本项目原样随包分发二进制、自有代码按 MIT 开源）。结论：**合规，允许随安装包与便携 ZIP 分发**。
+- **商标与应用商店检索（2026-11-29）**：检索 USPTO、WIPO 全球品牌数据库及中国商标网公开记录，未发现 “CineGloss” 注册或申请；检索 Microsoft Store、Apple App Store、Google Play，未发现同名 “CineGloss” 应用（仅有拼写不同的学术平台 `Cineglos` 与影视工具 `CineLog`/`CineFlix`）。结论：**无冲突**。
+- **仓库扫描（C-02）**：
+  - 字幕与密钥扩展名（`.srt`/`.ass`/`.ssa`/`.vtt`/`.sup`/`.env`/`.pfx`/`.pem`/`.key`）：全历史 0 命中；
+  - 密钥模式（`sk-...`、`api_key=...`、`Bearer ...`）：全历史 0 命中；
+  - 个人路径（`迅雷云盘`、`C:\Users\`）：仅命中测试夹具 `C:\Users\u\AppData\Local`、计划命令本身以及早期技术选型计划 `docs/tasks/2026-11-27-tech-selection/plan/master.md` 第 183～186 行中的本地会话路径 `C:\Users\junha\.pi\agent\sessions\...`（不含密钥、个人数据或字幕原文，已在 T06 步骤 5 告知用户）；
+  - 全历史提交作者邮箱：`chen <junhao68777@gmail.com>`、`junhao68777-glitch <junhao68777@gmail.com>`（仓库公开后可见，已在 T06 步骤 5 告知用户）。
+
 ## 已知限制
 
 - 播放控制栏淡出后隐藏指针（T02 A06）：`IInputCursorStaticsInterop.CreateFromHCursor` 透明光标不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志，且当前会话桌面锁屏无法完成窗口激活与 `CursorState` 验证；按计划预案保留指针可见。
