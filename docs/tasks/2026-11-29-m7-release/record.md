@@ -3,6 +3,10 @@
 用途：记录 M7 实施过程中的关键事实、核查结论、偏差与已知限制，计划见[实施计划](plan/plan.md)。
 更新：2026-11-29。
 
+## 摘要
+
+M7 完成 CineGloss v1.0.0 全部发布工作：归档并上传 `libmpv-2.dll` v0.42.0 的 97 个组件对应源码至预发布 `libmpv-v0.42.0-source`（99 文件、约 1.13 GiB）；实现浏览页浅色 / 深色 / 跟随系统主题与减少动画、按视频删除翻译缓存（TRN-15）、关于页与许可证展示、GitHub Actions 自动打包与组件清单核对、Velopack 自动更新。用户真机检查中发现深色模式与播放页标题栏窗口按钮不可见，经 PR #60（`94f1d1c`）修复并在 `1.0.0-rc.2` 复测通过。仓库已公开，完成 `v0.9.0` → `v0.9.1` 真实 GitHub 更新源验证后发布正式版 `v1.0.0`（<https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0>）；功放直通（PLY-03）、干净系统安装与播放页隐藏指针作为已知限制写进发布说明。
+
 ## libmpv 源码
 
 - CI 运行：<https://github.com/mpv-player/mpv/actions/runs/41936479105>，作业 `mingw64-full (win64, lgpl)`（作业 ID `126946096816`，本地保存日志 881,342 字节）。
@@ -33,8 +37,18 @@
   - 个人路径（`迅雷云盘`、`C:\Users\`）：仅命中测试夹具 `C:\Users\u\AppData\Local`、计划命令本身以及早期技术选型计划 `docs/tasks/2026-11-27-tech-selection/plan/master.md` 第 183～186 行中的本地会话路径 `C:\Users\junha\.pi\agent\sessions\...`（不含密钥、个人数据或字幕原文，已在 T06 步骤 5 告知用户）；
   - 全历史提交作者邮箱：`chen <junhao68777@gmail.com>`、`junhao68777-glitch <junhao68777@gmail.com>`（仓库公开后可见，已在 T06 步骤 5 告知用户）。
 
+## 用户检查修复与发布（T06，2026-11-29）
+
+- **深色模式与播放页标题栏按钮不可见（PR #60 `94f1d1c`）**：用户在 `1.0.0-rc.1` 验收中反馈深色模式及播放页右上角最小化 / 最大化 / 关闭按钮不可见。根因为 `PlayerPage.xaml` 把 `RequestedTheme="Dark"` 设在内层 `PlayerRoot` 而非根 `<Page>`，且 `ThemeController` 在主题切换时同步读取尚未传播的 `ActualTheme`、未设置 `AppWindowTitleBar.PreferredTheme` 且未在 `SetTitleBar` 后刷新按钮配色。改为将 `RequestedTheme="Dark"` 上移至 `PlayerPage` 根 `<Page>`，在 `ThemeController` 中显式设置 `PreferredTheme` 并监听根元素与页面 `ActualThemeChanged` 刷新标题栏配色。重新打包安装 `1.0.0-rc.2` 后，用户复测 U01～U04 全部通过。
+- **外部发布**：
+  - libmpv 源码预发布：<https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source>（99 文件，`isPrerelease=true`）；
+  - 仓库公开：<https://github.com/junhao68777-glitch/cine-gloss>（`visibility=PUBLIC`）；
+  - 真实 GitHub 更新源验证：`v0.9.0`（run `46264969549`）与 `v0.9.1`（run `46265208522`）均成功生成正式版；安装 `v0.9.0` 不带 `-UpdateSource` 启动，20 秒内日志输出 `update check ok 6206`，验证 `GithubSource(prerelease: false)` 成功跳过源码预发布并命中 `v0.9.1`，测完已清理 `v0.9.0`/`v0.9.1` 并卸载；
+  - 正式版发布：<https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0>（run `46265720468`，`isPrerelease=false`，`Latest`，7 项资产齐全，SHA-256 校验一致）。
+
 ## 已知限制
 
 - 播放控制栏淡出后隐藏指针（T02 A06）：`IInputCursorStaticsInterop.CreateFromHCursor` 透明光标不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志，且当前会话桌面锁屏无法完成窗口激活与 `CursorState` 验证；按计划预案保留指针可见。
-- T02 主题与减少动画视觉截图受当前桌面锁屏（`CopyFromScreen` 句柄无效）限制，留待 T06 用户检查 U01 确认。
+- 功放直通（PLY-03）：缺少 HDMI 功放设备，未在真机验证，已写入 v1.0.0 发布说明。
+- 全新干净 Windows 系统安装：仅在 GitHub Actions `windows-latest` 与本机验证静默安装、启动与卸载，未在全新干净系统验证，已写入 v1.0.0 发布说明。
 - Windows App SDK 组件包（T04）：改引 `Microsoft.WindowsAppSDK.WinUI` + `Microsoft.WindowsAppSDK.Runtime` 后，托管包不再包含 `Microsoft.WindowsAppSDK.ML` / `.AI` / `.Widgets`、`Microsoft.ML.OnnxRuntime.dll` 与 `System.Numerics.Tensors`；自包含运行时仍随 `Runtime` 本机 payload 带入原生 DLL，均受 `WindowsAppSDK-LICENSE.txt` 条款覆盖。

@@ -56,7 +56,7 @@ GitHub Actions，`windows-latest`：
 
 ## 5. libmpv 的 LGPL 义务与对应源码
 
-锁定文件和下载脚本已实现（M7 T01）；上传在 v1 发布前完成。
+已实现（M7 T01、T06）。
 
 - `libmpv-2.dll` 保持独立、可替换。
 - 官方 LGPL 构建来自 mpv 的 CI（v0.42.0 的 `build` 工作流，作业 “mingw64-full (win64, lgpl)”）：在 BtbN FFmpeg-Builds 的 `win64-lgpl` 容器镜像里，用 `ci/build-mingw64-full.sh` 现场拉取 FFmpeg 和各依赖库的源码构建。上游不单独提供这次构建的对应源码，所以由本项目归档。

@@ -27,7 +27,7 @@
 
 **创建时间：** 2026-11-29 16:44（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-11-29，最终 SHA 94f1d1c）
 
 ## 规格依据
 
@@ -1077,7 +1077,7 @@ pwsh -NoProfile -File scripts/Start-App.ps1 -Exe E:\watch\tmp\installed\CineGlos
 - `v0.9.x` 工作流失败：删掉该 release 和 tag（同 T04），修复后重推同名 tag。GitHub 升级没有发生：读 Velopack 日志；若原因是源码预发布干扰了更新源，按“必须停下”第 3 类停下，由用户决定源码换个存放方式；其他原因修复后重测。无论结果，`v0.9.0`、`v0.9.1` 测完都删除。
 - `v1.0.0` 工作流失败：删除 release（如已创建）和 tag，修复后重推 `v1.0.0`。
 
-**结果：** 未完成
+**结果：** 完成（2026-11-29，标题栏修复 PR #60 `94f1d1c`）：发布前核查与仓库扫描 A18 通过；用户检查 U01～U04 通过（PLY-03 缺功放未验证）；已上传 `libmpv-v0.42.0-source`（99 文件）、公开仓库、完成 `v0.9.0` → `v0.9.1` 真实 GitHub 更新源验证（A16 后台检查通过，锁屏未测点击重启）并清理；已发布正式版 `v1.0.0`（A17 通过）并完成 M7 收尾。
 
 ### 实施步骤
 
@@ -1104,7 +1104,7 @@ git log --format='%an <%ae>' | sort -u
 
 在 `acceptance.md`“需求逐条结果”节列 `requirements.md` 里每条“必须”“应当”需求（不含“不做”节）：`ID | 优先级 | 结果 | 依据`。依据写里程碑验收编号（如“M4 A05、U02”）或本里程碑的 A / U 编号；没有证据的写“未验证”和原因。M7 新增的 TRN-15、NFR-05、C-01、C-02、C-04、C-06 指向本里程碑的编号。
 
-- [ ] **步骤 4：打并安装候选版**
+- [x] **步骤 4：打并安装候选版**
 
 ```powershell
 pwsh -NoProfile -File scripts/Build-Package.ps1 -Version 1.0.0-rc.1 -OutDir tmp/package-m7-rc1
@@ -1113,7 +1113,7 @@ $p = Start-Process -Wait -PassThru tmp/package-m7-rc1/releases/CineGloss.App-win
 
 判据：退出 0，`ProductVersion` 以 `1.0.0-rc.1` 开头。
 
-- [ ] **步骤 5：交给用户检查**
+- [x] **步骤 5：交给用户检查**
 
 在回复里给出启动命令（PowerShell：`$env:CINEGLOSS_DATA_DIR='E:\watch\tmp\appdata'` 后运行 `scripts/Start-App.ps1 -Exe E:\watch\tmp\installed\CineGloss.App\current\CineGloss.exe`）、检查单和需要用户决定的事项，等用户给出结果：
 
@@ -1123,9 +1123,9 @@ $p = Start-Process -Wait -PassThru tmp/package-m7-rc1/releases/CineGloss.App-win
 - **U04 关于与更新**：“关于”页版本“CineGloss 1.0.0-rc.1”，三个许可证按钮能打开，源代码链接正确；仓库还是私有，“检查更新”会显示失败，这是预期；
 - **需要用户知道的事**：仓库公开后，所有提交的作者邮箱（步骤 1 第四条命令的结果）会公开可见；用户检查通过即按计划继续公开仓库并发布。
 
-- [ ] **步骤 6：按反馈修复并复测，登记 U01～U04**
+- [x] **步骤 6：按反馈修复并复测，登记 U01～U04**
 
-- [ ] **步骤 7：上传 libmpv 源码（预发布）**
+- [x] **步骤 7：上传 libmpv 源码（预发布）**
 
 ```bash
 git switch main && git pull --ff-only
@@ -1136,14 +1136,14 @@ gh release view libmpv-v0.42.0-source --json isPrerelease,assets --jq '{pre: .is
 
 判据：`pre` 为 `true`，资产数等于源码目录文件数。上传中断时用 `gh release upload libmpv-v0.42.0-source <缺的文件> --clobber` 补齐。architecture-release 第 5 节删去标注，随步骤 12 的文档提交。
 
-- [ ] **步骤 8：公开仓库**
+- [x] **步骤 8：公开仓库**
 
 ```bash
 gh repo edit junhao68777-glitch/cine-gloss --visibility public --accept-visibility-change-consequences
 gh repo view junhao68777-glitch/cine-gloss --json visibility --jq .visibility   # 期望 PUBLIC
 ```
 
-- [ ] **步骤 9：真实 GitHub 升级（`v0.9.0` → `v0.9.1`）**
+- [x] **步骤 9：真实 GitHub 升级（`v0.9.0` → `v0.9.1`）**
 
 先卸载候选版（T05 步骤 8 的卸载命令）。两个 tag 打在同一提交上，依次推送，各自等工作流成功（命令同 T04 步骤 11 的 `gh run list` / `gh run watch`），并确认两者都不是预发布：
 
@@ -1173,11 +1173,11 @@ git fetch --prune --prune-tags
 
 卸载测试安装。
 
-- [ ] **步骤 10：写 v1.0.0 发布说明并提交**
+- [x] **步骤 10：写 v1.0.0 发布说明并提交**
 
 `docs/releases/v1.0.0.md` 开头两行写用途和更新日期，正文：“CineGloss 1.0.0”一句话介绍；主要功能（按 requirements 的功能组各一行）；已知限制与未验证项（来自 `acceptance.md` 和 `record.md`：功放直通、干净系统安装、未签名、隐藏指针结果、其他“未验证”项）；系统要求（Windows 10 1809 及以上 x64，与 `TargetPlatformMinVersion` 10.0.17763.0 一致）。提交 `docs: add v1.0.0 release notes (T06)` 并推送到 `main`。
 
-- [ ] **步骤 11：发布 v1.0.0**
+- [x] **步骤 11：发布 v1.0.0**
 
 ```bash
 git switch main && git pull --ff-only
@@ -1190,7 +1190,7 @@ gh release download v1.0.0 -p SHA256SUMS.txt -p releases.win.json -D tmp/m7-rele
 
 判据：`pre` 为 `false`、`latest` 为 `true`；资产齐全；`releases.win.json` 的 SHA-256 与 `SHA256SUMS.txt` 一致；正文以 `docs/releases/v1.0.0.md` 开头并含源码链接。登记 A17。
 
-- [ ] **步骤 12：登记验收、记录和状态，收尾**
+- [x] **步骤 12：登记验收、记录和状态，收尾**
 
 `acceptance.md` 每项写结果和日期；`record.md` 开头写 3～5 行摘要；`status.md`：阶段表写 M7 完成及链接、“v1.0.0 已发布”及 Release 链接，“未完成”删去已完成的发布前事项、保留仍未验证的项（功放直通等），“进行中任务”改为“无”，“下一步”写“v1.0 发布后的维护；安卓（S3）立项前另行规划”；计划状态改为 `已完成（<日期>，最终 SHA <最后一个代码任务的 SHA>）`。自审后提交 `docs: close M7 release milestone (T06)` 并推送到 `main`。
 
