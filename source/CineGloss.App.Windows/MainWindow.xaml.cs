@@ -20,6 +20,7 @@ public sealed partial class MainWindow : Window
         Navigator = new PageNavigator(this, RootFrame);
         var emulation = Environment.GetEnvironmentVariable("CINEGLOSS_GAMEPAD_EMULATION") == "1";
         Gamepad = new GamepadInput(this, DispatcherQueue, () => RootFrame.Content as IGamepadHandler, emulation);
+        FocusDriver.IsGamepadInput = () => Gamepad.LastInputWasGamepad;
         RootFrame.Navigated += OnRootNavigated;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;

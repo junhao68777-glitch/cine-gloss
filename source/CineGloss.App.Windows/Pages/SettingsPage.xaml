@@ -13,6 +13,8 @@
                     Click="OnLookupNavClick" />
             <Button x:Name="TranslationNav" Content="AI 翻译" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="OnTranslationNavClick" />
+            <Button x:Name="GamepadNav" Content="手柄" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="OnGamepadNavClick" />
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
@@ -184,6 +186,11 @@
                             </Grid>
                         </StackPanel>
                     </Expander>
+                </StackPanel>
+                <StackPanel x:Name="GamepadSection" Spacing="16">
+                    <TextBlock Text="手柄" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="#555B66" />
+                    <StackPanel x:Name="GamepadKeySections" Spacing="16" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

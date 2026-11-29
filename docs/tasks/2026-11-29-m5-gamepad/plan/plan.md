@@ -406,7 +406,7 @@ public static class VirtualCursor
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已合并至 `main`（`130f750`，PR #43）。
 
 ### 实施步骤
 
@@ -545,11 +545,11 @@ dotnet build source/CineGloss.slnx -c Debug
 
 再不设 `CINEGLOSS_GAMEPAD_EMULATION` 启动一次，`[System.IO.Directory]::GetFiles('\\.\pipe\') -match 'CineGloss.GamepadEmulation'` 为空。结束本次启动的进程。
 
-- [ ] **步骤 10：同步文档、自审、开 PR、合并**
+- [x] **步骤 10：同步文档、自审、开 PR、合并**
 
 删除 architecture-player 5.1、5.2 开头的“目标规则，尚未实现。”；在 `acceptance.md` 登记 A01～A03。按“全局约束”的流程开 PR（INP-02），CI 通过后合并。
 
-- [ ] **步骤 11：填写结果并继续下一个任务**
+- [x] **步骤 11：填写结果并继续下一个任务**
 
 ## T02：焦点驱动与浏览页
 
@@ -582,7 +582,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支并实现 `FocusDriver`、`FocusVisuals` 和外壳路由**
+- [x] **步骤 1：建分支并实现 `FocusDriver`、`FocusVisuals` 和外壳路由**
 
 `git switch -c m5/focus-nav`。
 
@@ -594,7 +594,7 @@ dotnet build source/CineGloss.slnx -c Debug
 - `FocusVisuals.Attach()`、`App` 构造里设 `FocusVisualKind`；`MainWindow` 设 `FocusDriver.IsGamepadInput = () => Gamepad.LastInputWasGamepad`。
 - `ShellPage : IGamepadHandler`：`Resolve(InputContext.Browse, e)`；`Navigate` → `FocusDriver.Move(XamlRoot, 方向, 根 Grid)`（放置焦点回调按“浏览页无焦点时”）；`Confirm` → 先 `EnsureFocusIn`，再 `FocusDriver.Confirm`；`Back` → `ClosePopup` 否则 `Navigator.GoBack()`；`SwitchSection` / `OpenSettings` 按“LB / RB”规则调用 `Navigator.Navigate(page, true)`；`More` → `FocusDriver.More`。`OnGamepadFrame`、`ReleaseGamepad` 为空。根 `Grid` 加 `x:Name="ShellRoot"`、`XYFocusKeyboardNavigation="Enabled"`；`OnKeyDown` 开头 `MarkOtherInput()`；`FocusDriver.Track(TasksFlyout)`。
 
-- [ ] **步骤 2：在设置页做焦点试验并按预案修正**
+- [x] **步骤 2：在设置页做焦点试验并按预案修正**
 
 构建后以 `CINEGLOSS_GAMEPAD_EMULATION=1`、`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-m5-t02` 启动，进入设置页，逐项用 `Send-Gamepad.ps1` 操作并截图到 `tmp/m5-t02/`，结果写进 record.md“T02 焦点试验”：
 
@@ -609,11 +609,11 @@ dotnet build source/CineGloss.slnx -c Debug
 
 鼠标移到某个按钮上悬停时截图：没有描边。
 
-- [ ] **步骤 3：实现最近观看的行操作**
+- [x] **步骤 3：实现最近观看的行操作**
 
 `RecentPage : IGamepadTarget`：`TryConfirm`：焦点元素在 `Rows` 的某个 `ListViewItem` 内（且不在行内“删除”按钮上）时，取该项的数据，走与 `OnRowClicked` 相同的打开逻辑，返回 true；`TryMore`：焦点在某行内时，在该行容器上 `ShowAt` 一个 `MenuFlyout`（唯一一项 `删除这条记录`，点击调用 `Delete(mediaId)`），该菜单在创建时 `FocusDriver.Track`，返回 true。
 
-- [ ] **步骤 4：写按键表测试**
+- [x] **步骤 4：写按键表测试**
 
 `GamepadKeyTableTests`：
 
@@ -625,15 +625,15 @@ dotnet build source/CineGloss.slnx -c Debug
 
 运行 `dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~GamepadKeyTableTests"`，预期因缺 `GamepadKeyTable` 而编译失败。
 
-- [ ] **步骤 5：实现 `GamepadKeyTable` 并重跑测试**
+- [x] **步骤 5：实现 `GamepadKeyTable` 并重跑测试**
 
 四节的行与文字照 product-design-player 6.1（观看状态表、菜单状态表、右侧面板表）和 6.2；菜单和面板两节的说明写 `其余按键同观看状态；右摇杆只在观看状态可用。`，浏览页一节只列已绑定的按键（Y 搜索随 M6）。说明放在 `GamepadKeySection.Note`。重跑步骤 4 的命令，预期通过。
 
-- [ ] **步骤 6：设置页“手柄”组**
+- [x] **步骤 6：设置页“手柄”组**
 
 左栏在“AI 翻译”后加 `GamepadNav` 按钮“手柄”，右侧加 `GamepadSection`：标题“手柄”；说明 `按键暂时只能查看，修改放到以后的版本。`；按 `GamepadKeyTable.Sections` 生成，每节一个小标题、有 `Note` 时其下一行灰色说明、每行左边按键、右边作用（`TextBlock`，不可聚焦）。
 
-- [ ] **步骤 7：模拟手柄走通浏览页**
+- [x] **步骤 7：模拟手柄走通浏览页**
 
 构建无警告后以模拟模式启动（数据目录同步骤 2，先用 T01 的方法播放一次样片以产生一条最近观看），截图到 `tmp/m5-t02/`：
 
@@ -647,7 +647,7 @@ dotnet build source/CineGloss.slnx -c Debug
 8. 首页 `press B`：没有上一层时无变化，不报错；
 9. 在设置页用 `Invoke-AppWindow -Action Click` 点开“播到多少算看完”下拉框后 `press B`：下拉框关闭，仍在设置页。
 
-- [ ] **步骤 8：键盘走通浏览页**
+- [x] **步骤 8：键盘走通浏览页**
 
 不设模拟，用 `Invoke-AppWindow -Action Key -Keys Down|Up|Left|Right|Enter|Escape` 在首页、最近观看、设置页移动焦点和确认：方向键能在左侧导航与内容区之间移动，Enter 触发按钮，Esc 返回；截图焦点描边。
 

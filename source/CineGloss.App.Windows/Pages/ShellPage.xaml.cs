@@ -7,6 +7,7 @@ using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,13 +19,14 @@ using CoreKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 
 namespace CineGloss.App.Windows.Pages;
 
-public sealed partial class ShellPage : Page
+public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static readonly SolidColorBrush SelectedBackground = new(Color.FromArgb(255, 249, 251, 255));
     private static readonly SolidColorBrush SelectedStripe = new(Color.FromArgb(255, 39, 94, 189));
     private static readonly SolidColorBrush Transparent = new(Color.FromArgb(0, 0, 0, 0));
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
+    private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Settings];
     private PageKey? current;
     private bool collapsed;
     private bool picking;
@@ -35,6 +37,9 @@ public sealed partial class ShellPage : Page
         tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
+        FocusDriver.Track(TasksFlyout);
+        ShellRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnOtherPointerInput), true);
+        ShellRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnOtherPointerInput), true);
     }
 
     internal UIElement TitleBarElement => ShellTitleBar;
@@ -115,6 +120,7 @@ public sealed partial class ShellPage : Page
 
     private async void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        Host.MainWindow.Gamepad.MarkOtherInput();
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreKeyStates.Down);
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } key ||
             !KeyboardBindings.Default.TryGetValue(key, out var command) || command.Action is not (InputAction.OpenFile or InputAction.Back))
@@ -124,6 +130,68 @@ public sealed partial class ShellPage : Page
             await OpenFileAsync();
         else if (command.Action == InputAction.Back)
             Host.MainWindow.Navigator.GoBack();
+    }
+
+    private static void OnOtherPointerInput(object sender, PointerRoutedEventArgs e) =>
+        Host.MainWindow.Gamepad.MarkOtherInput();
+
+    void IGamepadHandler.OnGamepad(GamepadEvent e)
+    {
+        if (GamepadBindings.Resolve(InputContext.Browse, e) is not { } command)
+            return;
+
+        switch (command.Action)
+        {
+            case InputAction.Navigate:
+                FocusDriver.Move(XamlRoot, command.Direction, ShellRoot, FocusContent);
+                break;
+            case InputAction.Confirm:
+                if (!FocusDriver.EnsureFocusIn(XamlRoot, ShellRoot, FocusContent))
+                    FocusDriver.Confirm(XamlRoot);
+                break;
+            case InputAction.Back:
+                if (!FocusDriver.ClosePopup(XamlRoot))
+                    Host.MainWindow.Navigator.GoBack();
+                break;
+            case InputAction.SwitchSection:
+                var next = Array.IndexOf(Sections, current ?? PageKey.Home) + command.Amount;
+                if (next >= 0 && next < Sections.Length)
+                    NavigateFromGamepad(Sections[next]);
+                break;
+            case InputAction.OpenSettings:
+                NavigateFromGamepad(PageKey.Settings);
+                break;
+            case InputAction.More:
+                FocusDriver.More(XamlRoot);
+                break;
+        }
+    }
+
+    void IGamepadHandler.OnGamepadFrame(double rightX, double rightY, TimeSpan elapsed) { }
+
+    void IGamepadHandler.ReleaseGamepad() { }
+
+    private void NavigateFromGamepad(PageKey page)
+    {
+        Host.MainWindow.Navigator.Navigate(page, true);
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (IsLoaded && current == page && Host.MainWindow.Gamepad.LastInputWasGamepad)
+                FocusContent();
+        });
+    }
+
+    private void FocusContent()
+    {
+        var first = FocusManager.FindFirstFocusableElement(ContentFrame) as Control;
+        var navigation = current switch
+        {
+            PageKey.Recent => RecentButton,
+            PageKey.Settings => SettingsButton,
+            _ => HomeButton
+        };
+        if (first?.Focus(FocusState.Keyboard) != true)
+            navigation.Focus(FocusState.Keyboard);
     }
 
     internal async Task OpenFileAsync()

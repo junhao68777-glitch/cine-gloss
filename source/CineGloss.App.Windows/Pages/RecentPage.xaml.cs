@@ -1,11 +1,13 @@
+using CineGloss.App.Windows.Input;
 using CineGloss.Presentation.Recent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace CineGloss.App.Windows.Pages;
 
-public sealed partial class RecentPage : Page
+public sealed partial class RecentPage : Page, IGamepadTarget
 {
     private readonly RecentViewModel viewModel;
     private bool opening;
@@ -32,11 +34,52 @@ public sealed partial class RecentPage : Page
 
     private async void OnRowClicked(object sender, ItemClickEventArgs e)
     {
-        if (opening || e.ClickedItem is not RecentRow row)
+        if (e.ClickedItem is RecentRow row)
+            await OpenRowAsync(row);
+    }
+
+    private async Task OpenRowAsync(RecentRow row)
+    {
+        if (opening)
             return;
         opening = true;
         try { await ((App)Application.Current).OpenPathAsync(row.Item.Path, XamlRoot, () => Delete(row.Item.MediaId)); }
         finally { opening = false; }
+    }
+
+    bool IGamepadTarget.TryConfirm(DependencyObject focused)
+    {
+        if (FindRow(focused) is not { } container || Rows.ItemFromContainer(container) is not RecentRow row || focused is Button)
+            return false;
+
+        OpenFocusedRow(row);
+        return true;
+    }
+
+    private async void OpenFocusedRow(RecentRow row) => await OpenRowAsync(row);
+
+    bool IGamepadTarget.TryMore(DependencyObject focused)
+    {
+        if (FindRow(focused) is not { } container || Rows.ItemFromContainer(container) is not RecentRow row)
+            return false;
+
+        var menu = new MenuFlyout();
+        var delete = new MenuFlyoutItem { Text = "删除这条记录" };
+        delete.Click += (_, _) => Delete(row.Item.MediaId);
+        menu.Items.Add(delete);
+        FocusDriver.Track(menu);
+        menu.ShowAt(container);
+        return true;
+    }
+
+    private ListViewItem? FindRow(DependencyObject focused)
+    {
+        for (var element = focused; element is not null && element != Rows; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is ListViewItem item && Rows.IndexFromContainer(item) >= 0)
+                return item;
+        }
+        return null;
     }
 
     private void OnDelete(object sender, RoutedEventArgs e)
