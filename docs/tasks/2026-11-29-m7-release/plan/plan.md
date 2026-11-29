@@ -542,7 +542,7 @@ internal static class AppVersion { public static string Informational { get; } }
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。数据目录副本出问题时删掉 `tmp/appdata-m7-cache` 重新复制；不动 `tmp/appdata` 原目录。
 
-**结果：** 未完成
+**结果：** 完成（`9404720`，PR #57）：缓存列表/统计/联删/对照表规则/停止等待与关于页已实现，44 项定向测试与 `package-smoke` 全通过；界面交互留 T06 U02/U04。
 
 ### 实施步骤
 
@@ -658,7 +658,7 @@ pwsh -NoProfile -File scripts/Start-App.ps1
 
 截设置“缓存管理”组（判据：摘要与列表符合 UX-SET-04）。选列表里一个片源文件存在的视频，点“删除缓存”，截确认框（判据：段落符合 UX-SET-05），点“删除”；列表少了它（以及共用字幕的视频）。从最近观看或媒体库打开该视频，截字幕菜单或翻译面板，判据为“未翻译”、没有译文。副本里没有任何翻译缓存时，A07 的界面部分记“未验证（U02）”，以步骤 2 的测试为准。截“关于”组（判据：版本“CineGloss 开发版”、“开发版不检查更新”、三个许可证按钮中前两个可点并用记事本打开正确文件、来源声明）。登记 A07～A09。
 
-- [ ] **步骤 10：自审、提交、开 PR、等 CI、合并**
+- [x] **步骤 10：自审、提交、开 PR、等 CI、合并**
 
 提交 `feat: add translation cache management and about page (T03)`。
 
@@ -726,25 +726,25 @@ scripts/New-ReleaseNotes.ps1 -Tag <tag> -ReleasesDir <dir> -OutFile <file>
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m7/release-pipeline`**
+- [x] **步骤 1：从 `main` 拉分支 `m7/release-pipeline`**
 
-- [ ] **步骤 2：换 Windows App SDK 组件包**
+- [x] **步骤 2：换 Windows App SDK 组件包**
 
 `Directory.Packages.props`：删 `Microsoft.WindowsAppSDK`，加 `Microsoft.WindowsAppSDK.WinUI` 1.8.260803003、`Microsoft.WindowsAppSDK.Runtime` 1.8.260921001；csproj 的 `PackageReference` 同步替换。`dotnet build source/CineGloss.slnx -c Release` 通过（0 警告）。
 
-- [ ] **步骤 3：加入许可证全文**
+- [x] **步骤 3：加入许可证全文**
 
 下载三个地址（“执行授权”T04 一条）到 `licenses/`，统一 LF 换行、UTF-8 无 BOM。判据：`LGPL-3.0.txt` 第 1 行含 `GNU LESSER GENERAL PUBLIC LICENSE`、第 2 行含 `Version 3, 29 June 2007`；`GPL-3.0.txt` 第 1～2 行为 `GNU GENERAL PUBLIC LICENSE` / `Version 3, 29 June 2007`、共 674 行；`Apache-2.0.txt` 含 `Apache License` 和 `Version 2.0, January 2004`。
 
-- [ ] **步骤 4：写 `Copy-ReleaseLicenses.ps1`**
+- [x] **步骤 4：写 `Copy-ReleaseLicenses.ps1`**
 
 按 architecture-release 第 4 节“`licenses/` 的来源”：建 `<PublishDir>/licenses/`；复制仓库 `licenses/*.txt`；读 `<PublishDir>/CineGloss.deps.json`，NuGet 根目录取 `dotnet nuget locals global-packages --list` 输出里 `global-packages:` 之后的路径；`Microsoft.WindowsAppSDK.Runtime` 的 `license.txt` → `WindowsAppSDK-LICENSE.txt`，其他 `Microsoft.WindowsAppSDK.*` 包的 `license.txt` 内容（SHA-256）不同时另存 `<包 ID>-LICENSE.txt`；`Microsoft.Web.WebView2` 的 `LICENSE.txt` → `WebView2-LICENSE.txt`；`runtimepack.Microsoft.NETCore.App.Runtime.win-x64/<版本>` 对应 `microsoft.netcore.app.runtime.win-x64/<版本>/THIRD-PARTY-NOTICES.TXT` → `dotnet-THIRD-PARTY-NOTICES.txt`；`<DepsDir>/libmpv/extracted/LICENSE.LGPL` → `licenses/libmpv/LICENSE.LGPL`。任何源文件缺失都退出 1 并打印路径。
 
-- [ ] **步骤 5：写 `third-party-components.json` 和 `Test-ThirdPartyComponents.ps1`，改 `Build-Package.ps1`**
+- [x] **步骤 5：写 `third-party-components.json` 和 `Test-ThirdPartyComponents.ps1`，改 `Build-Package.ps1`**
 
 清单按 Interfaces 节。`Build-Package.ps1`：`dotnet publish` 加 `"-p:Version=$Version"`；检查 `CineGloss.exe`、`libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 存在后，运行 `Copy-ReleaseLicenses.ps1 -PublishDir $publish -DepsDir $depsDir` 和 `Test-ThirdPartyComponents.ps1 -PublishDir $publish`，失败即退出 1；再检查发布目录里没有 `DirectML.dll`、`Microsoft.ML.OnnxRuntime.dll`、`Microsoft.Windows.AI.*.dll`（组件包预案触发时去掉这条检查）；然后 `vpk pack`（参数不变）。按核对结果改 `THIRD-PARTY-NOTICES.md`（见 Files 节）。
 
-- [ ] **步骤 6：本机打包并做反例检查**
+- [x] **步骤 6：本机打包并做反例检查**
 
 ```powershell
 pwsh -NoProfile -File scripts/Build-Package.ps1 -Version 0.7.0-local.1 -OutDir tmp/package-m7-t04
@@ -754,11 +754,11 @@ pwsh -NoProfile -File scripts/Test-AppStarts.ps1 -Exe tmp/package-m7-t04/publish
 
 判据：打包退出 0；`releases/` 下有 `CineGloss.App-win-Setup.exe`、`CineGloss.App-win-Portable.zip`、`CineGloss.App-0.7.0-local.1-full.nupkg`、`releases.win.json`；`publish/licenses/` 有 Interfaces 清单列出的全部文件；启动检查输出 `running after 10 s`；`ProductVersion` 以 `0.7.0-local.1` 开头。反例：临时把清单里 `Velopack` 项删掉，单独运行 `Test-ThirdPartyComponents.ps1 -PublishDir tmp/package-m7-t04/publish`，期望退出 1 并打印 `Velopack`；临时在 `THIRD-PARTY-NOTICES.md` 第 3 节加一行 `| OpenAI .NET SDK | … |`，期望退出 1；两处都改回后再运行一次，退出 0。用 `scripts/Start-App.ps1 -Exe tmp/package-m7-t04/publish/CineGloss.exe -File tmp/samples/sample.mkv` 播放样片并截图，判据画面和字幕正常。登记 A10。
 
-- [ ] **步骤 7：写 `Test-Installer.ps1`**
+- [x] **步骤 7：写 `Test-Installer.ps1`**
 
 行为：`Start-Process -Wait -PassThru <Setup> -ArgumentList '--silent','--installto',<InstallDir>`，退出码须为 0；`<InstallDir>/current/CineGloss.exe` 存在；`Test-AppStarts.ps1 -Exe <InstallDir>/current/CineGloss.exe`（运行时设 `CINEGLOSS_DATA_DIR` 为 `<InstallDir>` 同级的 `appdata-installer-test`，测完删除）须退出 0；运行 `<InstallDir>/Update.exe --silent uninstall`（M0 验证过的写法）并等它退出；最多等 30 秒确认 `<InstallDir>` 已不存在。任一步失败打印原因并退出 1。
 
-- [ ] **步骤 8：写 `New-ReleaseNotes.ps1`**
+- [x] **步骤 8：写 `New-ReleaseNotes.ps1`**
 
 输出 UTF-8 文件，结构：
 
@@ -786,7 +786,7 @@ CineGloss 按 MIT 许可证开源。随包的 `libmpv-2.dll`（mpv v0.42.0 官�
 
 同时写 `<ReleasesDir>/../SHA256SUMS.txt`（每行 `<sha256>  <文件名>`，两个空格，按文件名排序）。运行 `pwsh -NoProfile -File scripts/New-ReleaseNotes.ps1 -Tag v0.7.0-local.1 -ReleasesDir tmp/package-m7-t04/releases -OutFile tmp/package-m7-t04/notes.md`，读文件确认结构与表格正确。
 
-- [ ] **步骤 9：写 `release.yml`，改 `package-smoke.yml`**
+- [x] **步骤 9：写 `release.yml`，改 `package-smoke.yml`**
 
 `release.yml`：
 

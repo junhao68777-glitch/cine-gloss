@@ -1,0 +1,50 @@
+name: release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: tmp/deps/libmpv
+          key: deps-runtime-${{ hashFiles('scripts/deps.lock.json') }}
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          if ($tag -notmatch '^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.]+)?$') { throw "Invalid tag: $tag" }
+          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+          "prerelease=$($tag.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - name: Build package
+        shell: pwsh
+        run: ./scripts/Build-Package.ps1 -Version ${{ steps.version.outputs.version }}
+      - name: Install check
+        shell: pwsh
+        run: ./scripts/Test-Installer.ps1 -Setup tmp/package/releases/CineGloss.App-win-Setup.exe -InstallDir "$env:RUNNER_TEMP\cinegloss-install"
+      - name: Release notes
+        shell: pwsh
+        run: ./scripts/New-ReleaseNotes.ps1 -Tag ${{ github.ref_name }} -ReleasesDir tmp/package/releases -OutFile tmp/package/notes.md
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @(Get-ChildItem tmp/package/releases -File | ForEach-Object FullName) + (Resolve-Path tmp/package/SHA256SUMS.txt).Path
+          $ghArgs = @('release', 'create', '${{ github.ref_name }}') + $files + @('--verify-tag', '--title', 'CineGloss ${{ steps.version.outputs.version }}', '--notes-file', 'tmp/package/notes.md')
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $ghArgs += '--prerelease' }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }

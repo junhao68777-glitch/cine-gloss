@@ -24,3 +24,4 @@
 
 - 播放控制栏淡出后隐藏指针（T02 A06）：`IInputCursorStaticsInterop.CreateFromHCursor` 透明光标不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志，且当前会话桌面锁屏无法完成窗口激活与 `CursorState` 验证；按计划预案保留指针可见。
 - T02 主题与减少动画视觉截图受当前桌面锁屏（`CopyFromScreen` 句柄无效）限制，留待 T06 用户检查 U01 确认。
+- Windows App SDK 组件包（T04）：改引 `Microsoft.WindowsAppSDK.WinUI` + `Microsoft.WindowsAppSDK.Runtime` 后，托管包不再包含 `Microsoft.WindowsAppSDK.ML` / `.AI` / `.Widgets`、`Microsoft.ML.OnnxRuntime.dll` 与 `System.Numerics.Tensors`；自包含运行时仍随 `Runtime` 本机 payload 带入原生 DLL，均受 `WindowsAppSDK-LICENSE.txt` 条款覆盖。

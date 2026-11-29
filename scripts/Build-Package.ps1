@@ -39,9 +39,17 @@ try {
         Invoke-Checked pwsh @('-NoProfile', '-File', "$PSScriptRoot/Get-Deps.ps1", '-Purpose', 'runtime', '-OutDir', $depsDir)
         Invoke-Checked pwsh @('-NoProfile', '-File', "$PSScriptRoot/Build-Dict.ps1", '-DepsDir', $depsDir)
         Invoke-Checked dotnet @('publish', 'source/CineGloss.App.Windows', '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', $publish,
-            "-p:CINEGLOSS_DEPS_DIR=$depsDir")
+            "-p:CINEGLOSS_DEPS_DIR=$depsDir", "-p:Version=$Version")
         foreach ($name in 'CineGloss.exe', 'libmpv-2.dll', 'dict.db', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
             if (-not (Test-Path -LiteralPath (Join-Path $publish $name) -PathType Leaf)) { throw "Missing published file: $name" }
+        }
+        Invoke-Checked pwsh @('-NoProfile', '-File', "$PSScriptRoot/Copy-ReleaseLicenses.ps1", '-PublishDir', $publish, '-DepsDir', $depsDir)
+        Invoke-Checked pwsh @('-NoProfile', '-File', "$PSScriptRoot/Test-ThirdPartyComponents.ps1", '-PublishDir', $publish)
+        foreach ($forbidden in 'Microsoft.ML.OnnxRuntime.dll') {
+            $found = Get-ChildItem -LiteralPath $publish -Filter $forbidden -File -ErrorAction SilentlyContinue
+            if ($found) {
+                throw "Unexpected component binary in publish directory: $($found.Name -join ', ')"
+            }
         }
         Invoke-Checked dotnet @('tool', 'restore')
         $packTemp = Join-Path $OutDir 'work'

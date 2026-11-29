@@ -13,6 +13,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 | `licenses/GPL-3.0.txt` | GNU General Public License v3（LGPLv3 引用其条款） |
 | `licenses/Apache-2.0.txt` | Apache License 2.0 |
 | `licenses/WindowsAppSDK-LICENSE.txt` | Windows App SDK NuGet 包附带的 Microsoft 软件许可条款 |
+| `licenses/WebView2-LICENSE.txt` | Microsoft.Web.WebView2 NuGet 包附带的许可条款 |
 | `licenses/dotnet-THIRD-PARTY-NOTICES.txt` | .NET 运行时自带的第三方声明 |
 | `licenses/libmpv/` | 官方 libmpv 压缩包内的原始许可文件 |
 
@@ -26,7 +27,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 ### Windows App SDK（WinUI 3）
 
-- 来源：<https://github.com/microsoft/WindowsAppSDK>，NuGet 包 `Microsoft.WindowsAppSDK`
+- 来源：<https://github.com/microsoft/WindowsAppSDK>，NuGet 包 `Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.Runtime`
 - 版权：Copyright (c) Microsoft Corporation
 - 许可证：随包运行时文件按该 NuGet 包附带的 Microsoft 软件许可条款再分发，全文见 `licenses/WindowsAppSDK-LICENSE.txt`。
 
@@ -44,11 +45,11 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 | 组件 | 来源 | 版权 | 许可证 |
 | --- | --- | --- | --- |
+| Microsoft.Web.WebView2 | <https://developer.microsoft.com/microsoft-edge/webview2/> | Copyright (c) Microsoft Corporation | BSD 式，全文见 `licenses/WebView2-LICENSE.txt` |
 | CommunityToolkit.Mvvm | <https://github.com/CommunityToolkit/dotnet> | Copyright © .NET Foundation and Contributors | MIT |
 | Microsoft.Data.Sqlite | <https://github.com/dotnet/efcore> | Copyright (c) .NET Foundation and Contributors | MIT |
 | SQLitePCLRaw | <https://github.com/ericsink/SQLitePCL.raw> | 见上游仓库 | Apache-2.0，全文见 `licenses/Apache-2.0.txt` |
 | SQLite | <https://www.sqlite.org/copyright.html> | 作者已将代码贡献到公有领域 | 公有领域 |
-| OpenAI .NET SDK | <https://github.com/openai/openai-dotnet> | Copyright (c) 2024 OpenAI (https://openai.com) | MIT |
 | Velopack | <https://github.com/velopack/velopack> | Copyright © 2021 Caelan Sayler；Copyright © 2024 Velopack Ltd. | MIT |
 
 标为 MIT 的组件，许可证全文见第 5 节。
@@ -72,7 +73,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 ### CMUdict
 
-- 来源：<https://github.com/cmusphinx/cmudict>
+- 来源：<https://github.com/cmusphinx/cmudict>，提交 `74790861f652b15e4ac49015a90074ad62a27690`
 - CineGloss 构建时把其中的 ARPAbet 记音转成 IPA。下面是上游许可原文：
 
 ```text

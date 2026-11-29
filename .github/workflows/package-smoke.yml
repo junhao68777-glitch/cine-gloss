@@ -6,6 +6,13 @@ on:
       - '.github/workflows/package-smoke.yml'
       - 'scripts/Build-Package.ps1'
       - 'scripts/Test-AppStarts.ps1'
+      - 'scripts/Copy-ReleaseLicenses.ps1'
+      - 'scripts/Test-ThirdPartyComponents.ps1'
+      - 'scripts/third-party-components.json'
+      - 'scripts/Test-Installer.ps1'
+      - 'licenses/**'
+      - 'THIRD-PARTY-NOTICES.md'
+      - 'source/Directory.Packages.props'
       - '.config/dotnet-tools.json'
 concurrency:
   group: package-smoke-${{ github.ref }}
@@ -30,6 +37,9 @@ jobs:
         shell: pwsh
       - name: Start check
         run: ./scripts/Test-AppStarts.ps1 -Exe tmp/package/publish/CineGloss.exe
+        shell: pwsh
+      - name: Install check
+        run: ./scripts/Test-Installer.ps1 -Setup tmp/package/releases/CineGloss.App-win-Setup.exe -InstallDir "$env:RUNNER_TEMP\cinegloss-install"
         shell: pwsh
       - name: Show application event log
         if: failure()
