@@ -36,9 +36,9 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 - 来源：<https://github.com/mpv-player/mpv>，发布资产 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`
 - 版权：mpv、mplayer2 和 MPlayer 的各位贡献者；逐文件的版权与许可见上游 [`Copyright`](https://github.com/mpv-player/mpv/blob/v0.42.0/Copyright) 文件。
-- 许可证：官方发布说明将 LGPL 资产标为 LGPLv3，全文见 `licenses/LGPL-3.0.txt` 和 `licenses/GPL-3.0.txt`；压缩包内的原始许可文件保留在 `licenses/libmpv/`。
+- 许可证：mpv 自身代码为 LGPLv2.1 或更高版本（原始许可文件保留在 `licenses/libmpv/LICENSE.LGPL`）；官方 LGPL 构建链接按 `--enable-version3` 配置的 FFmpeg 等库，整体按 LGPLv3 分发（全文见 `licenses/LGPL-3.0.txt` 和 `licenses/GPL-3.0.txt`）。
 - 该 DLL 静态包含 FFmpeg（LGPL 构建）、libass、libplacebo 等库，这些库的许可证随 libmpv 一并适用。
-- `libmpv-2.dll` 是独立文件，可以替换为兼容的自建版本。该二进制的完整对应源码获取方式写在每个 GitHub Release 的说明中。
+- `libmpv-2.dll` 是独立文件，可以替换为兼容的自建版本。对应源码见 <https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source>，清单见仓库 `scripts/libmpv-source.lock.json`。
 
 ## 3. NuGet 程序库
 

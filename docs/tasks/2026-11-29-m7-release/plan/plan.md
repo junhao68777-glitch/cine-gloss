@@ -27,7 +27,7 @@
 
 **创建时间：** 2026-11-29 16:44（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 规格依据
 
@@ -255,13 +255,13 @@ scripts/Get-LibmpvSource.ps1
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m7/libmpv-source`；建 `acceptance.md`、`record.md`；计划状态改为“执行中”**
+- [x] **步骤 1：从 `main` 拉分支 `m7/libmpv-source`；建 `acceptance.md`、`record.md`；计划状态改为“执行中”**
 
 `acceptance.md` 开头两行写用途和更新日期，表头与 M6 验收相同（编号、检查、来源、结果、日期、依据），先列下面各项，结果都写“未验证”；末尾留“需求逐条结果”节（T06 填）：
 
 A01 libmpv 源码覆盖 FFmpeg 配置串（T01）；A02 libmpv 源码下载校验（T01）；A03 浅色、深色、跟随系统截图（T02）；A04 浏览页颜色测试（T02）；A05 减少动画（T02）；A06 播放页隐藏指针（T02）；A07 删除缓存后显示未翻译 TRN-15（T03）；A08 共用字幕与对照表规则（T03）；A09 关于页（T03）；A10 组件清单核对与反例（T04）；A11 测试 tag 生成预发布 NFR-05（T04）；A12 CI 安装检查（T04）；A13 本机升级：立即重启（T05）；A14 本机升级：下次启动安装（T05）；A15 便携版不检查更新（T05）；A16 GitHub 真实升级（T06）；A17 v1.0.0 发布资产与 SHA-256（T06）；A18 仓库扫描 C-02（T06）；U01 外观与减少动画；U02 缓存管理；U03 安装版主流程；U04 关于与更新。`record.md` 开头两行写用途和更新日期，留“已知限制”节。
 
-- [ ] **步骤 2：从保存的日志提取构建事实**
+- [x] **步骤 2：从保存的日志提取构建事实**
 
 运行目录：原项目根，Git Bash。
 
@@ -274,7 +274,7 @@ sed -n '/Subprojects (for host machine)/,/^.*User defined options/p' $L
 
 判据：得到镜像摘要、mpv 提交、每个“Cloning into”的目录名和时间戳（行首 UTC 时间）、meson 子项目及版本。日志文件缺失或大小不符时，重新下载：`gh run view -R mpv-player/mpv --job 126946096816 --log > tmp/m7-libmpv/job-win64-lgpl.log`；下载失败（日志已过期）时按“必须停下”第 3 类停下。用 `gh api repos/mpv-player/mpv/commits/b0841e8 --jq .sha`、`gh api repos/FFmpeg/FFmpeg/commits/baa68e6 --jq .sha` 取完整提交号。把镜像摘要、各克隆项和时间戳写进 `record.md`“libmpv 源码”节。
 
-- [ ] **步骤 3：确定 BtbN FFmpeg-Builds 的提交**
+- [x] **步骤 3：确定 BtbN FFmpeg-Builds 的提交**
 
 PowerShell：
 
@@ -287,11 +287,11 @@ $m = Invoke-RestMethod -Headers $h 'https://ghcr.io/v2/btbn/ffmpeg-builds/win64-
 
 判据与分支：config 的 `config.Labels` 有 `org.opencontainers.image.revision` 时用它，`ffmpegBuildsEvidence = image-label`；否则取 config 的 `created`，用 `gh api "repos/BtbN/FFmpeg-Builds/commits?sha=master&until=<created>&per_page=1" --jq '.[0].sha'`，记 `before-image-created`；清单已取不到时用拉取时刻 `2026-11-04T23:54:31Z` 同样查询，记 `before-pull`。
 
-- [ ] **步骤 4：列出 BtbN 镜像里编进 win64-lgpl 的组件**
+- [x] **步骤 4：列出 BtbN 镜像里编进 win64-lgpl 的组件**
 
 `gh api "repos/BtbN/FFmpeg-Builds/git/trees/<提交>?recursive=1" --jq '.tree[].path' | grep '^scripts.d/.*\.sh$'`，逐个读脚本（`gh api "repos/BtbN/FFmpeg-Builds/contents/<路径>?ref=<提交>" --jq .content | base64 -d`）。取 `SCRIPT_REPO`、`SCRIPT_COMMIT`（或 `SCRIPT_TAG`、`SCRIPT_REV`、脚本里下载的版本化 tarball 地址）；按 `ffbuild_enabled` 判断 `TARGET=win64`、`VARIANT=lgpl` 时是否启用，未启用的跳过；没有源码仓库的工具脚本（只配置工具链的）跳过。每个启用的组件写一条，`evidence = ffmpeg-builds`，`license` 按其仓库的许可证文件填 SPDX 标识。
 
-- [ ] **步骤 5：列出 mpv 构建脚本现场拉取的组件**
+- [x] **步骤 5：列出 mpv 构建脚本现场拉取的组件**
 
 读 mpv `ci/build-mingw64-full.sh`（v0.42.0）里每个 `$gitclone <地址> [目录]` 和 `gettar <地址>`：
 
@@ -303,7 +303,7 @@ $m = Invoke-RestMethod -Headers $h 'https://ghcr.io/v2/btbn/ffmpeg-builds/win64-
 
 源码包地址：GitHub `https://github.com/<o>/<r>/archive/<提交>.tar.gz`；GitLab `https://<主机>/<路径>/-/archive/<提交>/<名称>-<提交>.tar.gz`；`file` 统一为 `<name>-<ref 前 12 位或版本>.<扩展名>`。
 
-- [ ] **步骤 6：写 `Get-LibmpvSource.ps1`**
+- [x] **步骤 6：写 `Get-LibmpvSource.ps1`**
 
 行为：
 
@@ -312,7 +312,7 @@ $m = Invoke-RestMethod -Headers $h 'https://ghcr.io/v2/btbn/ffmpeg-builds/win64-
 - 生成 `<OutDir>/README.md`：中英文各一段说明“这些文件是 CineGloss 随包分发的 `libmpv-2.dll`（mpv v0.42.0 官方 Windows x64 LGPL 构建）的对应源码；构建方法：在 `<image>` 容器里运行 mpv 仓库 `<script>`”，再列组件表（名称、版本或提交、文件、许可证、依据）；复制锁定文件到 `OutDir`；
 - 结束时打印文件数和总字节数。
 
-- [ ] **步骤 7：运行覆盖核对和下载**
+- [x] **步骤 7：运行覆盖核对和下载**
 
 ```powershell
 pwsh -NoProfile -File scripts/Get-LibmpvSource.ps1 -Dll tmp/deps/libmpv/extracted/libmpv-2.dll -Record
@@ -321,7 +321,7 @@ pwsh -NoProfile -File scripts/Get-LibmpvSource.ps1 -Dll tmp/deps/libmpv/extracte
 
 判据：两次都退出 0；第二次全部跳过（已校验）；锁定文件里没有空的 `size`、`sha256`。第一次报 `missing` 时回到步骤 4、5 补组件，不改 `configureIgnore`（确需忽略的项另写理由进 `record.md` 后再加）。把文件数和总大小写进 `record.md`，登记 A01、A02。
 
-- [ ] **步骤 8：更新 `THIRD-PARTY-NOTICES.md` 第 2 节和 architecture-release 第 5 节**
+- [x] **步骤 8：更新 `THIRD-PARTY-NOTICES.md` 第 2 节和 architecture-release 第 5 节**
 
 第 2 节 libmpv 改写为：mpv 自身代码 LGPLv2.1 或更高版本（原始许可文件 `licenses/libmpv/LICENSE.LGPL`）；官方 LGPL 构建链接按 `--enable-version3` 配置的 FFmpeg 等库，整体按 LGPLv3 分发（`licenses/LGPL-3.0.txt`、`licenses/GPL-3.0.txt`）；对应源码：<https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source>，清单见仓库 `scripts/libmpv-source.lock.json`。删掉原来“写在每个 GitHub Release 的说明中”一句。architecture-release 第 5 节按实际依据改写判定方法，开头标注改为“锁定文件和下载脚本已实现（M7 T01）；上传在 v1 发布前完成”。
 

@@ -1,0 +1,1302 @@
+{
+  "schemaVersion": 1,
+  "libmpv": {
+    "version": "v0.42.0",
+    "asset": "libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip",
+    "sha256": "8e5f77430efc53ef175804ba6618527e3af0448a0dcabf04d3cc72659d1a6fce"
+  },
+  "build": {
+    "run": "https://github.com/mpv-player/mpv/actions/runs/41936479105",
+    "job": "mingw64-full (win64, lgpl)",
+    "image": "ghcr.io/btbn/ffmpeg-builds/win64-lgpl@sha256:d2290020ecfd15e95366c828f236c7e3d8066fd6a92507d93b6b119bc3aed48a",
+    "ffmpegBuildsCommit": "c63bb308a1de656b425c132a8102f8fd5389afc5",
+    "ffmpegBuildsEvidence": "before-pull",
+    "script": "ci/build-mingw64-full.sh@v0.42.0"
+  },
+  "configureIgnore": [
+    "version3",
+    "pthreads",
+    "static",
+    "cuda-llvm",
+    "schannel"
+  ],
+  "components": [
+    {
+      "name": "mpv",
+      "repo": "https://github.com/mpv-player/mpv",
+      "ref": "b0841e8c4d156b8403dc1876c4cbd9011eb583f3",
+      "url": "https://github.com/mpv-player/mpv/archive/b0841e8c4d156b8403dc1876c4cbd9011eb583f3.tar.gz",
+      "file": "mpv-b0841e8c4d15.tar.gz",
+      "size": 7517050,
+      "sha256": "a4a79fa6ca728762ac407734b0f93dbcbba250c3bb3bf97b77a342042be802e4",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "ffmpeg",
+      "repo": "https://github.com/FFmpeg/FFmpeg",
+      "ref": "baa68e68b34e2de912eb7e94342cebd2545f05ed",
+      "url": "https://github.com/FFmpeg/FFmpeg/archive/baa68e68b34e2de912eb7e94342cebd2545f05ed.tar.gz",
+      "file": "ffmpeg-baa68e68b34e.tar.gz",
+      "size": 18116314,
+      "sha256": "a533cd8e097f2c65e8ebf523ab567817a79ecc9399c5bc5405be0aaf5b79a1f1",
+      "license": "LGPL-3.0-or-later",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "luajit",
+      "repo": "https://github.com/LuaJIT/LuaJIT",
+      "ref": "ea9eb7edb5eac4a9d175d74523db34fac0fa5180",
+      "url": "https://github.com/LuaJIT/LuaJIT/archive/ea9eb7edb5eac4a9d175d74523db34fac0fa5180.tar.gz",
+      "file": "luajit-ea9eb7edb5ea.tar.gz",
+      "size": 1104317,
+      "sha256": "338a5640be00b89fd0a2a027a7433fcbbb4d006be840d216d84151386b5bcdf7",
+      "license": "MIT",
+      "evidence": "clone-time",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libsixel",
+      "repo": "https://github.com/saitoha/libsixel",
+      "ref": "ca31d6a2d2d69eaed4b2be40f69c305380948e8f",
+      "url": "https://github.com/saitoha/libsixel/archive/ca31d6a2d2d69eaed4b2be40f69c305380948e8f.tar.gz",
+      "file": "libsixel-ca31d6a2d2d6.tar.gz",
+      "size": 4911285,
+      "sha256": "f5843da7d4da16a874136e492e69315638c78d0c06d1da56ea08977476a7f1c8",
+      "license": "MIT",
+      "evidence": "clone-time",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libarchive",
+      "repo": "https://github.com/libarchive/libarchive",
+      "ref": "4dde0f509c25dacb8e3edcac84d80eedb3013ca9",
+      "url": "https://github.com/libarchive/libarchive/archive/4dde0f509c25dacb8e3edcac84d80eedb3013ca9.tar.gz",
+      "file": "libarchive-4dde0f509c25.tar.gz",
+      "size": 6852177,
+      "sha256": "14c53695206bbe96345244cc79e04d01faaa8de1844b2ab23898c3f9859dc2b4",
+      "license": "BSD-2-Clause",
+      "evidence": "clone-time",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "uchardet",
+      "repo": "https://gitlab.freedesktop.org/uchardet/uchardet",
+      "ref": "ae6302a016088ad07177f86d417b20010053632b",
+      "url": "https://github.com/zhongflyTeam/uchardet/archive/ae6302a016088ad07177f86d417b20010053632b.tar.gz",
+      "file": "uchardet-v0.0.8.tar.gz",
+      "size": 330165,
+      "sha256": "26f7fe5032ce3f481b5a8881bcab54e27c21386c300bf8e737c7391f105ab8b4",
+      "license": "MPL-1.1",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "subrandr",
+      "repo": "https://github.com/afishhh/subrandr",
+      "ref": "a41311bb5e382abcc47ef141e2ea1098d22a8d58",
+      "url": "https://github.com/afishhh/subrandr/archive/a41311bb5e382abcc47ef141e2ea1098d22a8d58.tar.gz",
+      "file": "subrandr-a41311bb5e38.tar.gz",
+      "size": 413701,
+      "sha256": "d370984e05453e2db582ad7ce79f77a2e700941978f5fcafb5db49717fe9dbce",
+      "license": "MPL-2.0",
+      "evidence": "clone-time",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "cppwinrt",
+      "repo": "https://github.com/microsoft/cppwinrt",
+      "ref": "2.0.250303.1",
+      "url": "https://github.com/microsoft/cppwinrt/archive/2.0.250303.1.tar.gz",
+      "file": "cppwinrt-2.0.250303.1.tar.gz",
+      "size": 715773,
+      "sha256": "da75b7047f4615a3db582ed8c75ee327f228b05bb47750621593594d2d0459e1",
+      "license": "MIT",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "windows-rs",
+      "repo": "https://github.com/microsoft/windows-rs",
+      "ref": "65c0c07b5b88ac031cf56acddd9f892efee1634a",
+      "url": "https://github.com/microsoft/windows-rs/archive/65c0c07b5b88ac031cf56acddd9f892efee1634a.tar.gz",
+      "file": "windows-rs-65c0c07b5b88.tar.gz",
+      "size": 33303917,
+      "sha256": "eb6068536298f5cb200286903e96665bd7008f47faa8af92b718b4a25cc00871",
+      "license": "MIT OR Apache-2.0",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "winmd",
+      "repo": "https://github.com/microsoft/winmd",
+      "ref": "0f1eae3bfa63fa2ba3c2912cbfe72a01db94cc5a",
+      "url": "https://github.com/microsoft/winmd/archive/0f1eae3bfa63fa2ba3c2912cbfe72a01db94cc5a.tar.gz",
+      "file": "winmd-0f1eae3bfa63.tar.gz",
+      "size": 151361,
+      "sha256": "e7d1755d763b7ad48acc66d04df7028951ec9af4e17496dfcfe2bc176f945af1",
+      "license": "MIT",
+      "evidence": "log",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "mujs",
+      "repo": "https://github.com/ArtifexSoftware/mujs",
+      "ref": "1.3.8",
+      "url": "https://github.com/ArtifexSoftware/mujs/archive/refs/tags/1.3.8.tar.gz",
+      "file": "mujs-1.3.8.tar.gz",
+      "size": 130858,
+      "sha256": "506d34882f2620a2fdeb6db63dbb7a8ffd98f417689d8f3c84f2feac275e39a9",
+      "license": "ISC",
+      "evidence": "wrap",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "mingw-std-threads",
+      "repo": "https://github.com/meganz/mingw-std-threads",
+      "ref": "c931bac289dd431f1dd30fc4a5d1a7be36668073",
+      "url": "https://github.com/meganz/mingw-std-threads/archive/c931bac289dd431f1dd30fc4a5d1a7be36668073.tar.gz",
+      "file": "mingw-std-threads-c931bac289dd.tar.gz",
+      "size": 33291,
+      "sha256": "bba362a5fd537ecd223239efa1f7e7c570018e6d5ea7b26cc0515d3ede9da5ad",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "mingw-w64",
+      "repo": "https://git.code.sf.net/p/mingw-w64/mingw-w64",
+      "ref": "7213d719fe344553aa24fef7cc7dedee4940d594",
+      "url": "https://github.com/mingw-w64/mingw-w64/archive/7213d719fe344553aa24fef7cc7dedee4940d594.tar.gz",
+      "file": "mingw-w64-7213d719fe34.tar.gz",
+      "size": 15843341,
+      "sha256": "97a1551f6629faf578886dbf78a35a0ddd80569d362f85be016e3c1f773fe224",
+      "license": "ZPL-2.1",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libiconv",
+      "repo": "https://git.savannah.gnu.org/git/libiconv",
+      "ref": "b5a1735e02bf43ee6e490fcf9395e8abc8d32432",
+      "url": "https://github.com/lsq/libiconv/archive/b5a1735e02bf43ee6e490fcf9395e8abc8d32432.tar.gz",
+      "file": "libiconv-b5a1735e02bf.tar.gz",
+      "size": 4729560,
+      "sha256": "83f9235c036c8d1d3398bac5786fed98a959ebc35a67bb387df26683005c6854",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "iconv"
+      ]
+    },
+    {
+      "name": "gnulib",
+      "repo": "https://github.com/coreutils/gnulib",
+      "ref": "5df606bbd0ef54a8f150c3303c870b9381a661f0",
+      "url": "https://github.com/coreutils/gnulib/archive/5df606bbd0ef54a8f150c3303c870b9381a661f0.tar.gz",
+      "file": "gnulib-5df606bbd0ef.tar.gz",
+      "size": 9597692,
+      "sha256": "0c27d0d9459e131dcc143f0b074b0940f63cb394b2a281c608fc6fbdd515d3f6",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "zlib",
+      "repo": "https://github.com/madler/zlib",
+      "ref": "9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd",
+      "url": "https://github.com/madler/zlib/archive/9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd.tar.gz",
+      "file": "zlib-9d314c341b2c.tar.gz",
+      "size": 1570648,
+      "sha256": "bb27c6019ed72ea6d3ceb574cd8074083a7391afa08404ddf945bcd24f01742b",
+      "license": "Zlib",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "zlib"
+      ]
+    },
+    {
+      "name": "fftw3",
+      "repo": "https://github.com/FFTW/fftw3",
+      "ref": "a7b679c528330cf6258253d6dcf5ec90552e6c93",
+      "url": "https://github.com/FFTW/fftw3/archive/a7b679c528330cf6258253d6dcf5ec90552e6c93.tar.gz",
+      "file": "fftw3-a7b679c52833.tar.gz",
+      "size": 543592,
+      "sha256": "cb4c579c7d67b933b91eb37c0c18e929734ac8cbe7154f742a4a3dde139e18d7",
+      "license": "GPL-2.0-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "fribidi",
+      "repo": "https://github.com/fribidi/fribidi",
+      "ref": "d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f",
+      "url": "https://github.com/fribidi/fribidi/archive/d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f.tar.gz",
+      "file": "fribidi-d2f3e1f4946e.tar.gz",
+      "size": 2162113,
+      "sha256": "0a666e0f5a42e9e938e38f6c2859fe39eda37ca9852e8afd1c2d226be163a529",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libfribidi"
+      ]
+    },
+    {
+      "name": "gmp",
+      "repo": "https://github.com/BtbN/gmplib",
+      "ref": "5c3e9a9d52b697cab7b7d26a53972a3bf922d59a",
+      "url": "https://github.com/BtbN/gmplib/archive/5c3e9a9d52b697cab7b7d26a53972a3bf922d59a.tar.gz",
+      "file": "gmp-5c3e9a9d52b6.tar.gz",
+      "size": 2548907,
+      "sha256": "2c495cfe0d82f176fb3f787e33763968dbffe2d727603c3a428862cade84a63e",
+      "license": "LGPL-3.0-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "gmp"
+      ]
+    },
+    {
+      "name": "libogg",
+      "repo": "https://github.com/xiph/ogg",
+      "ref": "06a5e0262cdc28aa4ae6797627a783b5010440f0",
+      "url": "https://github.com/xiph/ogg/archive/06a5e0262cdc28aa4ae6797627a783b5010440f0.tar.gz",
+      "file": "libogg-06a5e0262cdc.tar.gz",
+      "size": 254527,
+      "sha256": "fd7ab06f9fe9ace6b75d4223cf9034c9648cbe9f16120a344ec82f27c605ca11",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libpng",
+      "repo": "https://github.com/glennrp/libpng",
+      "ref": "0b0876829d77db0827a8cc2c4326f63be22b2aa1",
+      "url": "https://github.com/glennrp/libpng/archive/0b0876829d77db0827a8cc2c4326f63be22b2aa1.tar.gz",
+      "file": "libpng-0b0876829d77.tar.gz",
+      "size": 1189520,
+      "sha256": "e8a842d274db0a7399288294522232bb323b4fc4911e86b9702b2db9f826318a",
+      "license": "libpng-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libxml2",
+      "repo": "https://github.com/GNOME/libxml2",
+      "ref": "c79c9612fcc77b06b0d16f35fd363d938bdbbf5e",
+      "url": "https://github.com/GNOME/libxml2/archive/c79c9612fcc77b06b0d16f35fd363d938bdbbf5e.tar.gz",
+      "file": "libxml2-c79c9612fcc7.tar.gz",
+      "size": 2971273,
+      "sha256": "13bda7af58a59bddc052ddb34b3472eb1ee18fdc72465f626daa3e2dd530b269",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libxml2"
+      ]
+    },
+    {
+      "name": "openssl",
+      "repo": "https://github.com/openssl/openssl",
+      "ref": "openssl-3.6.5",
+      "url": "https://github.com/openssl/openssl/archive/openssl-3.6.5.tar.gz",
+      "file": "openssl-openssl-3.6.5.tar.gz",
+      "size": 55261814,
+      "sha256": "f3091b7ccb41a11d877b7406b7afc9dd9c5003d299c6bb33cff882127bc06c91",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "xz",
+      "repo": "https://github.com/tukaani-project/xz",
+      "ref": "299eb5c3f597f107fd6019bf156885ac8bfaa5ea",
+      "url": "https://github.com/tukaani-project/xz/archive/299eb5c3f597f107fd6019bf156885ac8bfaa5ea.tar.gz",
+      "file": "xz-299eb5c3f597.tar.gz",
+      "size": 1740597,
+      "sha256": "c1f497513e85cbc2f3760990a6ed9cbebe6386f273481b87251d0d6eb481c51a",
+      "license": "0BSD",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "lzma"
+      ]
+    },
+    {
+      "name": "brotli",
+      "repo": "https://github.com/google/brotli",
+      "ref": "2e2bcf17ae7115d84ef6588d9a3651cc987d73e7",
+      "url": "https://github.com/google/brotli/archive/2e2bcf17ae7115d84ef6588d9a3651cc987d73e7.tar.gz",
+      "file": "brotli-2e2bcf17ae71.tar.gz",
+      "size": 682146,
+      "sha256": "347a89614fdd147fd47ab1035dac67d50faf0a071fd26ca49dcf1ee513851125",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "fontconfig",
+      "repo": "https://gitlab.freedesktop.org/fontconfig/fontconfig",
+      "ref": "b25ffeabd15b76f86c0c6736f6df2f1b89858010",
+      "url": "https://github.com/cla7aye15I4nd/opensource-fontconfig__fontconfig/archive/b25ffeabd15b76f86c0c6736f6df2f1b89858010.tar.gz",
+      "file": "fontconfig-b25ffeabd15b.tar.gz",
+      "size": 678341,
+      "sha256": "dd365e413df297a52447f78237dfac72d0c275dd9999547be1a55508bbcb3988",
+      "license": "HPND-sell-variant",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "fontconfig"
+      ]
+    },
+    {
+      "name": "harfbuzz",
+      "repo": "https://github.com/harfbuzz/harfbuzz",
+      "ref": "75d8ac5d2313842550174eaab0cbaf653c8f2f77",
+      "url": "https://github.com/harfbuzz/harfbuzz/archive/75d8ac5d2313842550174eaab0cbaf653c8f2f77.tar.gz",
+      "file": "harfbuzz-75d8ac5d2313.tar.gz",
+      "size": 39019446,
+      "sha256": "c4b5dfbde9a212ec480eb289f06be6ebffa1b2af5d38061c9a2f78bade609f82",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libharfbuzz"
+      ]
+    },
+    {
+      "name": "freetype",
+      "repo": "https://gitlab.freedesktop.org/freetype/freetype",
+      "ref": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+      "url": "https://github.com/freetype/freetype/archive/4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415.tar.gz",
+      "file": "freetype-4ba7c3d82ab8.tar.gz",
+      "size": 2595365,
+      "sha256": "fda0f8f46b11c059e036ec776c2e18d1cd18a9db48136b563cad12e16a2e62c9",
+      "license": "FTL",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libfreetype"
+      ]
+    },
+    {
+      "name": "lcms2",
+      "repo": "https://github.com/mm2/Little-CMS",
+      "ref": "1112313b3784ced9297d8c0ee076aba17499827a",
+      "url": "https://github.com/mm2/Little-CMS/archive/1112313b3784ced9297d8c0ee076aba17499827a.tar.gz",
+      "file": "lcms2-1112313b3784.tar.gz",
+      "size": 5589027,
+      "sha256": "bf8f3ac2d0a291f74225e2447f3703a75530c8be7019c6ea5fab3084be18b474",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "lcms2"
+      ]
+    },
+    {
+      "name": "libffi",
+      "repo": "https://github.com/libffi/libffi",
+      "ref": "bc553867367246d140cd156f060bd0409f57f157",
+      "url": "https://github.com/libffi/libffi/archive/bc553867367246d140cd156f060bd0409f57f157.tar.gz",
+      "file": "libffi-bc5538673672.tar.gz",
+      "size": 669926,
+      "sha256": "93e39e60c6a2486f50661a57a95b8d70587c3e9d05e15aae27ccce04c4fe33ac",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libsamplerate",
+      "repo": "https://github.com/libsndfile/libsamplerate",
+      "ref": "0844c208f683527c08ea8a80acc13b398aa9c8bf",
+      "url": "https://github.com/libsndfile/libsamplerate/archive/0844c208f683527c08ea8a80acc13b398aa9c8bf.tar.gz",
+      "file": "libsamplerate-0844c208f683.tar.gz",
+      "size": 3955146,
+      "sha256": "c5b976c99196df8247dd429fcaa05f44e281ec15b48f185c9b60c979c468d4c6",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libudfread",
+      "repo": "https://code.videolan.org/videolan/libudfread",
+      "ref": "b0bc6957e7e07d5f35391f210596d9eb71cffdd9",
+      "url": "https://github.com/zhongflyTeam/libudfread/archive/b0bc6957e7e07d5f35391f210596d9eb71cffdd9.tar.gz",
+      "file": "libudfread-b0bc6957e7e0.tar.gz",
+      "size": 112983,
+      "sha256": "c04bb96b72dd0760030d880ad6c9ea2ae80abbdd648de127adb1b2e8555186aa",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libunibreak",
+      "repo": "https://github.com/adah1972/libunibreak",
+      "ref": "f8172fe771ef620112247cadfb876aecaa4f769e",
+      "url": "https://github.com/adah1972/libunibreak/archive/f8172fe771ef620112247cadfb876aecaa4f769e.tar.gz",
+      "file": "libunibreak-f8172fe771ef.tar.gz",
+      "size": 348069,
+      "sha256": "6b4fbe4836f6b1be34a5ba86961b13347169cbefaedaf08fc0b2ddfb718c0193",
+      "license": "Zlib",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libvorbis",
+      "repo": "https://github.com/xiph/vorbis",
+      "ref": "1b75110b5a2754ba1931d82dd83cb822b266a21d",
+      "url": "https://github.com/xiph/vorbis/archive/1b75110b5a2754ba1931d82dd83cb822b266a21d.tar.gz",
+      "file": "libvorbis-1b75110b5a27.tar.gz",
+      "size": 1243488,
+      "sha256": "bd0f08c8a63debdce27dd71de7d953f9c92e410d1cfe263220bcb49fff2ab749",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libvorbis"
+      ]
+    },
+    {
+      "name": "opencl-headers",
+      "repo": "https://github.com/KhronosGroup/OpenCL-Headers",
+      "ref": "82f60316cc142e7b21dc1d8983b26de18858fbd9",
+      "url": "https://github.com/KhronosGroup/OpenCL-Headers/archive/82f60316cc142e7b21dc1d8983b26de18858fbd9.tar.gz",
+      "file": "opencl-headers-82f60316cc14.tar.gz",
+      "size": 89772,
+      "sha256": "7576bc8ba67af73ef30ae28096b4d19b953e7767960f24fba0e14d97e732f62d",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "opencl"
+      ]
+    },
+    {
+      "name": "pcre2",
+      "repo": "https://github.com/PCRE2Project/pcre2",
+      "ref": "be940c4eaec0bc4117e06e8f14e56bf82089be6b",
+      "url": "https://github.com/PCRE2Project/pcre2/archive/be940c4eaec0bc4117e06e8f14e56bf82089be6b.tar.gz",
+      "file": "pcre2-be940c4eaec0.tar.gz",
+      "size": 5709816,
+      "sha256": "e239983e09c9387d69935e3f50771af68d023ea314582f9ae3efe8c67e3d9e87",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "pixman",
+      "repo": "https://gitlab.freedesktop.org/pixman/pixman",
+      "ref": "e7fd44140fe6edef507d54bdbc25c09543ffc936",
+      "url": "https://github.com/sailfishos-mirror/pixman/archive/e7fd44140fe6edef507d54bdbc25c09543ffc936.tar.gz",
+      "file": "pixman-e7fd44140fe6.tar.gz",
+      "size": 849939,
+      "sha256": "334c066fddd7b948ee11ee7cf9a5b7558e91e0a01882f0c87d6b763bc404b64d",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "vmaf",
+      "repo": "https://github.com/Netflix/vmaf",
+      "ref": "f712fa7564fe49b12991d83920b83573af2ae063",
+      "url": "https://github.com/Netflix/vmaf/archive/f712fa7564fe49b12991d83920b83573af2ae063.tar.gz",
+      "file": "vmaf-f712fa7564fe.tar.gz",
+      "size": 18656913,
+      "sha256": "18e7e34c4165d4fd9781beb4aac11866c3b7d5ad4e1149b201417e7b7e379b54",
+      "license": "BSD-2-Clause-Patent",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libvmaf"
+      ]
+    },
+    {
+      "name": "xxhash",
+      "repo": "https://github.com/Cyan4973/xxHash",
+      "ref": "61fd0fece2ebafc5bd9b573050e0c046c4e48d28",
+      "url": "https://github.com/Cyan4973/xxHash/archive/61fd0fece2ebafc5bd9b573050e0c046c4e48d28.tar.gz",
+      "file": "xxhash-61fd0fece2eb.tar.gz",
+      "size": 1224439,
+      "sha256": "3151a710abc691e32670a57d5a7458db4581e4b205fc64f588bf882cf77075ce",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "zstd",
+      "repo": "https://github.com/facebook/zstd",
+      "ref": "49cf51799ea051457f57243527aa2058f999f005",
+      "url": "https://github.com/facebook/zstd/archive/49cf51799ea051457f57243527aa2058f999f005.tar.gz",
+      "file": "zstd-49cf51799ea0.tar.gz",
+      "size": 2492560,
+      "sha256": "20b3aa4295de44d8ea74c0bedbd036364c9d82609325b660a4900becbd56383a",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "vulkan-headers",
+      "repo": "https://github.com/KhronosGroup/Vulkan-Headers",
+      "ref": "v1.4.366",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.366.tar.gz",
+      "file": "vulkan-headers-v1.4.366.tar.gz",
+      "size": 3449860,
+      "sha256": "577b90c208e6fd39ec9a1460e48772f63c76f6f5afb441df2a977a0fdb3f618c",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "vulkan-shim-loader",
+      "repo": "https://github.com/BtbN/Vulkan-Shim-Loader",
+      "ref": "65b3936528cd92eb4ea3de485d03f858a3850484",
+      "url": "https://github.com/BtbN/Vulkan-Shim-Loader/archive/65b3936528cd92eb4ea3de485d03f858a3850484.tar.gz",
+      "file": "vulkan-shim-loader-65b3936528cd.tar.gz",
+      "size": 3657,
+      "sha256": "1cea0208588bd9d30379e7b83800dd7a32ca68d43c118642693be57782f8633d",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "vulkan"
+      ]
+    },
+    {
+      "name": "shaderc",
+      "repo": "https://github.com/google/shaderc",
+      "ref": "2737994b552137a85545f956e303d620e6ff232c",
+      "url": "https://github.com/google/shaderc/archive/2737994b552137a85545f956e303d620e6ff232c.tar.gz",
+      "file": "shaderc-2737994b5521.tar.gz",
+      "size": 240720,
+      "sha256": "b8d8e28562357194cbcc036e6e2481a0d1563182d0387579c853d92e0febf04e",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "spirv-cross",
+      "repo": "https://github.com/KhronosGroup/SPIRV-Cross",
+      "ref": "300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1",
+      "url": "https://github.com/KhronosGroup/SPIRV-Cross/archive/300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1.tar.gz",
+      "file": "spirv-cross-300681bbcb83.tar.gz",
+      "size": 2035461,
+      "sha256": "ca390d0cfb115504b97af1120c3a9479fb7b8f9e1a590fc80dca52ec1dd1c489",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "spirv-headers",
+      "repo": "https://github.com/KhronosGroup/SPIRV-Headers",
+      "ref": "fbf86836a9b1966586faf7be7bb8a6440e156d62",
+      "url": "https://github.com/KhronosGroup/SPIRV-Headers/archive/fbf86836a9b1966586faf7be7bb8a6440e156d62.tar.gz",
+      "file": "spirv-headers-fbf86836a9b1.tar.gz",
+      "size": 595558,
+      "sha256": "25198fd01717ec1d9b2b260f144fecba1265c51dcc8531ef98008e7b4dbb7e44",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "amf",
+      "repo": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF",
+      "ref": "57ee0cfb0e1a08d9041f77435653794c1b012be0",
+      "url": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/archive/57ee0cfb0e1a08d9041f77435653794c1b012be0.tar.gz",
+      "file": "amf-57ee0cfb0e1a.tar.gz",
+      "size": 624605813,
+      "sha256": "4255b6cbf2637c778da77ce77ccbb89e92870b3047af5fd56bb680b043ea60b5",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "amf"
+      ]
+    },
+    {
+      "name": "aom",
+      "repo": "https://aomedia.googlesource.com/aom",
+      "ref": "9ace39e02a34992b83fc7f7f2bfbbd2e79348c74",
+      "url": "https://github.com/imazen/libaom-mirror/archive/9ace39e02a34992b83fc7f7f2bfbbd2e79348c74.tar.gz",
+      "file": "aom-9ace39e02a34.tar.gz",
+      "size": 6689000,
+      "sha256": "6268437a69bdad487ae24eb8f0f8381fb82bef7a8b32dcef8a3f85f25b16dce5",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libaom"
+      ]
+    },
+    {
+      "name": "chromaprint",
+      "repo": "https://github.com/acoustid/chromaprint",
+      "ref": "3b38c100022bdfb49be7797c4828a476f1621d55",
+      "url": "https://github.com/acoustid/chromaprint/archive/3b38c100022bdfb49be7797c4828a476f1621d55.tar.gz",
+      "file": "chromaprint-3b38c100022b.tar.gz",
+      "size": 1587849,
+      "sha256": "c68c77e11c9afe905117e3af24eb1bd802342d19b6d4629bae3bebc912df1dc6",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "chromaprint"
+      ]
+    },
+    {
+      "name": "dav1d",
+      "repo": "https://code.videolan.org/videolan/dav1d",
+      "ref": "b8b2d726b4b78a2fb174cb45baff441b5969672c",
+      "url": "https://github.com/videolan/dav1d/archive/b8b2d726b4b78a2fb174cb45baff441b5969672c.tar.gz",
+      "file": "dav1d-b8b2d726b4b7.tar.gz",
+      "size": 1755660,
+      "sha256": "9c97302591bc60d51cc8583ac179fdebc661e45542b9c12fd41de585f2e67882",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libdav1d"
+      ]
+    },
+    {
+      "name": "ffnvcodec",
+      "repo": "https://github.com/FFmpeg/nv-codec-headers",
+      "ref": "f2053071ea93137255b6dcf42e9b4c9e0965a44e",
+      "url": "https://github.com/FFmpeg/nv-codec-headers/archive/f2053071ea93137255b6dcf42e9b4c9e0965a44e.tar.gz",
+      "file": "ffnvcodec-f2053071ea93.tar.gz",
+      "size": 87916,
+      "sha256": "84cefa55265740888a269625474eda5bd018955c2302b72cfe7473ddc82f741f",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "ffnvcodec"
+      ]
+    },
+    {
+      "name": "gme",
+      "repo": "https://github.com/libgme/game-music-emu",
+      "ref": "f68963b1de0633149b05732113d3c3113c6f63a1",
+      "url": "https://github.com/libgme/game-music-emu/archive/f68963b1de0633149b05732113d3c3113c6f63a1.tar.gz",
+      "file": "gme-f68963b1de06.tar.gz",
+      "size": 352482,
+      "sha256": "c4c47251e12b2b147eabb54499c94cf3b607b68f830e231a396f541f4897e74e",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libgme"
+      ]
+    },
+    {
+      "name": "kvazaar",
+      "repo": "https://github.com/ultravideo/kvazaar",
+      "ref": "1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092",
+      "url": "https://github.com/ultravideo/kvazaar/archive/1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092.tar.gz",
+      "file": "kvazaar-1f11f9ae33ef.tar.gz",
+      "size": 625479,
+      "sha256": "3d21b434af303e2dab208db123b1734936e5bda419768c6ac0237b0973512faa",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libkvazaar"
+      ]
+    },
+    {
+      "name": "lcevcdec",
+      "repo": "https://github.com/v-novaltd/LCEVCdec",
+      "ref": "741fb7c869cf61012f7dcebfcd9e56981198c78b",
+      "url": "https://github.com/v-novaltd/LCEVCdec/archive/741fb7c869cf61012f7dcebfcd9e56981198c78b.tar.gz",
+      "file": "lcevcdec-741fb7c869cf.tar.gz",
+      "size": 2473991,
+      "sha256": "3e6c324d7f0612169ef9968fecb6b48b48cb10701edf1853d684210e85f97e8f",
+      "license": "BSD-3-Clause-Clear",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "liblcevc-dec"
+      ]
+    },
+    {
+      "name": "libaribb24",
+      "repo": "https://github.com/nkoriyama/aribb24",
+      "ref": "5e9be272f96e00f15a2f3c5f8ba7e124862aec38",
+      "url": "https://github.com/nkoriyama/aribb24/archive/5e9be272f96e00f15a2f3c5f8ba7e124862aec38.tar.gz",
+      "file": "libaribb24-5e9be272f96e.tar.gz",
+      "size": 47450,
+      "sha256": "651e88af3c8189d4faed538bee3affde360eb4698a70505765fc7e5653f5eb23",
+      "license": "LGPL-3.0-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libaribb24"
+      ]
+    },
+    {
+      "name": "libaribcaption",
+      "repo": "https://github.com/xqq/libaribcaption",
+      "ref": "37dde0f32652c32aa98bf92278944d1cfb2e7354",
+      "url": "https://github.com/xqq/libaribcaption/archive/37dde0f32652c32aa98bf92278944d1cfb2e7354.tar.gz",
+      "file": "libaribcaption-37dde0f32652.tar.gz",
+      "size": 254196,
+      "sha256": "ace54ae69e1b38481917d36161a8960ed93f51f7fd343575fab36dfe3ea072f6",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libaribcaption"
+      ]
+    },
+    {
+      "name": "libass",
+      "repo": "https://github.com/libass/libass",
+      "ref": "f61db567e6593df3470e91594bcd4ad2d0473aff",
+      "url": "https://github.com/libass/libass/archive/f61db567e6593df3470e91594bcd4ad2d0473aff.tar.gz",
+      "file": "libass-f61db567e659.tar.gz",
+      "size": 352592,
+      "sha256": "edb3e866ca9394152484bc9a83b68a395f5c9052ae0dc502e4100035c250330b",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libass"
+      ]
+    },
+    {
+      "name": "libbluray",
+      "repo": "https://code.videolan.org/videolan/libbluray",
+      "ref": "f33a738fd7bb8b5e1148b0a5424778db7342450b",
+      "url": "https://github.com/zhongflyTeam/libbluray/archive/f33a738fd7bb8b5e1148b0a5424778db7342450b.tar.gz",
+      "file": "libbluray-f33a738fd7bb.tar.gz",
+      "size": 616524,
+      "sha256": "2e47fcd0cc043e5c9b819503118e5dce5d24f1dc362b909d53bae61f5ac23d8c",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libbluray"
+      ]
+    },
+    {
+      "name": "libpsl",
+      "repo": "https://github.com/rockdaboot/libpsl",
+      "ref": "620d51d13351e8f3cb724471032246592c9bbd69",
+      "url": "https://github.com/rockdaboot/libpsl/archive/620d51d13351e8f3cb724471032246592c9bbd69.tar.gz",
+      "file": "libpsl-620d51d13351.tar.gz",
+      "size": 7001442,
+      "sha256": "0a9173d464615e1bc5614b7c5789f2f013cb587d239e80cb2145916bdf19f976",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "nghttp2",
+      "repo": "https://github.com/nghttp2/nghttp2",
+      "ref": "3baf9561e09f7ac8b0dce6e84132ce3909309ef0",
+      "url": "https://github.com/nghttp2/nghttp2/archive/3baf9561e09f7ac8b0dce6e84132ce3909309ef0.tar.gz",
+      "file": "nghttp2-3baf9561e09f.tar.gz",
+      "size": 1060369,
+      "sha256": "5c455314bcc0b910d4418d70c294b04bddda9cd1006661c1c658aaa481020c2f",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "nghttp3",
+      "repo": "https://github.com/ngtcp2/nghttp3",
+      "ref": "ac11a456eb9d76e55fd6c1626727111cd29d5459",
+      "url": "https://github.com/ngtcp2/nghttp3/archive/ac11a456eb9d76e55fd6c1626727111cd29d5459.tar.gz",
+      "file": "nghttp3-ac11a456eb9d.tar.gz",
+      "size": 218154,
+      "sha256": "b4a14281d819db98c2725591ef2e5754bbe73823be1768a1fcc93f9944be1e37",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "ngtcp2",
+      "repo": "https://github.com/ngtcp2/ngtcp2",
+      "ref": "20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695",
+      "url": "https://github.com/ngtcp2/ngtcp2/archive/20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695.tar.gz",
+      "file": "ngtcp2-20da63db12a3.tar.gz",
+      "size": 706030,
+      "sha256": "532a1113f7eda54a3e8087195f4e9731eed4be964c3bb23e02c22cd093a042c1",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libcurl",
+      "repo": "https://github.com/curl/curl",
+      "ref": "bc677a8f16a51e728136eff130509cfac57aad19",
+      "url": "https://github.com/curl/curl/archive/bc677a8f16a51e728136eff130509cfac57aad19.tar.gz",
+      "file": "libcurl-bc677a8f16a5.tar.gz",
+      "size": 3769584,
+      "sha256": "df77e7f84cff394f8c20cd725d5f7ae19aa24d908d1f13cd2171077cc334a059",
+      "license": "curl",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libcurl"
+      ]
+    },
+    {
+      "name": "libjxl",
+      "repo": "https://github.com/libjxl/libjxl",
+      "ref": "e47d2a2b5bb418f2947ce07f36cb048861db3820",
+      "url": "https://github.com/libjxl/libjxl/archive/e47d2a2b5bb418f2947ce07f36cb048861db3820.tar.gz",
+      "file": "libjxl-e47d2a2b5bb4.tar.gz",
+      "size": 1712682,
+      "sha256": "487268a592413cb8ae7b94773a6c6b4b955db09b79ab69d6b9dd1c82e073af69",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libjxl"
+      ]
+    },
+    {
+      "name": "libmp3lame",
+      "repo": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
+      "ref": "3.100",
+      "url": "https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz",
+      "file": "libmp3lame-3.100.tar.gz",
+      "size": 1524133,
+      "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
+      "license": "LGPL-2.0-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libmp3lame"
+      ]
+    },
+    {
+      "name": "libopus",
+      "repo": "https://github.com/xiph/opus",
+      "ref": "a8b2545eec71e0f53ecead2d583e7b6baa42684d",
+      "url": "https://github.com/xiph/opus/archive/a8b2545eec71e0f53ecead2d583e7b6baa42684d.tar.gz",
+      "file": "libopus-a8b2545eec71.tar.gz",
+      "size": 4962186,
+      "sha256": "ebbb3534c688d680c4e79f6bcdb72b4115c1ff565ed4f52a56a55ba87269baa6",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libopus"
+      ]
+    },
+    {
+      "name": "libplacebo",
+      "repo": "https://code.videolan.org/videolan/libplacebo",
+      "ref": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
+      "url": "https://github.com/haasn/libplacebo/archive/275f7dea27924cdd34ab2e6c20e448b6bc4fab65.tar.gz",
+      "file": "libplacebo-275f7dea2792.tar.gz",
+      "size": 973669,
+      "sha256": "adbca47395410ada01414bc527e0103c716b9b758be857464c40e5ff0ec695be",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libplacebo"
+      ]
+    },
+    {
+      "name": "mbedtls",
+      "repo": "https://github.com/ARMmbed/mbedtls",
+      "ref": "v4.2.0",
+      "url": "https://github.com/ARMmbed/mbedtls/archive/v4.2.0.tar.gz",
+      "file": "mbedtls-v4.2.0.tar.gz",
+      "size": 1150226,
+      "sha256": "b9ab45865d759879d1936c6a637bcb60fc682e687768a90ac0a01a8759e7ebea",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "librist",
+      "repo": "https://code.videolan.org/rist/librist",
+      "ref": "47ad5513d1aa0adb692d78f635512e7fa123f06e",
+      "url": "https://github.com/aklofas/librist/archive/47ad5513d1aa0adb692d78f635512e7fa123f06e.tar.gz",
+      "file": "librist-47ad5513d1aa.tar.gz",
+      "size": 3507756,
+      "sha256": "224f9de3825c1be8680438c6254c0e3bffca4c66979f8707cd329b0ffa17620f",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "librist"
+      ]
+    },
+    {
+      "name": "libssh",
+      "repo": "https://gitlab.com/libssh/libssh-mirror",
+      "ref": "9de02f3d01ba16d06f46c0c4d27aa08d8deeecee",
+      "url": "https://github.com/libssh/libssh-mirror/archive/9de02f3d01ba16d06f46c0c4d27aa08d8deeecee.tar.gz",
+      "file": "libssh-9de02f3d01ba.tar.gz",
+      "size": 1219193,
+      "sha256": "3746f5276d6d69667d8e4ccfa44c26468bc18c5f4e61bbaec20030fc0adf853a",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libssh"
+      ]
+    },
+    {
+      "name": "libtheora",
+      "repo": "https://github.com/xiph/theora",
+      "ref": "28fd5ec77f0ad0e07a371cef1047828116f6bd8a",
+      "url": "https://github.com/xiph/theora/archive/28fd5ec77f0ad0e07a371cef1047828116f6bd8a.tar.gz",
+      "file": "libtheora-28fd5ec77f0a.tar.gz",
+      "size": 1221487,
+      "sha256": "b92c94380b3c86db5797e8f248373eecfc6230c8a0b374e64b4041645b0d2152",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libtheora"
+      ]
+    },
+    {
+      "name": "libvpx",
+      "repo": "https://chromium.googlesource.com/webm/libvpx",
+      "ref": "900b2a52b69e9d4ab72eb855c365da1100c50eb1",
+      "url": "https://github.com/webmproject/libvpx/archive/900b2a52b69e9d4ab72eb855c365da1100c50eb1.tar.gz",
+      "file": "libvpx-900b2a52b69e.tar.gz",
+      "size": 5690841,
+      "sha256": "bd5b93e6a96f60be6fbb766157be0c45629e697659494422c6edd3f790dc3a6e",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libvpx"
+      ]
+    },
+    {
+      "name": "libwebp",
+      "repo": "https://chromium.googlesource.com/webm/libwebp",
+      "ref": "1844042d1ca751e62e61df7617dba19c98588339",
+      "url": "https://github.com/webmproject/libwebp/archive/1844042d1ca751e62e61df7617dba19c98588339.tar.gz",
+      "file": "libwebp-1844042d1ca7.tar.gz",
+      "size": 3897885,
+      "sha256": "c73c0c9d109d492363db43f461e0797edb77b188ed67f0e83c392730ba85b009",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libwebp"
+      ]
+    },
+    {
+      "name": "libzmq",
+      "repo": "https://github.com/zeromq/libzmq",
+      "ref": "46493370217ac135246617fa2f6ac819d8b61bfc",
+      "url": "https://github.com/zeromq/libzmq/archive/46493370217ac135246617fa2f6ac819d8b61bfc.tar.gz",
+      "file": "libzmq-46493370217a.tar.gz",
+      "size": 872096,
+      "sha256": "a5219efcc1bd863f1e37c170ce05a04f0c11cce497ea52222dd8a1952a78c1b9",
+      "license": "MPL-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libzmq"
+      ]
+    },
+    {
+      "name": "lv2",
+      "repo": "https://github.com/lv2/lv2",
+      "ref": "3c57dae600a5ad8d05acd53ee3490f7d91cb7be6",
+      "url": "https://github.com/lv2/lv2/archive/3c57dae600a5ad8d05acd53ee3490f7d91cb7be6.tar.gz",
+      "file": "lv2-3c57dae600a5.tar.gz",
+      "size": 253878,
+      "sha256": "4769e649aabf1774aaf2cb4dede19ae2463ded0e94cd3cc3af81403992398457",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "serd",
+      "repo": "https://github.com/drobilla/serd",
+      "ref": "b621b0bc790d1e8102d3138ead16b974ddda8432",
+      "url": "https://github.com/drobilla/serd/archive/b621b0bc790d1e8102d3138ead16b974ddda8432.tar.gz",
+      "file": "serd-b621b0bc790d.tar.gz",
+      "size": 382947,
+      "sha256": "67575636d233332ae137ac086e6dd193f1f8a10fd7ede8ef4dff539c8e784cbc",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "zix",
+      "repo": "https://github.com/drobilla/zix",
+      "ref": "17d632393f5addb6fa24dda2927b96515407cca7",
+      "url": "https://github.com/drobilla/zix/archive/17d632393f5addb6fa24dda2927b96515407cca7.tar.gz",
+      "file": "zix-17d632393f5a.tar.gz",
+      "size": 104423,
+      "sha256": "a1b95d6eb32a00f881f620edcab9d27335250e37c6ad879feb0c29a7fc2c02e5",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "sord",
+      "repo": "https://github.com/drobilla/sord",
+      "ref": "4b5232bb91e7f2f1b84df384494d073fabbcd312",
+      "url": "https://github.com/drobilla/sord/archive/4b5232bb91e7f2f1b84df384494d073fabbcd312.tar.gz",
+      "file": "sord-4b5232bb91e7.tar.gz",
+      "size": 287345,
+      "sha256": "b5a1d3a34d7b177fd33f4ac7f96c3904861b2c6cf9b3039cb6856f6cb9abb995",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "sratom",
+      "repo": "https://github.com/lv2/sratom",
+      "ref": "9e8ee84eed502e6030ce8bb49694fd28542b08fc",
+      "url": "https://github.com/lv2/sratom/archive/9e8ee84eed502e6030ce8bb49694fd28542b08fc.tar.gz",
+      "file": "sratom-9e8ee84eed50.tar.gz",
+      "size": 25290,
+      "sha256": "7a1785d825e6d1d60f11c7371a0a5fc8a6d66f407eddf9d37eb50dd87afe274f",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "lilv",
+      "repo": "https://github.com/lv2/lilv",
+      "ref": "4b8f30055fa5cb4134a2eb45fc1555bc04289314",
+      "url": "https://github.com/lv2/lilv/archive/4b8f30055fa5cb4134a2eb45fc1555bc04289314.tar.gz",
+      "file": "lilv-4b8f30055fa5.tar.gz",
+      "size": 153394,
+      "sha256": "37c5df93860082273ab02104556b45625303a04a299d2914f5dd215f39a29409",
+      "license": "ISC",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "lv2"
+      ]
+    },
+    {
+      "name": "onevpl",
+      "repo": "https://github.com/intel/libvpl",
+      "ref": "674d015bcb294bc39fa276e99a652ea045423e82",
+      "url": "https://github.com/intel/libvpl/archive/674d015bcb294bc39fa276e99a652ea045423e82.tar.gz",
+      "file": "onevpl-674d015bcb29.tar.gz",
+      "size": 12976876,
+      "sha256": "9d5d3c221b9d41468e04add6855cf5eec6df06dae7be649f84e1f846c98e38fb",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libvpl"
+      ]
+    },
+    {
+      "name": "openapv",
+      "repo": "https://github.com/AcademySoftwareFoundation/openapv",
+      "ref": "b4ff69856b4c3e8849df431ee3db54fd535f9bf3",
+      "url": "https://github.com/AcademySoftwareFoundation/openapv/archive/b4ff69856b4c3e8849df431ee3db54fd535f9bf3.tar.gz",
+      "file": "openapv-b4ff69856b4c.tar.gz",
+      "size": 138595752,
+      "sha256": "56b2a82babc60623cddf24880e03b64b70aa4cfc6548746da6230829d2d965be",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "liboapv"
+      ]
+    },
+    {
+      "name": "opencore-amr",
+      "repo": "https://git.code.sf.net/p/opencore-amr/code",
+      "ref": "7dba8c32238418ce0b316a852b2224df586ca896",
+      "url": "https://github.com/nanake/opencore-amr/archive/7dba8c32238418ce0b316a852b2224df586ca896.tar.gz",
+      "file": "opencore-amr-7dba8c322384.tar.gz",
+      "size": 530335,
+      "sha256": "fc302cea3b65072f87d950d77ee5a7014347536039a7de7668da2891d386147e",
+      "license": "Apache-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libopencore-amrnb",
+        "libopencore-amrwb"
+      ]
+    },
+    {
+      "name": "openh264",
+      "repo": "https://github.com/cisco/openh264",
+      "ref": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c",
+      "url": "https://github.com/cisco/openh264/archive/1bca62311e447fd9c39fc93de2c4b96cd5ce971c.tar.gz",
+      "file": "openh264-1bca62311e44.tar.gz",
+      "size": 60334161,
+      "sha256": "2238d3e5956ef0d288dd43842a0220015cf72c4327d98684e8bc47ffa7cf5308",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libopenh264"
+      ]
+    },
+    {
+      "name": "openjpeg",
+      "repo": "https://github.com/uclouvain/openjpeg",
+      "ref": "8314119b067c0fc77834731168daaebd379fdb12",
+      "url": "https://github.com/uclouvain/openjpeg/archive/8314119b067c0fc77834731168daaebd379fdb12.tar.gz",
+      "file": "openjpeg-8314119b067c.tar.gz",
+      "size": 2165377,
+      "sha256": "e723e8babb2188e8743308842bb1bfc9809f0375cd964cfeac2fb17285094321",
+      "license": "BSD-2-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libopenjpeg"
+      ]
+    },
+    {
+      "name": "openmpt",
+      "repo": "https://github.com/OpenMPT/openmpt",
+      "ref": "3ee3c8000b45886703816fd027369ab6ad6fc6cb",
+      "url": "https://github.com/OpenMPT/openmpt/archive/3ee3c8000b45886703816fd027369ab6ad6fc6cb.tar.gz",
+      "file": "openmpt-3ee3c8000b45.tar.gz",
+      "size": 31793916,
+      "sha256": "bf76cce9e4ae883966ebcdc0cd401533869f3337cf27814561737ea33dd76f7e",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libopenmpt"
+      ]
+    },
+    {
+      "name": "sdl2",
+      "repo": "https://github.com/libsdl-org/SDL",
+      "ref": "8acf7cfc0f88717e5c036f60f0314bfcafe39189",
+      "url": "https://github.com/libsdl-org/SDL/archive/8acf7cfc0f88717e5c036f60f0314bfcafe39189.tar.gz",
+      "file": "sdl2-8acf7cfc0f88.tar.gz",
+      "size": 7913650,
+      "sha256": "48c1e74847e0508938a7e8a92f78e85c2908de1f3d3c87c5fc355a5f9506a30d",
+      "license": "Zlib",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "sdl2"
+      ]
+    },
+    {
+      "name": "snappy",
+      "repo": "https://github.com/google/snappy",
+      "ref": "946606459314e55d029c85f9a8c46f8809467f0f",
+      "url": "https://github.com/google/snappy/archive/946606459314e55d029c85f9a8c46f8809467f0f.tar.gz",
+      "file": "snappy-946606459314.tar.gz",
+      "size": 1117103,
+      "sha256": "78767c8f8d9ac0eb26a7ab04ed33ed9b33b9de7f80434bc66d4792fb55c83cb8",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libsnappy"
+      ]
+    },
+    {
+      "name": "soxr",
+      "repo": "https://git.code.sf.net/p/soxr/code",
+      "ref": "945b592b70470e29f917f4de89b4281fbbd540c0",
+      "url": "https://github.com/chirlu/soxr/archive/945b592b70470e29f917f4de89b4281fbbd540c0.tar.gz",
+      "file": "soxr-945b592b7047.tar.gz",
+      "size": 144522,
+      "sha256": "ae970b44833c7dd2b088d5928b27c7f1796198ff5bc5386b90393aaf33e53d51",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libsoxr"
+      ]
+    },
+    {
+      "name": "srt",
+      "repo": "https://github.com/Haivision/srt",
+      "ref": "9f2390232a8256ed4c72a5418c2b2777c49ad737",
+      "url": "https://github.com/Haivision/srt/archive/9f2390232a8256ed4c72a5418c2b2777c49ad737.tar.gz",
+      "file": "srt-9f2390232a82.tar.gz",
+      "size": 1809298,
+      "sha256": "4946189b19692b40d2872b16410f5b58b8023888e93275fc9e76415614ce941c",
+      "license": "MPL-2.0",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libsrt"
+      ]
+    },
+    {
+      "name": "svtav1",
+      "repo": "https://github.com/AOMediaCodec/SVT-AV1",
+      "ref": "ad11d76a6c9cb05ec49d166cf20ec5d286715dc1",
+      "url": "https://github.com/AOMediaCodec/SVT-AV1/archive/ad11d76a6c9cb05ec49d166cf20ec5d286715dc1.tar.gz",
+      "file": "svtav1-ad11d76a6c9c.tar.gz",
+      "size": 11283471,
+      "sha256": "a27ef1d03167efd516682bf740d76c0bce70770c59ecc6d1cbb639daa5b3f2f2",
+      "license": "BSD-3-Clause-Clear",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libsvtav1"
+      ]
+    },
+    {
+      "name": "twolame",
+      "repo": "https://github.com/njh/twolame",
+      "ref": "6fced852d4d5cfad58cf9dbe3ea619b08e87d398",
+      "url": "https://github.com/njh/twolame/archive/6fced852d4d5cfad58cf9dbe3ea619b08e87d398.tar.gz",
+      "file": "twolame-6fced852d4d5.tar.gz",
+      "size": 432902,
+      "sha256": "6fd32a3d16a57ceacd5a64c4b6c54d6118b213fe8c63bc2900045200e2012000",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libtwolame"
+      ]
+    },
+    {
+      "name": "uavs3d",
+      "repo": "https://github.com/uavs3/uavs3d",
+      "ref": "0e20d2c291853f196c68922a264bcd8471d75b68",
+      "url": "https://github.com/uavs3/uavs3d/archive/0e20d2c291853f196c68922a264bcd8471d75b68.tar.gz",
+      "file": "uavs3d-0e20d2c29185.tar.gz",
+      "size": 629567,
+      "sha256": "1c1eb778b6080bc01493180ea7ae671c6444ce3aa760b5d021ba882eb0f9e3a0",
+      "license": "BSD-3-Clause",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libuavs3d"
+      ]
+    },
+    {
+      "name": "libva",
+      "repo": "https://github.com/intel/libva",
+      "ref": "f052e984e0c8bf10784198cc311b23c567b1367f",
+      "url": "https://github.com/intel/libva/archive/f052e984e0c8bf10784198cc311b23c567b1367f.tar.gz",
+      "file": "libva-f052e984e0c8.tar.gz",
+      "size": 307250,
+      "sha256": "549d8b3984e7221572db3d4a9d45561d88197e553e067e09bc37352629278682",
+      "license": "MIT",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "vaapi"
+      ]
+    },
+    {
+      "name": "vapoursynth",
+      "repo": "https://github.com/vapoursynth/vapoursynth",
+      "ref": "R81",
+      "url": "https://github.com/vapoursynth/vapoursynth/archive/R81.tar.gz",
+      "file": "vapoursynth-R81.tar.gz",
+      "size": 1132734,
+      "sha256": "4ef8aa67d890fec387f7f5eeec3b54bb0cf6cf5579af2d64a8ea5373c71a6e84",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "vapoursynth"
+      ]
+    },
+    {
+      "name": "vvenc",
+      "repo": "https://github.com/fraunhoferhhi/vvenc",
+      "ref": "0e7508b811bbea3cd510956ddb3193f3a4c93684",
+      "url": "https://github.com/fraunhoferhhi/vvenc/archive/0e7508b811bbea3cd510956ddb3193f3a4c93684.tar.gz",
+      "file": "vvenc-0e7508b811bb.tar.gz",
+      "size": 2514878,
+      "sha256": "3771b472b4a491cb3979dc858e6a8bb23552b7dd864e0a3f68c7d0ca0e0394b7",
+      "license": "BSD-3-Clause-Clear",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libvvenc"
+      ]
+    },
+    {
+      "name": "zimg",
+      "repo": "https://github.com/sekrit-twc/zimg",
+      "ref": "67e0603271c080e22c8429856dd4a8a56587e61e",
+      "url": "https://github.com/sekrit-twc/zimg/archive/67e0603271c080e22c8429856dd4a8a56587e61e.tar.gz",
+      "file": "zimg-67e0603271c0.tar.gz",
+      "size": 294243,
+      "sha256": "539495d51fcd8c7ef9b89a611454e0c1173d18e8d4e743efdef67c4aa7e40d4f",
+      "license": "WTFPL",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libzimg"
+      ]
+    },
+    {
+      "name": "zvbi",
+      "repo": "https://github.com/zapping-vbi/zvbi",
+      "ref": "34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5",
+      "url": "https://github.com/zapping-vbi/zvbi/archive/34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5.tar.gz",
+      "file": "zvbi-34bb6f660c5c.tar.gz",
+      "size": 944273,
+      "sha256": "5c671a9f052e41cf770372a263ee6258cb41f6c97ce884080f68b341ab81db1a",
+      "license": "LGPL-2.0-or-later",
+      "evidence": "ffmpeg-builds",
+      "ffmpegFlags": [
+        "libzvbi"
+      ]
+    }
+  ]
+}
