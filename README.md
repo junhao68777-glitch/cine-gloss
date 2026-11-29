@@ -67,19 +67,10 @@
 
 ## 工作原理
 
-```mermaid
-flowchart TD
-    V["本地视频 MKV / MP4"] --> P["libmpv 原画质播放"]
-    V --> S["英文字幕轨（内封或外挂）"]
-    S -->|点击开始翻译| B["分批，带前后文"]
-    B --> AI["你的 AI 接口"]
-    AI --> C{"逐条校验"}
-    C -->|不合格的几条重发| AI
-    C -->|合格| K[("本地译文缓存")]
-    S --> W["学习模式字幕"]
-    K -->|显示译文| W
-    W -->|指向单词| D[("离线词典 dict.db")]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works-light.svg" width="880" alt="工作原理：本地视频原画质播放；英文字幕分批发给你的 AI 接口翻译，逐条校验后缓存在本机；观看时字幕以英文为主、按需显示中文，指向单词时查离线词典">
+</picture>
 
 查词全程离线，不发任何请求；只有翻译，以及你自己打开的联网搜索，才会访问网络（见[隐私与联网](#隐私与联网)）。
 

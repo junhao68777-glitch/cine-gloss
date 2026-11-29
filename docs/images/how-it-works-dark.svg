@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="452" viewBox="0 0 880 452" role="img" aria-label="CineGloss 工作原理：本地视频原画质播放；英文字幕分批发给你的 AI 接口翻译，逐条校验后缓存在本机；观看时学习模式字幕以英文为主、按需显示中文，指向单词时查离线词典。">
+  <style>
+    text { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif; }
+    .lane { font-size: 15px; font-weight: 600; fill: #f0f6fc; text-anchor: middle; }
+    .lanesub { font-size: 11px; fill: #9198a1; text-anchor: middle; }
+    .box { fill: #0d1117; stroke-width: 1; }
+    .edge { stroke: #3d444d; }
+    .accent { stroke: #6b93ff; stroke-width: 1.5; }
+    .title { font-size: 14px; font-weight: 600; fill: #f0f6fc; text-anchor: middle; }
+    .sub { font-size: 12px; fill: #9198a1; text-anchor: middle; }
+    .note { font-size: 12px; fill: #9198a1; }
+    .hottext { fill: #6b93ff; }
+    .flow { fill: none; stroke: #6e7681; stroke-width: 1.5; }
+    .hot { stroke: #6b93ff; }
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6e7681"/></marker>
+    <marker id="hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b93ff"/></marker>
+  </defs>
+  <rect x="12" y="12" width="856" height="84" rx="12" fill="#151b23" stroke="#3d444d"/><line x1="92" y1="26" x2="92" y2="82" stroke="#3d444d"/><text x="52" y="59" class="lane">播放</text>
+  <rect x="104" y="26" width="124" height="56" rx="8" class="box edge"/><text x="166" y="50" class="title">本地视频</text><text x="166" y="68" class="sub">MKV · MP4</text>
+  <rect x="259" y="26" width="124" height="56" rx="8" class="box edge"/><text x="321" y="50" class="title">原画质播放</text><text x="321" y="68" class="sub">libmpv · gpu-next</text>
+  <path d="M228 54H256" class="flow" marker-end="url(#tip)"/>
+  <text x="414" y="59" class="note" text-anchor="start">不转码，4K / HDR 片源原画质播放</text>
+  <rect x="12" y="120" width="856" height="128" rx="12" fill="#111a33" stroke="#2b4590"/><line x1="92" y1="134" x2="92" y2="234" stroke="#2b4590"/><text x="52" y="180" class="lane">翻译</text><text x="52" y="199" class="lanesub">每个视频一次</text>
+  <rect x="104" y="134" width="124" height="56" rx="8" class="box edge"/><text x="166" y="158" class="title">英文字幕轨</text><text x="166" y="176" class="sub">内封或外挂</text>
+  <rect x="259" y="134" width="124" height="56" rx="8" class="box edge"/><text x="321" y="158" class="title">分批</text><text x="321" y="176" class="sub">每批带前后文</text>
+  <rect x="414" y="134" width="124" height="56" rx="8" class="box edge"/><text x="476" y="158" class="title">你的 AI 接口</text><text x="476" y="176" class="sub">默认 DeepSeek</text>
+  <rect x="569" y="134" width="124" height="56" rx="8" class="box edge"/><text x="631" y="158" class="title">逐条校验</text><text x="631" y="176" class="sub">每条单独核对</text>
+  <rect x="724" y="134" width="124" height="56" rx="8" class="box accent"/><text x="786" y="158" class="title">本地译文缓存</text><text x="786" y="176" class="sub">存在本机，可导出</text>
+  <path d="M228 162H256" class="flow" marker-end="url(#tip)"/>
+  <path d="M383 162H411" class="flow" marker-end="url(#tip)"/>
+  <path d="M538 162H566" class="flow" marker-end="url(#tip)"/>
+  <path d="M693 162H721" class="flow" marker-end="url(#tip)"/>
+  <path d="M631 190V214H476V193" class="flow hot" marker-end="url(#hot)"/>
+  <text x="553.5" y="233" class="note hottext" text-anchor="middle">不合格的几条重发</text>
+  <path d="M166 82V131" class="flow" marker-end="url(#tip)"/>
+  <text x="174" y="112" class="note" text-anchor="start">提取字幕</text>
+  <rect x="12" y="272" width="856" height="168" rx="12" fill="#151b23" stroke="#3d444d"/><line x1="92" y1="286" x2="92" y2="426" stroke="#3d444d"/><text x="52" y="352" class="lane">观看</text><text x="52" y="371" class="lanesub">按需查看</text>
+  <rect x="104" y="288" width="744" height="52" rx="8" class="box accent"/>
+  <text x="476" y="310" class="title">学习模式字幕</text>
+  <text x="476" y="328" class="sub">英文为主，卡住时再显示这一句的中文</text>
+  <path d="M166 190V285" class="flow" marker-end="url(#tip)"/>
+  <text x="174" y="264" class="note" text-anchor="start">英文原文</text>
+  <path d="M786 190V285" class="flow hot" marker-end="url(#hot)"/>
+  <text x="778" y="264" class="note hottext" text-anchor="end">中文译文</text>
+  <rect x="104" y="370" width="124" height="56" rx="8" class="box edge"/><text x="166" y="394" class="title">离线词典</text><text x="166" y="412" class="sub">dict.db</text>
+  <path d="M166 340V367" class="flow" marker-end="url(#tip)"/>
+  <text x="174" y="359" class="note" text-anchor="start">指向单词</text>
+  <text x="244" y="403" class="note" text-anchor="start">释义、音标、考研 / 六级标记，全部在本机查询，不联网</text>
+</svg>
