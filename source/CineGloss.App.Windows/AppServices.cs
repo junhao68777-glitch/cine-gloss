@@ -40,7 +40,7 @@ internal sealed class AppServices : IDisposable
 
     public AppServices(DispatcherQueue dispatcher)
     {
-        var paths = AppDataPaths.ResolveForCurrentUser();
+        var paths = AppDataPaths.ResolveForCurrentUser(VelopackInstallRoot.Get(), out var migration);
         paths.EnsureCreated();
         provider = new ServiceCollection()
             .AddSingleton(paths)
@@ -180,6 +180,9 @@ internal sealed class AppServices : IDisposable
                     id => images.Frame($"{id}.jpg"));
             })
             .BuildServiceProvider();
+        if (migration != LegacyMigration.NotNeeded)
+            provider.GetRequiredService<IAppLog>().Write("data.migrate",
+                $"result={(migration == LegacyMigration.Moved ? "moved" : "failed")}");
     }
 
     public IServiceProvider Provider => provider;

@@ -1,7 +1,7 @@
 # 架构：构建、发布与更新
 
-用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.1（加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
+用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标、安装程序；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
+更新：2026-11-29，v1.2（加第 10 节安装程序，第 3、7、8 节随之改写；v1.1 加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
 
 ## 1. CI
 
@@ -32,8 +32,10 @@ GitHub Actions，`windows-latest`：
   1. `dotnet publish` 自包含 win-x64，传 `-p:Version=<版本>`；
   2. 发布目录放入 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和第 4 节的 `licenses/`；
   3. 核对组件清单（第 4 节），不一致就中止；
-  4. `vpk pack`（packId `CineGloss.App`，显示名 CineGloss，主程序 `CineGloss.exe`，安装包图标 `--icon` 用第 9 节的 `AppIcon.ico`）生成安装包 `CineGloss.App-win-Setup.exe`、便携包 `CineGloss.App-win-Portable.zip`、完整包 `CineGloss.App-<版本>-full.nupkg` 和更新清单 `releases.win.json` 等；V1 不生成增量包。
-- **CI 额外步骤**：在 CI 机器上静默安装、检查能启动、静默卸载（`scripts/Test-Installer.ps1`）；生成 `SHA256SUMS.txt`；用 `scripts/New-ReleaseNotes.ps1` 生成说明；`gh release create <tag> --verify-tag` 上传 `releases/` 下全部文件和 `SHA256SUMS.txt`。
+  4. 发布安装程序 `source/CineGloss.Installer`（单文件、自包含、压缩，见第 10 节）；
+  5. `vpk pack`（packId `CineGloss.App`，显示名 CineGloss，主程序 `CineGloss.exe`，安装包图标 `--icon` 用第 9 节的 `AppIcon.ico`）生成安装包 `CineGloss.App-win-Setup.exe`、便携包 `CineGloss.App-win-Portable.zip`、完整包 `CineGloss.App-<版本>-full.nupkg` 和更新清单 `releases.win.json` 等；V1 不生成增量包；
+  6. 把 Velopack 生成的 `CineGloss.App-win-Setup.exe` 移出 `releases/`，与安装程序拼成最终的同名安装包（格式见第 10 节）。资产名不变，`assets.win.json` 不用改。
+- **CI 额外步骤**：在 CI 机器上用安装程序静默安装、检查能启动且数据写在安装目录的 `data\` 下、静默卸载并确认目录和卸载登记都已删除（`scripts/Test-Installer.ps1`）；生成 `SHA256SUMS.txt`；用 `scripts/New-ReleaseNotes.ps1` 生成说明；`gh release create <tag> --verify-tag` 上传 `releases/` 下全部文件和 `SHA256SUMS.txt`。
 - **发布说明**：有 `docs/releases/<tag>.md` 时用它作正文，否则正文为“测试版本，仅用于验证发布流程。”；之后固定附上：下载说明（安装包 / 便携版）、未签名提示（SmartScreen 可能提示“未知发布者”）、各资产的 SHA-256 表、libmpv 对应源码的获取位置（第 5 节）。
 
 ## 4. 随包许可文件与组件清单
@@ -76,10 +78,9 @@ GitHub Actions，`windows-latest`：
 
 ## 7. 安装位置与便携版
 
-已实现（M0）。
-
-- Velopack 默认装到 `%LOCALAPPDATA%\CineGloss.App\`，安装时可用 `--installto` 指定目录。卸载会删除整个安装目录，更新会替换其中的 `current\`。安装目录必须和数据目录 `%LOCALAPPDATA%\CineGloss\`（[architecture.md](architecture.md) 第 4 节）分开，因此 packId 选用 `CineGloss.App`，发布后固定。
-- 便携版：`vpk pack` 生成的 `CineGloss.App-win-Portable.zip`，不检查更新（第 6 节），数据仍在 `%LOCALAPPDATA%\CineGloss\`。
+- 安装位置由用户在安装程序里选（NFR-08，第 10 节），只装给当前用户，不需要管理员权限。Velopack 卸载删除整个安装目录（含 `data\` 和指向安装目录的快捷方式），更新只替换其中的 `current\`。packId `CineGloss.App` 发布后固定（v1.0 的默认安装目录 `%LOCALAPPDATA%\CineGloss.App\` 由它而来，现在是只有 C 盘时的默认位置）。
+- 数据在安装目录的 `data\`，规则和 v1.0 数据迁移见 [architecture.md](architecture.md) 第 4 节。
+- 便携版：`vpk pack` 生成的 `CineGloss.App-win-Portable.zip`，不检查更新（第 6 节），数据在解压目录的 `data\`；不迁移 v1.0 的数据。
 - V1 不签名。
 
 ## 8. 第三方组件
@@ -95,6 +96,7 @@ GitHub Actions，`windows-latest`：
 | CommunityToolkit.Mvvm、Microsoft.Extensions.DependencyInjection | MIT | NuGet |
 | Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite | MIT / Apache-2.0 / 公有领域 | NuGet |
 | Velopack | MIT | NuGet + 安装器 |
+| WPF（.NET 桌面运行时） | MIT | 只打进安装程序（单文件），不装到安装目录 |
 | ECDICT | MIT（数据来源按 T05 注明） | 合成进 `dict.db` |
 | Britfone | MIT | 合成进 `dict.db` |
 | CMUdict | BSD 式 | 合成进 `dict.db` |
@@ -105,3 +107,21 @@ GitHub Actions，`windows-latest`：
 
 - 外观见 [product-design.md](../product-design/product-design.md) UX-VIS-12。`scripts/New-AppIcon.ps1` 用 System.Drawing 按 64×64 网格绘制，生成 `source/CineGloss.App.Windows/Assets/AppIcon.ico`（16、20、24、32、40、48、64、256 八个尺寸；256 存 PNG，其余存 32 位 DIB）和标题栏用的 48px `AppIcon.png`。两个文件入库；改图标时改脚本再重新生成，不手工编辑。
 - 使用：csproj 的 `ApplicationIcon` 把图标写进 `CineGloss.exe`；两个文件作为 Content 复制到输出目录，`MainWindow` 用 `AppWindow.SetIcon` 设置窗口和任务栏图标，`ShellPage` 标题栏用 `ms-appx:///Assets/AppIcon.png`；`Build-Package.ps1` 把 `.ico` 传给 `vpk pack --icon`。
+
+## 10. 安装程序
+
+界面与文案见 [product-design-installer.md](../product-design/product-design-installer.md)。
+
+- **为什么自己写**：Velopack 的 Setup.exe 不能选位置、没有步骤页。安装程序是独立的 WPF 项目 `source/CineGloss.Installer`，单文件自包含发布（约 65 MB，压缩），把 Velopack 的 Setup.exe 内嵌在自己末尾，由它静默调用。WinUI 3 不能单文件运行（启动时报并行配置错误）、裁剪会让 ILLink 崩溃，NativeAOT 需要本机 C++ 链接器，所以选 WPF。单文件运行时会把 WPF 的原生 DLL（约 8 MB）解到 `%TEMP%\.net\`。
+- **内嵌格式**：`[安装程序 exe][Velopack Setup.exe][清单 JSON][24 字节尾部]`。尾部为 ASCII `CGSETUP1`、int64 小端 Setup 长度、int64 小端清单长度；清单为 `{"schemaVersion":1,"version":"<版本>","installedBytes":<发布目录总字节数>}`。读不到或格式不对时显示“安装包不完整”（`SetupPayload.Read`）。
+- **安装步骤**（`InstallSession`）：
+  1. 重新安装时先把 `<安装目录>\data` 改名暂存到同级 `<安装目录>.data-<8 位十六进制>`：Velopack 遇到非空目标会把整个目录换掉。
+  2. 把内嵌的 Setup.exe 解到同级 `<安装目录>.setup-<8 位十六进制>\`（不用 `%TEMP%`，避免占 C 盘），运行 `Setup.exe --silent --installto <安装目录> --log <日志>`，结束后删掉解出的文件夹。退出码非 0 即失败，暂存的数据移回原处。
+  3. 首次安装且选了“把已有数据移到这里”：`DataMover` 把旧数据移成 `data\`。同盘直接改名；跨盘先复制到 `data.partial\`（按字节报告进度），完成后改名为 `data\` 再删旧文件夹；复制失败删掉 `data.partial\`，旧数据不动，结果为“旧数据没移成”。首次安装但不移旧数据时建空的 `data\`，让 App 不再自动迁移。
+  4. 重新安装时把暂存的数据移回 `data\`。
+  5. 选了桌面快捷方式时用 `IShellLinkW` 写 `%Desktop%\CineGloss.lnk`，指向 `<安装目录>\current\CineGloss.exe`；失败只记日志。开始菜单快捷方式仍由 Velopack 建。
+- **已安装检测**：读 `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CineGloss.App` 的 `InstallLocation`、`DisplayVersion`，`Update.exe` 还在才算。检测正在运行：进程名 `CineGloss`。
+- **默认位置与检查**：`InstallLocationRules`，规则和顺序见 product-design-installer.md 第 5 节；磁盘、文件夹、可写检查经 `IDiskProbe`，测试用假实现。
+- **日志**：`%TEMP%\CineGloss-Setup-<yyyyMMdd-HHmmss>.log`，Velopack 自己的日志在同目录 `…-velopack.log`。
+- **静默模式**（脚本和 CI 用）：`--silent [--installto <目录>] [--no-desktop-shortcut] [--keep-legacy-data] [--log <文件>] [--legacy-data-dir <目录>]`。不给 `--installto` 用默认位置；已安装时只能装回原位置。位置检查出错、CineGloss 正在运行都直接失败；静默模式不启动 App。退出码：0 成功，1 失败，2 参数错误，3 程序装好但旧数据没移成。`--legacy-data-dir` 替换旧数据位置，测试用它避免碰真实数据。窗口模式也认 `--installto`、`--log`、`--legacy-data-dir`；环境变量 `CINEGLOSS_INSTALLER_THEME=light|dark` 强制主题，供截图对比。
+- **验证**：`CineGloss.Installer.Tests` 测位置规则、内嵌数据、安装步骤；`scripts/Test-Installer.ps1`（CI）测静默安装、启动、卸载；`scripts/Test-InstallerScenarios.ps1`（本机）再测非空文件夹自动加 `\CineGloss` 且卸载不删其他文件、移动旧数据、重新安装保留数据、已安装时换位置被拒、App 使用 `data\`、卸载删除程序和数据。
