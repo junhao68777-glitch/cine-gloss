@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $File,
+    [string] $Library,
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
     [string] $Exe,
     [switch] $MpvLog,
@@ -26,6 +27,9 @@ if (-not $env:CINEGLOSS_DATA_DIR) {
 if ($MpvLog) {
     $start.Environment['CINEGLOSS_MPV_LOG'] = '1'
     $start.Environment['CINEGLOSS_MPV_LOG_LEVEL'] = $MpvLogLevel
+}
+if ($Library) {
+    $start.Environment['CINEGLOSS_DEV_LIBRARY'] = $Library
 }
 if ($File) {
     $start.ArgumentList.Add((Resolve-Path -LiteralPath $File).ProviderPath)

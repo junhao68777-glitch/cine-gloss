@@ -161,7 +161,7 @@ public interface ISecretStore {
 
 ## 4. 本地存储
 
-根目录、主数据库迁移、`media_item`、`watch_history`、`subtitle_track_cache`、`media_subtitle_choice`、`settings.json`、日志已实现（M1、M2）；其余表和缓存目录仍是目标规则，尚未实现。
+根目录、主数据库迁移、`library_root`、`library_title`、`media_item`、`watch_history`、`subtitle_track_cache`、`media_subtitle_choice`、`settings.json`、日志已实现（M1、M2、M6）；其余表和缓存目录仍是目标规则，尚未实现。
 
 根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。开发和测试可用环境变量 `CINEGLOSS_DATA_DIR` 改到别处（如 `<仓库>\tmp\appdata\`），未设置时用默认位置。
 
@@ -181,7 +181,7 @@ public interface ISecretStore {
 | 表 | 内容 |
 | --- | --- |
 | `library_root`、`library_title`、`library_episode_name` | 文件夹、作品（TMDB 绑定与资料）、集名，见 [architecture-library.md](architecture-library.md) 第 1 节 |
-| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间、识别结果、`series_key`；所属文件夹、作品、是否缺失、截帧与技术信息尚未实现 |
+| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间、识别结果、`series_key`、所属文件夹、作品、是否缺失；截帧与技术信息尚未实现 |
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |

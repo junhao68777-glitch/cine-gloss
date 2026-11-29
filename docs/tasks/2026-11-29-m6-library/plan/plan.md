@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-29 21:30（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 规格依据
 
@@ -292,11 +292,11 @@ public interface ILibraryRepository
 
 ### 实施步骤
 
-- [ ] **步骤 1：提交规划文档（若尚未提交），从 `main` 拉分支 `m6/library-scan`；建 `acceptance.md`、`record.md`**
+- [x] **步骤 1：提交规划文档（若尚未提交），从 `main` 拉分支 `m6/library-scan`；建 `acceptance.md`、`record.md`**
 
 `acceptance.md` 开头两行写用途和更新日期，表头与 M5 验收相同（编号、检查、来源、结果、日期、依据），先列 A01～A11 和 U01～U05（标题见各任务和 T07），结果都写“未验证”。`record.md` 开头两行写用途和更新日期，留“已知限制”节。计划状态改为“执行中”。
 
-- [ ] **步骤 2：写识别链测试**
+- [x] **步骤 2：写识别链测试**
 
 `MediaIdentifierChainTests`：
 
@@ -304,7 +304,7 @@ public interface ILibraryRepository
 - `Chain_version_is_sum_of_identifier_versions`：版本 1 和 2 的两个假识别器，链版本为 3；
 - `FileName_identifier_matches_static_rules`：对 `D:\TV\Show.Name.S01E02.mkv`、`D:\Movies\Some.Movie.2019.1080p.mkv`，`FileNameMediaIdentifier` 的结果与 `FileNameIdentifier.Identify` 相同，`Version == FileNameIdentifier.Version`。
 
-- [ ] **步骤 3：写仓储测试**
+- [x] **步骤 3：写仓储测试**
 
 `SqliteLibraryRepositoryTests`（临时库，`TestPaths.NewTempDirectory()`，结束前 `SqliteConnection.ClearAllPools()`）：
 
@@ -319,7 +319,7 @@ public interface ILibraryRepository
 
 `SqliteMigratorTests` 第 17 行的版本号改为 7。
 
-- [ ] **步骤 4：运行测试，确认因目标行为未实现而失败**
+- [x] **步骤 4：运行测试，确认因目标行为未实现而失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~MediaIdentifierChainTests"
@@ -328,7 +328,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 预期：缺少类型而编译失败。
 
-- [ ] **步骤 5：实现 Core 类型、识别链、迁移和仓储**
+- [x] **步骤 5：实现 Core 类型、识别链、迁移和仓储**
 
 `0007_library.sql`：
 
@@ -355,9 +355,9 @@ CREATE INDEX ix_media_item_title ON media_item(title_id);
 
 `SqliteLibraryRepository.ApplyScan` 在一个事务里按“规划时定下的实现决定”处理：已有路径就更新大小、时间、识别列、`root_id`、`is_missing = 0`、`title_id`；否则按决定 3 找重新关联的候选（同大小、同时间、文件名忽略大小写相同、`fileExists(旧路径)` 为假，多个候选取 `created_utc` 最早的）；都没有就新建（`id = Guid.NewGuid().ToString("N")`，`title` 为不含扩展名的文件名，`created_utc = scannedUtc`）。作品按 `group_key` 插入或更新 `kind`、`title`、`year`；事务末尾删除没有任何条目引用的作品，更新根目录的 `last_scan_utc`。`RemoveRoot` 只删 `library_root` 行（外键把 `root_id` 置空）。`ListTitles` 的 `AddedUtc` 取海报墙文件 `created_utc` 的最大值，`Seasons` 取不重复的季号升序。
 
-- [ ] **步骤 6：重跑步骤 4 的命令，确认通过**
+- [x] **步骤 6：重跑步骤 4 的命令，确认通过**
 
-- [ ] **步骤 7：写扫描器与服务测试**
+- [x] **步骤 7：写扫描器与服务测试**
 
 `LibraryScannerTests`（真实临时目录，空文件，`File.SetLastWriteTimeUtc` 控制时间；识别器用计数的包装器）：
 
@@ -375,7 +375,7 @@ CREATE INDEX ix_media_item_title ON media_item(title_id);
 - `Overflow_rescans_immediately`：触发 `Overflowed` 不经延时即排队扫描；
 - `Queued_scans_for_same_root_are_merged`：扫描进行中再请求同一根目录 3 次，之后只再扫 1 次。
 
-- [ ] **步骤 8：实现 `LibraryScanner`、`LibraryWatcher`、`LibraryService`**
+- [x] **步骤 8：实现 `LibraryScanner`、`LibraryWatcher`、`LibraryService`**
 
 签名：
 
@@ -397,13 +397,13 @@ public sealed class LibraryService(ILibraryRepository repository, LibraryScanner
 
 枚举在线程池上执行；`FileSystemLibraryWatcher` 只对目录事件和扩展名为 `.mkv` / `.mp4` 的文件事件触发 `Changed`；根目录不存在时创建不出监视器，返回不触发事件的监视器。扫描完成且 `Applied` 有任何非零计数、根目录增删、`IsScanning` 变化时调用 `changes.Notify()`。日志按全局约束的格式。
 
-- [ ] **步骤 9：重跑扫描器和服务测试，确认通过**
+- [x] **步骤 9：重跑扫描器和服务测试，确认通过**
 
 ```bash
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~LibraryScannerTests|FullyQualifiedName~LibraryServiceTests"
 ```
 
-- [ ] **步骤 10：设置“媒体库”组、首页空状态、主题和依赖注入**
+- [x] **步骤 10：设置“媒体库”组、首页空状态、主题和依赖注入**
 
 - `LibrarySettingsViewModelTests`：`Folder_detail_shows_count_and_last_scan`（`"6 个视频 · 上次扫描 2026-11-29 21:05"`，按传入时区）、`Never_scanned_folder_says_not_scanned`（`"0 个视频 · 尚未扫描"`）、`Offline_folder_is_labelled`（`directoryExists` 为假时前缀 `"离线 · "`）、`Changes_reload_folders`（`LibraryChanges.Notify()` 后经 `IUiDispatcher` 重新加载）。
 - `LibrarySettingsViewModel(ILibraryService library, LibraryChanges changes, IUiDispatcher dispatcher, Func<string, bool> directoryExists, TimeZoneInfo timeZone)`：`IReadOnlyList<LibraryFolderItem> Folders`、`bool IsScanning`、`string ScanText`（扫描中为 `"正在扫描…"`，否则空）、`Add(string path)`、`Remove(long rootId)`、`RescanAll()`；`LibraryFolderItem(long Id, string Path, string Detail)`。通知方式沿用 `TranslationSettingsViewModel`。
@@ -423,7 +423,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 预期：测试通过，构建零警告。
 
-- [ ] **步骤 11：开发者检查**
+- [x] **步骤 11：开发者检查**
 
 运行 `scripts/New-LibrarySamples.ps1`；数据目录 `tmp/appdata-m6-t01`（先删除旧的），`scripts/Start-App.ps1 -Library <tmp/samples/library 的完整路径>`：
 
@@ -436,7 +436,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 `acceptance.md` 登记 A01（扫描与识别测试）、A02（设置与首页检查）。
 
-- [ ] **步骤 12：同步文档、开 PR、合并**
+- [x] **步骤 12：同步文档、开 PR、合并**
 
 architecture-library 第 1～3、6 节开头的“目标规则，尚未实现”在已实现的部分删除；architecture.md 第 4 节开头的“已实现”清单加 `library_root`、`library_title`。PR 写 LIB-01、LIB-05（结构）。CI 通过后合并，在本任务“结果”行登记。
 
