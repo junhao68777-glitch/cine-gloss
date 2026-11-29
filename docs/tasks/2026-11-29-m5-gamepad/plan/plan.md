@@ -792,7 +792,7 @@ XAML：`Progress` 加 `IsTabStop="False"`；音量按钮命名 `VolumeButton` �
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已合并至 `main`（`3c8cce7`，PR #46）。
 
 ### 实施步骤
 
@@ -901,15 +901,15 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 5. `press RightThumb`：光标跳到当前字幕第一个词并吸附；
 6. 不动等 3.5 秒：光标消失；再推摇杆时从消失前的位置出现；用 `Invoke-AppWindow -Action MoveCursor` 移动鼠标：手柄光标立即消失。
 
-- [ ] **步骤 10：同步文档、自审、开 PR、合并**
+- [x] **步骤 10：同步文档、自审、开 PR、合并**
 
 删除 architecture-player 5.4 标注；`acceptance.md` 登记 A10～A11。开 PR（INP-03、UX-DIC-02），CI 通过后合并。
 
-- [ ] **步骤 11：填写结果并继续下一个任务**
+- [x] **步骤 11：填写结果并继续下一个任务**
 
 ## T05：用户检查与 M5 收尾
 
-**目标与验收：** 用户用真手柄完成需要设备和手感的检查；按反馈调整光标速度（如有）；验收表走完一遍；记录写摘要；`status.md` 标 M5 完成；计划状态标已完成。只改文档，直接提交到 `main`；若需改速度数值，另开 `m5/cursor-tuning` 分支和 PR。
+**目标与验收：** 用户用真手柄完成需要设备和手感的检查；按反馈调整光标交互或速度；验收表走完一遍；记录写摘要；`status.md` 标 M5 完成；计划状态标已完成。只改文档，直接提交到 `main`；光标交互改动走 `m5/cursor-interaction` 分支和 PR；若需改速度数值，走 `m5/cursor-tuning`。
 
 **依赖与已知事实：** T04 已合并。用户有 Xbox 协议手柄和真实片源（路径只在 `CLAUDE.local.md`）。
 
@@ -926,7 +926,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 ### 实施步骤
 
-- [ ] **步骤 1：交给用户检查**
+- [x] **步骤 1：交给用户检查**
 
 在回复里给出启动命令（PowerShell：`$env:CINEGLOSS_DATA_DIR='E:\watch\tmp\appdata'` 后运行 `scripts/Start-App.ps1`，播放用户的真实片源）和检查单，等用户给出结果：
 
@@ -935,9 +935,9 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 - **U03 只用手柄全程**：首页 → 最近观看 → 播放 → ≡ 菜单切到双语 → ⧉ 面板从列表跳句 → RB 到翻译过程按主按钮开始或继续翻译（会产生少量费用，可选）→ 光标查词 → B 返回 → ≡ 打开设置，走完各组；
 - **U04 异常情况**：播放中拔掉或关闭手柄再接上后 A 仍有效；按住 RT 时切到别的窗口，回来后倍速已恢复、仍按着的键不会误触发。
 
-- [ ] **步骤 2：按反馈调整速度（仅在 U02 要求时）**
+- [ ] **步骤 2：按反馈调整光标并复测**
 
-改 `VirtualCursor.PixelsPerSecond` 的三个值和对应测试、architecture-player 5.4、本计划“光标速度”行；走 `m5/cursor-tuning` 分支、PR、CI、合并；请用户复测 U02。
+保留原速度。用户确认 U01～U04 通过，并要求吸附后立即显示释义，以及光标可见时按下右摇杆执行左键单击。同步 INP-03、UX-DIC-02、按键表与架构说明。代码走 `m5/cursor-interaction` 分支和 PR，CI 通过后合并。请用户复测 U05。
 
 - [ ] **步骤 3：登记验收、记录和状态**
 

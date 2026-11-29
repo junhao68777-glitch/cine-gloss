@@ -8,6 +8,9 @@ using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 
 namespace CineGloss.App.Windows.Pages;
 
@@ -19,6 +22,12 @@ public sealed partial class PlayerPage : IGamepadHandler
     {
         if (viewModel is not { } vm || GamepadBindings.Resolve(vm.InputContext, gamepadEvent) is not { } command)
             return;
+
+        if (command.Action == InputAction.PointFirstWord && gamepadCursor is { IsVisible: true } cursor)
+        {
+            ClickAtCursor(vm, cursor);
+            return;
+        }
 
         vm.ReportActivity();
         if (command.Action == InputAction.Back)
@@ -50,6 +59,55 @@ public sealed partial class PlayerPage : IGamepadHandler
         }
 
         ApplyAction(vm.Handle(command));
+    }
+
+    private void ClickAtCursor(PlayerViewModel vm, GamepadCursor cursor)
+    {
+        var position = VideoStage.TransformToVisual(null).TransformPoint(new Point(cursor.X, cursor.Y));
+        var hit = openFlyout is null
+            ? VisualTreeHelper.FindElementsInHostCoordinates(position, VideoStage).FirstOrDefault()
+            : VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Reverse()
+                .Where(popup => popup != CursorPopup && popup.IsHitTestVisible && popup.Child is not null)
+                .SelectMany(popup => VisualTreeHelper.FindElementsInHostCoordinates(position, popup.Child))
+                .FirstOrDefault();
+
+        vm.ReportActivity();
+        cursor.KeepVisible();
+        if (hit is null && openFlyout is not null)
+        {
+            openFlyout.Hide();
+            return;
+        }
+
+        for (DependencyObject? element = hit; element is not null && element != VideoStage; element = VisualTreeHelper.GetParent(element))
+        {
+            switch (element)
+            {
+                case Button { IsEnabled: true, Flyout: { } flyout } button:
+                    flyout.ShowAt(button);
+                    return;
+                case ButtonBase or MenuFlyoutItemBase when element is FrameworkElement target:
+                    FocusDriver.Activate(target);
+                    return;
+                case Slider { IsEnabled: true } slider:
+                    ClickSlider(vm, slider, position);
+                    return;
+            }
+        }
+    }
+
+    private void ClickSlider(PlayerViewModel vm, Slider slider, Point position)
+    {
+        var point = slider.TransformToVisual(null).Inverse.TransformPoint(position);
+        var vertical = slider.Orientation == Orientation.Vertical;
+        var length = vertical ? slider.ActualHeight : slider.ActualWidth;
+        if (length <= 0)
+            return;
+
+        var fraction = vertical ? 1 - point.Y / length : point.X / length;
+        slider.Value = slider.Minimum + Math.Clamp(fraction, 0, 1) * (slider.Maximum - slider.Minimum);
+        if (slider == Progress)
+            vm.SeekTo(TimeSpan.FromSeconds(slider.Value));
     }
 
     private void OnPlayerFocusChanged(object? sender, PropertyChangedEventArgs e)
@@ -111,7 +169,7 @@ public sealed partial class PlayerPage : IGamepadHandler
         if (gamepadCursor is { } cursor)
             cursor.Changed -= OnGamepadCursorChanged;
         gamepadCursor = null;
-        CursorView.Update(null);
+        UpdateCursorView();
     }
 
     private void UpdateCursorTargets()
@@ -133,8 +191,23 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     private void OnGamepadCursorChanged(object? sender, EventArgs e)
     {
-        CursorView.Update(gamepadCursor);
+        UpdateCursorView();
         UpdateLookupHighlight();
+    }
+
+    private void OnPlayerFlyoutOpened(object? sender, object args) => UpdateCursorView();
+
+    private void UpdateCursorView()
+    {
+        var inPopup = openFlyout?.IsOpen == true && gamepadCursor?.IsVisible == true;
+        if (inPopup)
+        {
+            PopupCursorLayer.Width = VideoStage.ActualWidth;
+            PopupCursorLayer.Height = VideoStage.ActualHeight;
+        }
+        CursorView.Update(inPopup ? null : gamepadCursor);
+        PopupCursorView.Update(inPopup ? gamepadCursor : null);
+        CursorPopup.IsOpen = inPopup;
     }
 
     private void UpdateLookupHighlight() => SubtitlesView.SetHighlight(displayedCard?.Span ??

@@ -21,8 +21,8 @@
 
 ## 进行中任务
 
-- [M5 手柄](tasks/2026-11-29-m5-gamepad/plan/plan.md)：T01～T05。
+- [M5 手柄](tasks/2026-11-29-m5-gamepad/plan/plan.md)：T01～T04 已合并，T05 已收到 U01～U04 通过结果。
 
 ## 下一步
 
-按 [M5 计划](tasks/2026-11-29-m5-gamepad/plan/plan.md)执行，从 T01 开始。
+复测吸附即查词和右摇杆单击，再按 [M5 计划](tasks/2026-11-29-m5-gamepad/plan/plan.md)收尾。

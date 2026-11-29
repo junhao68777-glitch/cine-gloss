@@ -104,22 +104,7 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
         NotifyIfChanged(previous);
     }
 
-    public bool Confirm()
-    {
-        if (!IsVisible || Snapped is not { } word)
-            return false;
-
-        if (lookup.IsCardFor(word))
-        {
-            cardWord = null;
-            return lookup.CloseCard();
-        }
-
-        if (!lookup.OpenAt(word))
-            return false;
-        cardWord = word;
-        return true;
-    }
+    public void KeepVisible() => lastMovement = clock();
 
     public void Hide()
     {
@@ -143,13 +128,24 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
     private void NotifyIfChanged((bool Visible, double X, double Y, WordRef? Word) previous)
     {
         var current = DisplayState();
-        if (previous.Word != current.Word && cardWord is { } word)
+        if (previous.Word != current.Word)
         {
-            cardWord = null;
-            if (lookup.IsCardFor(word))
-                lookup.CloseCard();
+            var ownedWord = cardWord;
+            cardWord = current.Word;
+            if (current.Word is not { } next || !lookup.OpenAt(next))
+            {
+                cardWord = null;
+                if (ownedWord is { } old && lookup.IsCardFor(old))
+                    lookup.CloseCard();
+                lookup.PointerAt(null);
+            }
         }
-        if (previous != current)
+        else if (!previous.Visible && current.Visible)
+        {
+            lookup.PointerAt(null);
+        }
+
+        if (previous != DisplayState())
             Changed?.Invoke(this, EventArgs.Empty);
     }
 }

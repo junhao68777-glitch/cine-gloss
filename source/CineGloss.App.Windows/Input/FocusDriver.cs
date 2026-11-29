@@ -85,7 +85,14 @@ internal static class FocusDriver
             return true;
         }
 
-        var peer = FrameworkElementAutomationPeer.FromElement(focused) ?? FrameworkElementAutomationPeer.CreatePeerForElement(focused);
+        return Activate(focused);
+    }
+
+    internal static bool Activate(FrameworkElement target)
+    {
+        if (target is Control { IsEnabled: false })
+            return false;
+        var peer = FrameworkElementAutomationPeer.FromElement(target) ?? FrameworkElementAutomationPeer.CreatePeerForElement(target);
         switch (peer)
         {
             case IInvokeProvider invoke:

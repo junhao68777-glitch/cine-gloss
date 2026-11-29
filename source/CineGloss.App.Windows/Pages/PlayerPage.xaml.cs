@@ -72,10 +72,12 @@ public sealed partial class PlayerPage : Page
     public PlayerPage()
     {
         InitializeComponent();
-        FocusDriver.Track(ModeMenu);
-        FocusDriver.Track(AudioMenu);
-        FocusDriver.Track(SpeedMenu);
-        FocusDriver.Track(VolumeFlyout);
+        foreach (var flyout in new FlyoutBase[] { ModeMenu, AudioMenu, SpeedMenu, VolumeFlyout })
+        {
+            flyout.ShouldConstrainToRootBounds = true;
+            FocusDriver.Track(flyout);
+            flyout.Opened += OnPlayerFlyoutOpened;
+        }
         PlayerRoot.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnPointerActivity), true);
         PlayerRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerActivity), true);
         PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerActivity), true);
@@ -707,6 +709,7 @@ public sealed partial class PlayerPage : Page
         if (sender is not FlyoutBase flyout || openFlyout != flyout)
             return;
         openFlyout = null;
+        UpdateCursorView();
         viewModel?.SetMenuOpen(false);
         if (viewModel?.Focus.Area != PlayerFocusArea.Controls || !HostWindow.Gamepad.LastInputWasGamepad)
             PlayerRoot.Focus(FocusState.Programmatic);
