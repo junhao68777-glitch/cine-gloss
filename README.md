@@ -1,45 +1,175 @@
+<div align="center">
+
+<img src="source/CineGloss.App.Windows/Assets/AppIcon.png" width="112" alt="CineGloss 图标">
+
 # CineGloss
 
-一个帮你看英文原声影视的 Windows 播放器：平时只显示英文字幕，看不懂时一键显示这句的中文，指向生词即可查释义。
+### 看英文原声影视，卡住时才看中文
 
-[![最新版本](https://img.shields.io/github/v/release/junhao68777-glitch/cine-gloss)](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)
-[![许可证](https://img.shields.io/github/license/junhao68777-glitch/cine-gloss)](LICENSE)
+**平时只显示英文字幕；卡住了按 T，这一句的中文出现在下方；指向生词，释义、音标和考研 / 六级标记随即弹出。**<br>
+本地播放，不降画质，支持 4K、HDR 和手柄。
+
+[![最新版本](https://img.shields.io/github/v/release/junhao68777-glitch/cine-gloss?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=111111)](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)
+[![许可证](https://img.shields.io/github/license/junhao68777-glitch/cine-gloss?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=111111)](LICENSE)
+![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+
+<sub>A Windows video player for Chinese learners of English: English subtitles by default, AI Chinese translation on demand, word lookup on hover.</sub>
+
+**[下载](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[功能](#功能)** &nbsp;·&nbsp; **[隐私与联网](#隐私与联网)** &nbsp;·&nbsp; **[发布说明](docs/releases/)**
+
+</div>
+
+<br>
+
+## 适合你吗
+
+看英文原声片，一开中文字幕，眼睛就只盯着中文；全关掉，又总有几句听不懂、看不懂。Language Reactor 这类插件只能用在网页里的流媒体上，本地播放器又不能查词。CineGloss 把这几件事放进一个本地播放器：
+
+- **默认只给英文**：中文是你主动要的。按一下看这一句，换到下一句自动收起。
+- **生词当场查**：指向单词就弹出卡片，词典离线内置，不用切出去查。
+- **整条字幕带上下文翻译**：附带这部剧的人名、地名译名表，同一个名字前后一致；翻一次缓存下来，下次打开直接用。
+- **不为学英语牺牲观感**：基于 libmpv 原画质播放 4K、HDR10、杜比视界；电脑接电视时，用手柄就能完成全部操作。
+
+适合用英文原声看本地片源、想顺便提高英语的人，尤其是备考考研、六级的。
+
+这些情况不太适合：
+
+- 只想看中文字幕：直接用片源自带的中文字幕更省事。
+- 用 Mac、安卓，或者在流媒体网站上看：目前只有 Windows 版，只播放本地文件。
+- 不想自己准备 AI 接口：翻译要用你自己的 DeepSeek 或兼容 OpenAI 格式的 API Key，费用由你的账户承担。播放和查词不需要 Key。
+
+## 快速开始
+
+**1 · 安装。** 从 **[Releases](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)** 下载 `CineGloss.App-win-Setup.exe` 并运行。
+
+<sub>需要 Windows 10 1809 及以上的 64 位系统。也可以下载便携版 `CineGloss.App-win-Portable.zip`，解压即用，但不自动更新。安装包没有代码签名，SmartScreen 提示“未知发布者”时，点“更多信息 → 仍要运行”；各文件的 SHA-256 见 Release 页面。安装版装到 `%LOCALAPPDATA%\CineGloss.App\`；两种版本的设置、缓存和观看记录都存在 `%LOCALAPPDATA%\CineGloss\`。</sub>
+
+**2 · 添加片源。** 在“设置 → 媒体库”添加存放视频的文件夹。可以再填一个 TMDB API Key 来获取海报和资料；不填就用视频截帧作海报。不建媒体库也行，按 Ctrl+O 直接打开单个文件。
+
+**3 · 接上 AI 翻译。** 在“设置 → AI 翻译”选择 DeepSeek 或兼容 OpenAI 的接口，填入自己的 API Key，点“测试连接”。Key 保存在 Windows 凭据管理器里，软件不内置任何 Key。
+
+然后打开一个视频，点控制栏上的翻译按钮。翻译从当前播放位置开始，可以边看边翻，翻好的句子马上就能显示；整部翻完后，下次打开直接显示译文。
+
+常用按键：
+
+| 操作 | 键盘 | 手柄 |
+| --- | --- | --- |
+| 显示 / 隐藏这一句的中文 | T | A |
+| 切换显示模式（原文 → 双语 → 译文） | M | Y |
+| 上一句 / 下一句 | A / D | 方向键 ← / → |
+| 重播这一句 | S | LT |
+| 播放 / 暂停 | 空格 | X |
+| 查词 | 鼠标指向单词 | 右摇杆移动光标 |
+| 字幕列表 | L | ⧉ 视图键 |
+
+完整按键表在软件的“设置 → 手柄 → 按键表”。
+
+## 工作原理
+
+```mermaid
+flowchart LR
+    V["本地视频<br>MKV / MP4"] --> P["libmpv 播放<br>原画质"]
+    V --> S["英文字幕轨<br>内封或外挂"]
+    S --> W["学习模式字幕<br>逐词可查"]
+    W <--> D[("离线词典<br>dict.db")]
+    S -->|点击开始翻译| B["分批 + 前后文"]
+    B --> AI["你的 AI 接口<br>DeepSeek / 兼容 OpenAI"]
+    AI --> C{"逐条校验"}
+    C -->|不合格的几条| AI
+    C -->|合格| K[("本地译文缓存")]
+    K --> W
+```
+
+查词全程离线，不发任何请求；只有翻译，以及你自己打开的联网搜索，才会访问网络（见[隐私与联网](#隐私与联网)）。
 
 ## 功能
 
-- **英文为主，按需看中文**：默认只显示英文字幕；卡住时按 T（手柄 A）显示当前这一句的中文，再按一次隐藏。也可设成手动暂停时自动显示，或切换到双语、只看译文。支持内封和外挂 SRT / ASS 字幕。
-- **指词查义**：鼠标或手柄指向单词，即显示音标、释义、词形还原、短语和本句释义，考研 / 六级词有下划线标记；词典离线内置。
-- **AI 翻译**：对每个视频手动点“开始翻译”，用你自己的 DeepSeek 或兼容 OpenAI 格式的接口把英文字幕整条译成中文；带上下文分批翻译、失败局部重试、剧集人名术语对照表，译文本地缓存，可导出双语 SRT / ASS。
-- **原画质播放**：基于 libmpv 播放本地 MKV / MP4（H.264、HEVC、AV1，1080p / 4K，HDR10 与杜比视界），不降低画质；音轨、字幕轨、倍速切换，按句跳转、单句循环，断点续播；可开启多声道音频直通。
-- **手柄操作**：Xbox 协议手柄可完成浏览、播放、查词全部操作，适合电脑接电视时使用。
-- **海报墙媒体库**：扫描文件夹，自动识别电影和剧集并分组；可选接入 TMDB 获取海报和资料，未配置时用视频截帧作海报。
-- 浅色 / 深色主题，安装版自动检查更新。
+### 英文为主，按需看中文
 
-## 下载与安装
+| 显示模式 | 屏幕上显示 | 适合 |
+| --- | --- | --- |
+| 只显示原文（默认） | 英文；按 T 临时显示这一句的中文，换句自动隐藏 | 平时观看 |
+| 双语 | 英文在上，中文在下 | 生词多、语速快的片子 |
+| 只显示译文 | 中文，使用原文字号 | 只想看懂剧情的时候 |
 
-系统要求：Windows 10 1809 及以上，64 位。
+- 还没翻译的句子不会空着：双语模式下注明“翻译中…”或“未翻译”，只显示译文时改为显示原文并加标签说明。
+- 设置里可以打开“手动暂停时自动显示译文”。
+- 字幕列表面板跟着显示模式走：只显示原文时只列英文，不会提前看到中文。
+- 读取内封字幕轨和外挂 SRT / ASS 字幕。有多条英文轨时，自动选完整的对白字幕，不选只有少量画面文字的强制字幕；ASS 特效字幕可以切到原样模式显示。
 
-从 [Releases](https://github.com/junhao68777-glitch/cine-gloss/releases/latest) 下载：
+### 指词查义
 
-| 文件 | 说明 |
+鼠标在原文单词上停约 0.2 秒就弹出卡片，查词时自动暂停（可以关掉）；用手柄时，右摇杆移动查词光标。考研词画橙色下划线，六级词画蓝色下划线，基础词不画。
+
+比如字幕 “I reckoned you'd never come back.” 中指向 reckoned，卡片从上到下是：
+
+| 卡片内容 | 这个例子里 |
 | --- | --- |
-| `CineGloss.App-win-Setup.exe` | 安装版，装到 `%LOCALAPPDATA%\CineGloss.App\`，自动检查更新 |
-| `CineGloss.App-win-Portable.zip` | 便携版，解压即用，不检查更新 |
+| 原形和英美音标 | reckon，英 / 美 ˈrekən |
+| 词形还原 | reckoned → reckon |
+| 考试标签 | 考研、六级 |
+| 本句中 | 这个词在这一句里的意思，翻译这一句时由 AI 一起生成 |
+| 词典释义 | vt. 计算, 总计, 估计, 认为, 猜想<br>vi. 数, 计算, 估计, 依赖, 料想 |
 
-安装包未做代码签名，Windows SmartScreen 可能提示“未知发布者”，点“更多信息 → 仍要运行”即可。各文件的 SHA-256 见 Release 页面。两种版本的设置、缓存和观看记录都保存在 `%LOCALAPPDATA%\CineGloss\`。
+- 单词属于句中的短语时（如 looked up 对应 look up），先显示短语和它的释义。
+- 人名、地名这类词典里没有的词，显示剧集对照表里的译名。
+- 词典数据来自 ECDICT、Britfone 和 CMUdict，随软件打包，离线可用。
 
-## 开始使用
+### AI 翻译
 
-1. 在“设置 → 媒体库”添加存放视频的文件夹。
-2. 要用 AI 翻译：在“设置 → AI 翻译”选择 DeepSeek 或兼容 OpenAI 的接口，填入自己的 API Key 并“测试连接”。Key 保存在 Windows 凭据管理器中。软件不内置任何 Key，翻译费用由你的接口账户承担。
-3. 可选：在“设置 → 媒体库”填入 TMDB API Key，获取海报和影视资料。
-4. 打开视频，点控制栏的翻译按钮开始翻译；已经翻译完的视频再次打开时直接显示译文。
+只有对某个视频点了“开始翻译”才会翻译，不会自动消耗你的额度。翻译时会规划整条字幕轨，再分批发给你配置的模型：
 
-键盘和手柄按键可在“设置 → 手柄 → 按键表”里查看。
+| | |
+| :-- | :-- |
+| **从正在看的地方开始** | 第一批从当前播放位置开始（默认 40 条），之后每批最多 150 条，同一视频最多 2 批同时进行；每翻好一条就显示一条 |
+| **带前后文** | 每批前后各带 10 条只作参考的上下文；换行和斜体等样式标记要和原文一致 |
+| **剧集对照表** | 一部剧第一次翻译前，根据 TMDB 资料（可选 DeepSeek 联网搜索）生成人名、地名的中文译名表，同一部剧的各集共用 |
+| **逐条校验，局部重试** | 逐条检查编号、样式标记和换行，不合格的只重发那几条；回复被截断时把这一批对半拆开；每批最多自动重试 3 次，失败的批次可以手动重试 |
+| **本句释义** | 翻译时一并生成句中难词在这一句里的意思，供查词卡片的“本句中”使用 |
+| **缓存与导出** | 译文存在本地，再次打开直接用；可以导出双语 SRT / ASS |
+| **看得见过程** | 翻译过程面板列出每批的状态、用量（含思考 tokens）和失败原因；进度条按已翻译、翻译中、失败分色显示 |
+| **用你的接口** | 内置 DeepSeek 预设，也可以用任何兼容 OpenAI 格式的接口；模型、上下文长度、思考强度、批次大小都可以调 |
+
+### 原画质播放
+
+| | |
+| :-- | :-- |
+| **视频** | MKV / MP4，H.264、HEVC、AV1，1080p / 4K；输出分辨率等于片源分辨率 |
+| **HDR** | HDR10 在 HDR 显示器上按 HDR 显示；杜比视界片源可以正常播放 |
+| **音频** | 多声道音频正常下混到耳机或音箱；接 HDMI 功放或电视时，可以开启音频直通 |
+| **控制** | 切换音轨和字幕轨，倍速 0.75× 到 1.5×；上一句 / 下一句、重播这一句、单句循环 |
+| **记录** | 观看历史和断点续播 |
+
+### 手柄
+
+Xbox 协议的手柄可以完成浏览、播放、查词的全部操作：右摇杆移动查词光标，按住 RT 临时 2 倍速，LB / RB 快退 / 快进 10 秒。电脑接电视、坐在沙发上看时很方便。
+
+### 海报墙媒体库
+
+添加文件夹后，自动扫描并识别电影和剧集，剧集按季、集分组。填了 TMDB Key 时，会获取海报、片名、简介、评分和角色名，角色名也会用于翻译对照表；没填或获取失败时，用视频截帧作海报。识别错了可以手动搜索，改选正确的影片。界面有浅色、深色两种主题，播放页始终是深色。
+
+## 隐私与联网
+
+CineGloss 没有账号，没有遥测，不统计使用情况。只有下面这些情况会访问网络：
+
+| 什么时候 | 发给谁 | 发送什么 |
+| --- | --- | --- |
+| 你点“开始翻译”后 | 你在设置里填的 AI 接口 | 分批发送的英文字幕原文，以及片名、简介等剧集资料 |
+| 一部剧第一次翻译，而且你打开了“联网搜索剧集资料”并在确认框里同意 | DeepSeek 搜索接口（用同一个 Key） | 只有剧名、年份、季号 |
+| 填了 TMDB Key 后，扫描媒体库或手动改选资料 | TMDB | 从文件名识别出的片名和年份，或你手动输入的搜索词 |
+| 安装版检查更新 | GitHub | 只查询版本；便携版不检查 |
+
+API Key 存在 Windows 凭据管理器里。播放、查词和已经缓存的译文都不需要联网。
 
 ## 从源码构建
 
-需要 Windows 10/11 x64 和 [.NET SDK 10.0.404](global.json) 或更高的补丁版本。在 PowerShell 7 中，从仓库根目录运行：
+<details>
+<summary>需要 Windows 10/11 x64、PowerShell 7 和 .NET SDK 10.0.404 或更高的补丁版本</summary>
+
+<br>
+
+SDK 版本见 [global.json](global.json)。在 PowerShell 7 中，从仓库根目录运行：
 
 ```powershell
 ./scripts/Get-Deps.ps1 -Purpose runtime   # 下载并校验 libmpv
@@ -48,7 +178,7 @@ dotnet build source/CineGloss.slnx
 ./scripts/Start-App.ps1                    # 以 tmp/appdata 作数据目录启动 Debug 构建
 ```
 
-运行测试前还需要生成测试样片：
+运行测试前还要生成测试样片：
 
 ```powershell
 ./scripts/Get-Deps.ps1 -Purpose devtool
@@ -56,9 +186,17 @@ dotnet build source/CineGloss.slnx
 dotnet test --solution source/CineGloss.slnx
 ```
 
-依赖下载到 `tmp/deps/`，可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处。打包和发布流程见 [architecture-release.md](docs/architecture/architecture-release.md)。
+依赖下载到 `tmp/deps/`，可以用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处。打包和发布流程见 [architecture-release.md](docs/architecture/architecture-release.md)。
 
-## 文档
+技术栈：C# / .NET 10、WinUI 3、libmpv（`gpu-next`）、SQLite、Velopack。
+
+</details>
+
+## 反馈与参与
+
+- 遇到问题或有建议，欢迎提 [Issue](https://github.com/junhao68777-glitch/cine-gloss/issues)。报告播放问题时，附上软件版本、片源的视频编码和字幕格式，更容易定位。
+- 想贡献代码的话，请先开 Issue 讨论方向，再提 PR。
+- 开发文档都在 `docs/`：
 
 | 文档 | 内容 |
 | --- | --- |
@@ -69,9 +207,9 @@ dotnet test --solution source/CineGloss.slnx
 | [status.md](docs/status.md) | 当前状态与未完成事项 |
 | [releases/](docs/releases/) | 各版本发布说明 |
 
-技术栈：C# / .NET 10、WinUI 3、libmpv（`gpu-next`）、SQLite、Velopack。
+如果它帮你多听懂了几句，点个 ⭐ 能让更多人找到它。
 
-## 许可证
+## 许可证与致谢
 
 自有代码按 [MIT](LICENSE) 发布。随包的第三方组件及其许可证见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；libmpv（LGPLv3）的对应源码见 [libmpv-v0.42.0-source](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source)。
 
