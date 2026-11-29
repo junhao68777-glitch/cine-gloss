@@ -391,7 +391,7 @@ internal sealed class ThemeController(MainWindow window, ISettingsStore settings
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。隐藏指针：按步骤 9 试一次，判据不通过就撤掉 `HiddenCursor.cs` 和 `PlayerPage` 的相关改动，在 `record.md` 写明结果，`status.md` 的该条保留并改写原因；不影响本任务其他部分的合并。
 
-**结果：** 未完成
+**结果：** 完成（`2d66138`，PR #56）：外观设置、主题控制器、减少动画、浏览页主题画刷与 `BrowseColorTests` 全部通过；截图留 T06 U01，隐藏指针按预案保留可见。
 
 ### 实施步骤
 
@@ -462,7 +462,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 检查：`scripts/Start-App.ps1 -File tmp/samples/sample.mkv` 播放，指针移到画面中央后静止 4 秒，运行 `scripts/Invoke-AppWindow.ps1 -Action CursorState`，期望报告指针不可见；再 `-Action MoveCursor -X <中央+40> -Y <中央>` 后 `CursorState` 报告可见。两项都满足登记 A06 通过，并把 `status.md` 该条删除（随本任务 PR）；否则按“失败与回滚”撤掉，A06 记“失败（按预案保留可见）”。
 
-- [ ] **步骤 10：自审、提交、开 PR、等 CI、合并**
+- [x] **步骤 10：自审、提交、开 PR、等 CI、合并**
 
 提交 `feat: add theme and reduce-motion settings (T02)`。PR 写明截图结论、`system` 只验证了当前系统主题、隐藏指针结果。
 
@@ -546,9 +546,9 @@ internal static class AppVersion { public static string Informational { get; } }
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m7/cache-about`**
+- [x] **步骤 1：从 `main` 拉分支 `m7/cache-about`**
 
-- [ ] **步骤 2：写仓储失败测试 `SqliteTranslationCacheMaintenanceTests`**
+- [x] **步骤 2：写仓储失败测试 `SqliteTranslationCacheMaintenanceTests`**
 
 用临时库（同 `SqliteTranslationStoreTests`）；数据用 `SqliteMediaItemRepository.GetOrAdd`、`SqliteTranslationStore.CreateBuilding` / `SaveResults` / `Promote` / `LinkMedia`、`SqliteSeriesContextStore.Save` 准备；剧集与季集用 `SqliteLibraryRepository` 的扫描写入或直接 SQL 插入 `library_title` 并更新 `media_item.title_id`、`season`、`episode`。
 
@@ -576,14 +576,14 @@ internal static class AppVersion { public static string Informational { get; } }
 // 一条结果 translation "你好"（6 字节）、glosses "[]"（2 字节）；断言 Totals() == new CacheTotals(1, 8)
 ```
 
-- [ ] **步骤 3：写队列失败测试**
+- [x] **步骤 3：写队列失败测试**
 
 `TranslationQueueTests`：
 
 - `StopAndWait_returns_after_running_job_stops`：用现有假传输层让第一批挂起（同文件里已有的挂起写法），`Start` 后等状态为 `Running`，调用 `StopAndWaitAsync("m1", TimeSpan.FromSeconds(10), ct)`，断言返回 `true` 且 `Snapshot("m1").State == JobState.Stopped`；对不存在的 `"none"` 立即返回 `true`。
 - `Forget_removes_inactive_job_snapshot`：任务停止后 `Forget("m1")`，断言 `Snapshot("m1") == null`，且收到一次 `TranslationChangeKind.JobRemoved`；对活动任务调用 `Forget` 不移除。
 
-- [ ] **步骤 4：写 ViewModel 失败测试**
+- [x] **步骤 4：写 ViewModel 失败测试**
 
 `CacheSettingsViewModelTests`（假 `ITranslationCacheMaintenance` 写在测试文件里，`IAppLog` 用 `MemoryLog`）：
 
@@ -612,7 +612,7 @@ internal static class AppVersion { public static string Informational { get; } }
 
 首段固定为 `"删除后，‘<标题>’的译文和本句释义需要重新翻译，会重新请求 AI 接口。"`，活动时加 `"这个视频正在翻译，删除前会先停止翻译。"`；段落顺序：首段、共用、翻译中、对照表保留说明。
 
-- [ ] **步骤 5：运行测试，确认失败**
+- [x] **步骤 5：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~SqliteTranslationCacheMaintenanceTests"
@@ -622,7 +622,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：因缺少类型或成员编译失败。
 
-- [ ] **步骤 6：实现 Core、Infrastructure 与 ViewModel**
+- [x] **步骤 6：实现 Core、Infrastructure 与 ViewModel**
 
 - `SqliteTranslationCacheMaintenance(SqliteDatabase database)`：`Delete` 在一个事务里：按 `mediaId` 取 `source_hash` S；收集 S 的修订锁定的 `glossary_series_key` 集合 K；`deleteUnusedGlossaries` 时，对每个 k 计算“`source_hash <> S` 且锁定 k 的修订数”，为 0 的 `DELETE FROM series_context WHERE series_key = $k`；`DELETE FROM translation_revision WHERE source_hash = $S`；`DELETE FROM media_translation WHERE source_hash = $S`。`OtherEpisodeCount` 为锁定 k 的其他 `source_hash` 的去重个数。剧名取自该视频所属作品（`media_item.title_id` → `library_title`）。
 - `TranslationQueue.StopAndWaitAsync`：在 `gate` 内取任务；无任务或非活动返回 `true`；否则订阅 `Changed`（`MediaId` 相同且任务已非活动时完成），调用 `Stop`，`Task.WhenAny(完成, Task.Delay(timeout, ct))`；退出前取消订阅。`Forget`：在 `gate` 内对非活动任务从 `jobs`、`activeOrder` 移除，然后触发 `JobRemoved`。
@@ -631,14 +631,14 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 重跑步骤 5，预期全部通过。
 
-- [ ] **步骤 7：实现两个设置面板与版本号**
+- [x] **步骤 7：实现两个设置面板与版本号**
 
 - `CacheSettingsPanel`：顶部摘要；每行片名、状态、右侧“删除缓存”；点按钮后 `PrepareDelete`，用 `ContentDialog`（标题“删除翻译缓存？”，段落逐个 `TextBlock`，有 `GlossaryCheckboxText` 时加 `CheckBox`，主按钮“删除”、关闭按钮“取消”、默认关闭按钮、`RequestedTheme` 同面板）确认；`DeleteAsync` 返回文案时在面板顶部显示（危险色）。面板显示时订阅 `TranslationQueue.Changed`，用现有 `ReloadThrottle` 1 秒节流后 `Reload`。
 - `AboutSettingsPanel`：按 UX-SET-06：版本行、更新行（T03 只显示 `UpdateRowText`，为空时隐藏）、“本软件按 MIT 许可证开源”+“查看许可证”、“第三方组件”+“查看第三方声明”、`licenses` 存在时“打开许可证文件夹”、源代码 `HyperlinkButton`（显示 `github.com/junhao68777-glitch/cine-gloss`）、数据来源一行。打开方式见“规划时定下的实现决定”。
 - `SettingsPage`：左侧导航末尾加“缓存管理”“关于”，右侧末尾放两个面板。
 - csproj：`<None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />` 和同样的 `THIRD-PARTY-NOTICES.md`；`Directory.Build.props` 加 `<Version>0.0.0-dev</Version>`；`Build-Package.ps1` 按 Files 节修改。
 
-- [ ] **步骤 8：构建并运行受影响的测试**
+- [x] **步骤 8：构建并运行受影响的测试**
 
 ```bash
 dotnet build source/CineGloss.slnx -c Debug
@@ -647,7 +647,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 预期：构建 0 警告；测试全部通过（`BrowseColorTests` 现在也扫描两个新面板）。
 
-- [ ] **步骤 9：在数据副本上走一遍删除（TRN-15）**
+- [x] **步骤 9：在数据副本上走一遍删除（TRN-15）**
 
 ```powershell
 if (Test-Path tmp/appdata-m7-cache) { Remove-Item -Recurse -Force tmp/appdata-m7-cache }

@@ -182,6 +182,68 @@ public sealed class TranslationQueue : IDisposable
         job.RequestStop();
     }
 
+    public async Task<bool> StopAndWaitAsync(string mediaId, TimeSpan timeout, CancellationToken ct)
+    {
+        TranslationJob? job;
+        lock (gate)
+        {
+            if (!jobs.TryGetValue(mediaId, out job) || !job.IsActive)
+                return true;
+        }
+
+        var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? _, TranslationChanged e)
+        {
+            if (!string.Equals(e.MediaId, mediaId, StringComparison.Ordinal))
+                return;
+            lock (gate)
+            {
+                if (!jobs.TryGetValue(mediaId, out var current) || !current.IsActive)
+                    stopped.TrySetResult(true);
+            }
+        }
+
+        Changed += OnChanged;
+        try
+        {
+            Stop(mediaId);
+            lock (gate)
+            {
+                if (!jobs.TryGetValue(mediaId, out var current) || !current.IsActive)
+                    return true;
+            }
+
+            var delayTask = Task.Delay(timeout, ct);
+            var completed = await Task.WhenAny(stopped.Task, delayTask).ConfigureAwait(false);
+            if (completed == stopped.Task)
+                return true;
+
+            ct.ThrowIfCancellationRequested();
+            lock (gate)
+                return !jobs.TryGetValue(mediaId, out var current) || !current.IsActive;
+        }
+        finally
+        {
+            Changed -= OnChanged;
+        }
+    }
+
+    public void Forget(string mediaId)
+    {
+        bool removed;
+        lock (gate)
+        {
+            if (!jobs.TryGetValue(mediaId, out var job) || job.IsActive)
+                return;
+            jobs.Remove(mediaId);
+            activeOrder.RemoveAll(j => string.Equals(j.MediaId, mediaId, StringComparison.Ordinal));
+            removed = true;
+        }
+
+        if (removed)
+            RaiseChanged(new TranslationChanged(mediaId, TranslationChangeKind.JobRemoved, null, null));
+    }
+
     public void RetryFailed(string mediaId) => EnqueueRetry(mediaId, null);
 
     public void RetryBatch(string mediaId, string label) => EnqueueRetry(mediaId, label);

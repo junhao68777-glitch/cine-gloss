@@ -91,6 +91,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
+            .AddSingleton<ITranslationCacheMaintenance, SqliteTranslationCacheMaintenance>()
             .AddSingleton<ISeriesContextStore, SqliteSeriesContextStore>()
             .AddSingleton<ISearchProvider>(services => new DeepSeekSearchProvider(
                 HttpChatTransport.CreateHandler(),
@@ -124,6 +125,17 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(_ => new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
             .AddTransient<SettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
+            .AddTransient(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                return new CacheSettingsViewModel(
+                    services.GetRequiredService<ITranslationCacheMaintenance>(),
+                    queue.StatusOf,
+                    queue.StopAndWaitAsync,
+                    queue.Forget,
+                    services.GetRequiredService<IAppLog>());
+            })
+            .AddTransient(_ => new AboutViewModel(AppVersion.Informational))
             .AddTransient(services => new LibrarySettingsViewModel(
                 services.GetRequiredService<ILibraryService>(),
                 services.GetRequiredService<LibraryChanges>(),

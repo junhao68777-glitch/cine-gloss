@@ -13,9 +13,9 @@
 | A04 | 浏览页颜色测试 | T02 | 通过 | 2026-11-29 | `BrowseColorTests` 1 项、`JsonSettingsStoreTests` 19 项、`SettingsViewModelTests` 21 项全部通过，Debug 构建 0 警告 |
 | A05 | 减少动画 | T02 | 未验证（T06 用户检查） | 2026-11-29 | `Motion` 已接入 `ShellPage`、`PageNavigator`、`PlayerPage.UpdateVisibility`、`SubtitleOverlay.SetControlsVisible`，`reduceMotion=true` 启动正常；锁屏无法截图，动效与手感留 T06 U01 |
 | A06 | 播放页隐藏指针 | T02 | 失败（按预案保留可见） | 2026-11-29 | 透明 `HCURSOR` 方案不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志且当前锁屏无法激活窗口测 `CursorState`，按预案保留可见并记录于 `record.md` |
-| A07 | 删除缓存后显示未翻译（TRN-15） | T03 | 未验证 | — | — |
-| A08 | 共用字幕与对照表规则 | T03 | 未验证 | — | — |
-| A09 | 关于页 | T03 | 未验证 | — | — |
+| A07 | 删除缓存后显示未翻译（TRN-15） | T03 | 通过（界面交互留 U02） | 2026-11-29 | `SqliteTranslationCacheMaintenanceTests.Delete_removes_revisions_results_and_links_for_source`、`CacheSettingsViewModelTests`（5 项）、`TranslationQueueTests`（20 项）全通过；数据副本启动正常，锁屏下界面操作留 T06 U02 |
+| A08 | 共用字幕与对照表规则 | T03 | 通过 | 2026-11-29 | `SqliteTranslationCacheMaintenanceTests`（5 项）与 `CacheSettingsViewModelTests` 覆盖共用字幕联删、对照表保留/可选删除、停止等待与超时不删，全部通过 |
+| A09 | 关于页 | T03 | 通过（截图留 U04） | 2026-11-29 | `AboutViewModelTests` 通过，Debug 输出含 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，`ProductVersion` 为 `0.0.0-dev+...`，`BrowseColorTests` 扫描通过；界面截图留 T06 U04 |
 | A10 | 组件清单核对与反例 | T04 | 未验证 | — | — |
 | A11 | 测试 tag 生成预发布（NFR-05） | T04 | 未验证 | — | — |
 | A12 | CI 安装检查 | T04 | 未验证 | — | — |

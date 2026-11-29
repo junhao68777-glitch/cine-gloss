@@ -1,0 +1,10 @@
+<UserControl x:Class="CineGloss.App.Windows.Controls.CacheSettingsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="16">
+        <TextBlock Text="缓存管理" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock x:Name="ErrorText" Foreground="{ThemeResource BrowseDangerBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
+        <TextBlock x:Name="SummaryText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+        <StackPanel x:Name="VideosList" Spacing="8" />
+    </StackPanel>
+</UserControl>

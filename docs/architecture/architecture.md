@@ -192,7 +192,7 @@ public interface ISecretStore {
 
 缓存身份、修订切换、部分缓存的规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。翻译缓存长期保留，不自动清理（TRN-07）；清空观看历史只删 `watch_history`。
 
-**按视频删除翻译缓存（TRN-15）**：目标规则，尚未实现。
+**按视频删除翻译缓存（TRN-15）**：已实现（M7 T03）。
 
 - 缓存按字幕内容（`source_hash`）共享，视频的翻译状态由 `media_translation.source_hash` 查出。删除某个视频的缓存时，删掉该 `source_hash` 的全部修订（任何状态，`cue_result` 随外键级联删除），以及所有指向这个 `source_hash` 的 `media_translation`；共用同一份字幕的其他视频一起变为“未翻译”，确认框里列出它们。只删修订不删链接，或只删链接不删修订，都会让重新打开的视频仍显示旧译文，所以不做。
 - 对照表：这些修订锁定的 `glossary_series_key` 中，没有被其他 `source_hash` 的修订锁定的，才允许“同时删除”（删掉该键下全部 `series_context` 修订），默认不删；仍被其他集使用的保留。
