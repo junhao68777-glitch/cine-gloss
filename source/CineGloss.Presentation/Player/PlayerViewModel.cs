@@ -248,6 +248,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public void ReportActivity() => controls.ReportActivity();
     public void SetPointerOverControls(bool over) => controls.SetPointerOverControls(over);
+    public void SetGamepadCursorOverControls(bool over) => controls.SetGamepadCursorOverControls(over);
     public void SetMenuOpen(bool open)
     {
         menuOpen = open;

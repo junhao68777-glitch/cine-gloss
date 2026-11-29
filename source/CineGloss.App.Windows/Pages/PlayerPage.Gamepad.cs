@@ -192,7 +192,26 @@ public sealed partial class PlayerPage : IGamepadHandler
     private void OnGamepadCursorChanged(object? sender, EventArgs e)
     {
         UpdateCursorView();
+        UpdateGamepadControlsHover();
         UpdateLookupHighlight();
+    }
+
+    private void OnControlsSizeChanged(object sender, SizeChangedEventArgs e) => UpdateGamepadControlsHover();
+
+    private void UpdateGamepadControlsHover()
+    {
+        if (viewModel is not { } vm)
+            return;
+
+        // The arranged bounds are still available while the bar is faded out.
+        var overControls = false;
+        if (gamepadCursor is { IsVisible: true } cursor && Controls.ActualWidth > 0 && Controls.ActualHeight > 0)
+        {
+            var position = VideoStage.TransformToVisual(Controls).TransformPoint(new Point(cursor.X, cursor.Y));
+            overControls = new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(position);
+        }
+
+        vm.SetGamepadCursorOverControls(overControls);
     }
 
     private void OnPlayerFlyoutOpened(object? sender, object args) => UpdateCursorView();
