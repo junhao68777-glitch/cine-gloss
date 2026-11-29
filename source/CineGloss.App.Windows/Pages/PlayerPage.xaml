@@ -5,7 +5,7 @@
     xmlns:controls="using:CineGloss.App.Windows.Controls"
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
-        IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerMoved="OnPointerActivity" PointerPressed="OnPointerActivity" PointerExited="OnRootPointerExited">
+        IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerExited="OnRootPointerExited">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -106,6 +106,7 @@
                         Background="#33FFFFFF" Foreground="White" BorderThickness="0" CornerRadius="4"
                         Visibility="Collapsed" Click="OnRevealLineClick" AutomationProperties.Name="显示本句译文" />
                 <controls:LookupCardView x:Name="CardView" Visibility="Collapsed" />
+                <controls:GamepadCursorView x:Name="CursorView" />
             </Canvas>
         </Grid>
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />

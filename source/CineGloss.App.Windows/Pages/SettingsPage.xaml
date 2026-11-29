@@ -189,6 +189,15 @@
                 </StackPanel>
                 <StackPanel x:Name="GamepadSection" Spacing="16">
                     <TextBlock Text="手柄" FontSize="22" FontWeight="SemiBold" />
+                    <Grid Background="#F0F3F8" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="虚拟光标速度" />
+                            <TextBlock Text="推满右摇杆时光标移动的快慢" Foreground="#555B66" FontSize="12" />
+                        </StackPanel>
+                        <ComboBox x:Name="CursorSpeedPicker" Grid.Column="1" DisplayMemberPath="Label"
+                                  SelectionChanged="OnCursorSpeedChanged" AutomationProperties.Name="虚拟光标速度" />
+                    </Grid>
                     <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="#555B66" />
                     <StackPanel x:Name="GamepadKeySections" Spacing="16" />
                 </StackPanel>

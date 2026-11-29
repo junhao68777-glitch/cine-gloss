@@ -26,6 +26,23 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         new(SubtitleBottomOffset.Highest, "更高"),
     });
 
+    public IReadOnlyList<SettingOption<GamepadCursorSpeed>> CursorSpeedOptions { get; } = Array.AsReadOnly(new SettingOption<GamepadCursorSpeed>[]
+    {
+        new(GamepadCursorSpeed.Slow, "慢"),
+        new(GamepadCursorSpeed.Medium, "中"),
+        new(GamepadCursorSpeed.Fast, "快"),
+    });
+
+    public GamepadCursorSpeed CursorSpeed
+    {
+        get => settings.Current.Gamepad.CursorSpeed;
+        set
+        {
+            if (value != CursorSpeed && Enum.IsDefined(value))
+                settings.Update(s => s with { Gamepad = s.Gamepad with { CursorSpeed = value } });
+        }
+    }
+
     public string SelectedAudioDevice
     {
         get => AudioDevices.Any(device => device.Name == settings.Current.Playback.AudioDevice)

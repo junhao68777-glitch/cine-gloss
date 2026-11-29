@@ -82,6 +82,9 @@ public sealed class JsonSettingsStore : ISettingsStore
             subtitle = subtitle with { BottomOffset = SubtitleBottomOffset.Standard };
 
         var lookup = settings.Lookup ?? new LookupSettings();
+        var gamepad = settings.Gamepad ?? new GamepadSettings();
+        if (!Enum.IsDefined(gamepad.CursorSpeed))
+            gamepad = gamepad with { CursorSpeed = GamepadCursorSpeed.Medium };
 
         var translation = settings.Translation ?? new TranslationSettings();
         var provider = Enum.IsDefined(translation.Provider) ? translation.Provider : ChatProvider.DeepSeek;
@@ -104,6 +107,6 @@ public sealed class JsonSettingsStore : ISettingsStore
             ContextCues = Math.Clamp(translation.ContextCues, 0, 30)
         };
 
-        return settings with { Playback = playback, Subtitle = subtitle, Lookup = lookup, Translation = translation };
+        return settings with { Playback = playback, Subtitle = subtitle, Lookup = lookup, Gamepad = gamepad, Translation = translation };
     }
 }

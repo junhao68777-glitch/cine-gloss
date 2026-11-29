@@ -1,4 +1,8 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using CineGloss.Core.Abstractions;
+using CineGloss.Presentation.Player.Lookup;
+using Windows.Foundation;
 using CineGloss.App.Windows.Input;
 using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
@@ -9,6 +13,8 @@ namespace CineGloss.App.Windows.Pages;
 
 public sealed partial class PlayerPage : IGamepadHandler
 {
+    private GamepadCursor? gamepadCursor;
+
     public void OnGamepad(GamepadEvent gamepadEvent)
     {
         if (viewModel is not { } vm || GamepadBindings.Resolve(vm.InputContext, gamepadEvent) is not { } command)
@@ -48,7 +54,11 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     private void OnPlayerFocusChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(PlayerFocus.Area) || viewModel is not { } vm || !HostWindow.Gamepad.LastInputWasGamepad)
+        if (e.PropertyName != nameof(PlayerFocus.Area) || viewModel is not { } vm)
+            return;
+        if (vm.Focus.Area != PlayerFocusArea.Video)
+            gamepadCursor?.Hide();
+        if (!HostWindow.Gamepad.LastInputWasGamepad)
             return;
 
         QueueGamepadFocus(vm, vm.Focus.Area);
@@ -75,7 +85,58 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     public void OnGamepadFrame(double rightX, double rightY, TimeSpan elapsed)
     {
+        if (viewModel?.InputContext == InputContext.PlayerWatch)
+            gamepadCursor?.Update(rightX, rightY, elapsed);
     }
 
-    public void ReleaseGamepad() => viewModel?.ReleaseHeldInput();
+    public void ReleaseGamepad()
+    {
+        viewModel?.ReleaseHeldInput();
+        gamepadCursor?.Hide();
+    }
+
+    private GamepadCursor AttachGamepadCursor(PlayerLookup lookup, ISettingsStore settings)
+    {
+        var startedAt = Stopwatch.GetTimestamp();
+        var cursor = new GamepadCursor(lookup, settings, () => Stopwatch.GetElapsedTime(startedAt));
+        gamepadCursor = cursor;
+        cursor.SetArea(VideoStage.ActualWidth, VideoStage.ActualHeight);
+        cursor.Changed += OnGamepadCursorChanged;
+        UpdateCursorTargets();
+        return cursor;
+    }
+
+    private void DetachGamepadCursor()
+    {
+        if (gamepadCursor is { } cursor)
+            cursor.Changed -= OnGamepadCursorChanged;
+        gamepadCursor = null;
+        CursorView.Update(null);
+    }
+
+    private void UpdateCursorTargets()
+    {
+        if (gamepadCursor is not { } cursor)
+            return;
+
+        var transform = SubtitlesView.WordRoot.TransformToVisual(VideoStage);
+        CursorBox ToStage(Rect bounds)
+        {
+            var box = transform.TransformBounds(bounds);
+            return new(box.Left, box.Top, box.Right, box.Bottom);
+        }
+
+        var targets = SubtitlesView.WordBoxes.Select(box => new CursorTarget(box.Word, ToStage(box.Bounds))).ToArray();
+        var line = SubtitlesView.PrimaryOriginalBounds();
+        cursor.SetTargets(targets, line is { } bounds ? ToStage(bounds) : null);
+    }
+
+    private void OnGamepadCursorChanged(object? sender, EventArgs e)
+    {
+        CursorView.Update(gamepadCursor);
+        UpdateLookupHighlight();
+    }
+
+    private void UpdateLookupHighlight() => SubtitlesView.SetHighlight(displayedCard?.Span ??
+        (gamepadCursor?.Snapped is { } word ? new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex) : null));
 }
