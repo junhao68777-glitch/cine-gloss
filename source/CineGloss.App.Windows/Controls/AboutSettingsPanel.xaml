@@ -4,9 +4,19 @@
     <StackPanel Spacing="16">
         <TextBlock Text="关于" FontSize="22" FontWeight="SemiBold" />
         <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-            <StackPanel Spacing="6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <StackPanel Spacing="6" VerticalAlignment="Center">
                 <TextBlock x:Name="VersionText" FontSize="16" FontWeight="SemiBold" />
-                <TextBlock x:Name="UpdateRowText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="13" />
+                <StackPanel x:Name="StaticUpdateRow" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                    <TextBlock x:Name="UpdateRowText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="13" VerticalAlignment="Center" />
+                    <HyperlinkButton x:Name="ReleasesLink" Content="打开发布页" Padding="4,0" Visibility="Collapsed" />
+                </StackPanel>
+                <TextBlock x:Name="UpdateStatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="13" Visibility="Collapsed" />
+            </StackPanel>
+            <StackPanel x:Name="UpdateButtonsRow" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Visibility="Collapsed">
+                <Button x:Name="CheckUpdateButton" Content="检查更新" Click="OnCheckUpdateClick" Visibility="Collapsed" />
+                <Button x:Name="DownloadUpdateButton" Content="下载更新" Click="OnDownloadUpdateClick" Visibility="Collapsed" />
+                <Button x:Name="RestartUpdateButton" Content="立即重启" Click="OnRestartUpdateClick" Visibility="Collapsed" />
             </StackPanel>
         </Grid>
         <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">

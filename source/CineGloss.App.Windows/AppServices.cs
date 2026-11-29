@@ -2,6 +2,7 @@ using System.Net;
 using System.Diagnostics;
 using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Security;
+using CineGloss.App.Windows.Updates;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
@@ -122,6 +123,17 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<TranslationTasksViewModel>()
             .AddSingleton<VideoFilePicker>()
             .AddSingleton<LibraryFolderPicker>()
+            .AddSingleton<IAppUpdater, VelopackAppUpdater>()
+            .AddSingleton(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                return new UpdateViewModel(
+                    services.GetRequiredService<IAppUpdater>(),
+                    services.GetRequiredService<IUiDispatcher>(),
+                    services.GetRequiredService<IDelay>(),
+                    services.GetRequiredService<IAppLog>(),
+                    () => queue.ActiveJobs.Count);
+            })
             .AddSingleton(_ => new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
             .AddTransient<SettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
@@ -135,7 +147,7 @@ internal sealed class AppServices : IDisposable
                     queue.Forget,
                     services.GetRequiredService<IAppLog>());
             })
-            .AddTransient(_ => new AboutViewModel(AppVersion.Informational))
+            .AddTransient(services => new AboutViewModel(AppVersion.Informational, services.GetRequiredService<IAppUpdater>()))
             .AddTransient(services => new LibrarySettingsViewModel(
                 services.GetRequiredService<ILibraryService>(),
                 services.GetRequiredService<LibraryChanges>(),

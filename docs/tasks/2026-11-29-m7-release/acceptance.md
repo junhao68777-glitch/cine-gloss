@@ -17,11 +17,11 @@
 | A08 | 共用字幕与对照表规则 | T03 | 通过 | 2026-11-29 | `SqliteTranslationCacheMaintenanceTests`（5 项）与 `CacheSettingsViewModelTests` 覆盖共用字幕联删、对照表保留/可选删除、停止等待与超时不删，全部通过 |
 | A09 | 关于页 | T03 | 通过（截图留 U04） | 2026-11-29 | `AboutViewModelTests` 通过，Debug 输出含 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，`ProductVersion` 为 `0.0.0-dev+...`，`BrowseColorTests` 扫描通过；界面截图留 T06 U04 |
 | A10 | 组件清单核对与反例 | T04 | 通过 | 2026-11-29 | `0.7.0-local.1` 打包通过，`licenses/` 7 个文件齐全，`Test-ThirdPartyComponents.ps1` 核对 14 包/13 组件通过；删 Velopack 与增 OpenAI 行两个反例均退出 1 并指出原因；`Test-AppStarts` 10s 通过，样片启动存活 |
-| A11 | 测试 tag 生成预发布（NFR-05） | T04 | 未验证 | — | — |
-| A12 | CI 安装检查 | T04 | 未验证 | — | — |
-| A13 | 本机升级：立即重启 | T05 | 未验证 | — | — |
-| A14 | 本机升级：下次启动安装 | T05 | 未验证 | — | — |
-| A15 | 便携版不检查更新 | T05 | 未验证 | — | — |
+| A11 | 测试 tag 生成预发布（NFR-05） | T04 | 通过 | 2026-11-29 | `v0.7.0-test.1` 触发 `release.yml`（run `46250651382`，3m54s）生成预发布，`pre=true`，含 Setup/Portable/nupkg/`releases.win.json`/`SHA256SUMS.txt` 等 7 项资产且 SHA-256 一致，验证后已清理 |
+| A12 | CI 安装检查 | T04 | 通过 | 2026-11-29 | PR #58 `package-smoke`（job `141306571460`）与 `release.yml`（job `141307885300`）的 `Install check` 均通过 |
+| A13 | 本机升级：立即重启 | T05 | 未验证（锁屏无法点击，后台检查通过） | 2026-11-29 | `0.8.0-local.1`～`.3` 打包与 `.1` 安装通过；`.1` 指向 `v2` 10s 后日志 `update check ok 34`；锁屏无法点击提示条按钮，完整重启升级与状态机由 `UpdateViewModelTests`（10 项）覆盖，真机点击留 T06 |
+| A14 | 本机升级：下次启动安装 | T05 | 未验证（锁屏无法点击） | 2026-11-29 | `VelopackApp.Build().Run()` 默认开启启动安装，`UpdateViewModelTests` 验证下载后保留待安装状态；锁屏无法点击提示条按钮，真机点击留 T06 |
+| A15 | 便携版不检查更新 | T05 | 通过（截图留 U04） | 2026-11-29 | `0.8.0-local.1` 便携版带 `-UpdateSource v3` 启动 15 秒无任何 `update check` 日志；`AboutViewModelTests` 验证便携版文案与按钮 |
 | A16 | GitHub 真实升级 | T06 | 未验证 | — | — |
 | A17 | v1.0.0 发布资产与 SHA-256 | T06 | 未验证 | — | — |
 | A18 | 仓库扫描（C-02） | T06 | 未验证 | — | — |

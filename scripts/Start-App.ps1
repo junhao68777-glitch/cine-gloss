@@ -4,6 +4,7 @@ param(
     [string] $Library,
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
     [string] $Exe,
+    [string] $UpdateSource,
     [switch] $MpvLog,
     [ValidateSet('warn', 'v', 'debug')] [string] $MpvLogLevel = 'warn'
 )
@@ -30,6 +31,9 @@ if ($MpvLog) {
 }
 if ($Library) {
     $start.Environment['CINEGLOSS_DEV_LIBRARY'] = $Library
+}
+if ($UpdateSource) {
+    $start.Environment['CINEGLOSS_UPDATE_SOURCE'] = (Resolve-Path -LiteralPath $UpdateSource).ProviderPath
 }
 if ($File) {
     $start.ArgumentList.Add((Resolve-Path -LiteralPath $File).ProviderPath)

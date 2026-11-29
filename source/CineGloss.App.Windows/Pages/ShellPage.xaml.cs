@@ -7,6 +7,7 @@ using CineGloss.Core.Library;
 using CineGloss.App.Windows.Files;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
@@ -24,10 +25,12 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
+    private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Movies, PageKey.Tv, PageKey.Settings];
     private PageRequest? current;
     private bool collapsed;
     private bool picking;
+    private bool confirmingRestart;
 
     public ShellPage()
     {
@@ -35,6 +38,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
+        updates = Host.Services.Provider.GetRequiredService<UpdateViewModel>();
+        updates.PropertyChanged += OnUpdatesChanged;
+        RenderUpdateBanner();
         ActualThemeChanged += OnActualThemeChanged;
         FocusDriver.Track(TasksFlyout);
         FocusDriver.Track(SearchFlyoutHost);
@@ -53,6 +59,70 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     }
 
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
+
+    private void OnUpdatesChanged(object? sender, PropertyChangedEventArgs e) => RenderUpdateBanner();
+
+    private void RenderUpdateBanner()
+    {
+        UpdateBanner.IsOpen = updates.IsBannerVisible;
+        UpdateBanner.Severity = updates.Stage == UpdateStage.DownloadFailed
+            ? InfoBarSeverity.Warning
+            : InfoBarSeverity.Informational;
+        UpdateBanner.Message = updates.BannerText;
+        var actionText = updates.BannerActionText;
+        if (string.IsNullOrEmpty(actionText))
+        {
+            UpdateBannerAction.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            UpdateBannerAction.Content = actionText;
+            UpdateBannerAction.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OnUpdateBannerClosed(InfoBar sender, object args) => updates.DismissBanner();
+
+    private async void OnUpdateBannerActionClick(object sender, RoutedEventArgs e)
+    {
+        if (updates.CanDownload)
+        {
+            await updates.DownloadAsync(CancellationToken.None);
+            return;
+        }
+        if (updates.CanRestart)
+            await ConfirmAndRestartAsync();
+    }
+
+    internal async Task ConfirmAndRestartAsync()
+    {
+        if (confirmingRestart || !updates.CanRestart)
+            return;
+        if (updates.RestartConfirmation is { } message)
+        {
+            confirmingRestart = true;
+            try
+            {
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = "立即重启？",
+                    Content = message,
+                    PrimaryButtonText = "立即重启",
+                    CloseButtonText = "取消",
+                    DefaultButton = ContentDialogButton.Close
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                    return;
+            }
+            finally
+            {
+                confirmingRestart = false;
+            }
+        }
+        updates.Restart();
+    }
 
     private void RenderTasks()
     {
