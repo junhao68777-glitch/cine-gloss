@@ -39,7 +39,7 @@ public sealed class GamepadKeyTableTests
     public void Rows_use_design_wording()
     {
         var watch = GamepadKeyTable.Sections[0];
-        Assert.Equal("显示 / 隐藏当前句译文；查词光标吸附在单词上时改为查词", Assert.Single(watch.Rows, row => row.Controls.Contains(A)).Action);
+        Assert.Equal("显示 / 隐藏当前句译文", Assert.Single(watch.Rows, row => row.Controls.Contains(A)).Action);
         Assert.Equal("按住时 2 倍速，松开恢复原倍速", Assert.Single(watch.Rows, row => row.Controls.Contains(RightTrigger)).Action);
     }
 

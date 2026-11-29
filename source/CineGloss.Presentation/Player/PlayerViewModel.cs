@@ -105,9 +105,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 cursor?.JumpToFirstWord();
                 break;
             case InputAction.Confirm:
-                if (cursor?.Confirm() == true)
-                    break;
-                goto case InputAction.ShowLineTranslation;
             case InputAction.ShowLineTranslation:
                 if (subtitles?.ToggleLineTranslation() is { } lineToast) ShowToast(lineToast);
                 break;

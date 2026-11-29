@@ -108,6 +108,11 @@
                 <controls:LookupCardView x:Name="CardView" Visibility="Collapsed" />
                 <controls:GamepadCursorView x:Name="CursorView" />
             </Canvas>
+            <Popup x:Name="CursorPopup" IsHitTestVisible="False">
+                <Canvas x:Name="PopupCursorLayer" IsHitTestVisible="False">
+                    <controls:GamepadCursorView x:Name="PopupCursorView" />
+                </Canvas>
+            </Popup>
         </Grid>
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
     </Grid>

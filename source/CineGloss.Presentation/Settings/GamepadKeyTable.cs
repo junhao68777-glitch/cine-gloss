@@ -14,7 +14,7 @@ public static class GamepadKeyTable
     public static IReadOnlyList<GamepadKeySection> Sections { get; } = Array.AsReadOnly(new[]
     {
         Section("播放页：观看状态", null,
-            Row("A", "显示 / 隐藏当前句译文；查词光标吸附在单词上时改为查词", A),
+            Row("A", "显示 / 隐藏当前句译文", A),
             Row("B", "返回：依次关闭释义卡片 → 菜单 → 右侧面板 → 退出播放页", B),
             Row("X", "播放 / 暂停", X),
             Row("Y", "切换显示模式：原文 → 双语 → 译文 → 原文", Y),
@@ -24,7 +24,7 @@ public static class GamepadKeyTable
             Row("LT", "重播当前句", LeftTrigger),
             Row("RT", "按住时 2 倍速，松开恢复原倍速", RightTrigger),
             Row("右摇杆", "移动查词光标"),
-            Row("按下右摇杆", "查词光标跳到当前字幕的第一个词", RightThumb),
+            Row("按下右摇杆", "光标可见时左键单击，隐藏时跳到首词", RightThumb),
             Row("≡ 菜单键", "调出控制栏，进入菜单状态", Menu),
             Row("⧉ 视图键", "打开 / 关闭右侧面板", View),
             Row("左摇杆", "观看状态下不响应；菜单状态和面板里等同方向键"),

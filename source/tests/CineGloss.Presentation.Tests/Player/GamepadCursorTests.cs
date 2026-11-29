@@ -62,7 +62,8 @@ public sealed class GamepadCursorTests : IDisposable
     [Fact]
     public void Hides_after_3s_without_movement()
     {
-        cursor.JumpToFirstWord();
+        cursor.SetTargets([], null);
+        cursor.Update(.5, 0, Frame);
         now = TimeSpan.FromSeconds(2.9);
         cursor.Update(0, 0, Frame);
         Assert.True(cursor.IsVisible);
@@ -76,33 +77,54 @@ public sealed class GamepadCursorTests : IDisposable
     public void Does_not_hide_while_card_open()
     {
         cursor.JumpToFirstWord();
-        Assert.True(cursor.Confirm());
+        Assert.NotNull(lookup.Card);
         now = TimeSpan.FromSeconds(10);
         cursor.Update(0, 0, Frame);
         Assert.True(cursor.IsVisible);
     }
 
     [Fact]
-    public void Confirm_opens_card_and_second_confirm_closes()
+    public void Snapping_opens_card_immediately()
+    {
+        cursor.Update(.5, 0, Frame);
+        Assert.Equal(Second, cursor.Snapped);
+        Assert.True(lookup.IsCardFor(Second));
+    }
+
+    [Fact]
+    public void Moving_to_another_word_switches_card_and_leaving_closes_it()
     {
         cursor.JumpToFirstWord();
-        Assert.True(cursor.Confirm());
-        Assert.NotNull(lookup.Card);
-        Assert.True(cursor.Confirm());
+        Assert.True(lookup.IsCardFor(First));
+        cursor.Update(1, 0, TimeSpan.FromMilliseconds(40));
+        Assert.Equal(Second, cursor.Snapped);
+        Assert.True(lookup.IsCardFor(Second));
+        cursor.Update(1, 0, TimeSpan.FromMilliseconds(50));
+        cursor.Update(1, 0, TimeSpan.FromMilliseconds(50));
+        Assert.Null(cursor.Snapped);
         Assert.Null(lookup.Card);
     }
 
     [Fact]
-    public void Snap_change_closes_card_opened_by_cursor()
+    public void Closing_card_keeps_it_closed_until_a_new_snap()
     {
         cursor.JumpToFirstWord();
-        Assert.True(cursor.Confirm());
-        cursor.Update(1, 0, TimeSpan.FromMilliseconds(40));
-        Assert.Equal(Second, cursor.Snapped);
+        Assert.True(lookup.CloseCard());
+        cursor.Update(.5, 0, Frame);
+        Assert.Equal(First, cursor.Snapped);
         Assert.Null(lookup.Card);
+        cursor.Update(1, 0, TimeSpan.FromMilliseconds(40));
+        Assert.True(lookup.IsCardFor(Second));
     }
 
-    [Fact] public void Confirm_without_snap_returns_false() => Assert.False(cursor.Confirm());
+    [Fact]
+    public void Hiding_closes_owned_card()
+    {
+        cursor.JumpToFirstWord();
+        Assert.NotNull(lookup.Card);
+        cursor.Hide();
+        Assert.Null(lookup.Card);
+    }
 
     [Fact]
     public void Jump_to_first_word_snaps_first_target()
