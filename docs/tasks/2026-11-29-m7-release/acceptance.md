@@ -9,10 +9,10 @@
 | --- | --- | --- | --- | --- | --- |
 | A01 | libmpv 源码覆盖 FFmpeg 配置串 | T01 | 通过 | 2026-11-29 | `Get-LibmpvSource.ps1 -Dll tmp/deps/libmpv/extracted/libmpv-2.dll` 核对通过：62 项启用、5 项忽略、57 项全覆盖 |
 | A02 | libmpv 源码下载校验 | T01 | 通过 | 2026-11-29 | 97 个组件全部下载并经大小、gzip 头与 SHA-256 校验，二次运行全部跳过；含 `README.md` 与锁定文件共 99 个文件、1,217,363,075 字节 |
-| A03 | 浅色、深色、跟随系统截图 | T02 | 未验证 | — | — |
-| A04 | 浏览页颜色测试 | T02 | 未验证 | — | — |
-| A05 | 减少动画 | T02 | 未验证 | — | — |
-| A06 | 播放页隐藏指针 | T02 | 未验证 | — | — |
+| A03 | 浅色、深色、跟随系统截图 | T02 | 未验证（T06 用户检查） | 2026-11-29 | `light`/`dark`/`system` 三种主题配置均正常启动存活 3 秒无崩溃；当前 Windows 会话锁屏导致 `CopyFromScreen` 句柄无效，视觉留 T06 U01 用户检查 |
+| A04 | 浏览页颜色测试 | T02 | 通过 | 2026-11-29 | `BrowseColorTests` 1 项、`JsonSettingsStoreTests` 19 项、`SettingsViewModelTests` 21 项全部通过，Debug 构建 0 警告 |
+| A05 | 减少动画 | T02 | 未验证（T06 用户检查） | 2026-11-29 | `Motion` 已接入 `ShellPage`、`PageNavigator`、`PlayerPage.UpdateVisibility`、`SubtitleOverlay.SetControlsVisible`，`reduceMotion=true` 启动正常；锁屏无法截图，动效与手感留 T06 U01 |
+| A06 | 播放页隐藏指针 | T02 | 失败（按预案保留可见） | 2026-11-29 | 透明 `HCURSOR` 方案不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志且当前锁屏无法激活窗口测 `CursorState`，按预案保留可见并记录于 `record.md` |
 | A07 | 删除缓存后显示未翻译（TRN-15） | T03 | 未验证 | — | — |
 | A08 | 共用字幕与对照表规则 | T03 | 未验证 | — | — |
 | A09 | 关于页 | T03 | 未验证 | — | — |

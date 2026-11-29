@@ -103,6 +103,14 @@ public sealed partial class SubtitleOverlay : UserControl
             return;
         controlsVisible = visible;
         var targetY = visible ? -72.0 : 0.0;
+        shiftAnimation?.Stop();
+        shiftAnimation = null;
+        if (Themes.Motion.IsReduced)
+        {
+            ShiftTransform.Y = targetY;
+            Shifted?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         var anim = new DoubleAnimation
         {
             From = ShiftTransform.Y,
@@ -114,7 +122,6 @@ public sealed partial class SubtitleOverlay : UserControl
         Storyboard.SetTargetProperty(anim, nameof(TranslateTransform.Y));
         storyboard.Children.Add(anim);
         storyboard.Completed += (_, _) => Shifted?.Invoke(this, EventArgs.Empty);
-        shiftAnimation?.Stop();
         shiftAnimation = storyboard;
         storyboard.Begin();
     }

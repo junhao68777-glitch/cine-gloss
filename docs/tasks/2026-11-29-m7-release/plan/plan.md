@@ -251,7 +251,7 @@ scripts/Get-LibmpvSource.ps1
 
 **失败与回滚：** 只读查询和下载到 `tmp/`，不改外部状态。某个仓库或提交已不存在、源码包取不到：先试同一提交的其他地址（GitHub 归档、GitLab 归档、发布页 tarball）；都不行按“必须停下”第 3 类停下，报告组件名和已试地址。单个源码文件超过 2 GiB 同样停下。下载中断时重跑脚本（已校验的文件跳过）。
 
-**结果：** 未完成
+**结果：** 完成（`41ef862`，PR #55）：97 个组件覆盖 57 项启用配置并完成下载与二次校验（99 文件，1,217,363,075 字节）；源码上传在 T06。
 
 ### 实施步骤
 
@@ -325,7 +325,7 @@ pwsh -NoProfile -File scripts/Get-LibmpvSource.ps1 -Dll tmp/deps/libmpv/extracte
 
 第 2 节 libmpv 改写为：mpv 自身代码 LGPLv2.1 或更高版本（原始许可文件 `licenses/libmpv/LICENSE.LGPL`）；官方 LGPL 构建链接按 `--enable-version3` 配置的 FFmpeg 等库，整体按 LGPLv3 分发（`licenses/LGPL-3.0.txt`、`licenses/GPL-3.0.txt`）；对应源码：<https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source>，清单见仓库 `scripts/libmpv-source.lock.json`。删掉原来“写在每个 GitHub Release 的说明中”一句。architecture-release 第 5 节按实际依据改写判定方法，开头标注改为“锁定文件和下载脚本已实现（M7 T01）；上传在 v1 发布前完成”。
 
-- [ ] **步骤 9：自审、提交、开 PR、等 CI、合并**
+- [x] **步骤 9：自审、提交、开 PR、等 CI、合并**
 
 提交 `feat: pin libmpv corresponding source (T01)`。PR 写明：源码包总大小、各依据的组件数、未上传（T06）。
 
@@ -395,9 +395,9 @@ internal sealed class ThemeController(MainWindow window, ISettingsStore settings
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m7/appearance`**
+- [x] **步骤 1：从 `main` 拉分支 `m7/appearance`**
 
-- [ ] **步骤 2：写设置相关的失败测试**
+- [x] **步骤 2：写设置相关的失败测试**
 
 `JsonSettingsStoreTests`：
 
@@ -421,11 +421,11 @@ public void Normalizes_unknown_theme_to_system()
 
 `sepia` 不是合法枚举名时，`JsonStringEnumConverter` 会让整份反序列化失败；`JsonSettingsStore` 现有的失败回退若是“整份用默认值”，本测试会因 `ReduceMotion` 丢失而失败，此时把 `appearance.theme` 的读取改为按字符串读取后再映射（只对这一项），保证其余设置保留。
 
-- [ ] **步骤 3：写 `BrowseColorTests.Browse_views_use_theme_brushes`**
+- [x] **步骤 3：写 `BrowseColorTests.Browse_views_use_theme_brushes`**
 
 用 `TestPaths.RepoRoot` 定位 `source/CineGloss.App.Windows`，扫描以下文件：`Pages/` 下 `ShellPage`、`HomePage`、`RecentPage`、`LibraryWallPage`、`TitleDetailPage`、`SettingsPage` 的 `.xaml` 与 `.xaml.cs`；`Controls/` 下 `PosterCard`、`WideCard`、`LibrarySettingsPanel`、`SearchFlyout`、`RematchDialog`、`AppearanceSettingsPanel`，以及本里程碑后续新增的 `CacheSettingsPanel`、`AboutSettingsPanel`（文件不存在时跳过）。匹配 `#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b` 和 `Color\.FromArgb\(`、`Colors\.[A-Z]`；允许清单只含：`WideCard.xaml` 的 `#66000000`、`PosterCard.xaml` 的 `#CC111113`、`TitleDetailPage.xaml.cs` 的 `Color.FromArgb(`。断言命中列表为空，失败消息逐行写 `文件:行: 文本`。
 
-- [ ] **步骤 4：运行测试，确认失败**
+- [x] **步骤 4：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~BrowseColorTests"
@@ -435,28 +435,28 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：`BrowseColorTests` 列出现有的写死颜色而失败；设置测试因缺少 `Appearance` / `ThemeOptions` 编译失败。
 
-- [ ] **步骤 5：实现设置模型、规范化和 ViewModel**
+- [x] **步骤 5：实现设置模型、规范化和 ViewModel**
 
 `AppSettings.cs` 按接口加类型；`JsonSettingsStore` 的规范化方法里 `Enum.IsDefined(appearance.Theme)` 为假时改为 `System`；`SettingsViewModel` 按现有属性写法加三个成员（写入用 `settings.Update(s => s with { Appearance = s.Appearance with { … } })`）。重跑两条设置测试，预期通过。
 
-- [ ] **步骤 6：实现 `BrowseBrushes`、`ThemeController`、`Motion` 并接入**
+- [x] **步骤 6：实现 `BrowseBrushes`、`ThemeController`、`Motion` 并接入**
 
 - `BrowseBrushes.Get`：从 `Application.Current.Resources.MergedDictionaries` 找到 `Source` 以 `Themes/BrowseTheme.xaml` 结尾的字典，取 `ThemeDictionaries[scope.ActualTheme == ElementTheme.Dark ? "Dark" : "Light"]` 里的键；找不到键时抛 `KeyNotFoundException`（开发期暴露错误）。
 - `ThemeController`：`MainWindow` 构造时创建并 `Apply()`，`Closed` 时 `Dispose()`。主题映射见“规划时定下的实现决定”。标题栏按钮颜色用 `AppWindow.TitleBar.ButtonForegroundColor`、`ButtonInactiveForegroundColor`、`ButtonBackgroundColor`、`ButtonInactiveBackgroundColor`、`ButtonHoverBackgroundColor`、`ButtonHoverForegroundColor`，依据 `RootFrame.Content` 的 `ActualTheme`（播放页为深色）。
 - `Motion`：`ShellPage.ShowContent` 里 6 处 `ContentFrame.Navigate` 改为 `Motion.Navigate(ContentFrame, …)`；`PageNavigator` 的 `root.Navigate(typeof(ShellPage))`、`root.Navigate(typeof(PlayerPage), session)` 和 `root.GoBack()` 改为 `Motion.Navigate` / `Motion.GoBack`；`PlayerPage.UpdateVisibility` 在 `Motion.IsReduced` 时停止旧动画、直接设 `Opacity`；`SubtitleOverlay.SetControlsVisible` 在 `Motion.IsReduced` 时停止旧动画、直接设 `ShiftTransform.Y` 并同步触发 `Shifted`。
 - `ShellPage.xaml` 去掉 `RequestedTheme="Light"`。三处 `ContentDialog`（`App.xaml.cs` 的“找不到源文件”、`TranslationPanel` 的搜索确认、`RematchDialog`）在 `ShowAsync` 前设 `RequestedTheme`（`TranslationPanel` 在播放页内，设为 `ElementTheme.Dark`）。
 
-- [ ] **步骤 7：替换写死颜色，做“外观”组**
+- [x] **步骤 7：替换写死颜色，做“外观”组**
 
 按“颜色映射”把步骤 3 列出文件里的颜色改为 `{ThemeResource …}` 或 `BrowseBrushes.Get`；`PosterCard.ResolveToneBrush` 改为 `ResolveToneBrush(FrameworkElement scope, StatusTone tone)`，调用处传卡片自身；代码里建元素的宿主在 `ActualThemeChanged` 时重绘。新建 `AppearanceSettingsPanel`（写法同 `LibrarySettingsPanel`，行样式与设置页其他行一致，底色 `BrowseCardBrush`）：“主题”下拉框和“减少动画”开关，说明文字按 product-design 第 4 节原文；`SettingsPage` 左侧导航最前加“外观”按钮，右侧最前放面板。重跑步骤 4 的三条命令，预期全部通过；登记 A04。
 
-- [ ] **步骤 8：截图检查主题和减少动画**
+- [x] **步骤 8：截图检查主题和减少动画**
 
 准备：`Copy-Item -Recurse tmp/appdata tmp/appdata-m7-ui`（已存在则先删）。构建 `dotnet build source/CineGloss.slnx -c Debug`。三轮启动（每轮先改 `tmp/appdata-m7-ui/Settings/settings.json` 的 `appearance.theme` 为 `light`、`dark`、`system`），`$env:CINEGLOSS_DATA_DIR='E:\watch\tmp\appdata-m7-ui'` 后运行 `scripts/Start-App.ps1`，截首页、电视剧墙、一个详情页、设置页顶部、设置页“媒体库”组、搜索浮层。
 
 判据（读图）：浅色与 product-design 2.2 的浅色语义一致；深色下没有浅色底块、文字可读、标题栏最小化 / 最大化 / 关闭按钮可见；`system` 一轮与当前 Windows 主题一致（不改 Windows 设置，另一种系统主题记“未验证（U01）”）；从深色浏览页进播放页再返回，播放页为深色、返回后浏览页仍为深色。减少动画：设 `"reduceMotion": true` 启动，切换导航项后 100 ms 内截图，内容已完整显示；播放页鼠标静止 3 秒后控制栏立即消失。登记 A03、A05（手感留 U01）。
 
-- [ ] **步骤 9：试做隐藏指针**
+- [x] **步骤 9：试做隐藏指针**
 
 在 `Input/HiddenCursor.cs` 用 CsWin32 创建 1×1 全透明 `HCURSOR`（`CreateCursor`，AND 掩码全 1、XOR 掩码全 0），经 Windows App SDK 的 `IInputCursorStaticsInterop.CreateFromHCursor` 得到 `InputCursor`；`PlayerPage` 在控制栏淡出时把播放区域根元素的 `ProtectedCursor` 设为它，控制栏重新显示或指针移出窗口时恢复为 `InputSystemCursor.Create(InputSystemCursorShape.Arrow)`。
 

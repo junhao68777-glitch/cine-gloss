@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CineGloss.App.Windows.Input;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Input;
 using CineGloss.Core.Library;
@@ -15,16 +16,12 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
-using Windows.UI;
 using CoreKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 
 namespace CineGloss.App.Windows.Pages;
 
 public sealed partial class ShellPage : Page, IGamepadHandler
 {
-    private static readonly SolidColorBrush SelectedBackground = new(Color.FromArgb(255, 249, 251, 255));
-    private static readonly SolidColorBrush SelectedStripe = new(Color.FromArgb(255, 39, 94, 189));
-    private static readonly SolidColorBrush Transparent = new(Color.FromArgb(0, 0, 0, 0));
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Movies, PageKey.Tv, PageKey.Settings];
@@ -38,6 +35,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
+        ActualThemeChanged += OnActualThemeChanged;
         FocusDriver.Track(TasksFlyout);
         FocusDriver.Track(SearchFlyoutHost);
         SearchPanel.TitleSelected += OnSearchTitleSelected;
@@ -48,6 +46,12 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 
     internal UIElement TitleBarElement => ShellTitleBar;
 
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        RenderTasks();
+        UpdateSelectedButtons();
+    }
+
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
 
     private void RenderTasks()
@@ -55,17 +59,18 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         TasksBadgeText.Text = tasks.BadgeText;
         TasksListHost.Children.Clear();
+        var secondary = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
         foreach (var item in tasks.Items)
         {
             var stack = new StackPanel { Spacing = 4 };
             stack.Children.Add(new TextBlock { Text = item.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            stack.Children.Add(new TextBlock { Text = item.StatusText, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 78, 92, 112)) });
+            stack.Children.Add(new TextBlock { Text = item.StatusText, FontSize = 12, Foreground = secondary });
             stack.Children.Add(new ProgressBar { Maximum = 1, Value = item.Progress });
             var btn = new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = Transparent,
+                Background = null,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(6),
                 Content = stack
@@ -89,22 +94,22 @@ public sealed partial class ShellPage : Page, IGamepadHandler
             switch (request.Page)
             {
                 case PageKey.Home:
-                    ContentFrame.Navigate(typeof(HomePage));
+                    Motion.Navigate(ContentFrame, typeof(HomePage));
                     break;
                 case PageKey.Recent:
-                    ContentFrame.Navigate(typeof(RecentPage));
+                    Motion.Navigate(ContentFrame, typeof(RecentPage));
                     break;
                 case PageKey.Movies:
-                    ContentFrame.Navigate(typeof(LibraryWallPage), MediaKind.Movie);
+                    Motion.Navigate(ContentFrame, typeof(LibraryWallPage), MediaKind.Movie);
                     break;
                 case PageKey.Tv:
-                    ContentFrame.Navigate(typeof(LibraryWallPage), MediaKind.Tv);
+                    Motion.Navigate(ContentFrame, typeof(LibraryWallPage), MediaKind.Tv);
                     break;
                 case PageKey.Detail:
-                    ContentFrame.Navigate(typeof(TitleDetailPage), request.TitleId ?? 0L);
+                    Motion.Navigate(ContentFrame, typeof(TitleDetailPage), request.TitleId ?? 0L);
                     break;
                 case PageKey.Settings:
-                    ContentFrame.Navigate(typeof(SettingsPage));
+                    Motion.Navigate(ContentFrame, typeof(SettingsPage));
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(request));
@@ -115,17 +120,23 @@ public sealed partial class ShellPage : Page, IGamepadHandler
             recent.Refresh();
         else if (ContentFrame.Content is HomePage home)
             home.Refresh();
-        SetSelected(HomeButton, request.Page == PageKey.Home);
-        SetSelected(RecentButton, request.Page == PageKey.Recent);
-        SetSelected(MoviesButton, request.Page == PageKey.Movies);
-        SetSelected(TvButton, request.Page == PageKey.Tv);
-        SetSelected(SettingsButton, request.Page == PageKey.Settings);
+        UpdateSelectedButtons();
     }
 
-    private static void SetSelected(Button button, bool selected)
+    private void UpdateSelectedButtons()
     {
-        button.Background = selected ? SelectedBackground : Transparent;
-        button.BorderBrush = selected ? SelectedStripe : Transparent;
+        var page = current?.Page;
+        SetSelected(HomeButton, page == PageKey.Home);
+        SetSelected(RecentButton, page == PageKey.Recent);
+        SetSelected(MoviesButton, page == PageKey.Movies);
+        SetSelected(TvButton, page == PageKey.Tv);
+        SetSelected(SettingsButton, page == PageKey.Settings);
+    }
+
+    private void SetSelected(Button button, bool selected)
+    {
+        button.Background = selected ? BrowseBrushes.Get(this, "BrowseSelectedBrush") : null;
+        button.BorderBrush = selected ? BrowseBrushes.Get(this, "BrowseAccentBrush") : null;
         button.BorderThickness = new Thickness(selected ? 3 : 0, 0, 0, 0);
     }
 

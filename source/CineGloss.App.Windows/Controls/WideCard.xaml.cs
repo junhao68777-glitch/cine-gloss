@@ -23,6 +23,7 @@ public sealed partial class WideCard : UserControl
     {
         InitializeComponent();
         ThumbFrame.Shadow = new ThemeShadow();
+        ActualThemeChanged += (_, _) => Render(Item);
     }
 
     public WideCardItem? Item
@@ -58,7 +59,7 @@ public sealed partial class WideCard : UserControl
 
         if (item.Status is { } status)
         {
-            StatusBadge.Background = PosterCard.ResolveToneBrush(status.Tone);
+            StatusBadge.Background = PosterCard.ResolveToneBrush(this, status.Tone);
             StatusText.Text = status.Text;
             StatusBadge.Visibility = Visibility.Visible;
         }

@@ -1,3 +1,4 @@
+using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Translation;
@@ -5,8 +6,6 @@ using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
 
 namespace CineGloss.App.Windows.Pages;
 
@@ -24,6 +23,7 @@ public sealed partial class SettingsPage : Page
         translation = services.GetRequiredService<TranslationSettingsViewModel>();
         InitializeComponent();
         RenderGamepadKeyTable();
+        ActualThemeChanged += (_, _) => RenderGamepadKeyTable();
 
         DevicePicker.ItemsSource = viewModel.AudioDevices;
         DevicePicker.SelectedItem = viewModel.AudioDevices.FirstOrDefault(device => device.Name == viewModel.SelectedAudioDevice);
@@ -122,6 +122,7 @@ public sealed partial class SettingsPage : Page
         BaseUrlErrorText.Visibility = string.IsNullOrEmpty(err) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void OnAppearanceNavClick(object sender, RoutedEventArgs e) => AppearanceSection.StartBringIntoView();
     private void OnLibraryNavClick(object sender, RoutedEventArgs e) => LibrarySection.StartBringIntoView();
     private void OnPlaybackNavClick(object sender, RoutedEventArgs e) => PlaybackSection.StartBringIntoView();
     private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
@@ -131,8 +132,9 @@ public sealed partial class SettingsPage : Page
 
     private void RenderGamepadKeyTable()
     {
-        var secondary = new SolidColorBrush(Color.FromArgb(255, 85, 91, 102));
-        var background = new SolidColorBrush(Color.FromArgb(255, 240, 243, 248));
+        GamepadKeySections.Children.Clear();
+        var secondary = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
+        var background = BrowseBrushes.Get(this, "BrowseCardBrush");
         foreach (var section in GamepadKeyTable.Sections)
         {
             var rows = new StackPanel { Background = background, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 16, 12), Spacing = 8 };

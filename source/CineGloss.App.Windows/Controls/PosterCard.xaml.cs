@@ -1,4 +1,5 @@
 using System.Numerics;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Presentation.Library;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,6 +24,7 @@ public sealed partial class PosterCard : UserControl
     {
         InitializeComponent();
         PosterFrame.Shadow = new ThemeShadow();
+        ActualThemeChanged += (_, _) => Render(Item);
     }
 
     public PosterCardItem? Item
@@ -60,7 +62,7 @@ public sealed partial class PosterCard : UserControl
 
         if (item.Status is { } status)
         {
-            StatusBadge.Background = ResolveToneBrush(status.Tone);
+            StatusBadge.Background = ResolveToneBrush(this, status.Tone);
             StatusText.Text = status.Text;
             StatusBadge.Visibility = Visibility.Visible;
         }
@@ -80,7 +82,7 @@ public sealed partial class PosterCard : UserControl
         }
     }
 
-    internal static Brush ResolveToneBrush(StatusTone tone)
+    internal static Brush ResolveToneBrush(FrameworkElement scope, StatusTone tone)
     {
         var key = tone switch
         {
@@ -89,7 +91,7 @@ public sealed partial class PosterCard : UserControl
             StatusTone.Accent => "BrowseAccentBrush",
             _ => "BrowseHoverBrush"
         };
-        return (Brush)Application.Current.Resources[key];
+        return BrowseBrushes.Get(scope, key);
     }
 
     private void UpdateLift()

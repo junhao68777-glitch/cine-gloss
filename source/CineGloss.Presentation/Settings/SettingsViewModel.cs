@@ -7,6 +7,33 @@ public sealed record SettingOption<T>(T Value, string Label);
 
 public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatalog audioDevices)
 {
+    public IReadOnlyList<SettingOption<AppTheme>> ThemeOptions { get; } = Array.AsReadOnly(new SettingOption<AppTheme>[]
+    {
+        new(AppTheme.System, "跟随系统"),
+        new(AppTheme.Light, "浅色"),
+        new(AppTheme.Dark, "深色"),
+    });
+
+    public AppTheme Theme
+    {
+        get => settings.Current.Appearance.Theme;
+        set
+        {
+            if (value != Theme && Enum.IsDefined(value))
+                settings.Update(s => s with { Appearance = s.Appearance with { Theme = value } });
+        }
+    }
+
+    public bool ReduceMotion
+    {
+        get => settings.Current.Appearance.ReduceMotion;
+        set
+        {
+            if (value != ReduceMotion)
+                settings.Update(s => s with { Appearance = s.Appearance with { ReduceMotion = value } });
+        }
+    }
+
     public IReadOnlyList<int> WatchedThresholdOptions { get; } = Array.AsReadOnly(new[] { 3, 5, 10 });
     public IReadOnlyList<AudioDevice> AudioDevices { get; } = audioDevices.List()
         .Select(device => device.Name == "auto" ? device with { Description = "系统默认" } : device).ToArray();

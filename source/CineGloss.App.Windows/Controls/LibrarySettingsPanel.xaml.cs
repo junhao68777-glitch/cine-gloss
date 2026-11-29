@@ -1,9 +1,9 @@
 using System.ComponentModel;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 
 namespace CineGloss.App.Windows.Controls;
 
@@ -19,6 +19,7 @@ public sealed partial class LibrarySettingsPanel : UserControl
         InitializeComponent();
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Loaded += (_, _) => Render();
+        ActualThemeChanged += (_, _) => Render();
         Unloaded += OnUnloaded;
     }
 
@@ -36,10 +37,10 @@ public sealed partial class LibrarySettingsPanel : UserControl
     private void Render()
     {
         FoldersList.Children.Clear();
-        var cardBrush = (Brush)Application.Current.Resources["BrowseCardBrush"];
-        var dividerBrush = (Brush)Application.Current.Resources["BrowseDividerBrush"];
-        var textBrush = (Brush)Application.Current.Resources["BrowseTextBrush"];
-        var secondaryBrush = (Brush)Application.Current.Resources["BrowseTextSecondaryBrush"];
+        var cardBrush = BrowseBrushes.Get(this, "BrowseCardBrush");
+        var dividerBrush = BrowseBrushes.Get(this, "BrowseDividerBrush");
+        var textBrush = BrowseBrushes.Get(this, "BrowseTextBrush");
+        var secondaryBrush = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
 
         foreach (var folder in viewModel.Folders)
         {

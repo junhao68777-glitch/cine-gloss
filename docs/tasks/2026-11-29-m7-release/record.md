@@ -22,4 +22,5 @@
 
 ## 已知限制
 
-（各任务与 T06 补充。）
+- 播放控制栏淡出后隐藏指针（T02 A06）：`IInputCursorStaticsInterop.CreateFromHCursor` 透明光标不改变 `GetCursorInfo` 的 `CURSOR_SHOWING` 标志，且当前会话桌面锁屏无法完成窗口激活与 `CursorState` 验证；按计划预案保留指针可见。
+- T02 主题与减少动画视觉截图受当前桌面锁屏（`CopyFromScreen` 句柄无效）限制，留待 T06 用户检查 U01 确认。

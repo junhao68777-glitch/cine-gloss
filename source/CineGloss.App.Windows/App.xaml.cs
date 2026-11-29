@@ -90,7 +90,9 @@ public partial class App : Application
 
         var dialog = new ContentDialog
         {
-            XamlRoot = root, Title = "找不到源文件", CloseButtonText = "确定",
+            XamlRoot = root,
+            RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
+            Title = "找不到源文件", CloseButtonText = "确定",
             PrimaryButtonText = deleteHistory is null ? "" : "删除这条记录", DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
