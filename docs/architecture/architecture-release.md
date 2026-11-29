@@ -1,0 +1,102 @@
+# 架构：构建、发布与更新
+
+用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design.md](../product-design/product-design.md) 第 4 节）和进度（见 [status.md](../status.md)）。
+更新：2026-11-29，v1.0（写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
+
+## 1. CI
+
+已实现（M0）。
+
+GitHub Actions，`windows-latest`：
+
+- `ci.yml`：推送到 `main` 和每个 PR 的提交，构建全部项目、运行全部测试；只改文档（`docs/**`、`**/*.md`）的提交跳过；同一分支有新提交时取消旧的运行。
+- `package-smoke.yml`：手动触发，或 PR 改到打包脚本时触发；打包并检查能启动。
+- `release.yml`：推送 `v*` tag 时执行第 3 节的发布流程（NFR-05）。目标规则，尚未实现。
+
+## 2. 固定的外部输入
+
+已实现（M0）。
+
+- 版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
+- 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
+- libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件 `LICENSE.LGPL`，不带 libbluray 的 JAR。
+- 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
+- FFmpeg 和 MKVToolNix 的便携包只用于生成测试样片，本机和 CI 都按锁定文件下载，不随应用分发。
+
+## 3. 发布流程
+
+目标规则，尚未实现。
+
+- **触发与版本**：tag 必须匹配 `^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.]+)?$`，否则流程失败；版本号为去掉 `v` 的部分。带 `-` 后缀的（如 `v0.7.0-test.1`）发布为预发布，其余为正式版。
+- **步骤**（`scripts/Build-Package.ps1 -Version <版本>`，本机和 CI 相同）：
+  1. `dotnet publish` 自包含 win-x64，传 `-p:Version=<版本>`；
+  2. 发布目录放入 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和第 4 节的 `licenses/`；
+  3. 核对组件清单（第 4 节），不一致就中止；
+  4. `vpk pack`（packId `CineGloss.App`，显示名 CineGloss，主程序 `CineGloss.exe`）生成安装包 `CineGloss.App-win-Setup.exe`、便携包 `CineGloss.App-win-Portable.zip`、完整包 `CineGloss.App-<版本>-full.nupkg` 和更新清单 `releases.win.json` 等；V1 不生成增量包。
+- **CI 额外步骤**：在 CI 机器上静默安装、检查能启动、静默卸载（`scripts/Test-Installer.ps1`）；生成 `SHA256SUMS.txt`；用 `scripts/New-ReleaseNotes.ps1` 生成说明；`gh release create <tag> --verify-tag` 上传 `releases/` 下全部文件和 `SHA256SUMS.txt`。
+- **发布说明**：有 `docs/releases/<tag>.md` 时用它作正文，否则正文为“测试版本，仅用于验证发布流程。”；之后固定附上：下载说明（安装包 / 便携版）、未签名提示（SmartScreen 可能提示“未知发布者”）、各资产的 SHA-256 表、libmpv 对应源码的获取位置（第 5 节）。
+
+## 4. 随包许可文件与组件清单
+
+目标规则，尚未实现。
+
+- **Windows App SDK**：App 只引用实际使用的组件包 `Microsoft.WindowsAppSDK.WinUI` 和 `Microsoft.WindowsAppSDK.Runtime`（版本与原元包 1.8.260921001 解析出的一致），不再引用元包 `Microsoft.WindowsAppSDK`，避免把 ML、AI、Widgets 组件（`DirectML.dll`、ONNX Runtime 等）打进发布目录。
+- **`licenses/` 的来源**：
+  - `LGPL-3.0.txt`、`GPL-3.0.txt`、`Apache-2.0.txt`：许可证全文，入库在仓库根目录 `licenses/`；
+  - `WindowsAppSDK-LICENSE.txt`：打包时从 NuGet 包 `microsoft.windowsappsdk.runtime/<版本>/license.txt` 复制；发布目录里其他 `Microsoft.WindowsAppSDK.*` 包的 `license.txt` 内容不同时，另存为 `<包 ID>-LICENSE.txt`；
+  - `WebView2-LICENSE.txt`：`microsoft.web.webview2/<版本>/LICENSE.txt`；
+  - `dotnet-THIRD-PARTY-NOTICES.txt`：`microsoft.netcore.app.runtime.win-x64/<版本>/THIRD-PARTY-NOTICES.TXT`；
+  - `libmpv/LICENSE.LGPL`：libmpv 压缩包内的原始许可文件（mpv 自身代码为 LGPLv2.1 或更高版本；官方 LGPL 构建链接了按 `--enable-version3` 配置的 FFmpeg，整体按 LGPLv3 分发）。
+  - 包版本一律从发布目录的 `CineGloss.deps.json` 读取，NuGet 根目录取 `dotnet nuget locals global-packages --list` 的结果。
+- **组件清单核对**（`scripts/Test-ThirdPartyComponents.ps1`，清单 `scripts/third-party-components.json`）：
+  - `CineGloss.deps.json` 里每个 `package` 都要被清单某一项的包名模式覆盖；
+  - 清单里每个 NuGet 项至少匹配一个包，每一项的名称都出现在 `THIRD-PARTY-NOTICES.md` 里；`THIRD-PARTY-NOTICES.md` 第 3 节表格的每一行都要对应清单里的一项；
+  - `deps.lock.json` 里 libmpv 的版本和 ECDICT 提交号出现在 `THIRD-PARTY-NOTICES.md` 里；
+  - 清单每项列出的 `licenses/` 文件在发布目录里存在。
+
+## 5. libmpv 的 LGPL 义务与对应源码
+
+目标规则，尚未实现。
+
+- `libmpv-2.dll` 保持独立、可替换。
+- 官方 LGPL 构建来自 mpv 的 CI（v0.42.0 的 `build` 工作流，作业 “mingw64-full (win64, lgpl)”）：在 BtbN FFmpeg-Builds 的 `win64-lgpl` 容器镜像里，用 `ci/build-mingw64-full.sh` 现场拉取 FFmpeg 和各依赖库的源码构建。上游不单独提供这次构建的对应源码，所以由本项目归档。
+- `scripts/libmpv-source.lock.json` 记录每个编进 DLL 的组件：仓库、确切提交或版本、源码包地址、大小、SHA-256、许可证和判定依据（`log`：CI 日志或 DLL 内版本串给出；`ffmpeg-builds`：BtbN 脚本里固定的提交；`clone-time`：克隆时刻默认分支的最新提交）。`scripts/Get-LibmpvSource.ps1` 按它下载并校验。
+- 源码包上传到本仓库的预发布 `libmpv-v0.42.0-source`（预发布不会被自动更新当作新版本）。每个版本的发布说明和 `THIRD-PARTY-NOTICES.md` 都指向它。换用新的 libmpv 时重新归档。
+
+## 6. 自动更新
+
+目标规则，尚未实现。
+
+- 更新源：GitHub Release（`https://github.com/junhao68777-glitch/cine-gloss`，不带令牌，只看正式版）。环境变量 `CINEGLOSS_UPDATE_SOURCE` 为一个已存在的本地目录的绝对路径时，改用该目录（Velopack `SimpleFileSource`），用于本机测试。
+- 只有安装版检查更新：便携版（`UpdateManager.IsPortable`）和开发构建（未安装）都不检查，“关于”页说明原因。
+- 启动 10 秒后在后台检查一次；失败不提示。“关于”页可手动检查（D16）。
+- 有新版时在浏览页顶部提示；用户点“下载更新”后下载完整包。下载完成后，下次启动时由 `VelopackApp` 自动安装；点“立即重启”时调用 `WaitExitThenApplyUpdates(静默, 重启)`，再正常关闭窗口。
+- 接口：`IAppUpdater`（Core）由 App.Windows 的 `VelopackAppUpdater` 实现；状态与文案在 Presentation 的 `UpdateViewModel`。
+- 日志只写 `update check <ok|none|failed> <毫秒>`、`update download <ok|failed> <毫秒>`，不写 URL。
+
+## 7. 安装位置与便携版
+
+已实现（M0）。
+
+- Velopack 默认装到 `%LOCALAPPDATA%\CineGloss.App\`，安装时可用 `--installto` 指定目录。卸载会删除整个安装目录，更新会替换其中的 `current\`。安装目录必须和数据目录 `%LOCALAPPDATA%\CineGloss\`（[architecture.md](architecture.md) 第 4 节）分开，因此 packId 选用 `CineGloss.App`，发布后固定。
+- 便携版：`vpk pack` 生成的 `CineGloss.App-win-Portable.zip`，不检查更新（第 6 节），数据仍在 `%LOCALAPPDATA%\CineGloss\`。
+- V1 不签名。
+
+## 8. 第三方组件
+
+每一项都写进根目录的 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)，附许可证全文或随包全文的位置（C-04）。新增依赖前先确认许可证允许随 MIT 项目分发，再补进本表、`THIRD-PARTY-NOTICES.md` 和 `scripts/third-party-components.json`。
+
+| 组件 | 许可证 | 分发方式 |
+| --- | --- | --- |
+| .NET 运行时 | MIT | 随自包含发布 |
+| Windows App SDK 运行时（WinUI、Foundation、InteractiveExperiences 等组件） | Microsoft 再分发条款 | 随包；发布前核准条款 |
+| Microsoft.Web.WebView2（WinUI 的依赖） | BSD 式（包内 `LICENSE.txt`） | NuGet，随包 |
+| libmpv v0.42.0 LGPL 版（含 FFmpeg、libass、libplacebo 等） | LGPLv3 | 独立 DLL，对应源码见第 5 节 |
+| CommunityToolkit.Mvvm、Microsoft.Extensions.DependencyInjection | MIT | NuGet |
+| Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite | MIT / Apache-2.0 / 公有领域 | NuGet |
+| Velopack | MIT | NuGet + 安装器 |
+| ECDICT | MIT（数据来源按 T05 注明） | 合成进 `dict.db` |
+| Britfone | MIT | 合成进 `dict.db` |
+| CMUdict | BSD 式 | 合成进 `dict.db` |
+| xUnit | Apache-2.0 | 只用于测试，不分发 |
+| ffmpeg、mkvtoolnix | GPL / LGPL | 只作开发工具，在本机和 CI 生成测试样片，不分发 |

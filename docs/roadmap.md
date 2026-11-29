@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-29，v1.9（写 M6 计划时把 M6 拆成 6 个任务；v1.8 为把 M5 拆成 4 个任务；更早的版本见 git 历史）。
+更新：2026-11-29，v1.10（写 M7 计划时把 M7 改为 6 个任务；v1.9 为把 M6 拆成 6 个任务；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -36,7 +36,7 @@
 GitHub Actions，`windows-latest`：
 
 - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试；只改文档的提交跳过；同一分支有新提交时取消旧的运行。没开 PR 的分支推送不触发。
-- M0 起有一个手动触发的打包试跑；`v*` tag 触发的发布流程在 M7 接上。
+- 手动触发的打包试跑（M0）；`v*` tag 触发发布流程（M7，见 [architecture-release.md](architecture/architecture-release.md)）。
 
 ### 2.3 测试与真机检查
 
@@ -161,12 +161,16 @@ M6 收尾时，用户用真实片源、自己的 TMDB Key 和真手柄检查。
 
 ### M7 发布
 
+规则见 [architecture-release.md](architecture/architecture-release.md)。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m7/settings-rest | 外观（主题、减少动画）、缓存管理（连同对照表询问）、关于页（许可证、TMDB 数据来源声明） | TRN-15；UX-VIS-01、UX-VIS-11 截图检查 |
-| m7/auto-update | Velopack 从 GitHub Release 检查、提示、重启时安装；便携版不带更新 | 用两个测试版本号在本机走通升级 |
-| m7/release-pipeline | `v*` tag：发布、附带文件和 `licenses/`、安装包和便携 ZIP、上传并附 SHA-256、核对组件清单与锁定文件（[architecture.md](architecture/architecture.md) 第 6 节） | 推一个 `v0.x` 测试 tag 生成预发布（NFR-05） |
-| m7/v1-acceptance | 按 requirements 逐条跑验收并记录；发布前事项：核准 Windows App SDK 再分发条款、准备 libmpv 对应源码、检索 CineGloss 的商标和商店；发布说明列出未验证项 | 所有“必须”项有结果；仓库公开和发布 v1.0.0 按 2.6 节确认 |
+| m7/libmpv-source | 确定编进 `libmpv-2.dll` 的全部组件和版本，写锁定文件和下载脚本 | 编进的每个库都有源码；下载校验通过 |
+| m7/appearance | 主题（浏览页改用主题画刷、标题栏按钮）、减少动画；试做隐藏指针 | UX-VIS-01、UX-VIS-11 截图；浏览页颜色测试 |
+| m7/cache-about | 缓存管理（共用字幕、对照表、翻译中）、关于页 | TRN-15；关于页截图 |
+| m7/release-pipeline | Windows App SDK 改用组件包、`licenses/`、组件清单核对、`v*` tag 发布、CI 安装检查 | 推 `v0.x` 测试 tag 生成预发布（NFR-05） |
+| m7/auto-update | 启动检查、提示条、关于页、重启安装；便携版和开发构建不检查 | 本机两次升级；便携版不检查 |
+| m7/v1-release | 发布前核查、逐条验收、用户检查、上传 libmpv 源码、仓库公开、GitHub 升级实测、v1.0.0 | 所有“必须”项有结果；公开和发布按 2.6 节确认 |
 
 ## 4. 需求覆盖
 
@@ -188,7 +192,6 @@ M6 收尾时，用户用真实片源、自己的 TMDB Key 和真手柄检查。
 | 风险 | 预案 |
 | --- | --- |
 | 大 mkv 提取整条字幕轨太慢（字幕分散在全文件） | 先查 `Cues` 直接定位；实测仍不可接受时，按 [architecture-player.md](architecture/architecture-player.md) 3.2 改为随包带 LGPL 版 FFmpeg 命令行，`ISubtitleSource` 不变（改前问用户） |
-| WinUI 3 非打包自包含加 Velopack 打包失败 | M0 打包试跑提前暴露；失败时在 M0 内调整发布参数，不带到后面 |
 | 真实模型输出与估算偏差大（截断多、释义质量差） | M4 收尾的真实接口验收调整估算值和上限；截断有对半拆分兜底 |
 | 缺设备无法验证（功放直通、干净系统安装） | 记为未验证，写进发布说明，不记为通过 |
 | 第三方接口参数变化（DeepSeek 思考参数、TMDB） | 实现时按当时的官方文档核实，差异写进 architecture 对应小节 |

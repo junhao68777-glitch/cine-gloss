@@ -14,11 +14,12 @@
 | 长什么样、怎么用：整体结构、视觉规范、浏览页、设置 | [docs/product-design/product-design.md](docs/product-design/product-design.md) |
 | 长什么样、怎么用：播放页、字幕、查词、翻译过程、按键表 | [docs/product-design/product-design-player.md](docs/product-design/product-design-player.md) |
 | 界面原型（浏览器打开，示意数据） | [docs/product-design/prototypes/](docs/product-design/prototypes/) |
-| 技术选型、代码怎么组织、存储、打包、测试 | [docs/architecture/architecture.md](docs/architecture/architecture.md) |
+| 技术选型、代码怎么组织、存储、测试 | [docs/architecture/architecture.md](docs/architecture/architecture.md) |
 | 播放、HDR、音频、字幕提取与显示、输入的实现 | [docs/architecture/architecture-player.md](docs/architecture/architecture-player.md) |
 | 媒体库：扫描、识别、截帧、TMDB 资料、作品分组 | [docs/architecture/architecture-library.md](docs/architecture/architecture-library.md) |
 | 查词：分词、词形还原、短语、考试词、词典数据 `dict.db` 的生成与读取 | [docs/architecture/architecture-lexicon.md](docs/architecture/architecture-lexicon.md) |
 | 翻译流程：批次、校验、重试、缓存、队列、剧集背景 | [docs/architecture/architecture-translation.md](docs/architecture/architecture-translation.md) |
+| 构建与发布：CI、锁定依赖、打包、`v*` tag 发布、随包许可文件、libmpv 对应源码、自动更新、第三方组件 | [docs/architecture/architecture-release.md](docs/architecture/architecture-release.md) |
 | 开发分几个里程碑、每个任务做什么和怎么验收、分支和 PR 流程 | [docs/roadmap.md](docs/roadmap.md) |
 
 `docs/tasks/<日期>-<名称>/`（计划、验收、记录）默认不读，只在被引用或需要追溯时打开。历史记录不代表当前状态。

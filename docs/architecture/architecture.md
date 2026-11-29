@@ -1,7 +1,7 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放见 [architecture-player.md](architecture-player.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.13（写 M6 计划时改写媒体识别与资料接口、媒体库表、TMDB Key 规则；v1.12 为模型调用改为手写 `HttpClient`）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-11-29，v1.14（写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -23,7 +23,7 @@
 | 安装与更新 | Velopack 安装包 + 便携 ZIP，GitHub Release 作更新源；V1 不签名 | T11、D16 |
 | 测试 | xUnit v3，经 Microsoft Testing Platform 由 `dotnet test` 运行；假传输层，不调用真实 API（NFR-04） | T09 |
 
-自有代码使用 MIT 许可证（C-01）。第三方组件清单见第 8 节。
+自有代码使用 MIT 许可证（C-01）。第三方组件清单见 [architecture-release.md](architecture-release.md) 第 8 节。
 
 ## 2. 解决方案结构
 
@@ -168,7 +168,7 @@ public interface ISecretStore {
 | 路径 | 内容 |
 | --- | --- |
 | `Data\cinegloss.db` | 主数据库（WAL 模式） |
-| `Settings\settings.json` | 非秘密设置：显示模式、字号、手柄速度、模型配置（不含 Key）等 |
+| `Settings\settings.json` | 非秘密设置：主题、减少动画、显示模式、字号、手柄速度、模型配置（不含 Key）等 |
 | `Cache\posters\`、`Cache\frames\` | TMDB 海报和本地截帧 |
 | `Logs\` | 最小诊断日志，按天滚动，保留 7 天 |
 
@@ -190,7 +190,15 @@ public interface ISecretStore {
 | `cue_result` | 修订 ID + 条目序号 → 译文、本句释义 JSON |
 | `series_context` | `series_key` + 修订号 → 背景、对照表 JSON、来源、状态 |
 
-缓存身份、修订切换、部分缓存的规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。翻译缓存长期保留，不自动清理（TRN-07）；用户在缓存管理里按视频删除（TRN-15）。清空观看历史只删 `watch_history`。
+缓存身份、修订切换、部分缓存的规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。翻译缓存长期保留，不自动清理（TRN-07）；清空观看历史只删 `watch_history`。
+
+**按视频删除翻译缓存（TRN-15）**：目标规则，尚未实现。
+
+- 缓存按字幕内容（`source_hash`）共享，视频的翻译状态由 `media_translation.source_hash` 查出。删除某个视频的缓存时，删掉该 `source_hash` 的全部修订（任何状态，`cue_result` 随外键级联删除），以及所有指向这个 `source_hash` 的 `media_translation`；共用同一份字幕的其他视频一起变为“未翻译”，确认框里列出它们。只删修订不删链接，或只删链接不删修订，都会让重新打开的视频仍显示旧译文，所以不做。
+- 对照表：这些修订锁定的 `glossary_series_key` 中，没有被其他 `source_hash` 的修订锁定的，才允许“同时删除”（删掉该键下全部 `series_context` 修订），默认不删；仍被其他集使用的保留。
+- 视频正在翻译时，先停止翻译并等它结束（最多 10 秒），再删除；超时则不删除。
+- 缓存管理列出有修订的 `media_translation`，按最近一次修订的创建时间倒序；占用空间为这些修订的 `cue_result` 里译文和释义的 UTF-8 字节数之和。换过翻译轨后不再被任何视频指向的旧修订不列出、不计入，也不清理。
+- 接口：Core `ITranslationCacheMaintenance`，Infrastructure `SqliteTranslationCacheMaintenance`；停止并等待用 `TranslationQueue.StopAndWaitAsync`。
 
 ## 5. 密钥与日志
 
@@ -202,26 +210,7 @@ public interface ISecretStore {
 
 ## 6. 构建、打包与发布
 
-CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自动更新和便携版去掉更新功能仍是目标规则，尚未实现。
-
-- **CI**（GitHub Actions，`windows-latest`）：
-  - 推送到 `main` 和每个 PR 的提交：构建全部项目，运行全部测试。
-  - 推送 `v*` tag：执行发布流程（NFR-05）。
-- **固定的外部输入**：版本和 SHA-256 写在 `scripts/deps.lock.json` 里，由 `scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验，任何一项校验失败都中止构建。
-  - 下载目录可用环境变量 `CINEGLOSS_DEPS_DIR` 改到别处，例如让多个 git worktree 共用原目录的下载。`Get-Deps.ps1`、样片脚本和 MSBuild 属性 `DepsDir`（定义在 `source/Directory.Build.props`）都按“变量优先，未设置时用 `tmp/deps/`”找依赖。
-  - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件，不带 libbluray 的 JAR。
-  - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
-  - FFmpeg 和 MKVToolNix 的便携包用于生成测试样片。本机和 CI 都按锁定文件下载，默认放在 `tmp/deps/`。两项工具均不随应用分发。
-  - 只改文档的提交跳过构建；同一分支有新提交时取消旧的运行。
-- **发布流程**：
-  1. `dotnet publish` 自包含 win-x64；
-  2. 把 `libmpv-2.dll`、`dict.db`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 及其引用的 `licenses/` 目录（LGPLv3、GPLv3、Apache-2.0 全文，Windows App SDK 条款，.NET 运行时声明，libmpv 原始许可文件）放进发布目录；
-  3. `vpk pack` 生成安装包和更新包（packId `CineGloss.App`，显示名 CineGloss），另打一个便携 ZIP；
-  4. 上传到 GitHub Release，附各资产的 SHA-256。
-- **自动更新**：启动后台检查 GitHub Release；“关于”页可手动检查。有新版时提示，用户确认后下载并在重启时安装（D16）。
-- **安装位置**。Velopack 默认装到 `%LOCALAPPDATA%\CineGloss.App\`，安装时可用 `--installto` 指定目录。卸载会删除整个安装目录，更新会替换其中的 `current\`。安装目录必须和第 4 节的数据目录分开，因此 packId 选用 `CineGloss.App`，发布后固定。
-- **便携版**：同一发布目录的 ZIP，不带更新功能，数据仍在 `%LOCALAPPDATA%\CineGloss\`。
-- **libmpv 的 LGPL 义务**：`libmpv-2.dll` 保持独立、可替换。Release 里附该 DLL 的对应源码获取方式；准备源码属于发布前事项，见 [status.md](../status.md)。
+CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应源码、自动更新、安装位置和便携版见 [architecture-release.md](architecture-release.md)。
 
 ## 7. 测试策略
 
@@ -239,26 +228,7 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 
 ## 8. 第三方组件
 
-目标规则，尚未实现。
-
-每一项都已写进根目录的 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)，附许可证全文或随包全文的位置（C-04）。
-
-| 组件 | 许可证 | 分发方式 |
-| --- | --- | --- |
-| .NET 运行时 | MIT | 随自包含发布 |
-| Windows App SDK 运行时 | Microsoft 再分发条款 | 随包；发布前核准条款 |
-| libmpv v0.42.0 LGPL 版（含 FFmpeg、libass、libplacebo 等） | LGPLv3 | 独立 DLL，附对应源码获取方式 |
-| CommunityToolkit.Mvvm、Microsoft.Extensions.DependencyInjection | MIT | NuGet |
-| Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite | MIT / Apache-2.0 / 公有领域 | NuGet |
-| OpenAI .NET SDK | MIT | NuGet |
-| Velopack | MIT | NuGet + 安装器 |
-| ECDICT | MIT（数据来源按 T05 注明） | 合成进 `dict.db` |
-| Britfone | MIT | 合成进 `dict.db` |
-| CMUdict | BSD 式 | 合成进 `dict.db` |
-| xUnit | Apache-2.0 | 只用于测试，不分发 |
-| ffmpeg、mkvtoolnix | GPL / LGPL | 只作开发工具，在本机和 CI 生成测试样片，不分发 |
-
-新增依赖前先确认许可证允许随 MIT 项目分发，再补进本表。
+清单、许可证和分发方式见 [architecture-release.md](architecture-release.md) 第 8 节。
 
 ## 9. 为以后预留的扩展点
 
