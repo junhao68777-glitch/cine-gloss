@@ -10,6 +10,24 @@ public sealed class JsonSettingsStoreTests : IDisposable
     private readonly string directory = TestPaths.NewTempDirectory();
     private string SettingsFile => Path.Combine(directory, "settings.json");
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"gamepad\":{\"cursorSpeed\":9}}")]
+    [InlineData("{\"gamepad\":null}")]
+    public void Missing_or_unknown_speed_defaults_to_medium(string json)
+    {
+        File.WriteAllText(SettingsFile, json);
+        Assert.Equal(GamepadCursorSpeed.Medium, new JsonSettingsStore(SettingsFile).Current.Gamepad.CursorSpeed);
+    }
+
+    [Fact]
+    public void Cursor_speed_round_trips()
+    {
+        var store = new JsonSettingsStore(SettingsFile);
+        store.Update(s => s with { Gamepad = new() { CursorSpeed = GamepadCursorSpeed.Fast } });
+        Assert.Equal(GamepadCursorSpeed.Fast, new JsonSettingsStore(SettingsFile).Current.Gamepad.CursorSpeed);
+    }
+
     [Fact]
     public void Missing_file_gives_defaults() =>
         Assert.Equal(3, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);

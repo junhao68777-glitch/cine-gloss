@@ -31,6 +31,37 @@ public sealed class PlayerLookupTests
     }
 
     [Fact]
+    public void OpenAt_opens_card_immediately_and_pauses()
+    {
+        var (lookup, engine, _, _) = Create();
+        using var _ = lookup;
+        Assert.True(lookup.OpenAt(new WordRef(0, 4)));
+        Assert.NotNull(lookup.Card);
+        Assert.Contains(("SetPaused", true), engine.Calls);
+    }
+
+    [Fact]
+    public void OpenAt_unresolvable_word_returns_false()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+        Assert.False(lookup.OpenAt(new WordRef(0, 99)));
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void IsCardFor_matches_opened_word()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.True(lookup.IsCardFor(new WordRef(0, 1)));
+        Assert.False(lookup.IsCardFor(new WordRef(0, 4)));
+        lookup.CloseCard();
+        Assert.False(lookup.IsCardFor(new WordRef(0, 1)));
+    }
+
+    [Fact]
     public void Opens_after_200ms()
     {
         var (lookup, _, _, timers) = Create();

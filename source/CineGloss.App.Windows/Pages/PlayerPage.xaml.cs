@@ -76,6 +76,9 @@ public sealed partial class PlayerPage : Page
         FocusDriver.Track(AudioMenu);
         FocusDriver.Track(SpeedMenu);
         FocusDriver.Track(VolumeFlyout);
+        PlayerRoot.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnPointerActivity), true);
+        PlayerRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerActivity), true);
+        PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerActivity), true);
         Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
         Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
@@ -198,7 +201,8 @@ public sealed partial class PlayerPage : Page
         SidePanel.TranslationPanel.GoToSettingsRequested += OnGoToSettingsRequested;
         SidePanel.TranslationPanel.RetranslateRequested += OnRetranslateRequested;
         SidePanel.TranslationPanel.ToastRequested += OnPanelToastRequested;
-        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup);
+        var cursor = AttachGamepadCursor(lookup, settingsStore);
+        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup, cursor);
         if (opening.OpenTranslationPanel)
         {
             SidePanel.ShowTranslationTab();
@@ -408,6 +412,7 @@ public sealed partial class PlayerPage : Page
     private void OnPointerActivity(object sender, PointerRoutedEventArgs e)
     {
         HostWindow.Gamepad.MarkOtherInput();
+        gamepadCursor?.Hide();
         viewModel?.ReportActivity();
         pointerInRoot = true;
         lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
@@ -423,12 +428,14 @@ public sealed partial class PlayerPage : Page
 
     private void OnVideoStageSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        gamepadCursor?.SetArea(e.NewSize.Width, e.NewSize.Height);
         viewModel?.Lookup?.CloseCard();
         UpdateRevealButton();
     }
 
     private void OnWordBoxesChanged(object? sender, EventArgs e)
     {
+        UpdateCursorTargets();
         UpdateHover();
         UpdateRevealButton();
         if (displayedCard is not null)
@@ -437,6 +444,7 @@ public sealed partial class PlayerPage : Page
 
     private void OnSubtitlesShifted(object? sender, EventArgs e)
     {
+        UpdateCursorTargets();
         UpdateHover();
         UpdateRevealButton();
         if (displayedCard is not null)
@@ -491,7 +499,7 @@ public sealed partial class PlayerPage : Page
     private void UpdateHover()
     {
         UpdateRevealButton();
-        if (viewModel?.Lookup is not { IsAvailable: true } lookup)
+        if (gamepadCursor?.IsVisible == true || viewModel?.Lookup is not { IsAvailable: true } lookup)
             return;
         if (!pointerInRoot)
         {
@@ -518,7 +526,7 @@ public sealed partial class PlayerPage : Page
 
         var card = lookup.Card;
         displayedCard = card;
-        SubtitlesView.SetHighlight(card?.Span);
+        UpdateLookupHighlight();
         if (card is null)
         {
             cardOpenStamp = 0;
@@ -848,6 +856,7 @@ public sealed partial class PlayerPage : Page
         session = null;
         audioRetry?.Cancel();
         controlsAnimation?.Stop();
+        DetachGamepadCursor();
         if (viewModel is { } vm)
         {
             viewModel = null;

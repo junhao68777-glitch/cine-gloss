@@ -46,6 +46,8 @@ public sealed partial class SettingsPage : Page
         MarkKaoyanToggle.IsOn = viewModel.MarkKaoyan;
         MarkCet6Toggle.IsOn = viewModel.MarkCet6;
         AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
+        CursorSpeedPicker.ItemsSource = viewModel.CursorSpeedOptions;
+        CursorSpeedPicker.SelectedItem = viewModel.CursorSpeedOptions.First(o => o.Value == viewModel.CursorSpeed);
 
         ProviderPicker.ItemsSource = translation.ProviderOptions;
         SyncTranslationUi();
@@ -197,6 +199,12 @@ public sealed partial class SettingsPage : Page
 
     private void OnAutoPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.LookupAutoPause = ((ToggleSwitch)sender).IsOn;
+
+    private void OnCursorSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (CursorSpeedPicker.SelectedItem is SettingOption<GamepadCursorSpeed> option)
+            viewModel.CursorSpeed = option.Value;
+    }
 
     private void OnProviderChanged(object sender, SelectionChangedEventArgs e)
     {

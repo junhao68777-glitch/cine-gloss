@@ -685,7 +685,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。`IsTabStop="False"` 使鼠标无法拖动进度条时，改为在 `Progress.GettingFocus` 里当 `FocusDriver` 正在移动焦点时取消（`args.TryCancel()`），并恢复 `IsTabStop`。
 
-**结果：** 未完成
+**结果：** 已合并至 `main`（`7a806ad`，PR #45）。
 
 ### 实施步骤
 
@@ -759,11 +759,11 @@ XAML：`Progress` 加 `IsTabStop="False"`；音量按钮命名 `VolumeButton` �
 
 另用 `Invoke-AppWindow -Action Click` 在进度条中部点击：播放位置跳到中部；点击音量按钮：音量菜单打开。
 
-- [ ] **步骤 8：自审、开 PR、合并**
+- [x] **步骤 8：自审、开 PR、合并**
 
 `acceptance.md` 登记 A08～A09。开 PR（INP-02、UX-SUB-14），CI 通过后合并。
 
-- [ ] **步骤 9：填写结果并继续下一个任务**
+- [x] **步骤 9：填写结果并继续下一个任务**
 
 ## T04：虚拟光标查词与速度设置
 
@@ -796,7 +796,7 @@ XAML：`Progress` 加 `IsTabStop="False"`；音量按钮命名 `VolumeButton` �
 
 ### 实施步骤
 
-- [ ] **步骤 1：写 Core 与设置测试**
+- [x] **步骤 1：写 Core 与设置测试**
 
 `VirtualCursorTests`：
 
@@ -832,7 +832,7 @@ public void Speed_values(GamepadCursorSpeed speed, double pps) => Assert.Equal(p
 
 `JsonSettingsStoreTests` 加 `Gamepad_defaults_when_missing`（旧设置文件无 `gamepad` 组 → `Medium`）、`Gamepad_unknown_speed_becomes_medium`（写入数值 9 → `Medium`）。`SettingsViewModelTests` 加 `Cursor_speed_options_and_save`：选项标签依次 `慢`、`中`、`快`；设 `CursorSpeed = Fast` 后 `settings.Current.Gamepad.CursorSpeed == Fast`。
 
-- [ ] **步骤 2：写 Presentation 测试**
+- [x] **步骤 2：写 Presentation 测试**
 
 `PlayerLookupTests` 加：`OpenAt_opens_card_immediately_and_pauses`（不推进计时器，`OpenAt(new WordRef(0, 3))` 后 `Card` 非空、`engine.Calls` 含 `("SetPaused", true)`）、`OpenAt_unresolvable_word_returns_false`、`IsCardFor_matches_opened_word`。
 
@@ -862,19 +862,19 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 预期：因缺 `VirtualCursor`、`GamepadCursor`、`GamepadSettings` 等编译失败。
 
-- [ ] **步骤 3：实现 Core 与设置**
+- [x] **步骤 3：实现 Core 与设置**
 
 按“共享接口”和其后的 `Move`、`Snap` 规则写 `VirtualCursor.cs`；`AppSettings` 加 `Gamepad`；`JsonSettingsStore.Normalize` 补 `Gamepad` 组和枚举校正；`SettingsViewModel` 加 `CursorSpeedOptions`（`SettingOption<GamepadCursorSpeed>`：慢、中、快）和读写 `settings.Current.Gamepad.CursorSpeed` 的 `CursorSpeed` 属性。
 
-- [ ] **步骤 4：实现 `PlayerLookup.OpenAt`、`IsCardFor` 与 `GamepadCursor`**
+- [x] **步骤 4：实现 `PlayerLookup.OpenAt`、`IsCardFor` 与 `GamepadCursor`**
 
 `OpenAt`：`ResolveTarget(word)` 为 null 返回 false；停打开计时器、清 `pendingTarget`，`hoveredTarget = target`，调用与 `OnOpenTick` 共用的打开方法（时间戳 `Stopwatch.GetTimestamp()`），返回 true。`GamepadCursor` 按会话决定第 4 条和“光标显示”“光标首次位置”“光标可用条件”实现：保存逻辑位置和“是否出现过”；`Update` 在 `VirtualCursor.IsActive` 时显示、移动、记录最后移动时间并重新吸附，否则在可见、`lookup.Card` 为 null 且超过 `HideAfter` 时 `Hide()`；吸附变化且卡片由光标打开时 `lookup.CloseCard()`；每次状态变化触发 `Changed`。`PlayerViewModel`：`Confirm` 先 `cursor?.Confirm()`；`PointFirstWord` → `cursor?.JumpToFirstWord()`。
 
-- [ ] **步骤 5：重跑步骤 1、2 的命令，确认通过**
+- [x] **步骤 5：重跑步骤 1、2 的命令，确认通过**
 
 预期：新测试全部通过，已有 `PlayerLookupTests`、`PlayerViewModel*Tests` 通过。
 
-- [ ] **步骤 6：接到播放页**
+- [x] **步骤 6：接到播放页**
 
 - `PlayerPage` 在 `StartIfReady` 建 `GamepadCursor(lookup, settingsStore, () => Stopwatch.GetElapsedTime(启动时间戳))` 传给 `PlayerViewModel`；`CardLayer` 里加 `GamepadCursorView`（在 `CardView` 之后，最上层）；
 - `OnWordBoxesChanged`、`OnSubtitlesShifted` 时把 `SubtitlesView.WordBoxes` 经 `WordRoot.TransformToVisual(VideoStage).TransformBounds` 换算成 `CursorTarget` 列表，连同换算后的 `PrimaryOriginalBounds()` 交给 `cursor.SetTargets`；`OnVideoStageSizeChanged` 调 `SetArea`；
@@ -882,15 +882,15 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 - `PlayerPage.Gamepad.cs`：`OnGamepadFrame` 在 `InputContext == PlayerWatch` 时 `cursor.Update(rightX, rightY, elapsed)`；
 - `OnPointerActivity` 开头 `cursor?.Hide()`（仅在可见时）；`CloseCoreAsync` 取消订阅。
 
-- [ ] **步骤 7：设置页速度**
+- [x] **步骤 7：设置页速度**
 
 “手柄”组顶部加一行：名称“虚拟光标速度”、说明“推满右摇杆时光标移动的快慢”、`ComboBox`（`DisplayMemberPath="Label"`，选项来自 `CursorSpeedOptions`）。
 
-- [ ] **步骤 8：构建**
+- [x] **步骤 8：构建**
 
 `dotnet build source/CineGloss.slnx -c Debug` 无警告；`PlayerPage.xaml.cs` ≤ 960 行。
 
-- [ ] **步骤 9：模拟手柄检查光标**
+- [x] **步骤 9：模拟手柄检查光标**
 
 数据目录 `tmp/appdata-m5-t04`，模拟模式打开带 SRT 的样片，暂停在有字幕的位置（`press X`），截图到 `tmp/m5-t04/`：
 

@@ -8,6 +8,17 @@ namespace CineGloss.Presentation.Tests.Settings;
 public sealed class SettingsViewModelTests
 {
     [Fact]
+    public void Cursor_speed_options_and_save()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+        Assert.Equal(["慢", "中", "快"], vm.CursorSpeedOptions.Select(o => o.Label).ToArray());
+        Assert.Equal(GamepadCursorSpeed.Medium, vm.CursorSpeed);
+        vm.CursorSpeed = GamepadCursorSpeed.Fast;
+        Assert.Equal(GamepadCursorSpeed.Fast, store.Current.Gamepad.CursorSpeed);
+    }
+
+    [Fact]
     public void Audio_settings_are_saved()
     {
         var store = new MemorySettings();

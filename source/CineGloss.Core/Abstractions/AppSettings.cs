@@ -7,11 +7,19 @@ public enum SubtitleTextSize { Small, Medium, Large, ExtraLarge }
 
 public enum SubtitleBottomOffset { Standard, Higher, Highest }
 
+public enum GamepadCursorSpeed { Slow, Medium, Fast }
+
+public sealed record GamepadSettings
+{
+    public GamepadCursorSpeed CursorSpeed { get; init; } = GamepadCursorSpeed.Medium;
+}
+
 public sealed record AppSettings
 {
     public PlaybackSettings Playback { get; init; } = new();
     public SubtitleSettings Subtitle { get; init; } = new();
     public LookupSettings Lookup { get; init; } = new();
+    public GamepadSettings Gamepad { get; init; } = new();
     public TranslationSettings Translation { get; init; } = new();
 }
 

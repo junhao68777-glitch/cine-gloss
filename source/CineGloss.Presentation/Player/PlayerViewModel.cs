@@ -26,6 +26,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly WatchProgressTracker? tracker;
     private readonly PlayerSubtitles? subtitles;
     private readonly PlayerLookup? lookup;
+    private readonly GamepadCursor? cursor;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
     private double? speedBeforeHold;
@@ -47,7 +48,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool IsSidePanelOpen { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
 
-    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null)
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null, GamepadCursor? cursor = null)
     {
         this.session = session;
         this.engine = engine;
@@ -55,6 +56,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         this.tracker = tracker;
         this.subtitles = subtitles;
         this.lookup = lookup;
+        this.cursor = cursor;
         AudioTracks = [];
         controls = new ControlsAutoHide(timers);
         AreControlsVisible = controls.IsVisible;
@@ -99,7 +101,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 if (willPause)
                     subtitles?.OnManualPause();
                 break;
+            case InputAction.PointFirstWord:
+                cursor?.JumpToFirstWord();
+                break;
             case InputAction.Confirm:
+                if (cursor?.Confirm() == true)
+                    break;
+                goto case InputAction.ShowLineTranslation;
             case InputAction.ShowLineTranslation:
                 if (subtitles?.ToggleLineTranslation() is { } lineToast) ShowToast(lineToast);
                 break;

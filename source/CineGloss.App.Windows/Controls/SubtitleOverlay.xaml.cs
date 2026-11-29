@@ -51,6 +51,7 @@ public sealed partial class SubtitleOverlay : UserControl
     }
 
     public UIElement WordRoot => Root;
+    public IReadOnlyList<(WordRef Word, Rect Bounds)> WordBoxes => wordBoxes;
 
     public event EventHandler? WordBoxesChanged;
     public event EventHandler? Shifted;

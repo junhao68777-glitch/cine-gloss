@@ -105,6 +105,20 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         return result;
     }
 
+    public bool OpenAt(WordRef word)
+    {
+        if (disposed || !IsAvailable || ResolveTarget(word) is not { } target)
+            return false;
+
+        openTimer.Stop();
+        pendingTarget = null;
+        hoveredTarget = target;
+        OpenCard(target, Stopwatch.GetTimestamp());
+        return true;
+    }
+
+    public bool IsCardFor(WordRef word) => Card is not null && ResolveTarget(word) is { } target && target == currentCardTarget;
+
     public void PointerAt(WordRef? word)
     {
         if (!IsAvailable || disposed)
@@ -270,9 +284,12 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         openTimer.Stop();
         var target = pendingTarget;
         pendingTarget = null;
-        if (target is not { } t)
-            return;
+        if (target is { } t)
+            OpenCard(t, startedAt);
+    }
 
+    private void OpenCard((int CueIndex, int UnitIndex) t, long startedAt)
+    {
         SubtitleLine? line = null;
         foreach (var candidate in currentLines)
         {
