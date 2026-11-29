@@ -161,7 +161,7 @@ public interface ISecretStore {
 
 ## 4. 本地存储
 
-根目录、主数据库迁移、`library_root`、`library_title`、`media_item`、`watch_history`、`subtitle_track_cache`、`media_subtitle_choice`、`settings.json`、日志已实现（M1、M2、M6）；其余表和缓存目录仍是目标规则，尚未实现。
+根目录、主数据库迁移、全部主表、`Cache\posters\`、`Cache\frames\`、`settings.json`、日志已实现（M1～M6）。
 
 根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。开发和测试可用环境变量 `CINEGLOSS_DATA_DIR` 改到别处（如 `<仓库>\tmp\appdata\`），未设置时用默认位置。
 
@@ -181,7 +181,7 @@ public interface ISecretStore {
 | 表 | 内容 |
 | --- | --- |
 | `library_root`、`library_title`、`library_episode_name` | 文件夹、作品（TMDB 绑定与资料）、集名，见 [architecture-library.md](architecture-library.md) 第 1 节 |
-| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间、识别结果、`series_key`、所属文件夹、作品、是否缺失；截帧与技术信息尚未实现 |
+| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间、识别结果、`series_key`、所属文件夹、作品、是否缺失、截帧与技术信息 |
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |
@@ -193,8 +193,6 @@ public interface ISecretStore {
 缓存身份、修订切换、部分缓存的规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。翻译缓存长期保留，不自动清理（TRN-07）；用户在缓存管理里按视频删除（TRN-15）。清空观看历史只删 `watch_history`。
 
 ## 5. 密钥与日志
-
-目标规则，尚未实现。
 
 - 所有 Key（AI、TMDB、搜索）通过 `ISecretStore` 存取。Windows 实现用 Credential Manager：`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`，`TargetName` 为 `CineGloss/<服务>/<配置 ID>`（T10、D15）；DeepSeek 搜索复用 `CineGloss/ai/default`。
 - Key 只在发请求时读取，不放进设置文件、数据库、日志和异常信息（TRN-02）。

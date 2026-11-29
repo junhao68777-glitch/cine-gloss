@@ -1,0 +1,42 @@
+{
+  "id": 101,
+  "title": "星际样本",
+  "original_title": "Alpha Movie",
+  "overview": "一部虚构的测试科幻电影。",
+  "vote_average": 8.4,
+  "genres": [
+    { "id": 18, "name": "剧情" },
+    { "id": 878, "name": "科幻" }
+  ],
+  "release_date": "2019-06-15",
+  "runtime": 130,
+  "poster_path": "/alpha-poster.jpg",
+  "backdrop_path": "/alpha-backdrop.jpg",
+  "credits": {
+    "cast": [
+      { "character": "Alice Vance" },
+      { "character": "" },
+      { "character": "alice vance" },
+      { "character": "Bob Mercer" },
+      { "character": "Char 3" },
+      { "character": "Char 4" },
+      { "character": "Char 5" },
+      { "character": "Char 6" },
+      { "character": "Char 7" },
+      { "character": "Char 8" },
+      { "character": "Char 9" },
+      { "character": "Char 10" },
+      { "character": "Char 11" },
+      { "character": "Char 12" },
+      { "character": "Char 13" },
+      { "character": "Char 14" },
+      { "character": "Char 15" },
+      { "character": "Char 16" },
+      { "character": "Char 17" },
+      { "character": "Char 18" },
+      { "character": "Char 19" },
+      { "character": "Char 20" },
+      { "character": "Char 21" }
+    ]
+  }
+}

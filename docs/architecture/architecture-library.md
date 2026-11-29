@@ -5,8 +5,6 @@
 
 ## 1. 数据模型（LIB-01、LIB-03）
 
-`library_root`、`library_title`（基础分组列）和 `media_item` 的 `root_id` / `title_id` / `is_missing` 已实现；截帧、技术信息、TMDB 资料和 `library_episode_name` 仍是目标规则，尚未实现。
-
 - `library_root`：用户添加的文件夹（路径不区分大小写唯一、添加时间、上次扫描时间）。
 - `library_title`（作品）：电影一条、剧一条。`group_key` 唯一，取文件名识别出的 `series_key`；识别失败时为 `file:<媒体 ID>`，类型记为电影，片名用文件名。作品上存 TMDB 绑定和资料：TMDB ID、资料状态（`pending` / `matched` / `unmatched` / `failed`）、是否手动改选、显示片名、原名、简介、评分、类型、日期、时长、季数、海报和背景图文件名、角色名。
 - `library_episode_name`：作品 + 季 + 集 → TMDB 集名。
@@ -26,8 +24,6 @@
 - **监视**：每个根目录一个 `FileSystemWatcher`（含子目录，缓冲 64 KB），只关心目录和 `.mkv` / `.mp4` 文件的事件；事件去抖 2 秒后对整个根目录做一次增量扫描；`Error`（缓冲溢出）时立即重扫。根目录离线时不建监视器，靠下次启动的扫描补上。
 
 ## 3. 识别（LIB-01、LIB-05）
-
-文件名规则、识别链与媒体库接入已实现；绑定 TMDB 后的 `series_key` 切换与回退仍是目标规则，尚未实现。
 
 `FileNameIdentifier` 的规则（T06、D17）：
 1. 文件名里的显式季集：先匹配 `S(\d{1,2})E(\d{1,3})`，再匹配 `(\d{1,2})x(\d{2,3})`，两侧必须是边界；标记前的文字作剧名，剧名末尾的年份留在剧名里。
@@ -49,8 +45,6 @@
 - 作品没有海报时，用它最近添加的、有截帧的文件的截帧当海报。
 
 ## 5. TMDB 资料（LIB-02、LIB-03）
-
-目标规则，尚未实现。
 
 - **Key**：用户自己的 Key，存在凭据 `CineGloss/tmdb/default`。32 位十六进制按 v3 API Key 放查询参数 `api_key`，其他按 v4 读访问令牌放 `Authorization: Bearer`。日志不写请求 URL 和请求头。没有 Key 时不发任何 TMDB 请求，作品保持 `pending`，媒体库照常可用。
 - **接口**：基址 `https://api.themoviedb.org/3/`，请求都带 `language=zh-CN`，单次超时 20 秒，走系统代理。电影：`search/movie?query=&year=`，有年份且没有结果时去掉年份再搜一次；`movie/{id}?append_to_response=credits`。剧：`search/tv?query=`；`tv/{id}?append_to_response=aggregate_credits`；本地有的每一季 `tv/{id}/season/{n}` 取集名。“测试连接”请求 `authentication`。

@@ -84,13 +84,14 @@ public sealed class TranslationQueue : IDisposable
     public SeriesContextRecord? LockedContext(TranslationRevision? revision) =>
         revision?.Glossary is { } locked ? contexts?.Find(locked.SeriesKey, locked.Revision) : null;
 
-    public SeriesContextRecord? PreparedContext(string seriesKey) => contexts?.LatestReady(seriesKey);
+    public SeriesContextRecord? PreparedContext(SeriesRequest series) =>
+        contexts is null ? null : SeriesRequests.LatestReady(contexts, series);
 
     public bool CanSearchFor(TranslationJobRequest request)
     {
         if (preparer is null || contexts is null || request.Series is not { } series ||
             ModelProfile.TryCreate(settings.Current.Translation) is not { Provider: ChatProvider.DeepSeek } ||
-            !settings.Current.Translation.WebSearch || contexts.LatestReady(series.SeriesKey) is not null)
+            !settings.Current.Translation.WebSearch || SeriesRequests.LatestReady(contexts, series) is not null)
             return false;
 
         return CurrentCacheKey(request.SourceHash) is { } key &&

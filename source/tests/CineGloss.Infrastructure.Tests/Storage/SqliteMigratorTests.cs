@@ -14,10 +14,11 @@ public sealed class SqliteMigratorTests : IDisposable
     {
         using var connection = Open();
         SqliteMigrator.Migrate(connection);
-        Assert.Equal(8L, Execute(connection, VersionQuery));
+        Assert.Equal(9L, Execute(connection, VersionQuery));
         Assert.True(HasTable(connection, "series_context"));
         Assert.True(HasTable(connection, "library_root"));
         Assert.True(HasTable(connection, "library_title"));
+        Assert.True(HasTable(connection, "library_episode_name"));
         Assert.True(HasTable(connection, "media_item"));
         Assert.True(HasTable(connection, "watch_history"));
         Assert.True(HasTable(connection, "subtitle_track_cache"));
@@ -64,9 +65,9 @@ public sealed class SqliteMigratorTests : IDisposable
     public void Newer_database_is_rejected()
     {
         using var connection = Open();
-        Execute(connection, "PRAGMA user_version = 9");
+        Execute(connection, "PRAGMA user_version = 99");
         Assert.Throws<InvalidOperationException>(() => SqliteMigrator.Migrate(connection));
-        Assert.Equal(9L, Execute(connection, VersionQuery));
+        Assert.Equal(99L, Execute(connection, VersionQuery));
     }
 
     [Fact]

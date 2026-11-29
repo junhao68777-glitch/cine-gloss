@@ -58,6 +58,7 @@ public partial class App : Application
 #endif
         library.Start();
         Services.Provider.GetRequiredService<MediaProbeWorker>().Start();
+        Services.Provider.GetRequiredService<MetadataService>().Start();
     }
 
     internal async Task AddLibraryFolderAsync()

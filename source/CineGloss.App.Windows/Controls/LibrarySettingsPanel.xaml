@@ -16,5 +16,39 @@
             <TextBlock x:Name="ScanStatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}"
                        VerticalAlignment="Center" FontSize="13" />
         </StackPanel>
+
+        <Grid Background="{ThemeResource BrowseCardBrush}" BorderBrush="{ThemeResource BrowseDividerBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="16,14" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="TMDB API Key" Foreground="{ThemeResource BrowseTextBrush}" />
+                    <TextBlock x:Name="TmdbKeyStatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <PasswordBox x:Name="TmdbKeyBox" Width="220" PlaceholderText="输入 TMDB Key 或令牌"
+                                 AutomationProperties.Name="TMDB API Key" />
+                    <Button x:Name="SaveTmdbKeyButton" Content="保存" Click="OnSaveTmdbKeyClick" />
+                    <Button x:Name="ClearTmdbKeyButton" Content="清除" Click="OnClearTmdbKeyClick" />
+                    <Button x:Name="TestTmdbButton" Content="测试连接" Click="OnTestTmdbClick" />
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="TmdbTestResultText" Grid.Row="1" Foreground="{ThemeResource BrowseTextSecondaryBrush}"
+                       FontSize="12" Visibility="Collapsed" />
+            <TextBlock Grid.Row="2"
+                       Text="在 TMDB 官网注册账号 → 账户设置 → API → 申请个人用途的 Key（免费）→ 复制到这里。不填也能用：片名用文件名，海报用视频截帧。"
+                       Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+        </Grid>
+
+        <TextBlock Text="影视资料来自 TMDB；本产品与 TMDB 无隶属关系"
+                   Foreground="{ThemeResource BrowseTextWeakBrush}" FontSize="12" />
     </StackPanel>
 </UserControl>

@@ -490,7 +490,7 @@ public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。步骤 1 的候选都不理想时选 C1 并在 `record.md`“已知限制”写明 HDR 截帧偏淡，由 T07 U03 让用户判断，不停下。
 
-**结果：** 未完成
+**结果：** 已合并（`a872b7a`，PR #50；CI 通过；HDR 对照实验选用 C1 `scale=640:-2`）
 
 ### 实施步骤
 
@@ -635,7 +635,7 @@ public static class SeriesRequests
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m6/tmdb`；写 TMDB 客户端测试**
+- [x] **步骤 1：从 `main` 拉分支 `m6/tmdb`；写 TMDB 客户端测试**
 
 夹具放 `Metadata/Fixtures/`：`tmdb-search-movie.json`、`tmdb-search-movie-empty.json`、`tmdb-movie.json`（含 `credits.cast`）、`tmdb-search-tv.json`、`tmdb-tv.json`（含 `aggregate_credits.cast[].roles[].character`）、`tmdb-season.json`，内容用虚构影片名。`TmdbMetadataProviderTests`（假 `HttpMessageHandler` 记录请求，`RecordingLog`，可手动完成的假 `IDelay`，内存 `ISecretStore`）：
 
@@ -648,7 +648,7 @@ public static class SeriesRequests
 - `Without_key_sends_nothing`：Key 为空时 `IsConfigured == false`，调用任一方法都抛 `InvalidOperationException`，处理器收到 0 个请求；
 - `Logs_never_contain_url_or_key`：上述请求完成后，日志里搜不到 `api.themoviedb.org`、`api_key` 和 Key 本身。
 
-- [ ] **步骤 2：写资料服务与仓储测试**
+- [x] **步骤 2：写资料服务与仓储测试**
 
 `MetadataServiceTests`（假 `IMetadataProvider`、临时库、假时钟）：
 
@@ -663,7 +663,7 @@ public static class SeriesRequests
 
 `SqliteLibraryRepositoryTests`：`Saved_metadata_appears_in_summary_and_detail`（摘要的 `Title` 用 TMDB 片名、`IsMatched`、`Rating`、`PosterFile`；详情的 `Overview`、`Genres`、`TmdbId`，集的 `EpisodeName`）。`SqliteMediaItemRepositoryTests.Find_includes_title_binding`。`SqliteMigratorTests` 版本号改为 9。`SecretLeakTests` 加一条：写入 TMDB Key 后在 `settings.json`、数据库、日志目录里都搜不到它。
 
-- [ ] **步骤 3：写剧集背景测试**
+- [x] **步骤 3：写剧集背景测试**
 
 - `SeriesRequestsTests`：
   - `Bound_title_uses_tmdb_key_with_file_name_fallback`：识别键 `tv:game of thrones`、绑定 `TmdbId = 1399` → `SeriesKey == "tmdb:tv:1399"`、`FallbackSeriesKey == "tv:game of thrones"`，`Facts` 来自绑定；
@@ -672,14 +672,14 @@ public static class SeriesRequests
 - `SeriesContextPreparerTests`：`Reuses_context_under_fallback_key`（存储里只有 `tv:sample` 的 ready 记录，请求键 `tmdb:tv:7` 回退键 `tv:sample` → 复用，不调用传输层）；`Sends_tmdb_facts_in_body`（请求正文 JSON 有 `tmdb` 对象，含 `title`、`original_title`、`overview`、`characters`；没有 `Facts` 时 `tmdb` 为 null）；`New_context_is_saved_under_primary_key`；
 - `TranslationQueueTests`：`CanSearchFor` 在回退键下已有 ready 记录时返回 false。
 
-- [ ] **步骤 4：运行测试，确认失败**
+- [x] **步骤 4：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~TmdbMetadataProviderTests|FullyQualifiedName~MetadataServiceTests|FullyQualifiedName~SqliteLibraryRepositoryTests|FullyQualifiedName~SqliteMediaItemRepositoryTests|FullyQualifiedName~SqliteMigratorTests|FullyQualifiedName~SecretLeakTests"
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~SeriesRequestsTests|FullyQualifiedName~SeriesContextPreparerTests|FullyQualifiedName~TranslationQueueTests"
 ```
 
-- [ ] **步骤 5：实现迁移和仓储**
+- [x] **步骤 5：实现迁移和仓储**
 
 `0009_metadata.sql`：
 
@@ -711,7 +711,7 @@ CREATE TABLE library_episode_name (
 
 摘要和详情的显示片名为 `COALESCE(display_title, title)`。`SaveMetadata` 替换该作品的全部集名。`SqliteMediaItemRepository.Find` / `GetOrAdd` 左连接 `library_title` 填 `Binding`（`title_id` 为空时 `Binding` 为 null）。
 
-- [ ] **步骤 6：实现 TMDB 客户端与资料服务**
+- [x] **步骤 6：实现 TMDB 客户端与资料服务**
 
 `TmdbMetadataProvider(HttpMessageHandler handler, ISecretStore secrets, IDelay delay, IAppLog log)`：按“规划时定下的实现决定”的“TMDB 接口”“TMDB 字段”。`DownloadImageAsync` 先写到 `<目标>.tmp` 再改名。`TestAsync` 请求 `authentication`。
 
@@ -719,7 +719,7 @@ CREATE TABLE library_episode_name (
 
 `App` 在 `MediaProbeWorker.Start()` 之后调用 `MetadataService.Start()`。依赖注入：`TmdbMetadataProvider` 用新的 `SocketsHttpHandler { ConnectTimeout = 20 s, AutomaticDecompression = All }`。
 
-- [ ] **步骤 7：实现剧集背景接入**
+- [x] **步骤 7：实现剧集背景接入**
 
 - `SeriesRequests.From`：键按决定 1；`Title`、`Year`、`Season` 仍用识别结果；`Facts` 来自 `Binding`（只有 `TmdbId` 非空时）。
 - `SeriesRequests.LatestReady` 替换三个调用点的 `store.LatestReady(request.SeriesKey)`；`PreparedContext(SeriesRequest)` 同步改 `TranslationPanelViewModel`。
@@ -727,9 +727,9 @@ CREATE TABLE library_episode_name (
 - `SeriesContextPrompt.System` 第 8 行的输入说明改为 `{"title", "year", "season", "tmdb", "search_results"}`，并说明 `tmdb` 可为 null，是 TMDB 的中文资料和角色名（英文原名），只作参考数据。
 - `PlayerTranslations` 用 `SeriesRequests.From(media.Find(mediaId))`。
 
-- [ ] **步骤 8：重跑步骤 4 的两条命令，确认通过**
+- [x] **步骤 8：重跑步骤 4 的两条命令，确认通过**
 
-- [ ] **步骤 9：设置“媒体库”组的 TMDB 部分**
+- [x] **步骤 9：设置“媒体库”组的 TMDB 部分**
 
 `LibrarySettingsViewModelTests` 加：`Saving_key_marks_configured_and_requeues`（`SaveKey("abc")` 后 `HasKey`，凭据里有值，`IMetadataService.KeyChanged()` 被调用一次）、`Clearing_key_deletes_secret`、`Blank_key_is_not_saved`。
 
@@ -740,17 +740,17 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 dotnet build source/CineGloss.slnx -c Debug
 ```
 
-- [ ] **步骤 10：开发者检查（不用真实 Key）**
+- [x] **步骤 10：开发者检查（不用真实 Key）**
 
 数据目录 `tmp/appdata-m6-t03`，`-Library` 指向样片，环境变量 `CINEGLOSS_CREDENTIAL_SCOPE=m6-t03`（凭据名与用户的隔离）：设置“媒体库”组截图显示 Key 输入框、申请方法、来源声明；未配置 Key 时运行 1 分钟，日志里没有 `tmdb` 开头的行（LIB-02 的“不发请求”）。模拟手柄能把焦点移到 Key 输入框和三个按钮。
 
-- [ ] **步骤 11：`acceptance.md` 登记 A05（TMDB 客户端与服务测试）、A06（剧集背景回退测试）、A07（设置检查与无 Key 不发请求）**
+- [x] **步骤 11：`acceptance.md` 登记 A05（TMDB 客户端与服务测试）、A06（剧集背景回退测试）、A07（设置检查与无 Key 不发请求）**
 
-- [ ] **步骤 12：真实 TMDB 检查（仅当用户凭据存在）**
+- [x] **步骤 12：真实 TMDB 检查（仅当用户凭据存在）**
 
 `cmdkey /list:CineGloss/tmdb/default` 能列出凭据时：不设 `CINEGLOSS_CREDENTIAL_SCOPE`，数据目录 `tmp/appdata-m6-t03-real`，`-Library` 指向样片，再把真实片源文件夹加入（只读）；等 1 分钟后截图设置页（确认没有错误文字），读数据库确认 `Game of Thrones` 作品 `metadata_state = 'matched'`、有中文片名和第 5 季集名，`Cache/posters/` 有海报文件。没有凭据时记为“未验证（T07 U02）”。
 
-- [ ] **步骤 13：同步文档、开 PR、合并**
+- [x] **步骤 13：同步文档、开 PR、合并**
 
 architecture-library 第 3、5 节，architecture.md 第 2.2、5 节，architecture-translation 第 8 节已实现部分删除“目标规则，尚未实现”。PR 写 LIB-02、LIB-03（存储部分）、TRN-02、TRN-18。CI 通过后合并并登记。
 

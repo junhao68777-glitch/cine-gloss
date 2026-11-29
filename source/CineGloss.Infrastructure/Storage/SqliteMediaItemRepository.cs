@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.Playback;
@@ -7,7 +8,15 @@ namespace CineGloss.Infrastructure.Storage;
 
 public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaItemRepository
 {
-    private const string ItemColumns = "id, path, size, last_write_utc, title, kind, identified_title, year, season, episode, series_key, identify_version";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private const string ItemSelect = """
+        SELECT m.id, m.path, m.size, m.last_write_utc, m.title,
+               m.kind, m.identified_title, m.year, m.season, m.episode, m.series_key, m.identify_version,
+               t.id, t.kind, t.tmdb_id, COALESCE(t.display_title, t.title), t.original_title, t.overview, t.characters
+        FROM media_item m
+        LEFT JOIN library_title t ON t.id = m.title_id
+        """;
 
     public MediaItem GetOrAdd(VideoIdentity identity)
     {
@@ -30,7 +39,7 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
         command.Parameters.AddWithValue("$created", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         command.ExecuteNonQuery();
 
-        command.CommandText = $"SELECT {ItemColumns} FROM media_item WHERE path = $path";
+        command.CommandText = $"{ItemSelect} WHERE m.path = $path";
         var item = ReadItem(command) ?? throw new InvalidOperationException("The media item was not saved.");
         transaction.Commit();
         return item;
@@ -40,7 +49,7 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {ItemColumns} FROM media_item WHERE id = $id";
+        command.CommandText = $"{ItemSelect} WHERE m.id = $id";
         command.Parameters.AddWithValue("$id", id);
         return ReadItem(command);
     }
@@ -52,8 +61,29 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
         {
             if (!reader.Read())
                 return null;
+            TitleBinding? binding = null;
+            if (!reader.IsDBNull(12))
+            {
+                var charactersJson = reader.IsDBNull(18) ? null : reader.GetString(18);
+                var characters = string.IsNullOrWhiteSpace(charactersJson)
+                    ? []
+                    : JsonSerializer.Deserialize<string[]>(charactersJson, JsonOptions) ?? [];
+                binding = new TitleBinding(
+                    reader.GetInt64(12),
+                    reader.GetString(13) == "tv" ? MediaKind.Tv : MediaKind.Movie,
+                    reader.IsDBNull(14) ? null : reader.GetInt32(14),
+                    reader.IsDBNull(15) ? null : reader.GetString(15),
+                    reader.IsDBNull(16) ? null : reader.GetString(16),
+                    reader.IsDBNull(17) ? null : reader.GetString(17),
+                    characters);
+            }
+
             item = new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2),
-                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4));
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4))
+            {
+                Binding = binding
+            };
+
             if (!reader.IsDBNull(11) && reader.GetInt32(11) >= FileNameIdentifier.Version)
             {
                 int? Number(int column) => reader.IsDBNull(column) ? null : reader.GetInt32(column);

@@ -22,7 +22,7 @@ public sealed class SeriesContextPreparer(IChatTransport transport, ISearchProvi
     {
         ct.ThrowIfCancellationRequested();
         var start = clock.UtcNow;
-        if (store.LatestReady(request.SeriesKey) is { } existing)
+        if (SeriesRequests.LatestReady(store, request) is { } existing)
         {
             LogContext(request.SeriesKey, "reused", start, 0, existing.Glossary.Count);
             return (existing, null);
@@ -91,6 +91,15 @@ public sealed class SeriesContextPreparer(IChatTransport transport, ISearchProvi
             title = request.Title,
             year = request.Year,
             season = request.Season,
+            tmdb = request.Facts is { } facts
+                ? new
+                {
+                    title = facts.Title,
+                    original_title = facts.OriginalTitle,
+                    overview = facts.Overview is null ? null : Truncate(facts.Overview, 800),
+                    characters = facts.Characters
+                }
+                : null,
             search_results = results.Select(hit => new { title = hit.Title, url = hit.Url, snippet = Truncate(hit.Snippet, 800) })
         });
         var maxTokens = Math.Min(profile.MaxOutputTokens, 8192 + ReasoningEfforts.ReserveTokens(profile.ReasoningEffort));
