@@ -9,6 +9,7 @@ public sealed class ControlsAutoHide : IDisposable
     private bool paused;
     private bool menuOpen;
     private bool pointerOverControls;
+    private bool gamepadCursorOverControls;
     private bool cardOpen;
     private bool controlsFocused;
 
@@ -21,7 +22,7 @@ public sealed class ControlsAutoHide : IDisposable
 
     public bool IsVisible { get; private set; } = true;
     public event EventHandler? Changed;
-    private bool IsInhibited => paused || menuOpen || pointerOverControls || cardOpen || controlsFocused;
+    private bool IsInhibited => paused || menuOpen || pointerOverControls || gamepadCursorOverControls || cardOpen || controlsFocused;
 
     public void ReportActivity()
     {
@@ -34,6 +35,7 @@ public sealed class ControlsAutoHide : IDisposable
     public void SetPaused(bool value) => SetInhibitor(ref paused, value);
     public void SetMenuOpen(bool value) => SetInhibitor(ref menuOpen, value);
     public void SetPointerOverControls(bool value) => SetInhibitor(ref pointerOverControls, value);
+    public void SetGamepadCursorOverControls(bool value) => SetInhibitor(ref gamepadCursorOverControls, value);
     public void SetCardOpen(bool value) => SetInhibitor(ref cardOpen, value);
 
     public void SetControlsFocused(bool value) => SetInhibitor(ref controlsFocused, value);

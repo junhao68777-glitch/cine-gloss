@@ -92,5 +92,38 @@ public sealed class ControlsAutoHideTests
         Assert.False(controls.IsVisible);
     }
 
+    [Fact]
+    public void Gamepad_cursor_reveals_hidden_controls_and_restarts_countdown_on_exit()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        Assert.False(controls.IsVisible);
+
+        controls.SetGamepadCursorOverControls(true);
+        Assert.True(controls.IsVisible);
+        Advance(4);
+        Assert.True(controls.IsVisible);
+
+        controls.SetGamepadCursorOverControls(false);
+        Advance(2.9);
+        Assert.True(controls.IsVisible);
+        Advance(0.1);
+        Assert.False(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Mouse_and_gamepad_hover_hold_controls_independently()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        controls.SetGamepadCursorOverControls(true);
+        controls.SetPointerOverControls(true);
+        controls.SetGamepadCursorOverControls(false);
+        Advance(4);
+        Assert.True(controls.IsVisible);
+        controls.SetPointerOverControls(false);
+        Advance(3);
+        Assert.False(controls.IsVisible);
+    }
+
     private void Advance(double seconds) => timers.Advance(TimeSpan.FromSeconds(seconds));
 }

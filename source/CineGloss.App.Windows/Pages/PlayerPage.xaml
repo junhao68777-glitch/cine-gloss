@@ -32,7 +32,7 @@
                 <TextBlock x:Name="ToastText" Foreground="White" />
             </Border>
             <Grid x:Name="Controls" VerticalAlignment="Bottom" Padding="24,14,24,20"
-                PointerEntered="OnControlsEntered" PointerExited="OnControlsExited">
+                PointerEntered="OnControlsEntered" PointerExited="OnControlsExited" SizeChanged="OnControlsSizeChanged">
                 <Grid.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#00000000" Offset="0" />

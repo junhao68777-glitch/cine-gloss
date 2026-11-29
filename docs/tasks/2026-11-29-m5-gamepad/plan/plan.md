@@ -937,7 +937,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 - [ ] **步骤 2：按反馈调整光标并复测**
 
-保留原速度。用户确认 U01～U04 通过，并要求吸附后立即显示释义，以及光标可见时按下右摇杆执行左键单击。同步 INP-03、UX-DIC-02、按键表与架构说明。代码走 `m5/cursor-interaction` 分支和 PR，CI 通过后合并。请用户复测 U05。
+保留原速度。用户确认 U01～U04 通过，并要求吸附后立即显示释义，以及光标可见时按下右摇杆执行左键单击。同步 INP-03、UX-DIC-02、按键表与架构说明。代码走 `m5/cursor-interaction` 分支和 PR，CI 通过后合并。后续反馈补充底部控制栏悬停唤出，走 `m5/cursor-controls` 分支和 PR。请用户一并复测 U05。
 
 - [ ] **步骤 3：登记验收、记录和状态**
 
