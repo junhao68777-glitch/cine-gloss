@@ -26,6 +26,7 @@ public sealed record LibraryTitleSummary(long Id, MediaKind Kind, string Title, 
 public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, int? Episode, DateTimeOffset AddedUtc)
 {
     public string? FrameFile { get; init; }
+    public MediaTechInfo? Tech { get; init; }
     public string? EpisodeName { get; init; }
 }
 

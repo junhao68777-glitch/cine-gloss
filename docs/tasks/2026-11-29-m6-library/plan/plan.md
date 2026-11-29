@@ -288,7 +288,7 @@ public interface ILibraryRepository
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。目录联接建不出来（`mklink /J` 失败）时，`Skips_reparse_points` 改用 `Directory.CreateSymbolicLink`；两者都失败就在结果行写明该测试的偏差，不跳过其他测试。
 
-**结果：** 未完成
+**结果：** 已合并（`89e82f0`，PR #49；CI 通过；因桌面锁屏未抓屏，视觉留 T07 真机覆盖）
 
 ### 实施步骤
 
@@ -494,7 +494,7 @@ public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m6/frames-probe`；HDR 色调映射对照实验**
+- [x] **步骤 1：从 `main` 拉分支 `m6/frames-probe`；HDR 色调映射对照实验**
 
 先实现 `MpvMediaProber` 的截帧部分（步骤 5 的签名），让滤镜串可由内部参数替换。用本机的 `tmp/samples/decode/hevc-2160p-hdr10.mkv` 和真实片源第一集（路径见 `CLAUDE.local.md`，只读）各截一帧到 `tmp/m6-frames/<候选>-<名称>.jpg`，候选依次为：
 
@@ -504,11 +504,11 @@ public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
 
 对照：在 Windows HDR 关闭时用开发构建播放同一文件，跳到 10% 处截图（播放页走 `gpu-next` 色调映射）。读图比较：暗部是否发灰、肤色和饱和度是否接近播放截图。选最接近的一个作为 HDR 源的滤镜串；SDR 源始终只用 `scale=640:-2`。把选择和理由写进 `record.md` 和 architecture-library 第 4 节。截图和帧只留在 `tmp/m6-frames/`。
 
-- [ ] **步骤 2：加 HDR10 测试样片**
+- [x] **步骤 2：加 HDR10 测试样片**
 
 `New-TestSamples.ps1` 生成 `hdr10.mkv`：`testsrc2` 4 秒、640×360、`libx265` `yuv420p10le`，x265 参数与 `New-DecodeSamples.ps1` 第 35～36 行相同，并加一条 `language=eng` 的 SRT 轨；`expected-tracks.json` 加对应条目（`hevc`、`eng` 字幕）；产物列表（第 96 行）加入该文件。运行 `scripts/New-TestSamples.ps1` 两次，ffprobe 校验通过且结果相同。
 
-- [ ] **步骤 3：写测试**
+- [x] **步骤 3：写测试**
 
 - `MpvMediaProberTests`（输出到临时目录）：
   - `Probes_sdr_sample_tracks_and_writes_frame`：`sample.mkv`：`Width`、`Height` 与 `tmp/samples/tracks.json` 里视频流一致；`DynamicRange == Sdr`；`AudioCodec == "ac3"`、`AudioChannels == 6`（第一条音轨）；`EnglishSubtitleTracks` 等于 `expected-tracks.json` 里 `sample.mkv` 的 `eng` 字幕流数量；`Duration` 大于 0；`FrameWritten`，文件前两个字节为 `FF D8`；
@@ -522,13 +522,13 @@ public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
 - `AppDataPathsTests`：`PostersDirectory`、`FramesDirectory` 在根目录的 `Cache` 下，`EnsureCreated` 会创建它们；
 - `SqliteMigratorTests` 版本号改为 8。
 
-- [ ] **步骤 4：运行测试，确认失败**
+- [x] **步骤 4：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~MpvMediaProberTests|FullyQualifiedName~MediaProbeWorkerTests|FullyQualifiedName~SqliteLibraryRepositoryTests|FullyQualifiedName~SqliteMigratorTests|FullyQualifiedName~AppDataPathsTests"
 ```
 
-- [ ] **步骤 5：实现迁移、探测器、队列**
+- [x] **步骤 5：实现迁移、探测器、队列**
 
 `0008_media_probe.sql`：`ALTER TABLE media_item ADD COLUMN frame_file TEXT;`、`ADD COLUMN probe TEXT;`（`MediaTechInfo` 的 JSON）、`ADD COLUMN probe_version INTEGER;`。`ApplyScan` 在大小或时间变化时把 `probe_version`、`frame_file` 置空。
 
@@ -536,13 +536,13 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 `MediaProbeWorker(ILibraryRepository repository, IMediaProber prober, LibraryChanges changes, AppDataPaths paths, IAppLog log)`：`Start()` 和收到 `LibraryChanges.Changed` 时唤醒；每次取 `ListProbePending(prober.Version, 20)`，逐个探测；每处理完 5 个或队列空时 `changes.Notify()`；自身写入引起的 `Changed` 不重复唤醒正在运行的循环（运行中只记一个“再来一轮”标记）。`App` 在 `LibraryService.Start()` 之后调用它的 `Start()`。
 
-- [ ] **步骤 6：重跑步骤 4 的命令，确认通过；`dotnet build source/CineGloss.slnx -c Debug` 零警告**
+- [x] **步骤 6：重跑步骤 4 的命令，确认通过；`dotnet build source/CineGloss.slnx -c Debug` 零警告**
 
-- [ ] **步骤 7：开发者检查**
+- [x] **步骤 7：开发者检查**
 
 数据目录 `tmp/appdata-m6-t02`，`-Library` 指向 `tmp/samples/library`：启动后 30 秒内 `tmp/appdata-m6-t02/Cache/frames/` 里有 6 个 JPEG，读其中两个确认是对应样片的画面；截帧期间切换设置页各组，界面无停顿。`acceptance.md` 登记 A03（探测与截帧测试）、A04（HDR 对照实验结论）。
 
-- [ ] **步骤 8：同步文档、开 PR、合并**
+- [x] **步骤 8：同步文档、开 PR、合并**
 
 architecture-library 第 4 节写入步骤 1 选定的滤镜串并删除该节的“目标规则，尚未实现”。PR 写 LIB-02（截帧部分）。CI 通过后合并并登记。
 

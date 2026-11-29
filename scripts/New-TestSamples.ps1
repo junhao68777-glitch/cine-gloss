@@ -93,7 +93,7 @@ try {
             throw "OutDir cannot traverse a reparse point: $path"
         }
     }
-    $artifacts = @('sample.mkv', 'sample-nocues.mkv', 'sample.mp4', 'tracks.json', 'expected', 'work',
+    $artifacts = @('sample.mkv', 'sample-nocues.mkv', 'sample.mp4', 'hdr10.mkv', 'tracks.json', 'expected', 'work',
         'external/clip.mp4', 'external/clip.srt', 'external/clip.ass')
     foreach ($relative in ($artifacts + 'external')) {
         $item = Get-Item -LiteralPath (Join-Path $OutDir $relative) -Force -ErrorAction SilentlyContinue
@@ -178,6 +178,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     Invoke-Ffmpeg (@('-i', $video, '-i', $stereo) + $mp4AudioVideo + (Join-Path $external 'clip.mp4'))
     Copy-Item -LiteralPath $full -Destination (Join-Path $external 'clip.srt')
     Copy-Item -LiteralPath $styled -Destination (Join-Path $external 'clip.ass')
+
+    $hdr10Args = @('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24:duration=4', '-i', $full,
+        '-map', '0:v:0', '-map', '1:s:0',
+        '-c:v', 'libx265', '-pix_fmt', 'yuv420p10le', '-preset', 'ultrafast',
+        '-color_primaries', 'bt2020', '-color_trc', 'smpte2084', '-colorspace', 'bt2020nc',
+        '-x265-params', 'hdr10=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400',
+        '-c:s', 'srt', '-metadata:s:s:0', 'language=eng', (Join-Path $OutDir 'hdr10.mkv'))
+    Invoke-Ffmpeg $hdr10Args
 
     $expected = Get-Content -LiteralPath "$PSScriptRoot/samples/expected-tracks.json" -Raw | ConvertFrom-Json -AsHashtable
     $actual = foreach ($sample in $expected) {

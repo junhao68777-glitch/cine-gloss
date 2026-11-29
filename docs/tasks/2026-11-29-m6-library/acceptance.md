@@ -9,8 +9,8 @@
 | --- | --- | --- | --- | --- | --- |
 | A01 | 扫描与识别测试（LIB-01、LIB-05 结构） | T01 步骤 2～9 | 通过 | 2026-11-29 | `MediaIdentifierChainTests` 3 项、`SqliteLibraryRepositoryTests` 8 项、`SqliteMigratorTests` 6 项、`LibraryScannerTests` 6 项、`LibraryServiceTests` 4 项全部通过 |
 | A02 | 设置“媒体库”组与首页空状态检查 | T01 步骤 10～11 | 通过（截图受限） | 2026-11-29 | `LibrarySettingsViewModelTests` 4 项通过，Debug 构建零警告；开发构建实测首次扫描 `6/0/0/0`、运行中监视新增 `1/0/0/0`、重启扫描 `1/0/0/1` 及模拟手柄管道均通过；当前会话锁屏导致 `CopyFromScreen` 无法截屏，视觉由 T07 真机检查覆盖 |
-| A03 | 探测与截帧测试（LIB-02） | T02 步骤 2～6 | 未验证 | | |
-| A04 | HDR 色调映射对照实验结论与截帧检查 | T02 步骤 1、7 | 未验证 | | |
+| A03 | 探测与截帧测试（LIB-02） | T02 步骤 2～6 | 通过 | 2026-11-29 | `New-TestSamples.ps1` 含 `hdr10.mkv` 两次校验通过；`MpvMediaProberTests` 3 项、`MediaProbeWorkerTests` 3 项、`SqliteLibraryRepositoryTests` 9 项、`SqliteMigratorTests` 6 项、`AppDataPathsTests` 4 项全通过，Debug 构建零警告 |
+| A04 | HDR 色调映射对照实验结论与截帧检查 | T02 步骤 1、7 | 通过 | 2026-11-29 | 真实 4K HDR10 片源对比 C1 优于 C2（C2 明显偏暗），选定 `scale=640:-2` 记入 `record.md`；开发构建 1 秒内写出 6 张样片 JPEG 到 `tmp/appdata-m6-t02/Cache/frames/`，读图确认对应 10% 处画面 |
 | A05 | TMDB 客户端与资料服务测试（LIB-02、LIB-03） | T03 步骤 1～2、8 | 未验证 | | |
 | A06 | 剧集背景回退与 TMDB 接入测试（TRN-18） | T03 步骤 3、7～8 | 未验证 | | |
 | A07 | 设置 TMDB 部分与无 Key 不发请求检查（TRN-02、LIB-02） | T03 步骤 9～10、12 | 未验证 | | |

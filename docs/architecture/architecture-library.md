@@ -41,11 +41,9 @@
 
 ## 4. 截帧与技术信息（LIB-02）
 
-目标规则，尚未实现。
-
 - 对媒体库里或观看历史里、未缺失、还没有探测结果（或探测版本过旧）的视频，后台串行处理。每个文件用两个短命的 libmpv 句柄：
   - **探测**：`vo=null`、`ao=null`、`pause=yes`、`start=10%`；视频重新配置后读 `video-params`（宽、高、`gamma`）、`duration`、`track-list`；
-  - **截帧**：`vo=image`、`ao=null`、`start=10%`、`frames=1`、`vo-image-format=jpg`、`vo-image-jpeg-quality=85`，输出到临时目录，再移到 `Cache\frames\<媒体 ID>.jpg`；帧宽缩到 640。HDR 源（`gamma` 为 `pq` 或 `hlg`）的色调映射滤镜串由 M6 T02 对照实验选定后写在这里。
+  - **截帧**：`vo=image`、`ao=null`、`start=10%`、`frames=1`、`vo-image-format=jpg`、`vo-image-jpeg-quality=85`，输出到临时目录，再移到 `Cache\frames\<媒体 ID>.jpg`；SDR 与 HDR 源均使用 `vf=scale=640:-2`（M6 T02 对照实验确认 libmpv 0.42.0 `vo=image` 自带转换优于 `zscale+tonemap=hable` 滤镜串，后者明显偏暗）。
 - 每个阶段限时 30 秒。打不开或超时也记下探测版本，不反复重试；文件大小或修改时间变化时清空重做。
 - 技术信息：宽高、动态范围（视频轨带 `dolby-vision-profile` 为杜比视界，否则 `gamma` 为 `pq` 是 HDR10、`hlg` 是 HLG，其余 SDR）、第一条音轨的编码和声道数、英文字幕轨数量（按 `SubtitleLanguage` 判断英文）、时长。
 - 作品没有海报时，用它最近添加的、有截帧的文件的截帧当海报。
