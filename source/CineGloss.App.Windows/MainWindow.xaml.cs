@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     internal Frame ContentRoot => RootFrame;
     internal PageNavigator Navigator { get; }
     internal GamepadInput Gamepad { get; }
+    internal void RefreshTitleBarTheme() => themeController.UpdateTitleBarButtons();
 
     public MainWindow()
     {
