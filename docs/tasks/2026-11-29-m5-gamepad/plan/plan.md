@@ -578,7 +578,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 **失败与回滚：** 纯本地代码任务。试验项失败时按步骤 2 的预案修改并复测；第 1、2 项连预案也失败时按“执行授权”停下。
 
-**结果：** 未完成
+**结果：** 已合并至 `main`（`e3cfd81`，PR #44）。
 
 ### 实施步骤
 
@@ -651,11 +651,11 @@ dotnet build source/CineGloss.slnx -c Debug
 
 不设模拟，用 `Invoke-AppWindow -Action Key -Keys Down|Up|Left|Right|Enter|Escape` 在首页、最近观看、设置页移动焦点和确认：方向键能在左侧导航与内容区之间移动，Enter 触发按钮，Esc 返回；截图焦点描边。
 
-- [ ] **步骤 9：同步文档、自审、开 PR、合并**
+- [x] **步骤 9：同步文档、自审、开 PR、合并**
 
 删除 architecture-player 5.3 开头的标注；试验采用了预案的，改写 5.3 对应的句子；`acceptance.md` 登记 A04～A07。开 PR（INP-01、INP-02、UX-NAV-09、UX-VIS-03），CI 通过后合并。
 
-- [ ] **步骤 10：填写结果并继续下一个任务**
+- [x] **步骤 10：填写结果并继续下一个任务**
 
 ## T03：播放页菜单状态与右侧面板
 
@@ -689,7 +689,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
 
 `PlayerFocusTests`：
 
@@ -724,27 +724,27 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：因缺 `PlayerFocus`、`SetControlsFocused` 编译失败。
 
-- [ ] **步骤 2：实现 Presentation**
+- [x] **步骤 2：实现 Presentation**
 
 按“共享接口”和“播放页焦点区域”“B 的顺序”实现 `PlayerFocus`；`PlayerViewModel` 持有 `Focus`，`ToggleControls` 调 `Focus.ToggleControls(IsSidePanelOpen)` 并 `controls.SetControlsFocused(Focus.Area == Controls)`；`IsSidePanelOpen` 变化时调 `PanelOpened` / `PanelClosed`（含 `ToggleSidePanel`、`OpenSidePanel`、`Back` 关面板）；`Back()` 在 `menuOpen` 之后、关面板之前插入 `Focus.LeaveControls(IsSidePanelOpen)`。重跑步骤 1 的命令，预期通过；已有 `PlayerViewModel*Tests` 全部通过。
 
-- [ ] **步骤 3：播放页按上下文分派**
+- [x] **步骤 3：播放页按上下文分派**
 
 `PlayerPage.Gamepad.cs` 的 `OnGamepad`：上下文取 `viewModel.InputContext`；`Back` → `FocusDriver.ClosePopup(XamlRoot)` 否则 `ApplyAction(viewModel.Back())`；上下文不是 `PlayerWatch` 时：`Navigate` → `FocusDriver.Move(XamlRoot, 方向, 菜单时 Controls / 面板时 SidePanel)`（放置焦点回调：菜单时 `PlayButton.Focus(FocusState.Keyboard)`，面板时 `SidePanel.FocusCurrentTab()`）、`Confirm` → 先 `EnsureFocusIn` 再 `FocusDriver.Confirm(XamlRoot)`；面板时 `SwitchSection` → `SidePanel.SwitchTab(Amount)` 后 `FocusCurrentTab()`；其余动作 `ApplyAction(viewModel.Handle(command))`。`Focus.PropertyChanged(Area)` 时按“XAML 焦点跟随区域”处理（只在 `HostWindow.Gamepad.LastInputWasGamepad` 时）。
 
-- [ ] **步骤 4：控制栏与弹出菜单**
+- [x] **步骤 4：控制栏与弹出菜单**
 
 XAML：`Progress` 加 `IsTabStop="False"`；音量按钮命名 `VolumeButton` 并加 `IsTabStop="False"`。构造函数里 `FocusDriver.Track` 四个菜单（`ModeMenu`、`AudioMenu`、`SpeedMenu`、`VolumeFlyout`）。`OnFlyoutClosed`：`Focus.Area == Controls` 时不再 `PlayerRoot.Focus`（焦点由 `FocusDriver` 交还给按钮）。`OnTranslateButtonClick` 改为先 `SidePanel.ShowTranslationTab()` 再 `viewModel.OpenSidePanel()`。`CloseCoreAsync` 里取消 `Focus.PropertyChanged` 订阅。
 
-- [ ] **步骤 5：面板**
+- [x] **步骤 5：面板**
 
 `SubtitleListPanel`：`SwitchTab(int delta)`：-1 选 `ListTab`，+1 选 `TranslationTab`；`FocusCurrentTab()`：列表页时把当前句（无当前句取第一项）`ScrollIntoView` 后入队聚焦其容器（`Focus(FocusState.Keyboard)`），翻译页时 `TranslationView.FocusMainAction()`；`TryConfirm`：焦点在 `CueList` 的 `ListViewItem` 内时 `CueClicked?.Invoke(CueList.IndexFromContainer(容器))` 并返回 true；`TryMore` 返回 false；`CueList` 的 `GotFocus` / `LostFocus` 维护 `focusWithin`，与 `pointerOver` 一样暂停自动滚动。`TranslationPanel.FocusMainAction()`：`MainActionButton` 可见且可用时聚焦它，否则聚焦 `FocusManager.FindFirstFocusableElement(this)`；构造时 `FocusDriver.Track(MoreMenu)`。
 
-- [ ] **步骤 6：构建**
+- [x] **步骤 6：构建**
 
 `dotnet build source/CineGloss.slnx -c Debug` 无警告；`(Get-Content source/CineGloss.App.Windows/Pages/PlayerPage.xaml.cs).Count` ≤ 960。
 
-- [ ] **步骤 7：模拟手柄走通播放页菜单与面板**
+- [x] **步骤 7：模拟手柄走通播放页菜单与面板**
 
 数据目录 `tmp/appdata-m5-t03`，模拟模式打开带 SRT 的样片，截图到 `tmp/m5-t03/`：
 
@@ -754,7 +754,7 @@ XAML：`Progress` 加 `IsTabStop="False"`；音量按钮命名 `VolumeButton` �
 4. `press B`：退出菜单状态（焦点回视频），3 秒后控制栏淡出；`press DPadRight`：跳到下一句（观看状态）；
 5. `press View`：面板打开，焦点在当前句那一行；`press DPadDown` 两次、`press A`：跳到那一句；列表此时不自动滚走焦点行；
 6. `press RightShoulder`：切到“翻译过程”，焦点在主按钮（不按 A）；`press DPadRight`：焦点到“更多”，`press A` 打开菜单，`press B` 关闭；`press LeftShoulder` 回到字幕列表；
-7. `press B`：面板关闭；再 `press Menu` 进入菜单，焦点移到翻译按钮 `press A`：面板打开在“翻译过程”页、焦点在主按钮；`press B` 关面板，`press B` 离开菜单状态，`press B` 退出播放页；
+7. `press B`：面板关闭；再 `press Menu` 进入菜单，焦点移到翻译按钮 `press A`：面板打开在“翻译过程”页、焦点在主按钮；`press B` 关面板回视频，再 `press B` 退出播放页；另从已打开的面板按 ≡ 进入菜单，验证 B 先回面板、再关面板；
 8. 重新打开样片，用 `Invoke-AppWindow -Action Key -Keys L` 打开面板（焦点仍在视频上），`press DPadDown`：焦点只放到当前句那一行，不再往下移动。
 
 另用 `Invoke-AppWindow -Action Click` 在进度条中部点击：播放位置跳到中部；点击音量按钮：音量菜单打开。

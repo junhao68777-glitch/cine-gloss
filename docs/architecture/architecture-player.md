@@ -132,7 +132,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 - 输入由 `InputCommand(Action, Amount, Direction, Phase)` 携带：跳转的数值为秒数，音量为步长，`SwitchSection` 为 ±1；`Navigate` 带方向；`Phase` 区分按下和松开，只有按住类动作（RT 的 `TemporarySpeedUp`）发出松开。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`、`SwitchSection`、`More`、`OpenSettings`。
 - 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`。每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节写在代码里。设置里的只读按键表按这张表和产品按键说明展示。INP-05 以后改绑时替换这张表。
-- 播放页使用 `PlayerWatch` 路由。T03 接入 `PlayerFocus` 后，上下文由焦点区域决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换。面板打开时进入面板，关闭时回到视频。
+- 播放页的手柄上下文由 `PlayerFocus` 区域决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换。面板打开时进入面板，关闭时回到视频。控制栏获得手柄焦点时暂停自动隐藏，字幕列表获得焦点时暂停自动滚动。
 
 ### 5.2 手柄读取
 

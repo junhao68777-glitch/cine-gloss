@@ -68,6 +68,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         subscription = engine.State.Subscribe(this);
     }
 
+    public PlayerFocus Focus { get; } = new();
+    public InputContext InputContext => Focus.Context;
+
     public string Title => session.Title;
     public PlayerSubtitles? Subtitles => subtitles;
     public PlayerLookup? Lookup => lookup;
@@ -127,6 +130,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             case InputAction.ToggleCueLoop:
                 if (subtitles?.ToggleLoop() is { } loopToast) ShowToast(loopToast);
                 break;
+            case InputAction.ToggleControls:
+                Focus.ToggleControls(IsSidePanelOpen);
+                UpdateControlsFocus();
+                break;
             case InputAction.ToggleSidePanel:
                 ToggleSidePanel();
                 break;
@@ -142,6 +149,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             return PlayerViewAction.None;
         if (menuOpen)
             return PlayerViewAction.CloseMenu;
+        if (Focus.LeaveControls(IsSidePanelOpen))
+        {
+            UpdateControlsFocus();
+            return PlayerViewAction.None;
+        }
         if (IsSidePanelOpen)
         {
             IsSidePanelOpen = false;
@@ -163,6 +175,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public void ToggleSidePanel() => IsSidePanelOpen = !IsSidePanelOpen;
 
     public void OpenSidePanel() => IsSidePanelOpen = true;
+
+    partial void OnIsSidePanelOpenChanged(bool value)
+    {
+        if (value)
+            Focus.PanelOpened();
+        else
+            Focus.PanelClosed();
+        UpdateControlsFocus();
+    }
+
+    private void UpdateControlsFocus() => controls.SetControlsFocused(Focus.Area == PlayerFocusArea.Controls);
 
     public void ShowToastMessage(string message) => ShowToast(message);
 

@@ -72,6 +72,10 @@ public sealed partial class PlayerPage : Page
     public PlayerPage()
     {
         InitializeComponent();
+        FocusDriver.Track(ModeMenu);
+        FocusDriver.Track(AudioMenu);
+        FocusDriver.Track(SpeedMenu);
+        FocusDriver.Track(VolumeFlyout);
         Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
         Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
@@ -197,9 +201,10 @@ public sealed partial class PlayerPage : Page
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup);
         if (opening.OpenTranslationPanel)
         {
-            viewModel.OpenSidePanel();
             SidePanel.ShowTranslationTab();
+            viewModel.OpenSidePanel();
         }
+        viewModel.Focus.PropertyChanged += OnPlayerFocusChanged;
         viewModel.PropertyChanged += OnViewModelChanged;
         subtitles.PropertyChanged += OnViewModelChanged;
         lookup.PropertyChanged += OnLookupPropertyChanged;
@@ -340,17 +345,21 @@ public sealed partial class PlayerPage : Page
 
     private void OnTranslateButtonClick(object sender, RoutedEventArgs e)
     {
-        viewModel?.OpenSidePanel();
         SidePanel.ShowTranslationTab();
+        viewModel?.OpenSidePanel();
+        if (viewModel?.Focus.Area == PlayerFocusArea.Panel && HostWindow.Gamepad.LastInputWasGamepad)
+            SidePanel.FocusCurrentTab();
     }
 
     private void OnPanelToastRequested(string message) => viewModel?.ShowToastMessage(message);
 
     private void OnGoToSettingsRequested(object? sender, EventArgs e)
     {
-        if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+        var host = HostWindow;
+        if (host.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
             ToggleFullscreen();
-        HostWindow.Navigator.Navigate(PageKey.Settings, true);
+        host.Navigator.GoBack();
+        host.Navigator.Navigate(PageKey.Settings, true);
     }
 
     private async void OnRetranslateRequested(object? sender, EventArgs e)
@@ -691,7 +700,8 @@ public sealed partial class PlayerPage : Page
             return;
         openFlyout = null;
         viewModel?.SetMenuOpen(false);
-        PlayerRoot.Focus(FocusState.Programmatic);
+        if (viewModel?.Focus.Area != PlayerFocusArea.Controls || !HostWindow.Gamepad.LastInputWasGamepad)
+            PlayerRoot.Focus(FocusState.Programmatic);
     }
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -841,6 +851,7 @@ public sealed partial class PlayerPage : Page
         if (viewModel is { } vm)
         {
             viewModel = null;
+            vm.Focus.PropertyChanged -= OnPlayerFocusChanged;
             vm.PropertyChanged -= OnViewModelChanged;
             if (vm.Subtitles is { } subs)
                 subs.PropertyChanged -= OnViewModelChanged;

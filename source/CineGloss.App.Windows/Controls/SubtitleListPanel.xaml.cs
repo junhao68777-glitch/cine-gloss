@@ -1,3 +1,5 @@
+using CineGloss.App.Windows.Input;
+using Microsoft.UI.Dispatching;
 using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -8,7 +10,7 @@ using Windows.UI;
 
 namespace CineGloss.App.Windows.Controls;
 
-public sealed partial class SubtitleListPanel : UserControl
+public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
 {
     private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x2E, 0x4C, 0x7D, 0xFF));
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
@@ -22,6 +24,9 @@ public sealed partial class SubtitleListPanel : UserControl
     private int? currentIndex;
     private bool pointerOver;
 
+    private bool SuspendAutoScroll => pointerOver || (XamlRoot is { } root &&
+        IsInside(FocusManager.GetFocusedElement(root) as DependencyObject, CueList));
+
     public event Action<int>? CueClicked;
 
     public SubtitleListPanel()
@@ -29,7 +34,7 @@ public sealed partial class SubtitleListPanel : UserControl
         InitializeComponent();
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
-            if (Visibility == Visibility.Visible && currentIndex is { } index && !pointerOver && CueList.Visibility == Visibility.Visible)
+            if (Visibility == Visibility.Visible && currentIndex is { } index && !SuspendAutoScroll && CueList.Visibility == Visibility.Visible)
                 ScrollToCenter(index, jump: true);
         });
     }
@@ -51,13 +56,77 @@ public sealed partial class SubtitleListPanel : UserControl
         var previous = currentIndex;
         currentIndex = index;
         ApplyHighlight(previous, index);
-        if (index is { } target && !pointerOver && Visibility == Visibility.Visible && CueList.Visibility == Visibility.Visible)
+        if (index is { } target && !SuspendAutoScroll && Visibility == Visibility.Visible && CueList.Visibility == Visibility.Visible)
             ScrollToCenter(target);
     }
 
     public TranslationPanel TranslationPanel => TranslationView;
 
     public void ShowTranslationTab() => Tabs.SelectedItem = TranslationTab;
+
+    public void SwitchTab(int delta)
+    {
+        if (delta != 0)
+            Tabs.SelectedItem = delta < 0 ? ListTab : TranslationTab;
+    }
+
+    public void FocusCurrentTab()
+    {
+        if (Visibility != Visibility.Visible)
+            return;
+        if (Tabs.SelectedItem == TranslationTab)
+        {
+            UpdateLayout();
+            TranslationView.FocusMainAction();
+            return;
+        }
+        if (currentItems.Count == 0)
+        {
+            ListTab.Focus(FocusState.Keyboard);
+            return;
+        }
+
+        var items = currentItems;
+        var index = currentIndex is { } current && current >= 0 && current < items.Count ? current : 0;
+        if (CueList.ContainerFromIndex(index) is ListViewItem { IsLoaded: true } row && row.Focus(FocusState.Keyboard))
+            return;
+
+        CueList.ScrollIntoView(items[index]);
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (!IsLoaded || Visibility != Visibility.Visible || CueList.Visibility != Visibility.Visible ||
+                !ReferenceEquals(items, currentItems) || !FocusDriver.IsGamepadInput())
+                return;
+            CueList.UpdateLayout();
+            if (CueList.ContainerFromIndex(index) is ListViewItem container)
+                container.Focus(FocusState.Keyboard);
+        });
+    }
+
+    bool IGamepadTarget.TryConfirm(DependencyObject focused)
+    {
+        for (var element = focused; element is not null && element != CueList; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is not ListViewItem row)
+                continue;
+            var index = CueList.IndexFromContainer(row);
+            if (index < 0 || index >= currentItems.Count)
+                return false;
+            CueClicked?.Invoke(currentItems[index].CueIndex);
+            return true;
+        }
+        return false;
+    }
+
+    bool IGamepadTarget.TryMore(DependencyObject focused) => false;
+
+    private static bool IsInside(DependencyObject? element, DependencyObject scope)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+            if (element == scope)
+                return true;
+        return false;
+    }
 
     private void OnTabsLoaded(object sender, RoutedEventArgs e)
     {
@@ -184,7 +253,7 @@ public sealed partial class SubtitleListPanel : UserControl
         CueList.ScrollIntoView(currentItems[index], ScrollIntoViewAlignment.Leading);
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (pointerOver || index != currentIndex || index >= currentItems.Count)
+            if (SuspendAutoScroll || index != currentIndex || index >= currentItems.Count)
                 return;
             // ScrollIntoView applies on the next layout pass; measure only after it has landed.
             CueList.UpdateLayout();

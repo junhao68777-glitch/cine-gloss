@@ -188,4 +188,41 @@ public sealed class PlayerViewModelNavigationTests
         public VideoIdentity Identity { get; } = new("v.mkv", 1024, DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000));
         public ValueTask<Stream> OpenReadAsync(CancellationToken ct) => throw new NotSupportedException();
     }
+    [Fact]
+    public async Task Toggle_controls_enters_menu_context()
+    {
+        var (vm, _) = await CreateWithCuesAsync();
+        await using var lifetime = vm;
+        vm.Handle(new(InputAction.ToggleControls));
+        Assert.Equal(InputContext.PlayerMenu, vm.InputContext);
+        Assert.True(vm.AreControlsVisible);
+    }
+
+    [Fact]
+    public async Task Side_panel_toggle_moves_focus_area()
+    {
+        var (vm, _) = await CreateWithCuesAsync();
+        await using var lifetime = vm;
+        vm.Handle(new(InputAction.ToggleSidePanel));
+        Assert.Equal(PlayerFocusArea.Panel, vm.Focus.Area);
+        vm.Handle(new(InputAction.ToggleSidePanel));
+        Assert.Equal(PlayerFocusArea.Video, vm.Focus.Area);
+    }
+
+    [Fact]
+    public async Task Back_order_menu_controls_panel_exit()
+    {
+        var (vm, _) = await CreateWithCuesAsync();
+        await using var lifetime = vm;
+        vm.OpenSidePanel();
+        vm.Handle(new(InputAction.ToggleControls));
+        vm.SetMenuOpen(true);
+        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back());
+        vm.SetMenuOpen(false);
+        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerFocusArea.Panel, vm.Focus.Area);
+        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.False(vm.IsSidePanelOpen);
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back());
+    }
 }

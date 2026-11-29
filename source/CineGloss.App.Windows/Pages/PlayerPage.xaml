@@ -45,7 +45,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Slider x:Name="Progress" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
+                <Slider x:Name="Progress" IsTabStop="False" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
                     <Slider.Resources>
                         <SolidColorBrush x:Key="SliderTrackValueFill" Color="#B4B4B4" />
                         <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#D1D1D1" />
@@ -60,7 +60,7 @@
                         <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
                         <Button x:Name="PrevCueButton" Content="上一句" Click="OnPrevCueClick" IsEnabled="False" />
                         <Button x:Name="NextCueButton" Content="下一句" Click="OnNextCueClick" IsEnabled="False" />
-                        <Button Content="音量">
+                        <Button x:Name="VolumeButton" Content="音量" IsTabStop="False">
                             <Button.Flyout>
                                 <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
                                     <Slider x:Name="VolumeSlider" Orientation="Vertical" Height="140" Maximum="100"
