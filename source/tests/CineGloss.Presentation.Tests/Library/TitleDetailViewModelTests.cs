@@ -103,6 +103,138 @@ public sealed class TitleDetailViewModelTests
         Assert.Equal("9.0 · 2015 · 共 5 季 · 未翻译", showVm.InfoLine);
     }
 
+    [Fact]
+    public void Selected_season_follows_play_target()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Tv, "Sample Show", 2015, T0, 3, [1, 2]);
+        repo.AddTitle(new LibraryTitleDetail(summary, [
+            new LibraryFileEntry("e1", @"D:\TV\S01E01.mkv", 1, 1, T0),
+            new LibraryFileEntry("e2", @"D:\TV\S02E01.mkv", 2, 1, T0.AddMinutes(1))
+        ]));
+        var history = new MemoryHistory();
+        history.Save(new WatchRecord("e2", T0.AddMinutes(5), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(45), false));
+        var vm = new TitleDetailViewModel(1, repo, history, new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+
+        vm.Reload();
+
+        Assert.Equal(2, vm.SelectedSeason);
+        Assert.Single(vm.Episodes);
+    }
+
+    [Fact]
+    public void Switch_season_moves_within_bounds()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Tv, "Sample Show", 2015, T0, 2, [1, 2]);
+        repo.AddTitle(new LibraryTitleDetail(summary, [
+            new LibraryFileEntry("e1", @"D:\TV\S01E01.mkv", 1, 1, T0),
+            new LibraryFileEntry("e2", @"D:\TV\S02E01.mkv", 2, 1, T0.AddMinutes(1))
+        ]));
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vm.Reload();
+
+        Assert.Equal(1, vm.SelectedSeason);
+        Assert.True(vm.SwitchSeason(1));
+        Assert.Equal(2, vm.SelectedSeason);
+        Assert.False(vm.SwitchSeason(1));
+        Assert.Equal(2, vm.SelectedSeason);
+    }
+
+    [Fact]
+    public void Episode_card_text()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Tv, "Sample Show", 2015, T0, 3, [1]);
+        var tech45 = new MediaTechInfo(1920, 1080, VideoDynamicRange.Sdr, "aac", 2, 0, TimeSpan.FromMinutes(45));
+        repo.AddTitle(new LibraryTitleDetail(summary, [
+            new LibraryFileEntry("e1", @"D:\TV\S01E01.mkv", 1, 1, T0) { EpisodeName = null, Tech = tech45 },
+            new LibraryFileEntry("e2", @"D:\TV\S01E02.mkv", 1, 2, T0) { EpisodeName = "集名", Tech = tech45 },
+            new LibraryFileEntry("e3", @"D:\TV\S01E03.mkv", 1, 3, T0) { EpisodeName = "第三集", Tech = null }
+        ]));
+        var history = new MemoryHistory();
+        history.Save(new WatchRecord("e1", T0, TimeSpan.FromMinutes(44), TimeSpan.FromMinutes(45), true));
+        history.Save(new WatchRecord("e2", T0.AddMinutes(1), new TimeSpan(0, 12, 34), TimeSpan.FromMinutes(45), false));
+        var vm = new TitleDetailViewModel(1, repo, history, new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+
+        vm.Reload();
+
+        Assert.Equal("第 1 集", vm.Episodes[0].Title);
+        Assert.Equal("45 分 · 已看完", vm.Episodes[0].Detail);
+        Assert.Equal("第 2 集 · 集名", vm.Episodes[1].Title);
+        Assert.Equal("45 分 · 看到 12:34", vm.Episodes[1].Detail);
+        Assert.Equal("第 3 集 · 第三集", vm.Episodes[2].Title);
+        Assert.Equal(string.Empty, vm.Episodes[2].Detail);
+    }
+
+    [Fact]
+    public void Movie_lists_files_only_when_multiple()
+    {
+        var repo = new FakeLibraryRepository();
+        var singleSummary = new LibraryTitleSummary(1, MediaKind.Movie, "Single", 2020, T0, 1, []);
+        repo.AddTitle(new LibraryTitleDetail(singleSummary, [new LibraryFileEntry("m1", @"D:\Movies\Single.mkv", null, null, T0)]));
+        var vm1 = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vm1.Reload();
+        Assert.Empty(vm1.Files);
+
+        var multiSummary = new LibraryTitleSummary(2, MediaKind.Movie, "Multi", 2020, T0, 2, []);
+        repo.AddTitle(new LibraryTitleDetail(multiSummary, [
+            new LibraryFileEntry("m2", @"D:\Movies\Multi.1080p.mkv", null, null, T0),
+            new LibraryFileEntry("m3", @"D:\Movies\Multi.4K.mkv", null, null, T0)
+        ]));
+        var vm2 = new TitleDetailViewModel(2, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vm2.Reload();
+        Assert.Equal(2, vm2.Files.Count);
+        Assert.Equal("Multi.1080p.mkv", vm2.Files[0].Title);
+    }
+
+    [Fact]
+    public void Backdrop_falls_back_to_poster_then_frame()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "Alpha", 2020, T0, 1, [])
+        {
+            PosterFile = "poster.jpg",
+            FrameFile = "frame.jpg"
+        };
+        repo.AddTitle(new LibraryTitleDetail(summary, [new LibraryFileEntry("m1", @"D:\Alpha.mkv", null, null, T0)])
+        {
+            BackdropFile = "backdrop.jpg"
+        });
+
+        var vmWithAll = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vmWithAll.Reload();
+        Assert.Equal(@"E:\p\backdrop.jpg", vmWithAll.BackdropPath);
+
+        var vmNoBackdrop = new TitleDetailViewModel(1, repo, new MemoryHistory(),
+            new LibraryImages(@"E:\p", @"E:\f", p => !p.EndsWith("backdrop.jpg")), _ => Untranslated);
+        vmNoBackdrop.Reload();
+        Assert.Equal(@"E:\p\poster.jpg", vmNoBackdrop.BackdropPath);
+
+        var vmOnlyFrame = new TitleDetailViewModel(1, repo, new MemoryHistory(),
+            new LibraryImages(@"E:\p", @"E:\f", p => p.EndsWith("frame.jpg")), _ => Untranslated);
+        vmOnlyFrame.Reload();
+        Assert.Equal(@"E:\f\frame.jpg", vmOnlyFrame.BackdropPath);
+    }
+
+    [Fact]
+    public void Rematch_label_depends_on_match()
+    {
+        var repo = new FakeLibraryRepository();
+        repo.AddTitle(new LibraryTitleDetail(new LibraryTitleSummary(1, MediaKind.Movie, "A", 2020, T0, 1, []) { IsMatched = false },
+            [new LibraryFileEntry("m1", @"D:\A.mkv", null, null, T0)]));
+        repo.AddTitle(new LibraryTitleDetail(new LibraryTitleSummary(2, MediaKind.Movie, "B", 2020, T0, 1, []) { IsMatched = true },
+            [new LibraryFileEntry("m2", @"D:\B.mkv", null, null, T0)]));
+
+        var vm1 = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vm1.Reload();
+        Assert.Equal("手动匹配资料", vm1.RematchLabel);
+
+        var vm2 = new TitleDetailViewModel(2, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+        vm2.Reload();
+        Assert.Equal("重新匹配", vm2.RematchLabel);
+    }
+
     private static LibraryTitleDetail MakeShow()
     {
         var summary = new LibraryTitleSummary(1, MediaKind.Tv, "Sample Show", 2015, T0, 2, [1]);
