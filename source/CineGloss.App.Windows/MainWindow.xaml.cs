@@ -1,7 +1,9 @@
+using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Pages;
 using CineGloss.App.Windows.Navigation;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace CineGloss.App.Windows;
 
@@ -9,15 +11,21 @@ public sealed partial class MainWindow : Window
 {
     private bool closing;
     internal PageNavigator Navigator { get; }
+    internal GamepadInput Gamepad { get; }
 
     public MainWindow()
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         Navigator = new PageNavigator(this, RootFrame);
+        var emulation = Environment.GetEnvironmentVariable("CINEGLOSS_GAMEPAD_EMULATION") == "1";
+        Gamepad = new GamepadInput(this, DispatcherQueue, () => RootFrame.Content as IGamepadHandler, emulation);
+        RootFrame.Navigated += OnRootNavigated;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
     }
+
+    private void OnRootNavigated(object sender, NavigationEventArgs args) => Gamepad.ReleaseCurrent();
 
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
@@ -36,6 +44,8 @@ public sealed partial class MainWindow : Window
 
     private async void OnClosed(object sender, WindowEventArgs args)
     {
+        RootFrame.Navigated -= OnRootNavigated;
+        Gamepad.Dispose();
         if (RootFrame.Content is PlayerPage player)
             await player.CloseAsync();
     }

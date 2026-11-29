@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-11-29 11:20（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 规格依据
 
@@ -410,11 +410,11 @@ public static class VirtualCursor
 
 ### 实施步骤
 
-- [ ] **步骤 1：提交规划文档并建分支**
+- [x] **步骤 1：提交规划文档并建分支**
 
 若 `git log --oneline -1 -- docs/tasks/2026-11-29-m5-gamepad/plan/plan.md` 为空：按“规划时改动的文档”逐个 `git add` 这些路径，提交 `docs: plan M5 gamepad`（带 Co-Authored-By），推送 `main`。然后 `git switch -c m5/gamepad`。
 
-- [ ] **步骤 2：写 Core 测试**
+- [x] **步骤 2：写 Core 测试**
 
 `GamepadInterpreterTests`（辅助：`R(GamepadButtons b = 0, double lx = 0, double ly = 0, double lt = 0, double rt = 0)` 造读数，`Ms(int)` 造时间）：
 
@@ -483,7 +483,7 @@ public static class VirtualCursor
 - `Shared_player_keys_match_watch`：`X、Y、LeftTrigger、RightTrigger、View` 在三种播放页上下文结果相同；`PlayerMenu` 的 `LeftShoulder` 仍是 `SeekBack` 10；
 - `Left_stick_and_left_thumb_unbound_in_watch`。
 
-- [ ] **步骤 3：写 ViewModel 测试**
+- [x] **步骤 3：写 ViewModel 测试**
 
 `PlayerViewModelGamepadTests` 照 `PlayerViewModelLookupTests.CreateAsync` 的写法建 `PlayerViewModel`（有字幕，`lookup` 传 null 即可），推一次 `PlaybackState`（`Speed = 1.25`）后：
 
@@ -493,7 +493,7 @@ public static class VirtualCursor
 - `Released_phase_of_other_actions_is_ignored`：`Handle(new(InputAction.TogglePlay, Phase: InputPhase.Released))` 不产生 `SetPaused`；
 - `Confirm_in_watch_acts_as_line_translation`：切到双语模式后 `Handle(new(InputAction.Confirm))`，`Toast == LineTranslationReveal.AlreadyShowingHint`。
 
-- [ ] **步骤 4：运行测试，确认因目标类型尚未实现而失败**
+- [x] **步骤 4：运行测试，确认因目标类型尚未实现而失败**
 
 运行目录 `E:\watch`：
 
@@ -505,19 +505,19 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：编译失败（缺 `GamepadInterpreter`、`InputPhase` 等）。
 
-- [ ] **步骤 5：实现 Core**
+- [x] **步骤 5：实现 Core**
 
 按“共享接口”写 `InputAction.cs`、`GamepadTypes.cs`、`GamepadInterpreter.cs`、`GamepadBindings.cs`。解释器按“规划时补定的细节”的扳机与左摇杆、连发、事件顺序、基线实现；按钮位到控件的对应：`Menu→Menu、View→View、A、B、X、Y、DPad*、LeftShoulder、RightShoulder、LeftThumbstick→LeftThumb、RightThumbstick→RightThumb`。默认表用一个 `Dictionary` 建好后 `ToFrozenDictionary()`。
 
-- [ ] **步骤 6：实现 ViewModel**
+- [x] **步骤 6：实现 ViewModel**
 
 `PlayerViewModel.Handle`：`command.Phase == Released` 且动作不是 `TemporarySpeedUp` 时直接返回 `None`（仍先 `ReportActivity()`）；`Confirm` 走 `ShowLineTranslation` 分支；`TemporarySpeedUp` 与 `ReleaseHeldInput()` 按“规划时补定的细节”的 RT 实现（按住期间显示提示用一个私有方法：停计时器、设 `Toast`，不启动计时器）。
 
-- [ ] **步骤 7：重跑步骤 4 的命令，确认通过**
+- [x] **步骤 7：重跑步骤 4 的命令，确认通过**
 
 预期：新测试和 `KeyboardBindingsTests` 全部通过，0 失败。
 
-- [ ] **步骤 8：实现 App.Windows 读取、模拟与路由**
+- [x] **步骤 8：实现 App.Windows 读取、模拟与路由**
 
 - `GamepadInput`：构造时订阅 `Gamepad.GamepadAdded`、`GamepadRemoved`（经 `queue.TryEnqueue` 回界面线程），按“选哪个手柄”维护当前手柄；订阅 `window.Activated`：`Deactivated` 时停定时器、`currentHandler()?.ReleaseGamepad()`、`interpreter.Reset()`；激活时 `Reset()` 并在“有手柄或 `emulation`”时启动 16 ms 定时器。每次 Tick：读数（`(GamepadButtons)(uint)reading.Buttons`、6 个轴）与模拟状态合并，`interpreter.Update(reading, Stopwatch 经过时间)`，逐个事件 `handler.OnGamepad`（有事件时 `LastInputWasGamepad = true`），然后 `handler.OnGamepadFrame(rightX, rightY, 本帧间隔)`。当前手柄被移除时 `ReleaseGamepad()` + `Reset()`。
 - `GamepadEmulationServer`：`emulation` 为真时后台循环 `NamedPipeServerStream("CineGloss.GamepadEmulation", PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous)`，逐行解析“手柄模拟”节的命令，更新一个线程安全的模拟状态（`lock`）；无法解析的行忽略；`Dispose` 取消循环。
@@ -525,7 +525,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 - `PlayerPage.Gamepad.cs`（`public sealed partial class PlayerPage : IGamepadHandler`）：`OnGamepad`：`GamepadBindings.Resolve(InputContext.PlayerWatch, e)` 为 null 时返回；其余 `ApplyAction(viewModel.Handle(command))`。`OnGamepadFrame` 本任务为空。`ReleaseGamepad` → `viewModel?.ReleaseHeldInput()`。`PlayerPage.xaml.cs` 的 `OnPreviewKeyDown`、`OnPointerActivity` 开头调用 `HostWindow.Gamepad.MarkOtherInput()`。
 - `scripts/Send-Gamepad.ps1`：`param([Parameter(Mandatory)][string[]] $Commands)`；用 `System.IO.Pipes.NamedPipeClientStream('.', 'CineGloss.GamepadEmulation', 'Out')`，`Connect(3000)`；按“手柄模拟”节展开 `press`、`hold`、`rstick`、`lstick`、`wait`，写 UTF-8 行并 `Flush`。连接失败时抛出 `Gamepad emulation pipe not found. Start the app with CINEGLOSS_GAMEPAD_EMULATION=1.`。
 
-- [ ] **步骤 9：构建并用模拟手柄检查观看状态**
+- [x] **步骤 9：构建并用模拟手柄检查观看状态**
 
 ```bash
 dotnet build source/CineGloss.slnx -c Debug

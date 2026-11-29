@@ -130,19 +130,15 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ### 5.1 统一动作与上下文
 
-目标规则，尚未实现。
-
 - 输入由 `InputCommand(Action, Amount, Direction, Phase)` 携带：跳转的数值为秒数，音量为步长，`SwitchSection` 为 ±1；`Navigate` 带方向；`Phase` 区分按下和松开，只有按住类动作（RT 的 `TemporarySpeedUp`）发出松开。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`、`SwitchSection`、`More`、`OpenSettings`。
-- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`；每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节写在代码里，设置里的只读按键表由它生成。INP-05 以后改绑时替换这张表。
-- 播放页的上下文由焦点区域 `PlayerFocus` 决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换；面板打开时进入面板，关闭时回到视频。
+- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`。每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节写在代码里。设置里的只读按键表将在 T02 由它生成。INP-05 以后改绑时替换这张表。
+- 播放页使用 `PlayerWatch` 路由。T03 接入 `PlayerFocus` 后，上下文由焦点区域决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换。面板打开时进入面板，关闭时回到视频。
 
 ### 5.2 手柄读取
 
-目标规则，尚未实现。
-
 - 用 WGI `Gamepad`：只取第一个已连接的手柄；用 `GamepadAdded`、`GamepadRemoved` 维护，事件回到界面线程处理。
 - 窗口激活时，界面线程上 16 ms 的定时器读取；Core 的 `GamepadInterpreter` 把读数转成按下、连发、松开：扳机 ≥ 0.5 按下、< 0.3 松开；左摇杆按主轴转成四个方向，幅度 ≥ 0.5 按下、< 0.3 松开；方向键和左摇杆方向按住 400 ms 后每 100 ms 连发一次，其余按键不连发。
-- 窗口失活、手柄断开、换页时释放持续动作；恢复后以当前读数为基线，按住的键要先松开才会再次触发（T03）。
+- 窗口失活、手柄断开、换页时释放持续动作；恢复后以当前读数为基线，按住的键要先松开才会再次触发。
 - 不启用 WinUI 的手柄转键盘路由（`GamepadKeyRouting`）。XAML 收不到手柄按键，焦点移动和确认由 5.3 的焦点驱动完成。
 - 开发调试：环境变量 `CINEGLOSS_GAMEPAD_EMULATION=1` 时，应用从命名管道 `CineGloss.GamepadEmulation` 读入模拟按键（脚本 `scripts/Send-Gamepad.ps1`），与真实读数合并后走同一条路径；未设置时不建管道。
 

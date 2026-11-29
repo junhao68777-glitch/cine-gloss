@@ -15,6 +15,8 @@ namespace CineGloss.Presentation.Player;
 
 public sealed partial class PlayerViewModel : ObservableObject, IObserver<PlaybackState>, IAsyncDisposable
 {
+    public const string TemporarySpeedToast = "2× 播放中";
+
     private readonly PlayerSession session;
     private readonly IPlaybackEngine engine;
     private readonly IUiDispatcher dispatcher;
@@ -26,6 +28,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly PlayerLookup? lookup;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
+    private double? speedBeforeHold;
     private bool menuOpen;
     private bool missingDictionaryNotified;
     private bool disposed;
@@ -78,6 +81,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public PlayerViewAction Handle(InputCommand command)
     {
         ReportActivity();
+        if (command.Phase == InputPhase.Released)
+        {
+            if (command.Action == InputAction.TemporarySpeedUp)
+                ReleaseHeldInput();
+            return PlayerViewAction.None;
+        }
         switch (command.Action)
         {
             case InputAction.TogglePlay:
@@ -87,8 +96,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 if (willPause)
                     subtitles?.OnManualPause();
                 break;
+            case InputAction.Confirm:
             case InputAction.ShowLineTranslation:
                 if (subtitles?.ToggleLineTranslation() is { } lineToast) ShowToast(lineToast);
+                break;
+            case InputAction.TemporarySpeedUp:
+                if (speedBeforeHold is null)
+                {
+                    speedBeforeHold = Speed > 0 ? Speed : 1.0;
+                    engine.SetSpeed(2.0);
+                    ShowPersistentToast(TemporarySpeedToast);
+                }
                 break;
             case InputAction.SeekBack: SeekTo(Position - TimeSpan.FromSeconds(command.Amount)); break;
             case InputAction.SeekForward: SeekTo(Position + TimeSpan.FromSeconds(command.Amount)); break;
@@ -130,6 +148,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             return PlayerViewAction.None;
         }
         return PlayerViewAction.ExitPlayer;
+    }
+
+    public void ReleaseHeldInput()
+    {
+        if (speedBeforeHold is not { } previous)
+            return;
+        speedBeforeHold = null;
+        engine.SetSpeed(previous);
+        if (Toast == TemporarySpeedToast)
+            Toast = null;
     }
 
     public void ToggleSidePanel() => IsSidePanelOpen = !IsSidePanelOpen;
@@ -237,6 +265,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         toastTimer.Stop();
         Toast = message;
         toastTimer.Start();
+    }
+
+    private void ShowPersistentToast(string message)
+    {
+        toastTimer.Stop();
+        Toast = message;
     }
 
     private void OnToastTick(object? sender, EventArgs args) => Toast = null;
