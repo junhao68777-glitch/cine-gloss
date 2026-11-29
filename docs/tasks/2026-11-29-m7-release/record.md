@@ -1,0 +1,25 @@
+# M7 发布记录
+
+用途：记录 M7 实施过程中的关键事实、核查结论、偏差与已知限制，计划见[实施计划](plan/plan.md)。
+更新：2026-11-29。
+
+## libmpv 源码
+
+- CI 运行：<https://github.com/mpv-player/mpv/actions/runs/41936479105>，作业 `mingw64-full (win64, lgpl)`（作业 ID `126946096816`，本地保存日志 881,342 字节）。
+- 基础镜像：`ghcr.io/btbn/ffmpeg-builds/win64-lgpl@sha256:d2290020ecfd15e95366c828f236c7e3d8066fd6a92507d93b6b119bc3aed48a`（拉取时间 `2026-11-04T23:54:31.1405587Z`）。镜像清单已从 ghcr.io 过期（`MANIFEST_UNKNOWN`），按拉取时刻前最新的 `BtbN/FFmpeg-Builds` 提交 `c63bb308a1de656b425c132a8102f8fd5389afc5`（`2026-11-04T18:16:49Z`，依据 `before-pull`）解析 `scripts.d/` 中 `TARGET=win64`、`VARIANT=lgpl` 启用的组件（剔除 `build-mingw64-full.sh` 明确 `--disable-{librav1e,librsvg,openal}` 禁用的组件及其专有依赖）。
+- 构建日志克隆项与时间戳（UTC）：
+  - `mpv`：`b0841e8c4d156b8403dc1876c4cbd9011eb583f3`（`2026-11-04T23:54:40Z`，`HEAD is now at b0841e8 Release 0.42.0`）
+  - `ffmpeg`：`baa68e68b34e2de912eb7e94342cebd2545f05ed`（`2026-11-04T23:54:40Z`，版本串 `git-2026-11-04-baa68e6`）
+  - `LuaJIT`（`v2.1`）：`2026-11-05T00:03:41Z` → `ea9eb7edb5eac4a9d175d74523db34fac0fa5180`
+  - `libsixel`：`2026-11-05T00:04:03Z` → `ca31d6a2d2d69eaed4b2be40f69c305380948e8f`
+  - `libarchive`：`2026-11-05T00:04:13Z` → `4dde0f509c25dacb8e3edcac84d80eedb3013ca9`
+  - `uchardet`（tag `v0.0.8`）：`2026-11-05T00:05:44Z` → `ae6302a016088ad07177f86d417b20010053632b`
+  - `subrandr`：`2026-11-05T00:05:47Z` → `a41311bb5e382abcc47ef141e2ea1098d22a8d58`
+  - `cppwinrt`（`2.0.250303.1`）、`windows-rs`（tag `73`，`2026-11-05T00:06:16Z` → `65c0c07b5b88ac031cf56acddd9f892efee1634a`）、`winmd`（`2026-11-05T00:06:19Z`，`HEAD is now at 0f1eae3` → `0f1eae3bfa63fa2ba3c2912cbfe72a01db94cc5a`）
+  - meson 子项目 `mujs`：`1.3.8`（wrapdb）
+- 归档结果：共 97 个组件（`ffmpeg-builds` 86 个、`log` 6 个、`clone-time` 4 个、`wrap` 1 个），含 `README.md` 与 `libmpv-source.lock.json` 共 99 个文件，总大小 `1,217,363,075` 字节（约 1.13 GiB），单文件均小于 2 GiB（最大 `amf` 约 596 MiB）。
+- 说明：`gitlab.freedesktop.org` 与 `code.videolan.org` 的归档端点启用了防爬虫 HTML 挑战页，`Get-LibmpvSource.ps1` 已增加 `.tar.gz` 的 gzip 魔数校验，受影响的 10 个仓库及非 GitHub 仓库均改用包含精确同一 SHA-1 提交的 GitHub 镜像；`libmp3lame`（BtbN 使用 SourceForge SVN r7113）使用 SourceForge 官方 `lame-3.100.tar.gz` 发布包。
+
+## 已知限制
+
+（各任务与 T06 补充。）

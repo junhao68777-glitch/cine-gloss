@@ -56,11 +56,11 @@ GitHub Actions，`windows-latest`：
 
 ## 5. libmpv 的 LGPL 义务与对应源码
 
-目标规则，尚未实现。
+锁定文件和下载脚本已实现（M7 T01）；上传在 v1 发布前完成。
 
 - `libmpv-2.dll` 保持独立、可替换。
 - 官方 LGPL 构建来自 mpv 的 CI（v0.42.0 的 `build` 工作流，作业 “mingw64-full (win64, lgpl)”）：在 BtbN FFmpeg-Builds 的 `win64-lgpl` 容器镜像里，用 `ci/build-mingw64-full.sh` 现场拉取 FFmpeg 和各依赖库的源码构建。上游不单独提供这次构建的对应源码，所以由本项目归档。
-- `scripts/libmpv-source.lock.json` 记录每个编进 DLL 的组件：仓库、确切提交或版本、源码包地址、大小、SHA-256、许可证和判定依据（`log`：CI 日志或 DLL 内版本串给出；`ffmpeg-builds`：BtbN 脚本里固定的提交；`clone-time`：克隆时刻默认分支的最新提交）。`scripts/Get-LibmpvSource.ps1` 按它下载并校验。
+- `scripts/libmpv-source.lock.json` 记录每个编进 DLL 的组件：仓库、确切提交或版本、源码包地址、大小、SHA-256、许可证和判定依据（`log`：CI 日志或 DLL 内版本串给出；`ffmpeg-builds`：按拉取时刻前最新的 BtbN FFmpeg-Builds 提交 `c63bb308a1de656b425c132a8102f8fd5389afc5` 的 `scripts.d/` 固定提交；`clone-time`：克隆时刻默认分支的最新提交；`wrap`：meson wrapdb 固定版本）。`scripts/Get-LibmpvSource.ps1` 先核对 DLL 内嵌 FFmpeg 配置串的全部启用项均有覆盖，再逐个下载并校验。
 - 源码包上传到本仓库的预发布 `libmpv-v0.42.0-source`（预发布不会被自动更新当作新版本）。每个版本的发布说明和 `THIRD-PARTY-NOTICES.md` 都指向它。换用新的 libmpv 时重新归档。
 
 ## 6. 自动更新
