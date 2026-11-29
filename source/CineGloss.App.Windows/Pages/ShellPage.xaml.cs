@@ -176,6 +176,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
                     Host.MainWindow.Navigator.GoBack();
                 break;
             case InputAction.SwitchSection:
+                if (ContentFrame.Content is IGamepadSwitchTarget switchTarget && switchTarget.TrySwitch(command.Amount))
+                    break;
                 var next = Array.IndexOf(Sections, current?.Page ?? PageKey.Home) + command.Amount;
                 if (next >= 0 && next < Sections.Length)
                     NavigateFromGamepad(Sections[next]);

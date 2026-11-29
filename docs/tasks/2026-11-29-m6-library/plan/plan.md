@@ -842,7 +842,7 @@ public sealed class TitleDetailViewModel(long titleId, ILibraryRepository librar
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已合并（`ba3b6bb`，PR #52；CI 通过；桌面锁屏未抓屏，视觉留 T07 真机覆盖）
 
 ### 实施步骤
 
@@ -960,24 +960,24 @@ internal interface IGamepadSwitchTarget { bool TrySwitch(int amount); }
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m6/detail-page`；写测试**
+- [x] **步骤 1：从 `main` 拉分支 `m6/detail-page`；写测试**
 
 - `MediaTechTextTests`：`Tags_for_4k_hdr10_eac3_with_subtitles`（`3840×2160`、`Hdr10`、`eac3`、6 声道、2 条英文字幕 → `["4K", "HDR10", "E-AC-3 5.1", "英文字幕 2 条"]`）；`Resolution_buckets`（高 ≥ 2000 或宽 ≥ 3800 为 `4K`，高 ≥ 1000 为 `1080p`，高 ≥ 700 为 `720p`，其余 `<高>p`）；`Dynamic_range_labels`（`DolbyVision` → `杜比视界`、`Hlg` → `HLG`、`Sdr` 不出标签）；`Audio_names_and_channels`（`ac3` AC-3、`eac3` E-AC-3、`truehd` TrueHD、`dts` DTS、`aac` AAC、`flac` FLAC、`opus` Opus，其余大写原名；2 → 2.0、6 → 5.1、8 → 7.1，其余 `n 声道`）；`No_subtitle_tag_when_zero`；`Null_tech_has_no_tags`；
 - `TitleDetailViewModelTests` 加：`Selected_season_follows_play_target`；`Switch_season_moves_within_bounds`（[1, 2] 从 1 切到 2 返回 true，再 +1 返回 false）；`Episode_card_text`（`"第 2 集 · 集名"`；没有集名 `"第 2 集"`；副标题 `"45 分 · 已看完"`、`"45 分 · 看到 12:34"`、没看过 `"45 分"`、时长未知时省去时长）；`Movie_lists_files_only_when_multiple`；`Backdrop_falls_back_to_poster_then_frame`；`Rematch_label_depends_on_match`；
 - `RematchViewModelTests`（假 `IMetadataService`）：`Search_lists_candidates_of_same_kind`（`Detail` 为 `"2015 · 电视剧"`，缩略图 `https://image.tmdb.org/t/p/w92<路径>`）；`Empty_result_says_not_found`；`Not_configured_says_so_without_calling`；`Choose_rematches_and_returns_true`；`Network_error_is_reported`；
 - `GamepadKeyTableTests`：浏览页 X 行为“当前项的更多操作（如删除观看记录、重新匹配资料）”，LB / RB 行为“切换左侧导航的上一项 / 下一项；在剧集详情页切换季”。
 
-- [ ] **步骤 2：运行测试，确认失败**
+- [x] **步骤 2：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~TitleDetailViewModelTests|FullyQualifiedName~MediaTechTextTests|FullyQualifiedName~RematchViewModelTests|FullyQualifiedName~GamepadKeyTableTests"
 ```
 
-- [ ] **步骤 3：实现 ViewModel 与按键表，重跑步骤 2 的命令确认通过**
+- [x] **步骤 3：实现 ViewModel 与按键表，重跑步骤 2 的命令确认通过**
 
 技术标签取播放目标文件的 `Tech`。默认季为播放目标所在的季。集卡片点击用 `PlayAction(FromStart: false)`（交给 `ResumePolicy`：看完的从头、看了一半的续播）。
 
-- [ ] **步骤 4：详情页界面与对话框**
+- [x] **步骤 4：详情页界面与对话框**
 
 - 背景：顶部区域放 `Image`（`Stretch = UniformToFill`）加覆盖的 `Rectangle`（`AcrylicBrush`，`TintColor` 取 `BrowseContentBrush` 的颜色、`TintOpacity = 0.6`），下缘渐变到内容区底色。
 - 技术标签：信息行下方一排小标签（6px 圆角、`BrowseCardBrush` 底）。
@@ -990,7 +990,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 dotnet build source/CineGloss.slnx -c Debug
 ```
 
-- [ ] **步骤 5：开发者检查**
+- [x] **步骤 5：开发者检查**
 
 数据目录沿用 `tmp/appdata-m6-t04`（有观看记录），`CINEGLOSS_GAMEPAD_EMULATION=1`：
 
@@ -1002,7 +1002,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 `acceptance.md` 登记 A10（详情页与重新匹配测试和检查）。
 
-- [ ] **步骤 6：开 PR、合并**
+- [x] **步骤 6：开 PR、合并**
 
 PR 写 LIB-03、UX-BRW-05～07。CI 通过后合并并登记。
 
