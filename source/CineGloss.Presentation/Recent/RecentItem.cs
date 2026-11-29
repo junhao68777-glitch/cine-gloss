@@ -7,4 +7,5 @@ public sealed record RecentItem(
     string Detail,
     double Progress,
     bool IsSourceMissing,
-    string TranslationText = "未翻译");
+    string TranslationText = "未翻译",
+    string? ImagePath = null);

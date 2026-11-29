@@ -1,0 +1,100 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
+using CineGloss.Presentation.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+
+namespace CineGloss.App.Windows.Pages;
+
+public sealed partial class LibraryWallPage : Page
+{
+    private readonly LibraryChanges changes;
+    private readonly TranslationQueue queue;
+    private readonly ReloadThrottle throttle;
+    private PosterWallViewModel? viewModel;
+    private MediaKind kind = MediaKind.Movie;
+    private bool syncingSort;
+
+    public LibraryWallPage()
+    {
+        var services = ((App)Application.Current).Services.Provider;
+        changes = services.GetRequiredService<LibraryChanges>();
+        queue = services.GetRequiredService<TranslationQueue>();
+        throttle = new ReloadThrottle(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        kind = e.Parameter is MediaKind k ? k : MediaKind.Movie;
+        var services = ((App)Application.Current).Services.Provider;
+        viewModel = new PosterWallViewModel(
+            kind,
+            services.GetRequiredService<ILibraryRepository>(),
+            services.GetRequiredService<LibraryImages>(),
+            queue.StatusOf);
+
+        PageTitle.Text = kind == MediaKind.Tv ? "电视剧" : "电影";
+        EmptyMessage.Text = kind == MediaKind.Tv ? "还没有电视剧" : "还没有电影";
+        syncingSort = true;
+        SortPicker.SelectedIndex = 0;
+        syncingSort = false;
+        Refresh();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        changes.Changed += OnSourceChanged;
+        queue.Changed += OnTranslationChanged;
+        Refresh();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        changes.Changed -= OnSourceChanged;
+        queue.Changed -= OnTranslationChanged;
+        throttle.Dispose();
+    }
+
+    private void OnSourceChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(throttle.Request);
+    private void OnTranslationChanged(object? sender, TranslationChanged e) => DispatcherQueue.TryEnqueue(throttle.Request);
+
+    private void Refresh()
+    {
+        if (viewModel is null)
+            return;
+        viewModel.Reload();
+        Render();
+    }
+
+    private void Render()
+    {
+        if (viewModel is null)
+            return;
+        PosterGrid.ItemsSource = viewModel.Items;
+        var empty = viewModel.Items.Count == 0;
+        EmptyMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        WallScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnSortChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingSort || viewModel is null || SortPicker.SelectedItem is not ComboBoxItem { Tag: string tag })
+            return;
+        if (Enum.TryParse<PosterSort>(tag, out var next))
+        {
+            viewModel.Sort = next;
+            Render();
+        }
+    }
+
+    private void OnPosterActivated(object? sender, PosterCardItem item) =>
+        ((App)Application.Current).MainWindow.Navigator.Navigate(new PageRequest(PageKey.Detail, item.TitleId), false);
+}

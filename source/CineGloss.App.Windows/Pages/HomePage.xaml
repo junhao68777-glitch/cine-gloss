@@ -1,6 +1,7 @@
 <Page x:Class="CineGloss.App.Windows.Pages.HomePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls">
     <Grid>
         <StackPanel x:Name="EmptyState" Orientation="Horizontal" Spacing="24"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
@@ -26,26 +27,60 @@
             </Button>
         </StackPanel>
 
-        <Grid x:Name="ContentState" Padding="28,24" Visibility="Collapsed">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="首页" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"
-                           Foreground="{ThemeResource BrowseTextBrush}" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Content="打开文件" Click="OnOpen"
-                            Background="{ThemeResource BrowseCardBrush}" BorderBrush="{ThemeResource BrowseDividerBrush}" />
-                    <Button Content="添加文件夹" Click="OnAddFolder"
-                            Background="{ThemeResource BrowsePrimaryButtonBrush}"
-                            Foreground="{ThemeResource BrowsePrimaryButtonTextBrush}" />
+        <ScrollViewer x:Name="ContentState" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel Padding="28,24,28,32" Spacing="28">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="首页" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{ThemeResource BrowseTextBrush}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button Content="打开文件" Click="OnOpen"
+                                Background="{ThemeResource BrowseCardBrush}" BorderBrush="{ThemeResource BrowseDividerBrush}" />
+                        <Button Content="添加文件夹" Click="OnAddFolder"
+                                Background="{ThemeResource BrowsePrimaryButtonBrush}"
+                                Foreground="{ThemeResource BrowsePrimaryButtonTextBrush}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel x:Name="ContinueSection" Spacing="12" Visibility="Collapsed">
+                    <Grid>
+                        <TextBlock Text="继续观看" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource BrowseTextBrush}" />
+                        <Button Content="全部 ›" HorizontalAlignment="Right" Click="OnAllContinue"
+                                Background="Transparent" BorderThickness="0" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+                    </Grid>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="ContinueRow" Orientation="Horizontal" Spacing="16" Padding="0,4,0,8" />
+                    </ScrollViewer>
                 </StackPanel>
-            </Grid>
-        </Grid>
+
+                <StackPanel x:Name="MoviesSection" Spacing="12" Visibility="Collapsed">
+                    <Grid>
+                        <TextBlock Text="电影" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource BrowseTextBrush}" />
+                        <Button Content="全部 ›" HorizontalAlignment="Right" Click="OnAllMovies"
+                                Background="Transparent" BorderThickness="0" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+                    </Grid>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="MoviesRow" Orientation="Horizontal" Spacing="16" Padding="0,4,0,8" />
+                    </ScrollViewer>
+                </StackPanel>
+
+                <StackPanel x:Name="ShowsSection" Spacing="12" Visibility="Collapsed">
+                    <Grid>
+                        <TextBlock Text="电视剧" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource BrowseTextBrush}" />
+                        <Button Content="全部 ›" HorizontalAlignment="Right" Click="OnAllShows"
+                                Background="Transparent" BorderThickness="0" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+                    </Grid>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="ShowsRow" Orientation="Horizontal" Spacing="16" Padding="0,4,0,8" />
+                    </ScrollViewer>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>

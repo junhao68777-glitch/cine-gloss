@@ -18,9 +18,10 @@
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid Padding="4,8" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="96" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Grid Background="#DCE5F1" CornerRadius="6" Height="54">
-                            <FontIcon Glyph="&#xE8B2;" Foreground="#405775" FontSize="18" />
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="128" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid Background="{ThemeResource BrowseHoverBrush}" CornerRadius="6" Width="128" Height="72">
+                            <FontIcon Glyph="&#xE8B2;" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="20" />
+                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                             <ProgressBar Maximum="1" Value="{Binding Item.Progress}" VerticalAlignment="Bottom" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">

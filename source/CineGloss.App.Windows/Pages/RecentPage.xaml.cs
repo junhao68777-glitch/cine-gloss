@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace CineGloss.App.Windows.Pages;
 
@@ -112,5 +113,8 @@ public sealed partial class RecentPage : Page, IGamepadTarget
     public sealed record RecentRow(RecentItem Item)
     {
         public string MissingText => Item.IsSourceMissing ? "  源文件已移动或删除" : "";
+        public ImageSource? Thumbnail => string.IsNullOrWhiteSpace(Item.ImagePath)
+            ? null
+            : new BitmapImage { DecodePixelWidth = 256, UriSource = new Uri(Item.ImagePath) };
     }
 }

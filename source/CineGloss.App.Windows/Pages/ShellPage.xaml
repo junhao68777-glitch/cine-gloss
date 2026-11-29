@@ -50,6 +50,16 @@
                             <FontIcon Glyph="&#xE81C;" FontSize="16" /><TextBlock x:Name="RecentLabel" Text="最近观看" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="MoviesButton" Click="OnMovies" AutomationProperties.Name="电影" Style="{StaticResource NavigationButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
+                            <FontIcon Glyph="&#xE8B2;" FontSize="16" /><TextBlock x:Name="MoviesLabel" Text="电影" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="TvButton" Click="OnTv" AutomationProperties.Name="电视剧" Style="{StaticResource NavigationButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
+                            <FontIcon Glyph="&#xE7F4;" FontSize="16" /><TextBlock x:Name="TvLabel" Text="电视剧" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
                 <Button x:Name="SettingsButton" VerticalAlignment="Bottom" Click="OnSettings" AutomationProperties.Name="设置" Style="{StaticResource NavigationButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">

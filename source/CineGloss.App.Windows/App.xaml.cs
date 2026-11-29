@@ -79,9 +79,9 @@ public partial class App : Application
         }
     }
 
-    internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null, bool openTranslationPanel = false)
+    internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null, bool openTranslationPanel = false, bool fromStart = false)
     {
-        if (Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path) is LaunchResult.Ready ready)
+        if (Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path, fromStart) is LaunchResult.Ready ready)
         {
             var session = openTranslationPanel ? ready.Session with { OpenTranslationPanel = true } : ready.Session;
             MainWindow.Navigator.Play(session);
