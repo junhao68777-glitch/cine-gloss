@@ -398,6 +398,7 @@ public sealed partial class PlayerPage : Page
 
     private void OnPointerActivity(object sender, PointerRoutedEventArgs e)
     {
+        HostWindow.Gamepad.MarkOtherInput();
         viewModel?.ReportActivity();
         pointerInRoot = true;
         lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
@@ -695,6 +696,7 @@ public sealed partial class PlayerPage : Page
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        HostWindow.Gamepad.MarkOtherInput();
         if (viewModel is not { } vm)
             return;
         if (openFlyout is not null)
