@@ -1,0 +1,10 @@
+namespace CineGloss.Core.Library;
+
+public interface ILibraryService
+{
+    IReadOnlyList<LibraryRoot> Roots { get; }
+    bool IsScanning { get; }
+    LibraryRoot AddFolder(string path);
+    void RemoveFolder(long rootId);
+    void RescanAll();
+}

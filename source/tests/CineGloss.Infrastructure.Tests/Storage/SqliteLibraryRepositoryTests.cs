@@ -1,0 +1,200 @@
+using CineGloss.Core.Library;
+using CineGloss.Core.Playback;
+using CineGloss.Infrastructure.Storage;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace CineGloss.Infrastructure.Tests.Storage;
+
+public sealed class SqliteLibraryRepositoryTests : IDisposable
+{
+    private static readonly DateTimeOffset BaseTime = new(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    private readonly string directory = TestPaths.NewTempDirectory();
+    private readonly SqliteDatabase database;
+    private readonly SqliteLibraryRepository repository;
+    private readonly SqliteMediaItemRepository mediaItems;
+    private readonly SqliteWatchHistoryRepository watchHistory;
+
+    public SqliteLibraryRepositoryTests()
+    {
+        database = new SqliteDatabase(Path.Combine(directory, "library.db"));
+        repository = new SqliteLibraryRepository(database);
+        mediaItems = new SqliteMediaItemRepository(database);
+        watchHistory = new SqliteWatchHistoryRepository(database);
+    }
+
+    [Fact]
+    public void Apply_scan_groups_movies_and_seasons()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        var changes = new ScanChanges([
+            Scanned(@"D:\Media\Movies\Alpha.Movie.2019.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\Movies\Beta.Film.2021.mp4", 200, BaseTime),
+            Scanned(@"D:\Media\Movies\Gamma.mkv", 300, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show\Season 1\Sample.Show.S01E01.mkv", 400, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show\Season 1\Sample.Show.S01E02.mkv", 500, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show\Season 2\Sample.Show.S02E01.mkv", 600, BaseTime)
+        ], []);
+
+        var applied = repository.ApplyScan(root.Id, changes, _ => true, BaseTime.AddMinutes(1));
+        Assert.Equal(new ScanApplyResult(6, 0, 0, 0), applied);
+
+        var movies = repository.ListTitles(MediaKind.Movie);
+        Assert.Equal(3, movies.Count);
+
+        var shows = repository.ListTitles(MediaKind.Tv);
+        var show = Assert.Single(shows);
+        Assert.Equal("Sample Show", show.Title);
+        Assert.Equal([1, 2], show.Seasons);
+        Assert.Equal(3, show.FileCount);
+
+        var detail = repository.GetTitle(show.Id);
+        Assert.NotNull(detail);
+        Assert.Equal([(1, 1), (1, 2), (2, 1)], detail.Files.Select(f => (f.Season!.Value, f.Episode!.Value)).ToArray());
+    }
+
+    [Fact]
+    public void Rescan_updates_identification_without_new_media_id()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        var path = @"D:\Media\Movies\Alpha.Movie.2019.mkv";
+        repository.ApplyScan(root.Id, new ScanChanges([Scanned(path, 100, BaseTime)], []), _ => true, BaseTime);
+        var originalId = Assert.Single(repository.ListFiles(root.Id)).MediaId;
+
+        var applied = repository.ApplyScan(root.Id, new ScanChanges([Scanned(path, 250, BaseTime.AddMinutes(5))], []), _ => true, BaseTime.AddMinutes(6));
+
+        Assert.Equal(new ScanApplyResult(0, 1, 0, 0), applied);
+        var updated = Assert.Single(repository.ListFiles(root.Id));
+        Assert.Equal(originalId, updated.MediaId);
+        Assert.Equal(250, updated.Size);
+    }
+
+    [Fact]
+    public void Relinks_moved_file_keeping_media_id_and_history()
+    {
+        var oldRoot = repository.AddRoot(@"D:\OldMedia", BaseTime);
+        var oldPath = @"D:\OldMedia\Movies\Alpha.Movie.2019.mkv";
+        repository.ApplyScan(oldRoot.Id, new ScanChanges([Scanned(oldPath, 1024, BaseTime)], []), _ => true, BaseTime);
+        var originalId = Assert.Single(repository.ListFiles(oldRoot.Id)).MediaId;
+        var record = new WatchRecord(originalId, BaseTime.AddMinutes(10), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(90), false);
+        watchHistory.Save(record);
+
+        var newRoot = repository.AddRoot(@"E:\NewMedia", BaseTime.AddHours(1));
+        var newPath = @"E:\NewMedia\Films\Alpha.Movie.2019.mkv";
+        var relinked = repository.ApplyScan(newRoot.Id, new ScanChanges([Scanned(newPath, 1024, BaseTime)], []),
+            p => !string.Equals(p, oldPath, StringComparison.OrdinalIgnoreCase), BaseTime.AddHours(1));
+
+        Assert.Equal(new ScanApplyResult(0, 0, 1, 0), relinked);
+        var moved = Assert.Single(repository.ListFiles(newRoot.Id));
+        Assert.Equal(originalId, moved.MediaId);
+        Assert.Equal(newPath, moved.Path);
+        Assert.Equal(record, watchHistory.Find(originalId));
+
+        var duplicatePath = @"E:\NewMedia\Copy\Alpha.Movie.2019.mkv";
+        var added = repository.ApplyScan(newRoot.Id, new ScanChanges([Scanned(duplicatePath, 1024, BaseTime)], []),
+            _ => true, BaseTime.AddHours(2));
+        Assert.Equal(new ScanApplyResult(1, 0, 0, 0), added);
+        Assert.Equal(2, repository.ListFiles(newRoot.Id).Count);
+    }
+
+    [Fact]
+    public void Missing_files_leave_walls_but_keep_history()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        ScannedFile[] episodes =
+        [
+            Scanned(@"D:\Media\Shows\Sample.Show.S01E01.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show.S01E02.mkv", 200, BaseTime),
+            Scanned(@"D:\Media\Shows\Sample.Show.S02E01.mkv", 300, BaseTime)
+        ];
+        repository.ApplyScan(root.Id, new ScanChanges(episodes, []), _ => true, BaseTime);
+        var ids = repository.ListFiles(root.Id).Select(f => f.MediaId).ToArray();
+        var record = new WatchRecord(ids[0], BaseTime.AddMinutes(5), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(45), false);
+        watchHistory.Save(record);
+
+        var missing = repository.ApplyScan(root.Id, new ScanChanges([], ids), _ => false, BaseTime.AddMinutes(10));
+        Assert.Equal(new ScanApplyResult(0, 0, 0, 3), missing);
+        Assert.Empty(repository.ListTitles(MediaKind.Tv));
+        Assert.Equal(record, watchHistory.Find(ids[0]));
+
+        repository.ApplyScan(root.Id, new ScanChanges(episodes, []), _ => true, BaseTime.AddMinutes(20));
+        Assert.Single(repository.ListTitles(MediaKind.Tv));
+    }
+
+    [Fact]
+    public void Remove_root_hides_titles_and_keeps_history()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([Scanned(@"D:\Media\Alpha.Movie.2019.mkv", 100, BaseTime)], []), _ => true, BaseTime);
+        var mediaId = Assert.Single(repository.ListFiles(root.Id)).MediaId;
+        var record = new WatchRecord(mediaId, BaseTime.AddMinutes(5), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(90), false);
+        watchHistory.Save(record);
+
+        repository.RemoveRoot(root.Id);
+
+        Assert.Empty(repository.ListRoots());
+        Assert.Empty(repository.ListTitles(MediaKind.Movie));
+        Assert.NotNull(mediaItems.Find(mediaId));
+        Assert.Equal(record, watchHistory.Find(mediaId));
+    }
+
+    [Fact]
+    public void Failed_identification_becomes_movie_titled_by_file_name()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        var file = new MediaFileInfo(@"D:\Media\Season 2\Show.S01E03.mkv", 100, BaseTime);
+        var scanned = new ScannedFile(file, null, FileNameIdentifier.Version);
+
+        repository.ApplyScan(root.Id, new ScanChanges([scanned], []), _ => true, BaseTime);
+
+        var movie = Assert.Single(repository.ListTitles(MediaKind.Movie));
+        Assert.Equal("Show.S01E03", movie.Title);
+        Assert.Null(movie.Year);
+    }
+
+    [Fact]
+    public void Single_opened_file_is_not_listed_until_scanned()
+    {
+        var path = Path.GetFullPath(@"D:\Media\Single.Movie.2022.mkv");
+        var item = mediaItems.GetOrAdd(new VideoIdentity(path, 500, BaseTime));
+
+        Assert.Empty(repository.ListTitles(MediaKind.Movie));
+
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([Scanned(path, 500, BaseTime)], []), _ => true, BaseTime.AddMinutes(1));
+
+        var movie = Assert.Single(repository.ListTitles(MediaKind.Movie));
+        var detail = repository.GetTitle(movie.Id);
+        Assert.NotNull(detail);
+        Assert.Equal(item.Id, Assert.Single(detail.Files).MediaId);
+    }
+
+    [Fact]
+    public void Root_item_count_and_last_scan_are_reported()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        var scannedUtc = BaseTime.AddMinutes(15);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\One.2020.mkv", 100, BaseTime),
+            Scanned(@"D:\Media\Two.2021.mkv", 200, BaseTime)
+        ], []), _ => true, scannedUtc);
+
+        var listed = Assert.Single(repository.ListRoots());
+        Assert.Equal(2, listed.ItemCount);
+        Assert.Equal(scannedUtc, listed.LastScanUtc);
+
+        var firstId = repository.ListFiles(root.Id)[0].MediaId;
+        repository.ApplyScan(root.Id, new ScanChanges([], [firstId]), _ => true, scannedUtc.AddMinutes(1));
+        listed = Assert.Single(repository.ListRoots());
+        Assert.Equal(1, listed.ItemCount);
+    }
+
+    private static ScannedFile Scanned(string path, long size, DateTimeOffset lastWrite) =>
+        new(new MediaFileInfo(path, size, lastWrite), FileNameIdentifier.Identify(path), FileNameIdentifier.Version);
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(directory, recursive: true);
+    }
+}

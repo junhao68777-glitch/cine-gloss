@@ -122,6 +122,7 @@ public sealed partial class SettingsPage : Page
         BaseUrlErrorText.Visibility = string.IsNullOrEmpty(err) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void OnLibraryNavClick(object sender, RoutedEventArgs e) => LibrarySection.StartBringIntoView();
     private void OnPlaybackNavClick(object sender, RoutedEventArgs e) => PlaybackSection.StartBringIntoView();
     private void OnSubtitleNavClick(object sender, RoutedEventArgs e) => SubtitleSection.StartBringIntoView();
     private void OnLookupNavClick(object sender, RoutedEventArgs e) => LookupSection.StartBringIntoView();

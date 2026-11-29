@@ -14,8 +14,10 @@ public sealed class SqliteMigratorTests : IDisposable
     {
         using var connection = Open();
         SqliteMigrator.Migrate(connection);
-        Assert.Equal(6L, Execute(connection, VersionQuery));
+        Assert.Equal(7L, Execute(connection, VersionQuery));
         Assert.True(HasTable(connection, "series_context"));
+        Assert.True(HasTable(connection, "library_root"));
+        Assert.True(HasTable(connection, "library_title"));
         Assert.True(HasTable(connection, "media_item"));
         Assert.True(HasTable(connection, "watch_history"));
         Assert.True(HasTable(connection, "subtitle_track_cache"));

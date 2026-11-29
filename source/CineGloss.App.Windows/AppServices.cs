@@ -11,6 +11,7 @@ using CineGloss.Presentation.Threading;
 using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
+using CineGloss.Core.Library;
 using CineGloss.Core.Playback;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
@@ -18,6 +19,7 @@ using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Lexicon;
+using CineGloss.Infrastructure.Library;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
@@ -55,6 +57,18 @@ internal sealed class AppServices : IDisposable
                 () => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
+            .AddSingleton<ILibraryRepository, SqliteLibraryRepository>()
+            .AddSingleton<LibraryChanges>()
+            .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))
+            .AddSingleton<LibraryScanner>()
+            .AddSingleton(services => new LibraryService(
+                services.GetRequiredService<ILibraryRepository>(),
+                services.GetRequiredService<LibraryScanner>(),
+                services.GetRequiredService<LibraryChanges>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IAppLog>(),
+                path => new FileSystemLibraryWatcher(path)))
+            .AddSingleton<ILibraryService>(services => services.GetRequiredService<LibraryService>())
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
@@ -90,8 +104,15 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<TranslationTasksViewModel>()
             .AddSingleton<VideoFilePicker>()
+            .AddSingleton<LibraryFolderPicker>()
             .AddTransient<SettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
+            .AddTransient(services => new LibrarySettingsViewModel(
+                services.GetRequiredService<ILibraryService>(),
+                services.GetRequiredService<LibraryChanges>(),
+                services.GetRequiredService<IUiDispatcher>(),
+                Directory.Exists,
+                TimeZoneInfo.Local))
             .AddTransient(services =>
             {
                 var queue = services.GetRequiredService<TranslationQueue>();

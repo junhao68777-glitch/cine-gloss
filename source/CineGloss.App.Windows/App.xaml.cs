@@ -1,5 +1,8 @@
+using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Input;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Infrastructure.Library;
 using CineGloss.Presentation.Playback;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
@@ -10,6 +13,8 @@ namespace CineGloss.App.Windows;
 
 public partial class App : Application
 {
+    private bool pickingFolder;
+
     internal MainWindow MainWindow { get; private set; } = null!;
     internal AppServices Services { get; private set; } = null!;
 
@@ -29,9 +34,47 @@ public partial class App : Application
         MainWindow.Closed += (_, _) => Services.Dispose();
         MainWindow.Navigator.ShowShell();
         MainWindow.Activate();
+        StartLibrary();
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal));
         if (path is not null)
             await OpenPathAsync(path, await MainWindow.GetXamlRootAsync());
+    }
+
+    private void StartLibrary()
+    {
+        var library = Services.Provider.GetRequiredService<LibraryService>();
+#if DEBUG
+        var devFolders = Environment.GetEnvironmentVariable("CINEGLOSS_DEV_LIBRARY");
+        if (!string.IsNullOrWhiteSpace(devFolders))
+        {
+            var existing = new HashSet<string>(library.Roots.Select(r => r.Path), StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in devFolders.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+                if (Directory.Exists(full) && !existing.Contains(full))
+                    library.AddFolder(full);
+            }
+        }
+#endif
+        library.Start();
+    }
+
+    internal async Task AddLibraryFolderAsync()
+    {
+        if (pickingFolder)
+            return;
+        pickingFolder = true;
+        try
+        {
+            var picker = Services.Provider.GetRequiredService<LibraryFolderPicker>();
+            var path = await picker.PickAsync(MainWindow.AppWindow.Id);
+            if (!string.IsNullOrWhiteSpace(path))
+                Services.Provider.GetRequiredService<ILibraryService>().AddFolder(path);
+        }
+        finally
+        {
+            pickingFolder = false;
+        }
     }
 
     internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null, bool openTranslationPanel = false)
