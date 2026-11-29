@@ -17,4 +17,5 @@ public interface ILibraryRepository
     void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
         string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc);
     void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc);
+    IReadOnlyList<LibraryTitleSummary> Search(string text, int limit);
 }

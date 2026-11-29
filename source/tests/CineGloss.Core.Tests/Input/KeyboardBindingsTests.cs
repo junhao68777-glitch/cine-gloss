@@ -25,4 +25,8 @@ public sealed class KeyboardBindingsTests
 
     [Fact]
     public void Bare_O_is_not_bound() => Assert.False(KeyboardBindings.Default.ContainsKey(new KeyChord(InputKey.O)));
+
+    [Fact]
+    public void Ctrl_F_maps_to_search() =>
+        Assert.Equal(new InputCommand(InputAction.Search), KeyboardBindings.Default[new KeyChord(InputKey.F, true)]);
 }

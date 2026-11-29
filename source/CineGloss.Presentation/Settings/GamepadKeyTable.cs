@@ -44,6 +44,7 @@ public static class GamepadKeyTable
             Row("A", "确认", A),
             Row("B", "返回上一层", B),
             Row("X", "当前项的更多操作（如删除观看记录、重新匹配资料）", X),
+            Row("Y", "搜索", Y),
             Row("LB / RB", "切换左侧导航的上一项 / 下一项；在剧集详情页切换季", LeftShoulder, RightShoulder),
             Row("≡ 菜单键", "打开设置", Menu))
     });

@@ -43,6 +43,7 @@ public sealed class GamepadKeyTableTests
         Assert.Equal("按住时 2 倍速，松开恢复原倍速", Assert.Single(watch.Rows, row => row.Controls.Contains(RightTrigger)).Action);
         var browse = Section("浏览页");
         Assert.Equal("当前项的更多操作（如删除观看记录、重新匹配资料）", Assert.Single(browse.Rows, row => row.Controls.Contains(X)).Action);
+        Assert.Equal("搜索", Assert.Single(browse.Rows, row => row.Controls.Contains(Y)).Action);
         Assert.Equal("切换左侧导航的上一项 / 下一项；在剧集详情页切换季", Assert.Single(browse.Rows, row => row.Controls.Contains(LeftShoulder)).Action);
     }
 

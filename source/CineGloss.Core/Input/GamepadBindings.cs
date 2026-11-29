@@ -79,6 +79,7 @@ public static class GamepadBindings
         Add(InputContext.Browse, GamepadControl.A, new(InputAction.Confirm));
         Add(InputContext.Browse, GamepadControl.B, new(InputAction.Back));
         Add(InputContext.Browse, GamepadControl.X, new(InputAction.More));
+        Add(InputContext.Browse, GamepadControl.Y, new(InputAction.Search));
         AddNavigation(InputContext.Browse);
         Add(InputContext.Browse, GamepadControl.LeftShoulder, new(InputAction.SwitchSection, -1));
         Add(InputContext.Browse, GamepadControl.RightShoulder, new(InputAction.SwitchSection, 1));

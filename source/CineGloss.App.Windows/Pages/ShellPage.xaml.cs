@@ -39,6 +39,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
         FocusDriver.Track(TasksFlyout);
+        FocusDriver.Track(SearchFlyoutHost);
+        SearchPanel.TitleSelected += OnSearchTitleSelected;
+        SearchPanel.CloseRequested += (_, _) => SearchFlyoutHost.Hide();
         ShellRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnOtherPointerInput), true);
         ShellRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnOtherPointerInput), true);
     }
@@ -145,13 +148,19 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         Host.MainWindow.Gamepad.MarkOtherInput();
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreKeyStates.Down);
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } key ||
-            !KeyboardBindings.Default.TryGetValue(key, out var command) || command.Action is not (InputAction.OpenFile or InputAction.Back))
+            !KeyboardBindings.Default.TryGetValue(key, out var command) ||
+            command.Action is not (InputAction.OpenFile or InputAction.Back or InputAction.Search))
             return;
         e.Handled = true;
         if (command.Action == InputAction.OpenFile)
             await OpenFileAsync();
+        else if (command.Action == InputAction.Search)
+            OpenSearch();
         else if (command.Action == InputAction.Back)
-            Host.MainWindow.Navigator.GoBack();
+        {
+            if (!FocusDriver.ClosePopup(XamlRoot))
+                Host.MainWindow.Navigator.GoBack();
+        }
     }
 
     private static void OnOtherPointerInput(object sender, PointerRoutedEventArgs e) =>
@@ -188,7 +197,22 @@ public sealed partial class ShellPage : Page, IGamepadHandler
             case InputAction.More:
                 FocusDriver.More(XamlRoot);
                 break;
+            case InputAction.Search:
+                OpenSearch();
+                break;
         }
+    }
+
+    private void OnSearchClick(object sender, RoutedEventArgs e) => OpenSearch();
+
+    private void OpenSearch() => SearchFlyoutHost.ShowAt(SearchButton);
+
+    private void OnSearchFlyoutOpened(object sender, object e) => SearchPanel.PrepareAndFocus();
+
+    private void OnSearchTitleSelected(object? sender, long titleId)
+    {
+        SearchFlyoutHost.Hide();
+        Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Detail, titleId), false);
     }
 
     void IGamepadHandler.OnGamepadFrame(double rightX, double rightY, TimeSpan elapsed) { }
