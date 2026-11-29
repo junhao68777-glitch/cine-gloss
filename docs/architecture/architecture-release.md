@@ -11,7 +11,7 @@ GitHub Actions，`windows-latest`：
 
 - `ci.yml`：推送到 `main` 和每个 PR 的提交，构建全部项目、运行全部测试；只改文档（`docs/**`、`**/*.md`）的提交跳过；同一分支有新提交时取消旧的运行。
 - `package-smoke.yml`：手动触发，或 PR 改到打包脚本时触发；打包并检查能启动。
-- `release.yml`：推送 `v*` tag 时执行第 3 节的发布流程（NFR-05）。目标规则，尚未实现。
+- `release.yml`：推送 `v*` tag 时执行第 3 节的发布流程（NFR-05）。已实现（M7 T04）。
 
 ## 2. 固定的外部输入
 
@@ -25,7 +25,7 @@ GitHub Actions，`windows-latest`：
 
 ## 3. 发布流程
 
-目标规则，尚未实现。
+已实现（M7 T04）。
 
 - **触发与版本**：tag 必须匹配 `^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.]+)?$`，否则流程失败；版本号为去掉 `v` 的部分。带 `-` 后缀的（如 `v0.7.0-test.1`）发布为预发布，其余为正式版。
 - **步骤**（`scripts/Build-Package.ps1 -Version <版本>`，本机和 CI 相同）：
@@ -38,7 +38,7 @@ GitHub Actions，`windows-latest`：
 
 ## 4. 随包许可文件与组件清单
 
-目标规则，尚未实现。
+已实现（M7 T04）。
 
 - **Windows App SDK**：App 只引用实际使用的组件包 `Microsoft.WindowsAppSDK.WinUI` 和 `Microsoft.WindowsAppSDK.Runtime`（版本与原元包 1.8.260921001 解析出的一致），不再引用元包 `Microsoft.WindowsAppSDK`，避免把 ML、AI、Widgets 组件（`DirectML.dll`、ONNX Runtime 等）打进发布目录。
 - **`licenses/` 的来源**：

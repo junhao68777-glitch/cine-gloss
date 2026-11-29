@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    { "name": ".NET 运行时", "kind": "runtime", "licenses": ["licenses/dotnet-THIRD-PARTY-NOTICES.txt"] },
+    { "name": "Windows App SDK", "kind": "nuget", "packages": ["Microsoft.WindowsAppSDK*"], "licenses": ["licenses/WindowsAppSDK-LICENSE.txt"] },
+    { "name": "Microsoft.Web.WebView2", "kind": "nuget", "packages": ["Microsoft.Web.WebView2"], "licenses": ["licenses/WebView2-LICENSE.txt"] },
+    { "name": "CommunityToolkit.Mvvm", "kind": "nuget", "packages": ["CommunityToolkit.Mvvm"] },
+    { "name": "Microsoft.Extensions.DependencyInjection", "kind": "nuget", "packages": ["Microsoft.Extensions.DependencyInjection*"] },
+    { "name": "Microsoft.Data.Sqlite", "kind": "nuget", "packages": ["Microsoft.Data.Sqlite*"] },
+    { "name": "SQLitePCLRaw", "kind": "nuget", "packages": ["SQLitePCLRaw.*"], "licenses": ["licenses/Apache-2.0.txt"] },
+    { "name": "SQLite", "kind": "embedded" },
+    { "name": "Velopack", "kind": "nuget", "packages": ["Velopack"] },
+    { "name": "libmpv", "kind": "deps-lock", "lock": "libmpv", "licenses": ["licenses/LGPL-3.0.txt", "licenses/GPL-3.0.txt", "licenses/libmpv/LICENSE.LGPL"] },
+    { "name": "ECDICT", "kind": "deps-lock", "lock": "ecdict" },
+    { "name": "Britfone", "kind": "deps-lock", "lock": "britfone" },
+    { "name": "CMUdict", "kind": "deps-lock", "lock": "cmudict" }
+  ]
+}
