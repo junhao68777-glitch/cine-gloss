@@ -28,7 +28,7 @@
             </Button>
             <Grid x:Name="ShellTitleBar" Grid.Column="1" Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE8B2;" FontSize="16" Foreground="{ThemeResource BrowseAccentBrush}" />
+                    <Image Source="ms-appx:///Assets/AppIcon.png" Width="16" Height="16" AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock Text="CineGloss" FontWeight="SemiBold" />
                 </StackPanel>
             </Grid>

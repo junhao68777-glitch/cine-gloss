@@ -1,6 +1,6 @@
 # 产品设计：播放页
 
-用途：播放页的界面与交互：布局、字幕显示、单句译文、右侧面板、查词、翻译过程、按键表；整体结构、视觉规范、浏览页和设置见 [product-design.md](product-design.md)。
+用途：播放页的界面与交互：布局、字幕显示、单句译文、右侧面板、查词、翻译过程、按键表；整体结构、视觉规范和浏览页见 [product-design.md](product-design.md)，设置见 [product-design-settings.md](product-design-settings.md)。
 更新：2026-11-29，v1.4（写 M5 计划时补手柄的菜单状态、右侧面板、查词光标和 RT 规则；v1.3 为查词卡片规则）。
 
 约定同 [product-design.md](product-design.md) 第 0 节。原型：[player.html](prototypes/player.html)（播放页、字幕、查词）、[translate.html](prototypes/translate.html)（翻译过程）。

@@ -59,6 +59,7 @@ try {
             $env:TEMP = $env:TMP = $packTemp
             Invoke-Checked dotnet @('vpk', 'pack', '--packId', 'CineGloss.App', '--packTitle', 'CineGloss', '--packVersion', $Version,
                 '--packDir', $publish, '--mainExe', 'CineGloss.exe', '--outputDir', $releases,
+                '--icon', (Join-Path $repo 'source/CineGloss.App.Windows/Assets/AppIcon.ico'),
                 '--runtime', 'win-x64', '--shortcuts', 'StartMenuRoot')
         } finally {
             $env:TEMP, $env:TMP = $previousTemp, $previousTmp
