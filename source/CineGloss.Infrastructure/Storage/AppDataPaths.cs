@@ -6,6 +6,8 @@ public sealed class AppDataPaths(string root)
     public string DatabaseFile => Path.Combine(Root, "Data", "cinegloss.db");
     public string SettingsFile => Path.Combine(Root, "Settings", "settings.json");
     public string LogsDirectory => Path.Combine(Root, "Logs");
+    public string PostersDirectory => Path.Combine(Root, "Cache", "posters");
+    public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
 
     public static AppDataPaths Resolve(Func<string, string?> getEnvironmentVariable, string localApplicationData)
     {
@@ -21,5 +23,7 @@ public sealed class AppDataPaths(string root)
         Directory.CreateDirectory(Path.GetDirectoryName(DatabaseFile)!);
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
         Directory.CreateDirectory(LogsDirectory);
+        Directory.CreateDirectory(PostersDirectory);
+        Directory.CreateDirectory(FramesDirectory);
     }
 }

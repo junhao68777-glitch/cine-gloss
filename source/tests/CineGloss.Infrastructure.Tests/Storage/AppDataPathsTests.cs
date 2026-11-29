@@ -14,6 +14,25 @@ public sealed class AppDataPathsTests
         Assert.Equal(@"E:\x\data\Data\cinegloss.db", paths.DatabaseFile);
         Assert.Equal(@"E:\x\data\Settings\settings.json", paths.SettingsFile);
         Assert.Equal(@"E:\x\data\Logs", paths.LogsDirectory);
+        Assert.Equal(@"E:\x\data\Cache\posters", paths.PostersDirectory);
+        Assert.Equal(@"E:\x\data\Cache\frames", paths.FramesDirectory);
+    }
+
+    [Fact]
+    public void EnsureCreated_creates_cache_directories()
+    {
+        var dir = TestPaths.NewTempDirectory();
+        try
+        {
+            var paths = new AppDataPaths(dir);
+            paths.EnsureCreated();
+            Assert.True(Directory.Exists(paths.PostersDirectory));
+            Assert.True(Directory.Exists(paths.FramesDirectory));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Theory]

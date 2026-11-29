@@ -189,6 +189,32 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         Assert.Equal(1, listed.ItemCount);
     }
 
+    [Fact]
+    public void Title_summary_uses_latest_frame()
+    {
+        var root = repository.AddRoot(@"D:\Media", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Shows\Sample.Show.S01E01.mkv", 100, BaseTime)
+        ], []), _ => true, BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\Media\Shows\Sample.Show.S01E02.mkv", 200, BaseTime)
+        ], []), _ => true, BaseTime.AddMinutes(10));
+
+        var files = repository.ListFiles(root.Id);
+        var e1 = files.Single(f => f.Path.EndsWith("S01E01.mkv", StringComparison.OrdinalIgnoreCase));
+        var e2 = files.Single(f => f.Path.EndsWith("S01E02.mkv", StringComparison.OrdinalIgnoreCase));
+        var tech = new MediaTechInfo(1920, 1080, VideoDynamicRange.Sdr, "aac", 2, 1, TimeSpan.FromMinutes(45));
+        repository.SaveProbe(e1.MediaId, tech, $"{e1.MediaId}.jpg", 1);
+        repository.SaveProbe(e2.MediaId, tech, $"{e2.MediaId}.jpg", 1);
+
+        var show = Assert.Single(repository.ListTitles(MediaKind.Tv));
+        Assert.Equal($"{e2.MediaId}.jpg", show.FrameFile);
+        var detail = repository.GetTitle(show.Id);
+        Assert.NotNull(detail);
+        Assert.Equal($"{e2.MediaId}.jpg", detail.Summary.FrameFile);
+        Assert.Equal(tech, detail.Files[0].Tech);
+    }
+
     private static ScannedFile Scanned(string path, long size, DateTimeOffset lastWrite) =>
         new(new MediaFileInfo(path, size, lastWrite), FileNameIdentifier.Identify(path), FileNameIdentifier.Version);
 

@@ -49,5 +49,12 @@
     "streams": [
       {"type": "subtitle", "codec": "ass", "language": null, "title": null, "forced": false}
     ]
+  },
+  {
+    "file": "hdr10.mkv",
+    "streams": [
+      {"type": "video", "codec": "hevc"},
+      {"type": "subtitle", "codec": "subrip", "language": "eng", "title": null, "forced": false}
+    ]
   }
 ]

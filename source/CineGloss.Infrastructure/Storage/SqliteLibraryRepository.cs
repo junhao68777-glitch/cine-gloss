@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using Microsoft.Data.Sqlite;
@@ -6,6 +7,7 @@ namespace CineGloss.Infrastructure.Storage;
 
 public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryRepository
 {
+    private static readonly JsonSerializerOptions ProbeJsonOptions = new(JsonSerializerDefaults.Web);
     public IReadOnlyList<LibraryRoot> ListRoots()
     {
         using var connection = database.OpenConnection();
@@ -191,6 +193,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         using var connection = database.OpenConnection();
         var kindText = kind == MediaKind.Tv ? "tv" : "movie";
         var seasonsByTitle = ReadSeasonsByTitle(connection, kindText);
+        var framesByTitle = ReadLatestFramesByTitle(connection, kindText);
 
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -215,7 +218,10 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 reader.IsDBNull(3) ? null : reader.GetInt32(3),
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)),
                 reader.GetInt32(5),
-                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : []));
+                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : [])
+            {
+                FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null
+            });
         }
         return titles;
     }
@@ -226,7 +232,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT t.id, t.kind, t.title, t.year,
-                   m.id, m.path, m.season, m.episode, m.created_utc
+                   m.id, m.path, m.season, m.episode, m.created_utc, m.frame_file, m.probe
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
             WHERE t.id = $titleId AND m.root_id IS NOT NULL AND m.is_missing = 0
@@ -234,10 +240,11 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             """;
         command.Parameters.AddWithValue("$titleId", titleId);
 
-        LibraryTitleSummary? summary = null;
         var files = new List<LibraryFileEntry>();
         var seasons = new SortedSet<int>();
         long maxCreated = long.MinValue;
+        long latestFrameCreated = long.MinValue;
+        string? latestFrameFile = null;
         MediaKind kind = MediaKind.Movie;
         string title = "";
         int? year = null;
@@ -255,8 +262,16 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             var season = reader.IsDBNull(6) ? (int?)null : reader.GetInt32(6);
             var episode = reader.IsDBNull(7) ? (int?)null : reader.GetInt32(7);
             var createdMs = reader.GetInt64(8);
+            var frameFile = reader.IsDBNull(9) ? null : reader.GetString(9);
+            var probeJson = reader.IsDBNull(10) ? null : reader.GetString(10);
+
             if (createdMs > maxCreated)
                 maxCreated = createdMs;
+            if (frameFile is not null && createdMs >= latestFrameCreated)
+            {
+                latestFrameCreated = createdMs;
+                latestFrameFile = frameFile;
+            }
             if (season is not null)
                 seasons.Add(season.Value);
 
@@ -265,22 +280,95 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 reader.GetString(5),
                 season,
                 episode,
-                DateTimeOffset.FromUnixTimeMilliseconds(createdMs)));
+                DateTimeOffset.FromUnixTimeMilliseconds(createdMs))
+            {
+                FrameFile = frameFile,
+                Tech = DeserializeTech(probeJson)
+            });
         }
 
         if (files.Count == 0)
             return null;
 
-        summary = new LibraryTitleSummary(
+        var summary = new LibraryTitleSummary(
             titleId,
             kind,
             title,
             year,
             DateTimeOffset.FromUnixTimeMilliseconds(maxCreated),
             files.Count,
-            [.. seasons]);
+            [.. seasons])
+        {
+            FrameFile = latestFrameFile
+        };
         return new LibraryTitleDetail(summary, files);
     }
+
+    public IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT m.id, m.path
+            FROM media_item m
+            WHERE m.is_missing = 0
+              AND (m.root_id IS NOT NULL OR EXISTS (SELECT 1 FROM watch_history h WHERE h.media_id = m.id))
+              AND (m.probe_version IS NULL OR m.probe_version < $version)
+            ORDER BY m.created_utc DESC, m.id ASC
+            LIMIT $limit;
+            """;
+        command.Parameters.AddWithValue("$version", version);
+        command.Parameters.AddWithValue("$limit", limit);
+
+        var targets = new List<ProbeTarget>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            targets.Add(new ProbeTarget(reader.GetString(0), reader.GetString(1)));
+        return targets;
+    }
+
+    public void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE media_item
+            SET probe = $probe,
+                frame_file = $frameFile,
+                probe_version = $version
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$probe", tech is null ? DBNull.Value : JsonSerializer.Serialize(tech, ProbeJsonOptions));
+        command.Parameters.AddWithValue("$frameFile", (object?)frameFile ?? DBNull.Value);
+        command.Parameters.AddWithValue("$version", version);
+        command.Parameters.AddWithValue("$id", mediaId);
+        command.ExecuteNonQuery();
+    }
+
+    private static Dictionary<long, string> ReadLatestFramesByTitle(SqliteConnection connection, string kindText)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT t.id, m.frame_file
+            FROM library_title t
+            JOIN media_item m ON m.title_id = t.id
+            WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.frame_file IS NOT NULL
+            ORDER BY m.created_utc DESC, m.id DESC;
+            """;
+        command.Parameters.AddWithValue("$kind", kindText);
+
+        var map = new Dictionary<long, string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var id = reader.GetInt64(0);
+            map.TryAdd(id, reader.GetString(1));
+        }
+        return map;
+    }
+
+    private static MediaTechInfo? DeserializeTech(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<MediaTechInfo>(json, ProbeJsonOptions);
 
     private static Dictionary<long, IReadOnlyList<int>> ReadSeasonsByTitle(SqliteConnection connection, string kindText)
     {
@@ -379,6 +467,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         command.CommandText = """
             UPDATE media_item
             SET path = $path,
+                probe_version = CASE WHEN size != $size OR last_write_utc != $lastWrite THEN NULL ELSE probe_version END,
+                frame_file = CASE WHEN size != $size OR last_write_utc != $lastWrite THEN NULL ELSE frame_file END,
+                probe = CASE WHEN size != $size OR last_write_utc != $lastWrite THEN NULL ELSE probe END,
                 size = $size,
                 last_write_utc = $lastWrite,
                 title = $fileTitle,

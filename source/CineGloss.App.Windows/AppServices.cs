@@ -69,6 +69,8 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IAppLog>(),
                 path => new FileSystemLibraryWatcher(path)))
             .AddSingleton<ILibraryService>(services => services.GetRequiredService<LibraryService>())
+            .AddSingleton<IMediaProber, MpvMediaProber>()
+            .AddSingleton<MediaProbeWorker>()
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
