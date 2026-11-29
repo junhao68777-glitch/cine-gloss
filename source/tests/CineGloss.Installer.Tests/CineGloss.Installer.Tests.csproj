@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\CineGloss.Installer\CineGloss.Installer.csproj" />
+    <!-- Shared fakes for the app's core types; the installer does not reference CineGloss.Core. -->
+    <Compile Remove="..\Shared\LexiconFixture.cs;..\Shared\TranslationFakes.cs" />
+  </ItemGroup>
+</Project>

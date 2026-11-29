@@ -39,7 +39,7 @@ $body
 
 ## 下载
 
-- ``CineGloss.App-win-Setup.exe``：安装版，装到当前用户目录，能自动更新。
+- ``CineGloss.App-win-Setup.exe``：安装版，可选择安装位置，程序和数据都放在所选文件夹里，能自动更新。
 - ``CineGloss.App-win-Portable.zip``：便携版，解压即用，不自动更新。
 - 其他文件（``.nupkg``、``releases.win.json`` 等）供自动更新使用，不需要手动下载。
 

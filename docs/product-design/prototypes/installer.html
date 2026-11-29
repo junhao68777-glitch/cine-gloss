@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineGloss 安装界面原型</title>
+<style>
+/* 颜色、尺寸与 product-design-installer.md 第 3 节一一对应 */
+:root{
+  --win:#f3f2f5; --content:#fbfafc; --card:#ffffff; --hover:#ebebee;
+  --line:#e4e3e8; --text:#1b1b1f; --sub:#606068; --dim:#9a9aa2;
+  --accent:#3d6df2; --pri:#111113; --pritext:#ffffff; --ok:#1f9d55; --warn:#c77700; --bad:#d13438;
+  --inp:#ffffff; --inpline:#8a8a92; --track:#e4e3e8;
+  --focus:0 0 0 2px #fff, 0 0 0 4px #111;
+}
+:root[data-theme="dark"]{
+  --win:#1d1d21; --content:#242429; --card:#2c2c32; --hover:#35353c;
+  --line:#3a3a42; --text:#ececf0; --sub:#a8a8b2; --dim:#7a7a84;
+  --accent:#4c7dff; --pri:#ececf0; --pritext:#111113; --ok:#2fb36a; --warn:#e08a00; --bad:#f0565a;
+  --inp:#202024; --inpline:#6a6a72; --track:#3a3a42;
+  --focus:0 0 0 2px #000, 0 0 0 4px #fff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--text);
+  font-family:"Microsoft YaHei UI","Segoe UI Variable","Segoe UI","PingFang SC",sans-serif;font-size:14px}
+body{background:#5b6478 linear-gradient(135deg,#4a5368,#6d6680);display:flex;flex-direction:column;align-items:center;gap:18px;padding:28px 16px}
+button,input,select{font:inherit;color:inherit}
+code{font-family:Consolas,monospace;font-size:12px}
+/* 演示面板：不属于安装界面 */
+.demo{width:min(640px,100%);background:rgba(255,255,255,.92);color:#1b1b1f;border-radius:8px;padding:10px 14px;font-size:12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.demo b{width:100%;font-size:12px}
+.demo label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.demo select{font-size:12px}
+/* 窗口：客户区 560×460（不含系统标题栏） */
+.win{width:min(560px,100%);background:var(--win);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column}
+.title{height:32px;display:flex;align-items:center;gap:8px;padding-left:10px;background:var(--win)}
+.title .name{font-size:12px;flex:1}
+.title .cap{width:46px;height:32px;border:0;background:none;cursor:pointer;font-size:12px;color:var(--text)}
+.title .cap:hover{background:var(--hover)}
+.title .x:hover{background:#c42b1c;color:#fff}
+.title .cap:disabled{opacity:.35;cursor:default;background:none;color:var(--text)}
+.main{background:var(--content);border-top:1px solid var(--line);padding:24px 32px 20px;height:460px;display:flex;flex-direction:column}
+.page{display:none;flex:1;flex-direction:column;min-height:0}
+.page.on{display:flex}
+.head{display:flex;gap:16px;align-items:center;margin-bottom:20px}
+.head h1{font-size:20px;margin:0;font-weight:600}
+.head p{margin:4px 0 0;color:var(--sub);font-size:13px}
+.lbl{font-weight:600;margin-bottom:8px}
+.pathrow{display:flex;gap:8px}
+.inp{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);border-bottom:1px solid var(--inpline);border-radius:6px;background:var(--inp);outline:none}
+.inp:focus{border-bottom:2px solid var(--accent);padding-bottom:0}
+.inp:disabled{color:var(--dim);background:var(--win)}
+.hint{font-size:12px;color:var(--sub);margin-top:6px;line-height:18px;min-height:18px}
+.hint.err{color:var(--bad)}
+.hint.warn{color:var(--warn)}
+.space{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12px;color:var(--sub);height:18px}
+.space .bar{flex:1;height:4px}
+.bar{border-radius:2px;background:var(--track);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .2s}
+.bar.indet i{position:absolute;width:30%;animation:indet 1.4s ease-in-out infinite}
+@keyframes indet{0%{left:-30%}100%{left:100%}}
+.opts{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:20px}
+.chk input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.chk small{display:block;color:var(--sub);font-size:12px;line-height:18px}
+.grow{flex:1}
+.foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:16px}
+.foot .left{margin-right:auto;font-size:12px;color:var(--dim);line-height:16px}
+.foot .left.err{color:var(--bad)}
+.btn{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 18px;background:var(--card);cursor:pointer;outline:none;min-width:88px}
+.btn:hover{background:var(--hover)}
+.btn:focus-visible{box-shadow:var(--focus)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pritext)}
+.btn.pri:hover{opacity:.88}
+.btn:disabled{opacity:.45;cursor:default}
+.link{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px;outline:none;border-radius:4px}
+.link:hover{text-decoration:underline}
+.notice{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px;line-height:20px;font-size:13px;margin-bottom:16px}
+.notice small{display:block;color:var(--sub);font-size:12px;line-height:18px;margin-top:2px}
+/* 进度页 */
+.prog .bar{height:6px;margin:6px 0 8px}
+.stat{font-size:12px;color:var(--sub);height:18px}
+.steps{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--sub)}
+.steps li{display:flex;gap:10px;align-items:center;height:20px}
+.steps li::before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--dim);flex:none;box-sizing:border-box}
+.steps li.now{color:var(--text)}
+.steps li.now::before{border-color:var(--accent);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.done{color:var(--text)}
+.steps li.done::before{border-color:var(--ok);background:var(--ok);box-shadow:inset 0 0 0 3px var(--content)}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* 结果页 */
+.big{text-align:center;margin:auto 0;display:flex;flex-direction:column;align-items:center}
+.big h1{font-size:20px;margin:16px 0 8px;font-weight:600}
+.big p{margin:0;color:var(--sub);line-height:22px;font-size:13px;max-width:440px}
+.big .link{margin-top:10px}
+.mark{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:26px;font-weight:700}
+.mark.ok{background:var(--ok)} .mark.warn{background:var(--warn)} .mark.bad{background:var(--bad)}
+.note{width:min(640px,100%);color:#eef;font-size:12px;line-height:1.7;opacity:.9}
+</style>
+</head>
+<body>
+
+<div class="demo" aria-label="演示面板">
+  <b>演示面板（示意数据，不属于安装界面）</b>
+  <label>磁盘 <select id="dDisk"><option value="d">有 D 盘</option><option value="c">只有 C 盘</option></select></label>
+  <label><input type="checkbox" id="dOld" checked> C 盘有旧数据</label>
+  <label><input type="checkbox" id="dInstalled"> 已安装过</label>
+  <label><input type="checkbox" id="dRunning"> CineGloss 正在运行</label>
+  <label><input type="checkbox" id="dMoveFail"> 旧数据移动失败</label>
+  <label><input type="checkbox" id="dFail"> 安装失败</label>
+  <label>主题 <select id="dTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+  <label>位置试试 <select id="dPath"><option value="">（不改）</option><option value="D:\">D:\（非空文件夹）</option><option value="D:\Apps\CineGloss">D:\Apps\CineGloss（空）</option><option value="E:\">E:\（空间不足）</option><option value="Q:\CineGloss">Q:\CineGloss（盘不存在）</option><option value="C:\Program Files\CineGloss">C:\Program Files\CineGloss（需管理员）</option><option value="CineGloss">CineGloss（不完整）</option></select></label>
+</div>
+
+<div class="win" role="dialog" aria-label="CineGloss 安装">
+  <!-- 系统标题栏（WPF 原生），这里仅示意 -->
+  <div class="title">
+    <svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true"><rect x="1" y="1" width="62" height="62" rx="14" fill="#111113" stroke="#3A3A42" stroke-width="2"/><circle cx="28" cy="28" r="14" fill="none" stroke="#fff" stroke-width="5"/><path d="M38 38l12 12" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M24 21l11 7-11 7z" fill="#4C7DFF"/></svg>
+    <span class="name">CineGloss 安装</span>
+    <button class="cap" aria-label="最小化">—</button>
+    <button class="cap x" id="closeBtn" aria-label="关闭">✕</button>
+  </div>
+  <div class="main">
+
+    <!-- P1 选位置 -->
+    <section class="page on" id="pSetup">
+      <div class="head">
+        <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="1" y="1" width="62" height="62" rx="14" fill="#111113" stroke="#3A3A42" stroke-width="1.5"/><circle cx="28" cy="28" r="13" fill="none" stroke="#fff" stroke-width="4"/><path d="M37.5 37.5l11 11" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M24 21.5l10.5 6.5L24 34.5z" fill="#4C7DFF"/></svg>
+        <div><h1>安装 CineGloss</h1><p>版本 1.1.0</p></div>
+      </div>
+
+      <div id="installedBox" class="notice" style="display:none">
+        CineGloss 1.0.0 已安装在 D:\CineGloss。继续会在原位置重新安装，观看记录、翻译缓存等数据保留。
+        <small>要换位置，请先在 Windows“设置 → 应用 → 已安装的应用”里卸载 CineGloss（卸载会删除它的全部数据）。</small>
+      </div>
+
+      <div class="lbl">安装位置</div>
+      <div class="pathrow">
+        <input class="inp" id="path" spellcheck="false" aria-label="安装位置">
+        <button class="btn" id="browse">浏览…</button>
+      </div>
+      <div class="hint" id="pathHint"></div>
+      <div class="space" id="spaceRow"><span id="diskName">D 盘</span><div class="bar"><i id="diskBar"></i></div><span id="diskText"></span></div>
+
+      <div class="opts">
+        <label class="chk" id="moveRow"><input type="checkbox" id="optMove" checked>
+          <span>把已有数据移到这里<small>在 C:\Users\用户\AppData\Local\CineGloss 发现 1.2 GB 数据（翻译缓存、海报、观看记录）</small></span></label>
+        <label class="chk"><input type="checkbox" id="optDesk" checked><span>创建桌面快捷方式</span></label>
+        <label class="chk"><input type="checkbox" id="optRun" checked><span>安装完成后启动 CineGloss</span></label>
+      </div>
+      <div class="grow"></div>
+      <div class="foot">
+        <span class="left" id="footNote">程序和数据都放在这个文件夹，卸载时一起删除</span>
+        <button class="btn" id="cancel1">取消</button>
+        <button class="btn pri" id="install">安装</button>
+      </div>
+    </section>
+
+    <!-- P2 进度 -->
+    <section class="page" id="pProg">
+      <div class="head"><div><h1 id="progTitle">正在安装…</h1><p id="progPath"></p></div></div>
+      <div class="prog">
+        <div class="bar" id="progBar"><i></i></div>
+        <div class="stat" id="progText"></div>
+      </div>
+      <ul class="steps" id="steps"></ul>
+      <div class="grow"></div>
+      <div class="foot"><button class="btn" disabled>取消</button></div>
+    </section>
+
+    <!-- P3 完成（未勾“安装完成后启动”） -->
+    <section class="page" id="pDone">
+      <div class="big">
+        <div class="mark ok">✓</div>
+        <h1>安装完成</h1>
+        <p id="doneText"></p>
+      </div>
+      <div class="foot"><button class="btn" id="doneClose">关闭</button><button class="btn pri" id="doneRun">启动 CineGloss</button></div>
+    </section>
+
+    <!-- P3' 正在启动（勾了“安装完成后启动”） -->
+    <section class="page" id="pLaunch">
+      <div class="big">
+        <div class="mark ok">✓</div>
+        <h1>安装完成，正在启动 CineGloss…</h1>
+        <p>此窗口会自动关闭。</p>
+      </div>
+      <div class="foot"><button class="btn" id="relaunch">重新演示</button></div>
+    </section>
+
+    <!-- P3'' 完成但旧数据没移过来 -->
+    <section class="page" id="pWarn">
+      <div class="big">
+        <div class="mark warn">!</div>
+        <h1>安装完成，但旧数据没有移过来</h1>
+        <p>复制到 D:\CineGloss\data 时出错：磁盘空间不足。<br>CineGloss 会继续使用原来的数据：C:\Users\用户\AppData\Local\CineGloss</p>
+        <button class="link" id="warnLog">打开安装日志</button>
+      </div>
+      <div class="foot"><button class="btn" id="warnClose">关闭</button><button class="btn pri" id="warnRun">启动 CineGloss</button></div>
+    </section>
+
+    <!-- P4 失败 -->
+    <section class="page" id="pFail">
+      <div class="big">
+        <div class="mark bad">!</div>
+        <h1>安装失败</h1>
+        <p>安装程序出错（代码 1）。<br>已有数据没有改动。</p>
+        <button class="link">打开安装日志</button>
+      </div>
+      <div class="foot"><button class="btn" id="failClose">关闭</button><button class="btn pri" id="retry">重试</button></div>
+    </section>
+
+  </div>
+</div>
+
+<div class="note">
+  说明：位置框里填的是 CineGloss 自己的文件夹。浏览选中非空文件夹（如 <code>D:\</code>）时自动在后面加 <code>\CineGloss</code>，避免卸载时删掉别的文件。
+  “把已有数据移到这里”只在 C 盘有旧数据且没装过时出现。勾选“安装完成后启动”时，装完直接启动并关闭本窗口；旧数据没移成功时改停在提示页。
+  安装中关闭按钮不可用。进度条在“安装程序文件”阶段不显示百分比，只在跨盘复制旧数据时显示进度。
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const disks={C:{free:38,total:237},D:{free:812,total:931},E:{free:0.2,total:120}};
+const SETUP=0.15, INSTALLED=0.45, OVERHEAD=0.05, OLD=1.2;
+function needFor(drive){return SETUP+INSTALLED+OVERHEAD+(moveVisible()&&$('optMove').checked&&drive!=='C'?OLD:0);}
+function defPath(){return $('dDisk').value==='d'?'D:\\CineGloss':'C:\\Users\\用户\\AppData\\Local\\CineGloss.App';}
+function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));
+  $('closeBtn').disabled=(id==='pProg');}
+function fmt(gb){return gb>=1?(Math.round(gb*10)/10)+' GB':Math.round(gb*1024)+' MB';}
+function moveVisible(){return $('dOld').checked&&!$('dInstalled').checked;}
+let state={path:'',ok:true};
+function setHint(t,c){$('pathHint').textContent=t;$('pathHint').className='hint '+(c||'');}
+function validate(){
+  const p=$('path').value.trim();let ok=true;setHint('');
+  const m=p.match(/^([A-Za-z]):\\/);const drive=m?m[1].toUpperCase():null;const d=drive?disks[drive]:null;
+  if(!drive){setHint('请填写完整路径，例如 D:\\CineGloss','err');ok=false;}
+  else if(!d){setHint(drive+' 盘不存在','err');ok=false;}
+  else if(/^C:\\Program Files/i.test(p)){setHint('这个位置需要管理员权限，请换一个文件夹','err');ok=false;}
+  else{
+    const need=needFor(drive);
+    if(d.free<need){setHint('磁盘空间不足：需要约 '+fmt(need)+'，可用 '+fmt(d.free),'err');ok=false;}
+    else if(drive==='C')setHint('将装在 C 盘。有其他硬盘时，建议改到其他盘。','warn');
+  }
+  if(d){$('spaceRow').style.visibility='visible';$('diskName').textContent=drive+' 盘';
+    $('diskBar').style.width=(100-d.free/d.total*100)+'%';$('diskText').textContent='可用 '+fmt(d.free)+'，需要约 '+fmt(needFor(drive));}
+  else $('spaceRow').style.visibility='hidden';
+  $('install').disabled=!ok;state={path:p,ok};
+  $('footNote').textContent='程序和数据都放在这个文件夹，卸载时一起删除';$('footNote').className='left';
+}
+function reset(){
+  const inst=$('dInstalled').checked;
+  $('installedBox').style.display=inst?'block':'none';
+  $('path').value=inst?'D:\\CineGloss':defPath();
+  $('path').disabled=inst;$('browse').disabled=inst;
+  $('moveRow').style.display=moveVisible()?'flex':'none';
+  $('install').textContent=inst?'重新安装':'安装';
+  validate();show('pSetup');
+}
+function applyPick(v){
+  if(v==='D:\\'){$('path').value='D:\\CineGloss';validate();
+    setHint('D:\\ 不是空文件夹，已自动加上 \\CineGloss。卸载时只删除这个文件夹。');}
+  else{$('path').value=v;validate();}
+}
+$('dPath').onchange=e=>{if(e.target.value&&!$('dInstalled').checked)applyPick(e.target.value);e.target.value='';};
+$('browse').onclick=()=>applyPick('D:\\');
+$('path').oninput=validate;$('optMove').onchange=validate;
+['dDisk','dOld','dInstalled'].forEach(id=>$(id).onchange=reset);
+function applyTheme(){const v=$('dTheme').value;const dark=v==='dark'||(v==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';}
+$('dTheme').onchange=applyTheme;applyTheme();
+
+function install(){
+  if($('dRunning').checked){$('footNote').textContent='CineGloss 正在运行，请先关闭它再安装。';$('footNote').className='left err';return;}
+  const inst=$('dInstalled').checked, move=moveVisible()&&$('optMove').checked, cross=move&&!state.path.startsWith('C:');
+  $('progTitle').textContent=inst?'正在重新安装…':'正在安装…';
+  $('progPath').textContent='安装到 '+state.path;
+  const steps=[];
+  if(inst)steps.push({t:'暂存已有数据',s:'正在暂存已有数据…',ms:400});
+  steps.push({t:'安装程序文件',s:'正在安装程序文件…',ms:2200,indet:true});
+  if(move)steps.push({t:'移动已有数据（1.2 GB）',s:'正在移动已有数据…',ms:cross?2400:300,copy:cross});
+  if(inst)steps.push({t:'恢复已有数据',s:'正在恢复已有数据…',ms:400});
+  if($('optDesk').checked)steps.push({t:'创建桌面快捷方式',s:'正在创建桌面快捷方式…',ms:300});
+  $('steps').innerHTML=steps.map(s=>'<li>'+s.t+'</li>').join('');
+  const lis=[...$('steps').children];show('pProg');
+  let i=0;
+  function run(){
+    lis.forEach((l,k)=>l.className=k<i?'done':k===i?'now':'');
+    if(i>=steps.length){finish();return;}
+    const s=steps[i];const bar=$('progBar');bar.querySelector('i').style.width='';
+    if(s.copy){bar.className='bar';let p=0;const t=setInterval(()=>{p+=5;bar.querySelector('i').style.width=p+'%';
+        $('progText').textContent=s.s+' '+fmt(OLD*p/100)+' / '+fmt(OLD);
+        if($('dMoveFail').checked&&p>=55){clearInterval(t);i++;nextAfterFail();return;}
+        if(p>=100){clearInterval(t);i++;run();}},s.ms/20);return;}
+    bar.className='bar indet';$('progText').textContent=s.s;
+    if($('dFail').checked&&s.indet){setTimeout(()=>show('pFail'),1200);return;}
+    setTimeout(()=>{i++;run();},s.ms);
+  }
+  let moveFailed=false;
+  function nextAfterFail(){moveFailed=true;run();}
+  function finish(){
+    if(moveFailed){show('pWarn');return;}
+    if($('optRun').checked)show('pLaunch');
+    else{$('doneText').textContent='已安装到 '+state.path+($('optDesk').checked?'，桌面已有快捷方式。':'。');show('pDone');}
+  }
+  run();
+}
+$('install').onclick=install;$('retry').onclick=install;
+['cancel1','doneClose','failClose','closeBtn','relaunch','doneRun','warnClose','warnRun'].forEach(id=>$(id).onclick=reset);
+reset();
+</script>
+</body>
+</html>

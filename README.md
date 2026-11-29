@@ -43,7 +43,7 @@
 
 **1 · 安装。** 从 **[Releases](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)** 下载 `CineGloss.App-win-Setup.exe` 并运行。
 
-<sub>需要 Windows 10 1809 及以上的 64 位系统。也可以下载便携版 `CineGloss.App-win-Portable.zip`，解压即用，但不自动更新。安装包没有代码签名，SmartScreen 提示“未知发布者”时，点“更多信息 → 仍要运行”；各文件的 SHA-256 见 Release 页面。安装版装到 `%LOCALAPPDATA%\CineGloss.App\`；两种版本的设置、缓存和观看记录都存在 `%LOCALAPPDATA%\CineGloss\`。</sub>
+<sub>需要 Windows 10 1809 及以上的 64 位系统。也可以下载便携版 `CineGloss.App-win-Portable.zip`，解压即用，但不自动更新。安装包没有代码签名，SmartScreen 提示“未知发布者”时，点“更多信息 → 仍要运行”；各文件的 SHA-256 见 Release 页面。安装时可以选安装位置（默认选空间最大的非系统盘，如 `D:\CineGloss`）；设置、缓存和观看记录都存在安装目录的 `data` 文件夹里，卸载时一起删除。便携版的数据在解压目录的 `data` 文件夹里。从 v1.0 升级时，原来 `%LOCALAPPDATA%\CineGloss\` 里的数据会移到安装目录。</sub>
 
 **2 · 添加片源。** 在“设置 → 媒体库”添加存放视频的文件夹。可以再填一个 TMDB API Key 来获取海报和资料；不填就用视频截帧作海报。不建媒体库也行，按 Ctrl+O 直接打开单个文件。
 

@@ -1,7 +1,7 @@
 # 第三方组件许可说明（Third-Party Notices）
 
 用途：随安装包、更新包和便携 ZIP 分发的第三方组件许可声明；组件清单与 [architecture.md](docs/architecture/architecture.md) 第 8 节一致。
-更新：2026-11-28。
+更新：2026-11-29。
 
 CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 ZIP 中还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。
 
@@ -30,6 +30,12 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 - 来源：<https://github.com/microsoft/WindowsAppSDK>，NuGet 包 `Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.Runtime`
 - 版权：Copyright (c) Microsoft Corporation
 - 许可证：随包运行时文件按该 NuGet 包附带的 Microsoft 软件许可条款再分发，全文见 `licenses/WindowsAppSDK-LICENSE.txt`。
+
+### WPF（.NET 桌面运行时）
+
+- 来源：<https://github.com/dotnet/wpf>、<https://github.com/dotnet/windowsdesktop>
+- 版权：Copyright (c) .NET Foundation and Contributors
+- 许可证：MIT（全文见第 5 节）。只打包在安装程序 `CineGloss.App-win-Setup.exe` 里，不装进安装目录；安装程序同时内含的 .NET 运行时见上一项。
 
 ## 2. 播放内核
 

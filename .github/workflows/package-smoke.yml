@@ -10,6 +10,7 @@ on:
       - 'scripts/Test-ThirdPartyComponents.ps1'
       - 'scripts/third-party-components.json'
       - 'scripts/Test-Installer.ps1'
+      - 'source/CineGloss.Installer/**'
       - 'licenses/**'
       - 'THIRD-PARTY-NOTICES.md'
       - 'source/Directory.Packages.props'

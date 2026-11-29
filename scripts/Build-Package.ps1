@@ -51,6 +51,12 @@ try {
                 throw "Unexpected component binary in publish directory: $($found.Name -join ', ')"
             }
         }
+        $installerPublish = Join-Path $OutDir 'installer'
+        Invoke-Checked dotnet @('publish', 'source/CineGloss.Installer', '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', $installerPublish,
+            '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true',
+            "-p:Version=$Version")
+        $installerExe = Join-Path $installerPublish 'CineGloss.Installer.exe'
+        if (-not (Test-Path -LiteralPath $installerExe -PathType Leaf)) { throw "Missing installer: $installerExe" }
         Invoke-Checked dotnet @('tool', 'restore')
         $packTemp = Join-Path $OutDir 'work'
         New-Item -ItemType Directory -Path $packTemp | Out-Null
@@ -64,6 +70,29 @@ try {
         } finally {
             $env:TEMP, $env:TMP = $previousTemp, $previousTmp
             Remove-Item -LiteralPath $packTemp -Recurse -Force
+        }
+
+        # Final Setup.exe = installer + Velopack setup + manifest + trailer ("CGSETUP1", int64 setup length, int64 manifest length).
+        $setup = Join-Path $releases 'CineGloss.App-win-Setup.exe'
+        $velopackSetup = Join-Path $OutDir 'velopack-setup.exe'
+        Move-Item -LiteralPath $setup -Destination $velopackSetup
+        $installedBytes = [long](Get-ChildItem -LiteralPath $publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
+        $manifest = [Text.Encoding]::UTF8.GetBytes(
+            (ConvertTo-Json -Compress ([ordered]@{ schemaVersion = 1; version = $Version; installedBytes = $installedBytes })))
+        $output = [IO.File]::Create($setup)
+        try {
+            foreach ($part in $installerExe, $velopackSetup) {
+                $source = [IO.File]::OpenRead($part)
+                try { $source.CopyTo($output) } finally { $source.Dispose() }
+            }
+            $output.Write($manifest, 0, $manifest.Length)
+            $trailer = [byte[]]::new(24)
+            [Text.Encoding]::ASCII.GetBytes('CGSETUP1').CopyTo($trailer, 0)
+            [BitConverter]::GetBytes([long](Get-Item -LiteralPath $velopackSetup).Length).CopyTo($trailer, 8)
+            [BitConverter]::GetBytes([long]$manifest.Length).CopyTo($trailer, 16)
+            $output.Write($trailer, 0, $trailer.Length)
+        } finally {
+            $output.Dispose()
         }
         Get-ChildItem -LiteralPath $releases -File | ForEach-Object { Write-Output "$($_.Name) ($($_.Length) bytes)" }
     } finally {

@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.14（写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
+更新：2026-11-29，v1.15（第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -37,11 +37,13 @@ source/
   CineGloss.Presentation/      net10.0；ViewModel 与页面状态机，只引用 Core 和 CommunityToolkit.Mvvm
   CineGloss.App.Windows/       net10.0-windows；WinUI 3 页面、交换链挂接、DXGI、WGI 手柄、凭据、依赖注入组装
   CineGloss.DictBuilder/       net10.0 控制台；构建时生成 dict.db
+  CineGloss.Installer/         net10.0-windows WPF；单文件安装程序，不引用其他项目（architecture-release.md 第 10 节）
   tests/                       每个测试项目随它的第一批测试建立，不建空项目
     CineGloss.Core.Tests/
     CineGloss.Infrastructure.Tests/
     CineGloss.Presentation.Tests/
     CineGloss.DictBuilder.Tests/
+    CineGloss.Installer.Tests/
 scripts/                       锁定文件、下载并校验外部输入、生成测试样片、打包
 ```
 
@@ -163,7 +165,9 @@ public interface ISecretStore {
 
 根目录、主数据库迁移、全部主表、`Cache\posters\`、`Cache\frames\`、`settings.json`、日志已实现（M1～M6）。
 
-根目录为 `%LOCALAPPDATA%\CineGloss\`，不放安装目录，卸载和更新都不影响它（D15）。开发和测试可用环境变量 `CINEGLOSS_DATA_DIR` 改到别处（如 `<仓库>\tmp\appdata\`），未设置时用默认位置。
+根目录跟着安装位置走（NFR-08，取代 D15 的“数据与安装目录分开”）：`AppDataPaths.ResolveAndMigrate` 依次取环境变量 `CINEGLOSS_DATA_DIR`（开发和测试用，如 `<仓库>\tmp\appdata\`）、Velopack 根目录下的 `data\`（安装版为安装目录，便携版为解压目录；由 `App.Windows` 的 `VelopackInstallRoot` 读 `VelopackLocator`）、`%LOCALAPPDATA%\CineGloss\`（未经 Velopack 安装的开发构建，也是 v1.0 的数据位置）。更新只替换 `current\`，不动 `data\`；卸载删除整个安装目录，数据一起删除。
+
+v1.0 升级：安装版启动时 `data\` 不存在而 `%LOCALAPPDATA%\CineGloss\` 有文件，就把整个文件夹移成 `data\`（同盘一次改名），日志记 `data.migrate result=moved`；移动失败（跨盘或文件被占用）时本次继续用旧位置并记 `result=failed`，下次启动再试。便携版不迁移。新安装由安装程序处理旧数据（[architecture-release.md](architecture-release.md) 第 10 节）：选了“把已有数据移到这里”就移入 `data\`，否则建空的 `data\`，App 因此不再迁移。
 
 | 路径 | 内容 |
 | --- | --- |
@@ -222,6 +226,7 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 | Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`（含不带 `Cues` 的副本）；header stripping 压缩用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
 | Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
 | DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并与写库；全量词典的覆盖率和耗时用显式测试。 |
+| Installer | 用假磁盘、假 Velopack 安装器和临时目录测位置规则、内嵌数据读取、暂存与恢复数据、移动旧数据；真实安装、重装、卸载由 `scripts/Test-InstallerScenarios.ps1` 在本机验证。 |
 | App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
 
 测试不调用任何真实 API，也不需要 Key（NFR-04）。
