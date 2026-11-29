@@ -80,5 +80,17 @@ public sealed class ControlsAutoHideTests
         Assert.True(controls.IsVisible);
     }
 
+    [Fact]
+    public void Controls_focused_keeps_controls_visible()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        controls.SetControlsFocused(true);
+        Advance(5);
+        Assert.True(controls.IsVisible);
+        controls.SetControlsFocused(false);
+        Advance(3);
+        Assert.False(controls.IsVisible);
+    }
+
     private void Advance(double seconds) => timers.Advance(TimeSpan.FromSeconds(seconds));
 }

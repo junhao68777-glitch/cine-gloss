@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using CineGloss.App.Windows.Files;
+using CineGloss.App.Windows.Input;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
@@ -9,6 +10,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
@@ -46,6 +48,14 @@ public sealed partial class TranslationPanel : UserControl
     public TranslationPanel()
     {
         InitializeComponent();
+        FocusDriver.Track(MoreMenu);
+    }
+
+    public void FocusMainAction()
+    {
+        if (MainActionButton is { Visibility: Visibility.Visible, IsEnabled: true } && MainActionButton.Focus(FocusState.Keyboard))
+            return;
+        (FocusManager.FindFirstFocusableElement(this) as Control)?.Focus(FocusState.Keyboard);
     }
 
     public void Bind(TranslationPanelViewModel? vm)

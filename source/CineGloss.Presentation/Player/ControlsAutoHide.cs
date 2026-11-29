@@ -10,6 +10,7 @@ public sealed class ControlsAutoHide : IDisposable
     private bool menuOpen;
     private bool pointerOverControls;
     private bool cardOpen;
+    private bool controlsFocused;
 
     public ControlsAutoHide(ITimerFactory timers)
     {
@@ -20,7 +21,7 @@ public sealed class ControlsAutoHide : IDisposable
 
     public bool IsVisible { get; private set; } = true;
     public event EventHandler? Changed;
-    private bool IsInhibited => paused || menuOpen || pointerOverControls || cardOpen;
+    private bool IsInhibited => paused || menuOpen || pointerOverControls || cardOpen || controlsFocused;
 
     public void ReportActivity()
     {
@@ -34,6 +35,8 @@ public sealed class ControlsAutoHide : IDisposable
     public void SetMenuOpen(bool value) => SetInhibitor(ref menuOpen, value);
     public void SetPointerOverControls(bool value) => SetInhibitor(ref pointerOverControls, value);
     public void SetCardOpen(bool value) => SetInhibitor(ref cardOpen, value);
+
+    public void SetControlsFocused(bool value) => SetInhibitor(ref controlsFocused, value);
 
     private void SetInhibitor(ref bool flag, bool value)
     {
