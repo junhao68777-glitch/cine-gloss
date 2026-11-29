@@ -17,7 +17,9 @@ try {
 
     $bodyPath = Join-Path $repo "docs/releases/$Tag.md"
     $body = if (Test-Path -LiteralPath $bodyPath -PathType Leaf) {
-        (Get-Content -LiteralPath $bodyPath -Raw -Encoding UTF8).Trim()
+        # The doc header lines (purpose and date) are for maintainers, not the Release page.
+        ((Get-Content -LiteralPath $bodyPath -Encoding UTF8 |
+            Where-Object { $_ -notmatch '^(用途|更新)：' }) -join "`n" -replace "`n{3,}", "`n`n").Trim()
     } else {
         '测试版本，仅用于验证发布流程。'
     }
