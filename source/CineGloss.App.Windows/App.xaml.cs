@@ -4,6 +4,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,7 @@ namespace CineGloss.App.Windows;
 public partial class App : Application
 {
     private bool pickingFolder;
+    private readonly CancellationTokenSource lifetimeCts = new();
 
     internal MainWindow MainWindow { get; private set; } = null!;
     internal AppServices Services { get; private set; } = null!;
@@ -31,9 +33,17 @@ public partial class App : Application
         Services.Provider.GetRequiredService<IAppLog>().Write("app.started", $"version={typeof(App).Assembly.GetName().Version}");
         _ = Services.Provider.GetRequiredService<LexiconHandle>();
         MainWindow = new MainWindow();
-        MainWindow.Closed += (_, _) => Services.Dispose();
+        var updates = Services.Provider.GetRequiredService<UpdateViewModel>();
+        updates.RestartRequested += (_, _) => MainWindow.Close();
+        MainWindow.Closed += (_, _) =>
+        {
+            lifetimeCts.Cancel();
+            lifetimeCts.Dispose();
+            Services.Dispose();
+        };
         MainWindow.Navigator.ShowShell();
         MainWindow.Activate();
+        _ = updates.CheckOnStartupAsync(lifetimeCts.Token);
         StartLibrary();
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal));
         if (path is not null)

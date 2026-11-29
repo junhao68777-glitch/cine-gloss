@@ -722,7 +722,7 @@ scripts/New-ReleaseNotes.ps1 -Tag <tag> -ReleasesDir <dir> -OutFile <file>
 - 许可证全文下载失败：GPL-3.0 用“规划时核实的事实”第 2 条的本地副本；LGPL-3.0、Apache-2.0 改用 `https://raw.githubusercontent.com/spdx/license-list-data/main/text/LGPL-3.0-only.txt`、`…/Apache-2.0.txt`；仍失败则按“必须停下”第 3 类停下。
 - 测试 tag：工作流失败时 `gh release delete v0.7.0-test.<n> --cleanup-tag --yes`（release 不存在时只删 tag：`git push origin :refs/tags/v0.7.0-test.<n>`），在分支 `m7/release-fix` 上修复、走 PR 合并后用下一个编号重推；最多到 `-test.3`，仍失败则结束本任务并在结果行写明，T05 照常进行（它只依赖本机打包）。
 
-**结果：** 未完成
+**结果：** 完成（`01520ce`，PR #58）：Windows App SDK 换组件包、随包 `licenses/`、组件清单核对与反例、CI 安装检查与 `v0.7.0-test.1` 预发布流程全部通过并清理。
 
 ### 实施步骤
 
@@ -847,11 +847,11 @@ jobs:
 
 `package-smoke.yml`：`paths` 加 `scripts/Copy-ReleaseLicenses.ps1`、`scripts/Test-ThirdPartyComponents.ps1`、`scripts/third-party-components.json`、`scripts/Test-Installer.ps1`、`licenses/**`、`THIRD-PARTY-NOTICES.md`、`source/Directory.Packages.props`；在 “Start check” 之后加 “Install check” 步骤（同 `release.yml` 的命令）。
 
-- [ ] **步骤 10：改 architecture-release，自审、提交、开 PR、等 CI 与 package-smoke、合并**
+- [x] **步骤 10：改 architecture-release，自审、提交、开 PR、等 CI 与 package-smoke、合并**
 
 第 1 节 `release.yml` 一句、第 3、4 节删去“目标规则，尚未实现”（预案触发时按实际改写）。提交 `ci: add tag release workflow with licenses and component check (T04)`。PR 会触发 `ci` 和 `package-smoke`，两者都 `pass` 才合并；`package-smoke` 的 Install check 通过即登记 A12。
 
-- [ ] **步骤 11：推测试 tag，核对预发布，然后删除**
+- [x] **步骤 11：推测试 tag，核对预发布，然后删除**
 
 ```bash
 git switch main && git pull --ff-only
@@ -945,9 +945,9 @@ public sealed class AboutViewModel(string informationalVersion, IAppUpdater upda
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m7/auto-update`**
+- [x] **步骤 1：从 `main` 拉分支 `m7/auto-update`**
 
-- [ ] **步骤 2：写 `UpdateViewModelTests` 和 `AboutViewModelTests` 的失败测试**
+- [x] **步骤 2：写 `UpdateViewModelTests` 和 `AboutViewModelTests` 的失败测试**
 
 假 `IAppUpdater` 写在测试文件里（可设定 `Support`、`CurrentVersion`、`PendingRestart`、`CheckAsync` 的结果或异常、`DownloadAsync` 的进度序列或异常，记录 `ApplyOnExitAndRestart` 调用次数）；`IDelay` 用 `ManualDelay`，调度器用 `ImmediateDispatcher`，日志用 `MemoryLog`。
 
@@ -984,7 +984,7 @@ public sealed class AboutViewModel(string informationalVersion, IAppUpdater upda
 
 `AboutViewModelTests.Version_text_for_installed_portable_and_dev`：Installed + `"0.8.0-local.1"` → `"CineGloss 0.8.0-local.1"`、`UpdateRowText == ""`；Portable → `"CineGloss 0.8.0-local.1（便携版）"`、`"便携版不自动更新，请到 GitHub 发布页下载新版本"`；NotInstalled + `"0.0.0-dev"` → `"CineGloss 开发版"`、`"开发版不检查更新"`。T03 的 `Version_text_for_release_and_dev` 按新构造函数改为传 NotInstalled 的假更新器，断言不变。
 
-- [ ] **步骤 3：运行测试，确认失败**
+- [x] **步骤 3：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~UpdateViewModelTests|FullyQualifiedName~AboutViewModelTests"
@@ -992,15 +992,15 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：因缺少 `IAppUpdater`、`UpdateViewModel` 编译失败。
 
-- [ ] **步骤 4：实现 `IAppUpdater`、`UpdateViewModel`、新 `AboutViewModel`**
+- [x] **步骤 4：实现 `IAppUpdater`、`UpdateViewModel`、新 `AboutViewModel`**
 
 状态与文案按 Interfaces 节和 UX-SET-06、UX-SET-07 原文；后台结果经 `dispatcher` 切回再改属性；`DownloadAsync` 的进度回调同样经 `dispatcher`；日志 `update check <ok|none|failed> <毫秒>`、`update download <ok|failed> <毫秒>`。重跑步骤 3，预期全部通过。
 
-- [ ] **步骤 5：实现 `VelopackAppUpdater`**
+- [x] **步骤 5：实现 `VelopackAppUpdater`**
 
 构造：读 `CINEGLOSS_UPDATE_SOURCE`，`Path.IsPathFullyQualified` 且 `Directory.Exists` 时 `new SimpleFileSource(new DirectoryInfo(值))`，否则 `new GithubSource("https://github.com/junhao68777-glitch/cine-gloss", null, false)`；`new UpdateManager(source)`。`Support`：`IsPortable` → Portable；`IsInstalled` → Installed；否则 NotInstalled。`CurrentVersion` → `manager.CurrentVersion?.ToString()`。`CheckAsync` 保存返回的 `UpdateInfo`，返回 `new AvailableUpdate(info.TargetFullRelease.Version.ToString())`；`DownloadAsync` 用保存的 `UpdateInfo`；`PendingRestart` 取 `UpdatePendingRestart?.Version`；`ApplyOnExitAndRestart` → `manager.WaitExitThenApplyUpdates(null, silent: true, restart: true)`。
 
-- [ ] **步骤 6：接入应用**
+- [x] **步骤 6：接入应用**
 
 - `AppServices`：注册 `IAppUpdater`（单例 `VelopackAppUpdater`）、`UpdateViewModel`（单例，`activeTranslations` 取 `queue.ActiveJobs.Count`）、`AboutViewModel`（瞬态，新构造函数）。
 - `App.OnLaunched`：`MainWindow.Activate()` 之后 `_ = updates.CheckOnStartupAsync(lifetimeCts.Token)`（`lifetimeCts` 在主窗口 `Closed` 时取消）；订阅 `RestartRequested` → `MainWindow.Close()`。
@@ -1010,7 +1010,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 `dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~BrowseColorTests|FullyQualifiedName~ProjectDependencyTests"` 通过。
 
-- [ ] **步骤 7：打三个测试版本**
+- [x] **步骤 7：打三个测试版本**
 
 ```powershell
 foreach ($n in 1..3) { pwsh -NoProfile -File scripts/Build-Package.ps1 -Version "0.8.0-local.$n" -OutDir "tmp/package-m7-v$n" }
@@ -1018,7 +1018,7 @@ foreach ($n in 1..3) { pwsh -NoProfile -File scripts/Build-Package.ps1 -Version 
 
 每次单独放后台运行（单次超时 30 分钟）。判据：三个 `releases/` 都有 Setup 和 `CineGloss.App-0.8.0-local.<n>-full.nupkg`。
 
-- [ ] **步骤 8：卸载 M0 安装，安装 `.1`**
+- [x] **步骤 8：卸载 M0 安装，安装 `.1`**
 
 ```powershell
 $dir = 'E:\watch\tmp\installed\CineGloss.App'
@@ -1028,7 +1028,7 @@ $p = Start-Process -Wait -PassThru tmp/package-m7-v1/releases/CineGloss.App-win-
 (Get-Item "$dir\current\CineGloss.exe").VersionInfo.ProductVersion   # 以 0.8.0-local.1 开头
 ```
 
-- [ ] **步骤 9：升级一：立即重启（`.1` → `.2`）**
+- [x] **步骤 9：升级一：立即重启（`.1` → `.2`）**
 
 ```powershell
 $env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-m7-update'
@@ -1039,15 +1039,15 @@ pwsh -NoProfile -File scripts/Start-App.ps1 -Exe E:\watch\tmp\installed\CineGlos
 
 重启后的进程由 Velopack 启动，可能不带 `CINEGLOSS_UPDATE_SOURCE`；“关于”页显示“已是最新版本”或检查失败都不影响 A13 判据。
 
-- [ ] **步骤 10：升级二：下次启动安装（`.2` → `.3`）**
+- [x] **步骤 10：升级二：下次启动安装（`.2` → `.3`）**
 
 用 `-UpdateSource tmp/package-m7-v3/releases` 启动，等提示条，点“下载更新”，看到“已下载”后不点重启，按进程 ID 结束应用；再不带 `-UpdateSource` 启动一次（Velopack 启动时自动安装后再运行应用），等 30 秒，截“关于”页，判据“CineGloss 0.8.0-local.3”。登记 A14。
 
-- [ ] **步骤 11：便携版**
+- [x] **步骤 11：便携版**
 
 `Expand-Archive tmp/package-m7-v1/releases/CineGloss.App-win-Portable.zip tmp/portable-m7 -Force`，用 `-Exe` 启动其中的 `CineGloss.exe`（同样带 `-UpdateSource tmp/package-m7-v3/releases`），等 20 秒截首页（判据：没有提示条）和“关于”页（判据：“CineGloss 0.8.0-local.1（便携版）”、“便携版不自动更新，请到 GitHub 发布页下载新版本”和“打开发布页”）。登记 A15。
 
-- [ ] **步骤 12：清理**
+- [x] **步骤 12：清理**
 
 按进程 ID 结束本任务启动的 CineGloss；卸载测试安装（步骤 8 的卸载命令），确认目录已删；删除 `tmp/portable-m7`。
 

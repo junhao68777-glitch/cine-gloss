@@ -65,7 +65,7 @@ GitHub Actions，`windows-latest`：
 
 ## 6. 自动更新
 
-目标规则，尚未实现。
+已实现（M7 T05）。
 
 - 更新源：GitHub Release（`https://github.com/junhao68777-glitch/cine-gloss`，不带令牌，只看正式版）。环境变量 `CINEGLOSS_UPDATE_SOURCE` 为一个已存在的本地目录的绝对路径时，改用该目录（Velopack `SimpleFileSource`），用于本机测试。
 - 只有安装版检查更新：便携版（`UpdateManager.IsPortable`）和开发构建（未安装）都不检查，“关于”页说明原因。
