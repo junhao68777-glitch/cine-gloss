@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-29，v1.8（写 M5 计划时把 M5 拆成 4 个任务；v1.7 为重排 M4 任务；更早的版本见 git 历史）。
+更新：2026-11-29，v1.9（写 M6 计划时把 M6 拆成 6 个任务；v1.8 为把 M5 拆成 4 个任务；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -74,10 +74,10 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m0/solution-skeleton | 建私有仓库 `cine-gloss`，配远程并推送 `main`。按 [architecture.md](architecture/architecture.md) 第 2 节建 `CineGloss.slnx`、5 个项目和 `CineGloss.Core.Tests`（其余测试项目按 2.3 节随第一批测试建立）；`Directory.Build.props`（可空引用、警告视为错误）；`Directory.Packages.props` 集中锁定 NuGet 版本；`.editorconfig`；`.gitignore` 补构建产物；App.Windows 显示空窗口；依赖方向测试 | 本地 `dotnet build`、`dotnet test` 通过；临时加一条反向引用时依赖方向测试失败 |
+| m0/solution-skeleton | 建私有仓库 `cine-gloss`；按 [architecture.md](architecture/architecture.md) 第 2 节建 `CineGloss.slnx`、5 个项目和 `CineGloss.Core.Tests`；`Directory.Build.props`（可空引用、警告视为错误）、`Directory.Packages.props`、`.editorconfig`、`.gitignore`；空窗口；依赖方向测试 | 本地 `dotnet build`、`dotnet test` 通过；临时加一条反向引用时依赖方向测试失败 |
 | m0/ci | 2.2 节的工作流 | PR 显示绿灯 |
 | m0/pinned-deps | `scripts/deps.lock.json` 记录 libmpv、ECDICT、Britfone、CMUdict、ffmpeg、mkvtoolnix 的版本和 SHA-256；`scripts/Get-Deps.ps1` 下载到 `tmp/deps/` 并校验；构建时把 `libmpv-2.dll` 复制到 App.Windows 输出目录 | 改错一个哈希值，脚本中止并报错 |
-| m0/test-samples | 本机用 winget 装 ffmpeg 和 mkvtoolnix，CI 按锁定文件下载。`scripts/New-TestSamples.ps1` 用 `scripts/samples/dialogue.txt` 的自写台词，在 `tmp/samples/` 生成：mkv（SRT、ASS、强制字幕、zlib 压缩各一轨，5.1 和 7.1 音轨，另有一份不带 `Cues` 的副本）、mp4（tx3g）、外挂 `.srt` 和 `.ass`；CI 同样生成。用户的本机片源目录写进 `CLAUDE.local.md` | ffprobe 得到的轨道清单与 `scripts/samples/expected-tracks.json` 一致，跑两次结果相同 |
+| m0/test-samples | `scripts/New-TestSamples.ps1` 用自写台词在 `tmp/samples/` 生成 mkv（SRT、ASS、强制字幕、zlib 压缩各一轨，5.1 和 7.1 音轨，另有不带 `Cues` 的副本）、mp4（tx3g）、外挂 `.srt` 和 `.ass`；本机和 CI 都生成 | ffprobe 得到的轨道清单与 `scripts/samples/expected-tracks.json` 一致，跑两次结果相同 |
 | m0/packaging-smoke | 自包含 win-x64 发布 → `vpk pack`（packId `CineGloss.App`，安装目录与数据目录 `%LOCALAPPDATA%\CineGloss\` 分开），由手动触发的工作流产出；CI 上启动 exe，10 秒内不退出 | 本机能安装、启动、卸载，卸载后数据目录仍在；干净系统记为未验证 |
 
 ### M1 播放
@@ -126,7 +126,7 @@ record.md      过程中的决定和问题；里程碑完成后在开头写 3～
 | m4/trial-tuning | 用用户的 Key 在真实片源上试 4 个模型与思考强度组合，据此定 `q_out`、思考预留、释义上限、预设的思考强度，定稿提示词 | 数据和决定写进记录，常量和文档同步 |
 | m4/translation-display | 双语和只显示译文接入真实译文；单句译文（UX-SUB-06～11）；未翻译提示（UX-SUB-03、UX-SUB-04）；查词卡片接入本句释义；字幕列表随模式 | SUB-02、SUB-07、TRN-17、DIC-07 的 Presentation 测试 |
 | m4/translate-panel | 翻译过程面板（UX-TRN-01～06、08～13）、进度条着色、标题栏任务标记（UX-BRW-08）、最近观看的翻译状态、重新翻译确认框、重试失败批次、未配置提示 | 主按钮状态有 Presentation 测试；TRN-09、TRN-13、TRN-16、TRN-19、SUB-02、SUB-07、DIC-07 截图检查 |
-| m4/series-context | `FileNameIdentifier` 4 条规则、`series_key` 和 `media_item` 识别字段（[architecture-player.md](architecture/architecture-player.md) 6.2）；DeepSeek 搜索（复用同一个 Key）、首次搜索确认框、背景准备限时 60 秒、`series_context` 修订（第 8 节）、面板背景区（UX-TRN-07）；TMDB 资料到 M6 接入 | 文件名语料测试（S01E02、1x02、年份、标签清理、季号冲突）；不配置搜索时没有搜索请求；生成失败时照常翻译；同剧第二集复用对照表 |
+| m4/series-context | `FileNameIdentifier` 4 条规则、`series_key` 和 `media_item` 识别字段（[architecture-library.md](architecture/architecture-library.md) 第 3 节）；DeepSeek 搜索（复用同一个 Key）、首次搜索确认框、背景准备限时 60 秒、`series_context` 修订（第 8 节）、面板背景区（UX-TRN-07）；TMDB 资料到 M6 接入 | 文件名语料测试（S01E02、1x02、年份、标签清理、季号冲突）；不配置搜索时没有搜索请求；生成失败时照常翻译；同剧第二集复用对照表 |
 | m4/export | 导出双语 SRT、ASS（第 10 节） | TRN-11：导出文件用 mpv 打开显示正常 |
 
 M4 收尾时，用默认预设在应用里完整翻译真实剧集的两集，记录费用、耗时、校验失败率；用户检查译文与释义质量、两集人名是否一致。
@@ -146,12 +146,18 @@ M4 收尾时，用默认预设在应用里完整翻译真实剧集的两集，�
 
 ### M6 媒体库
 
+规则见 [architecture-library.md](architecture/architecture-library.md)。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| m6/library-scan | 添加文件夹、递归枚举、启动增量扫描、离线目录保留、`FileSystemWatcher` 去抖 2 秒（[architecture-player.md](architecture/architecture-player.md) 6.1）；设置“媒体库”组 | `tmp/` 临时目录测试新增、修改、目录离线 |
-| m6/identify | `IMediaIdentifier` 链（V1 只有 M4 已实现的 `FileNameIdentifier`）、识别结果接入扫描和浏览页、季号冲突时由用户手选（6.2） | LIB-05 的结构；扫描后的每个媒体项都有识别结果或标为识别失败 |
-| m6/tmdb-frames | TMDB 资料、海报缓存、无画面 libmpv 截帧、手动改选（6.3）；TMDB 资料接入剧集背景输入；设置里的 TMDB Key | LIB-02（不填 Key 时没有 TMDB 请求）、LIB-03 |
-| m6/browse-pages | 首页三行、电影和电视剧海报墙与排序、详情页、搜索浮层、翻译状态标签和进度条（UX-BRW-01～11、UX-VIS-04～06） | LIB-01；手柄走遍所有页面 |
+| m6/library-scan | 文件夹、作品分组、增量扫描、离线保留、移动后重新关联、`FileSystemWatcher` 去抖 2 秒；`IMediaIdentifier` 链；设置“媒体库”组；首页空状态 | 临时目录测试新增、修改、离线、缺失、重新关联；LIB-01、LIB-05 的结构 |
+| m6/frames-probe | 无画面 libmpv 截帧与技术信息，HDR 色调映射先做对照实验 | SDR、HDR10 样片集成测试 |
+| m6/tmdb | TMDB 资料、海报、集名、Key 设置与来源声明、改选的存储；剧集背景带 TMDB 资料、`series_key` 回退 | LIB-02（不填 Key 时没有 TMDB 请求）；假 HTTP 测试 429 与错误；对照表回退 |
+| m6/poster-walls | 首页三行、电影和电视剧海报墙与排序、基本详情页、翻译状态标签（UX-BRW-01～06、UX-VIS-04～06） | LIB-01；手柄走通 |
+| m6/detail-page | 模糊背景、技术信息、季与集（LB / RB）、多文件、重新匹配对话框（UX-BRW-05～07） | LIB-03；手柄走通 |
+| m6/search | 标题栏搜索、Ctrl+F、手柄 Y、搜索浮层（UX-BRW-10） | 按片名和文件名命中 |
+
+M6 收尾时，用户用真实片源、自己的 TMDB Key 和真手柄检查。
 
 ### M7 发布
 

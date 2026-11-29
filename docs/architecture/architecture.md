@@ -1,7 +1,7 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放见 [architecture-player.md](architecture-player.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-28，v1.12（写 M4 计划时模型调用改为手写 `HttpClient`，加 `media_translation`，搜索复用 DeepSeek Key）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全、打包发布和测试；播放见 [architecture-player.md](architecture-player.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-11-29，v1.13（写 M6 计划时改写媒体识别与资料接口、媒体库表、TMDB Key 规则；v1.12 为模型调用改为手写 `HttpClient`）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -115,13 +115,14 @@ public interface IPlaybackEngine : IAsyncDisposable {
     IObservable<PlaybackState> State { get; }         // 位置、时长、暂停、轨道列表、结束
 }
 
-// 媒体识别（LIB-05）：V1 只有 FileNameIdentifier；以后加 AI 搜索刮削不改扫描和展示
+// 媒体识别（LIB-05）：V1 只有 FileNameMediaIdentifier；以后加 AI 搜索刮削不改扫描和展示
 public interface IMediaIdentifier {
+    int Version { get; }
     ValueTask<MediaIdentification?> IdentifyAsync(MediaFileInfo file, CancellationToken ct);
 }
-public interface IMetadataProvider {   // V1：TMDB；没有 Key 时不注册
-    ValueTask<IReadOnlyList<MetadataCandidate>> SearchAsync(MediaIdentification id, CancellationToken ct);
-    ValueTask<MediaMetadata> GetAsync(MetadataCandidate candidate, CancellationToken ct);
+public interface IMetadataProvider {   // V1：TMDB；没有 Key 时不发请求。其余成员见 architecture-library.md 第 5 节
+    Task<IReadOnlyList<MetadataCandidate>> SearchAsync(MediaKind kind, string query, int? year, CancellationToken ct);
+    Task<MediaMetadata> GetAsync(MediaKind kind, int tmdbId, CancellationToken ct);
 }
 
 // 模型调用：一次调用就是一次 HTTP 请求，重试只由 Translation 计数
@@ -156,7 +157,7 @@ public interface ISecretStore {
 - **翻译队列**：进程内单例。关闭软件时取消全部请求，下次启动不自动继续（TRN-19）。
 - **手柄读取**：应用激活时，界面线程上的 60 Hz 定时器读 WGI；失焦时停止并释放持续动作（T03）。
 
-依赖注入用 `Microsoft.Extensions.DependencyInjection`，在 `App.Windows` 启动时组装。没配置 TMDB Key 时不注册 TMDB 实现（LIB-02）；搜索由背景准备按设置判断（TRN-18）。
+依赖注入用 `Microsoft.Extensions.DependencyInjection`，在 `App.Windows` 启动时组装。没配置 TMDB Key 时 TMDB 实现不发请求（LIB-02）；搜索由背景准备按设置判断（TRN-18）。
 
 ## 4. 本地存储
 
@@ -179,8 +180,8 @@ public interface ISecretStore {
 
 | 表 | 内容 |
 | --- | --- |
-| `library_root` | 用户添加的文件夹 |
-| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间。类型、识别片名、年份、季、集、`series_key`、TMDB ID、海报路径、识别来源尚未实现 |
+| `library_root`、`library_title`、`library_episode_name` | 文件夹、作品（TMDB 绑定与资料）、集名，见 [architecture-library.md](architecture-library.md) 第 1 节 |
+| `media_item` | 媒体 ID（应用生成）、完整路径、大小、修改时间、标题、创建时间、识别结果、`series_key`；所属文件夹、作品、是否缺失、截帧与技术信息尚未实现 |
 | `watch_history` | 媒体 ID、最近观看时间、播放位置、是否看完（PLY-10、PLY-11） |
 | `subtitle_track_cache` | 媒体 ID + 轨道 ID → 提取版本、`source_hash`、压缩后的条目 JSON；避免每次打开都扫描整个文件 |
 | `media_subtitle_choice` | 每个视频选定的翻译轨和显示设置 |
@@ -199,7 +200,7 @@ public interface ISecretStore {
 - Key 只在发请求时读取，不放进设置文件、数据库、日志和异常信息（TRN-02）。
 - 日志只写白名单字段：服务名、HTTP 状态码、耗时、错误分类、批次编号和条目序号。不写请求头、请求正文、响应正文、带凭据的 URL 和完整异常对象。`HttpClient` 关闭默认的请求日志。
 - 不收集崩溃转储。未处理异常只记录类型名、经过清洗的消息和调用栈。
-- TMDB 用 Read Access Token，放在 `Authorization` 头里，不放进 URL（T06）。
+- TMDB 的 v4 读访问令牌放 `Authorization` 头；v3 API Key 只能放查询参数 `api_key`，所以 TMDB 请求的 URL 和请求头都不写日志（M6 规划时改定）。
 
 ## 6. 构建、打包与发布
 
@@ -231,7 +232,7 @@ CI、固定的外部输入和打包试跑已实现（M0）。发布流程、自�
 | 层 | 做法 |
 | --- | --- |
 | Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查第 2 节的项目依赖方向。 |
-| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`；样片另有一份不带 `Cues` 的 mkv，用来对比两种读取路径；mkvmerge 不能为字幕轨生成 header stripping 压缩，这种情形用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
+| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`（含不带 `Cues` 的副本）；header stripping 压缩用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
 | Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
 | DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并与写库；全量词典的覆盖率和耗时用显式测试。 |
 | App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
