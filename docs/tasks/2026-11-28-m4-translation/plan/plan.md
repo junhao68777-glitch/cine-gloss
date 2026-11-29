@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-11-28 22:10（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-11-29，最终 SHA 5516147）
 
 ## 规格依据
 
@@ -1531,7 +1531,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。导出文件写到 `tmp/m4-t11/`。
 
-**结果：** 未完成
+**结果：** 完成（PR #42，5516147）。两种导出格式均通过 libmpv 回读和 WinUI 保存检查。
 
 ### 实施步骤
 
@@ -1565,9 +1565,9 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t09`（T09 已翻译合成样片），打开样片 → 翻译过程 → `更多 ▾ → 导出双语字幕 → SRT`，保存到 `tmp/m4-t11/`：截图菜单、对话框、toast；用 `head` 看文件开头的序号、时间、两行。再导出 ASS 一次。用一个未翻译的样片确认菜单项置灰。
 
-- [ ] **步骤 6：自审、开 PR、合并（TRN-11）**
+- [x] **步骤 6：自审、开 PR、合并（TRN-11）**
 
-- [ ] **步骤 7：填写结果并继续下一个任务**
+- [x] **步骤 7：填写结果并继续下一个任务**
 
 ## T12：用户检查与 M4 收尾
 
@@ -1584,15 +1584,15 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 只改文档。某项不通过时照实记“失败”，在 `status.md`“未完成”写一条并向用户提出修复任务；M4 只在失败项修复并复测通过后才标完成，否则 `status.md` 写“M4 进行中：等待 <修复任务>”。
 
-**结果：** 未完成
+**结果：** 完成。真实片源两集全部翻译，最终失败批次均为 0，用户检查 U01–U03 通过。[验收表](../acceptance.md)
 
 ### 实施步骤
 
-- [ ] **步骤 1：完整翻译两集并记录**
+- [x] **步骤 1：完整翻译两集并记录**
 
 `CINEGLOSS_DATA_DIR=tmp/appdata-m4-t12`。打开第 2 集 → `继续翻译`，等到 `已翻译`；记下面板统计（用时、各类 tokens）、失败批次数、`translation.failure` 日志条数。再打开第 3 集 → `开始翻译`：日志 `series.context … status=reused`；等到 `已翻译`，同样记录。按闲时 / 忙时价格估算费用。数字写进 record.md“T12 整集翻译”节（不写字幕内容）。
 
-- [ ] **步骤 2：交给用户检查**
+- [x] **步骤 2：交给用户检查**
 
 在回复里给出启动命令（PowerShell，`$env:CINEGLOSS_DATA_DIR='E:\watch\tmp\appdata-m4-t12'` 后运行 `scripts/Start-App.ps1`）和检查单，等用户给出结果：
 
@@ -1600,11 +1600,11 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 - **U02 人名一致**：第 2、3 集各看几处主要人名、地名，译法是否一致；翻译过程页的对照表是否合理（剧情背景默认模糊）。
 - **U03 交互与观感**：控制栏翻译按钮、翻译过程页、单句译文（T 键和“译”按钮）、手动暂停自动显示译文（设置里打开后）、标题栏任务标记、导出的双语字幕在其他播放器里能否正常显示。
 
-- [ ] **步骤 3：登记验收、记录和状态**
+- [x] **步骤 3：登记验收、记录和状态**
 
 `acceptance.md` 每项写“通过 / 失败 / 未验证”和日期；`record.md` 开头写 3～5 行摘要；`status.md`：阶段表写 M4 完成及链接，“进行中任务”改为“无”，下一步写 M5 手柄计划；计划状态改为 `已完成（<日期>，最终 SHA <T11 的 SHA>）`。
 
-- [ ] **步骤 4：自审并提交推送到 `main`**
+- [x] **步骤 4：自审并提交推送到 `main`**
 
 ## 执行交接约定
 
