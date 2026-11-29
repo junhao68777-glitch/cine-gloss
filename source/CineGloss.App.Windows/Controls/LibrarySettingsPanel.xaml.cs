@@ -10,6 +10,7 @@ namespace CineGloss.App.Windows.Controls;
 public sealed partial class LibrarySettingsPanel : UserControl
 {
     private readonly LibrarySettingsViewModel viewModel;
+    private CancellationTokenSource? testCts;
 
     public LibrarySettingsPanel()
     {
@@ -23,6 +24,9 @@ public sealed partial class LibrarySettingsPanel : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        testCts?.Cancel();
+        testCts?.Dispose();
+        testCts = null;
         viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         viewModel.Dispose();
     }
@@ -82,6 +86,9 @@ public sealed partial class LibrarySettingsPanel : UserControl
         EmptyHint.Visibility = viewModel.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ScanStatusText.Text = viewModel.ScanText;
         RescanButton.IsEnabled = viewModel.Folders.Count > 0 && !viewModel.IsScanning;
+        TmdbKeyStatusText.Text = viewModel.KeyStatusText;
+        ClearTmdbKeyButton.IsEnabled = viewModel.HasKey;
+        TestTmdbButton.IsEnabled = viewModel.HasKey;
     }
 
     private async void OnAddFolderClick(object sender, RoutedEventArgs e) =>
@@ -94,5 +101,41 @@ public sealed partial class LibrarySettingsPanel : UserControl
     {
         if (sender is Button { Tag: long rootId })
             viewModel.Remove(rootId);
+    }
+
+    private void OnSaveTmdbKeyClick(object sender, RoutedEventArgs e)
+    {
+        viewModel.SaveKey(TmdbKeyBox.Password);
+        TmdbKeyBox.Password = string.Empty;
+        TmdbTestResultText.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnClearTmdbKeyClick(object sender, RoutedEventArgs e)
+    {
+        viewModel.ClearKey();
+        TmdbTestResultText.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OnTestTmdbClick(object sender, RoutedEventArgs e)
+    {
+        testCts?.Cancel();
+        testCts?.Dispose();
+        testCts = new CancellationTokenSource();
+        TestTmdbButton.IsEnabled = false;
+        TmdbTestResultText.Text = "正在测试连接…";
+        TmdbTestResultText.Visibility = Visibility.Visible;
+        try
+        {
+            var result = await viewModel.TestConnectionAsync(testCts.Token);
+            TmdbTestResultText.Text = result;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            TestTmdbButton.IsEnabled = viewModel.HasKey;
+        }
     }
 }

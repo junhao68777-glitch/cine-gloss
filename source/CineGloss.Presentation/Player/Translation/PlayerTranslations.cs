@@ -24,8 +24,8 @@ public sealed class PlayerTranslations : IDisposable
         this.mediaId = mediaId;
         this.queue = queue;
         this.dispatcher = dispatcher;
-        if (media?.Find(mediaId)?.Identification is { } identity)
-            Series = new(identity.SeriesKey, identity.Title, identity.Year, identity.Season);
+        if (media?.Find(mediaId) is { } item)
+            Series = SeriesRequests.From(item);
         Display = EmptyDisplay;
         queue.Changed += OnQueueChanged;
     }

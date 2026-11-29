@@ -197,11 +197,13 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT t.id, t.kind, t.title, t.year, MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count
+            SELECT t.id, t.kind, COALESCE(t.display_title, t.title) AS display_name, t.year,
+                   MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count,
+                   t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
             WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0
-            GROUP BY t.id, t.kind, t.title, t.year
+            GROUP BY t.id, t.kind, display_name, t.year, t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state
             ORDER BY added_utc DESC, t.id DESC;
             """;
         command.Parameters.AddWithValue("$kind", kindText);
@@ -220,7 +222,12 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 reader.GetInt32(5),
                 seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : [])
             {
-                FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null
+                OriginalTitle = reader.IsDBNull(6) ? null : reader.GetString(6),
+                ReleaseDate = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Rating = reader.IsDBNull(8) ? null : reader.GetDouble(8),
+                PosterFile = reader.IsDBNull(9) ? null : reader.GetString(9),
+                FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null,
+                IsMatched = reader.GetString(10) == "matched"
             });
         }
         return titles;
@@ -231,10 +238,15 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT t.id, t.kind, t.title, t.year,
-                   m.id, m.path, m.season, m.episode, m.created_utc, m.frame_file, m.probe
+            SELECT t.id, t.kind, COALESCE(t.display_title, t.title), t.year,
+                   t.original_title, t.overview, t.rating, t.genres, t.release_date,
+                   t.runtime_minutes, t.season_count, t.poster_file, t.backdrop_file,
+                   t.tmdb_id, t.metadata_state,
+                   m.id, m.path, m.season, m.episode, m.created_utc, m.frame_file, m.probe,
+                   e.name
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
+            LEFT JOIN library_episode_name e ON e.title_id = t.id AND e.season = m.season AND e.episode = m.episode
             WHERE t.id = $titleId AND m.root_id IS NOT NULL AND m.is_missing = 0
             ORDER BY m.season IS NULL, m.season ASC, m.episode IS NULL, m.episode ASC, m.path COLLATE NOCASE ASC;
             """;
@@ -248,6 +260,17 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         MediaKind kind = MediaKind.Movie;
         string title = "";
         int? year = null;
+        string? originalTitle = null;
+        string? overview = null;
+        double? rating = null;
+        IReadOnlyList<string> genres = [];
+        string? releaseDate = null;
+        int? runtimeMinutes = null;
+        int? seasonCount = null;
+        string? posterFile = null;
+        string? backdropFile = null;
+        int? tmdbId = null;
+        bool isMatched = false;
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -257,13 +280,25 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 kind = reader.GetString(1) == "tv" ? MediaKind.Tv : MediaKind.Movie;
                 title = reader.GetString(2);
                 year = reader.IsDBNull(3) ? null : reader.GetInt32(3);
+                originalTitle = reader.IsDBNull(4) ? null : reader.GetString(4);
+                overview = reader.IsDBNull(5) ? null : reader.GetString(5);
+                rating = reader.IsDBNull(6) ? null : reader.GetDouble(6);
+                genres = DeserializeStringList(reader.IsDBNull(7) ? null : reader.GetString(7));
+                releaseDate = reader.IsDBNull(8) ? null : reader.GetString(8);
+                runtimeMinutes = reader.IsDBNull(9) ? null : reader.GetInt32(9);
+                seasonCount = reader.IsDBNull(10) ? null : reader.GetInt32(10);
+                posterFile = reader.IsDBNull(11) ? null : reader.GetString(11);
+                backdropFile = reader.IsDBNull(12) ? null : reader.GetString(12);
+                tmdbId = reader.IsDBNull(13) ? null : reader.GetInt32(13);
+                isMatched = reader.GetString(14) == "matched";
             }
 
-            var season = reader.IsDBNull(6) ? (int?)null : reader.GetInt32(6);
-            var episode = reader.IsDBNull(7) ? (int?)null : reader.GetInt32(7);
-            var createdMs = reader.GetInt64(8);
-            var frameFile = reader.IsDBNull(9) ? null : reader.GetString(9);
-            var probeJson = reader.IsDBNull(10) ? null : reader.GetString(10);
+            var season = reader.IsDBNull(17) ? (int?)null : reader.GetInt32(17);
+            var episode = reader.IsDBNull(18) ? (int?)null : reader.GetInt32(18);
+            var createdMs = reader.GetInt64(19);
+            var frameFile = reader.IsDBNull(20) ? null : reader.GetString(20);
+            var probeJson = reader.IsDBNull(21) ? null : reader.GetString(21);
+            var episodeName = reader.IsDBNull(22) ? null : reader.GetString(22);
 
             if (createdMs > maxCreated)
                 maxCreated = createdMs;
@@ -276,14 +311,15 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 seasons.Add(season.Value);
 
             files.Add(new LibraryFileEntry(
-                reader.GetString(4),
-                reader.GetString(5),
+                reader.GetString(15),
+                reader.GetString(16),
                 season,
                 episode,
                 DateTimeOffset.FromUnixTimeMilliseconds(createdMs))
             {
                 FrameFile = frameFile,
-                Tech = DeserializeTech(probeJson)
+                Tech = DeserializeTech(probeJson),
+                EpisodeName = episodeName
             });
         }
 
@@ -299,10 +335,187 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             files.Count,
             [.. seasons])
         {
-            FrameFile = latestFrameFile
+            OriginalTitle = originalTitle,
+            ReleaseDate = releaseDate,
+            Rating = rating,
+            PosterFile = posterFile,
+            FrameFile = latestFrameFile,
+            IsMatched = isMatched
         };
-        return new LibraryTitleDetail(summary, files);
+        return new LibraryTitleDetail(summary, files)
+        {
+            Overview = overview,
+            Genres = genres,
+            RuntimeMinutes = runtimeMinutes,
+            SeasonCount = seasonCount,
+            BackdropFile = backdropFile,
+            TmdbId = tmdbId
+        };
     }
+
+    public IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed)
+    {
+        using var connection = database.OpenConnection();
+        var seasonsByTitle = ReadAllSeasonsByTitle(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = includeFailed
+            ? """
+              SELECT DISTINCT t.id, t.kind, t.title, t.year
+              FROM library_title t
+              JOIN media_item m ON m.title_id = t.id
+              WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+                AND t.metadata_state IN ('pending', 'failed')
+              ORDER BY t.id ASC;
+              """
+            : """
+              SELECT DISTINCT t.id, t.kind, t.title, t.year
+              FROM library_title t
+              JOIN media_item m ON m.title_id = t.id
+              WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+                AND t.metadata_state = 'pending'
+              ORDER BY t.id ASC;
+              """;
+
+        var targets = new List<MetadataTarget>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var id = reader.GetInt64(0);
+            targets.Add(new MetadataTarget(
+                id,
+                reader.GetString(1) == "tv" ? MediaKind.Tv : MediaKind.Movie,
+                reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : []));
+        }
+        return targets;
+    }
+
+    public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
+        string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc)
+    {
+        using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction(deferred: false);
+
+        using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE library_title
+                SET metadata_state = 'matched',
+                    metadata_utc = $utc,
+                    tmdb_id = $tmdbId,
+                    is_manual = $isManual,
+                    display_title = $displayTitle,
+                    original_title = $originalTitle,
+                    overview = $overview,
+                    rating = $rating,
+                    genres = $genres,
+                    release_date = $releaseDate,
+                    runtime_minutes = $runtimeMinutes,
+                    season_count = $seasonCount,
+                    poster_file = $posterFile,
+                    backdrop_file = $backdropFile,
+                    characters = $characters
+                WHERE id = $titleId;
+                """;
+            update.Parameters.AddWithValue("$utc", utc.ToUnixTimeMilliseconds());
+            update.Parameters.AddWithValue("$tmdbId", metadata.TmdbId);
+            update.Parameters.AddWithValue("$isManual", isManual ? 1 : 0);
+            update.Parameters.AddWithValue("$displayTitle", metadata.Title);
+            update.Parameters.AddWithValue("$originalTitle", (object?)metadata.OriginalTitle ?? DBNull.Value);
+            update.Parameters.AddWithValue("$overview", (object?)metadata.Overview ?? DBNull.Value);
+            update.Parameters.AddWithValue("$rating", (object?)metadata.Rating ?? DBNull.Value);
+            update.Parameters.AddWithValue("$genres", JsonSerializer.Serialize(metadata.Genres, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$releaseDate", (object?)metadata.ReleaseDate ?? DBNull.Value);
+            update.Parameters.AddWithValue("$runtimeMinutes", (object?)metadata.RuntimeMinutes ?? DBNull.Value);
+            update.Parameters.AddWithValue("$seasonCount", (object?)metadata.SeasonCount ?? DBNull.Value);
+            update.Parameters.AddWithValue("$posterFile", (object?)posterFile ?? DBNull.Value);
+            update.Parameters.AddWithValue("$backdropFile", (object?)backdropFile ?? DBNull.Value);
+            update.Parameters.AddWithValue("$characters", JsonSerializer.Serialize(metadata.Characters, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$titleId", titleId);
+            update.ExecuteNonQuery();
+        }
+
+        using (var clearEpisodes = connection.CreateCommand())
+        {
+            clearEpisodes.Transaction = transaction;
+            clearEpisodes.CommandText = "DELETE FROM library_episode_name WHERE title_id = $titleId;";
+            clearEpisodes.Parameters.AddWithValue("$titleId", titleId);
+            clearEpisodes.ExecuteNonQuery();
+        }
+
+        if (episodes.Count > 0)
+        {
+            using var insertEp = connection.CreateCommand();
+            insertEp.Transaction = transaction;
+            insertEp.CommandText = """
+                INSERT OR REPLACE INTO library_episode_name (title_id, season, episode, name)
+                VALUES ($titleId, $season, $episode, $name);
+                """;
+            var pTitle = insertEp.Parameters.Add("$titleId", SqliteType.Integer);
+            var pSeason = insertEp.Parameters.Add("$season", SqliteType.Integer);
+            var pEpisode = insertEp.Parameters.Add("$episode", SqliteType.Integer);
+            var pName = insertEp.Parameters.Add("$name", SqliteType.Text);
+            pTitle.Value = titleId;
+
+            foreach (var ep in episodes)
+            {
+                pSeason.Value = ep.Season;
+                pEpisode.Value = ep.Episode;
+                pName.Value = ep.Name;
+                insertEp.ExecuteNonQuery();
+            }
+        }
+
+        transaction.Commit();
+    }
+
+    public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc)
+    {
+        var stateText = state switch
+        {
+            MetadataState.Pending => "pending",
+            MetadataState.Matched => "matched",
+            MetadataState.Unmatched => "unmatched",
+            MetadataState.Failed => "failed",
+            _ => throw new ArgumentOutOfRangeException(nameof(state))
+        };
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE library_title SET metadata_state = $state, metadata_utc = $utc WHERE id = $id;";
+        command.Parameters.AddWithValue("$state", stateText);
+        command.Parameters.AddWithValue("$utc", utc.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$id", titleId);
+        command.ExecuteNonQuery();
+    }
+
+    private static Dictionary<long, IReadOnlyList<int>> ReadAllSeasonsByTitle(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT DISTINCT m.title_id, m.season
+            FROM media_item m
+            WHERE m.title_id IS NOT NULL AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.season IS NOT NULL
+            ORDER BY m.title_id ASC, m.season ASC;
+            """;
+        var map = new Dictionary<long, List<int>>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var id = reader.GetInt64(0);
+            if (!map.TryGetValue(id, out var list))
+            {
+                list = [];
+                map[id] = list;
+            }
+            list.Add(reader.GetInt32(1));
+        }
+        return map.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value);
+    }
+
+    private static IReadOnlyList<string> DeserializeStringList(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<string[]>(json, ProbeJsonOptions) ?? [];
 
     public IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit)
     {

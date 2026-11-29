@@ -6,7 +6,13 @@ using CineGloss.Core.Translation.Running;
 
 namespace CineGloss.Core.Translation.Queue;
 
-public sealed record SeriesRequest(string SeriesKey, string Title, int? Year, int? Season);
+public sealed record SeriesFacts(string? Title, string? OriginalTitle, string? Overview, IReadOnlyList<string> Characters);
+
+public sealed record SeriesRequest(string SeriesKey, string Title, int? Year, int? Season)
+{
+    public string? FallbackSeriesKey { get; init; }
+    public SeriesFacts? Facts { get; init; }
+}
 
 public sealed record TranslationJobRequest(
     string MediaId,

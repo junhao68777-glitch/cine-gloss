@@ -197,6 +197,12 @@ public sealed class LibraryServiceTests : IDisposable
         public IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit) => inner.ListProbePending(version, limit);
         public void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version) =>
             inner.SaveProbe(mediaId, tech, frameFile, version);
+        public IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed) => inner.ListMetadataPending(includeFailed);
+        public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
+            string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc) =>
+            inner.SaveMetadata(titleId, metadata, episodes, posterFile, backdropFile, isManual, utc);
+        public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc) =>
+            inner.SetMetadataState(titleId, state, utc);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : IClock

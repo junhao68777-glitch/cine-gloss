@@ -1,3 +1,4 @@
+using System.Net;
 using System.Diagnostics;
 using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Security;
@@ -20,6 +21,7 @@ using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Library;
+using CineGloss.Infrastructure.Metadata;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
@@ -71,6 +73,17 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ILibraryService>(services => services.GetRequiredService<LibraryService>())
             .AddSingleton<IMediaProber, MpvMediaProber>()
             .AddSingleton<MediaProbeWorker>()
+            .AddSingleton<IMetadataProvider>(services => new TmdbMetadataProvider(
+                new SocketsHttpHandler
+                {
+                    ConnectTimeout = TimeSpan.FromSeconds(20),
+                    AutomaticDecompression = DecompressionMethods.All
+                },
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IAppLog>()))
+            .AddSingleton<MetadataService>()
+            .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
             .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
@@ -114,7 +127,9 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<LibraryChanges>(),
                 services.GetRequiredService<IUiDispatcher>(),
                 Directory.Exists,
-                TimeZoneInfo.Local))
+                TimeZoneInfo.Local,
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<IMetadataService>()))
             .AddTransient(services =>
             {
                 var queue = services.GetRequiredService<TranslationQueue>();

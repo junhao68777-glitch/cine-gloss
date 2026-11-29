@@ -66,6 +66,32 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
         Assert.Equal(1L, command.ExecuteScalar());
     }
 
+    [Fact]
+    public void Find_includes_title_binding()
+    {
+        var database = new SqliteDatabase(Path.Combine(directory, "binding.db"));
+        var items = new SqliteMediaItemRepository(database);
+        var library = new SqliteLibraryRepository(database);
+        var now = DateTimeOffset.UtcNow;
+        var root = library.AddRoot(@"D:\TV", now);
+        var path = @"D:\TV\Sample.Show.S01E01.mkv";
+        library.ApplyScan(root.Id, new CineGloss.Core.Library.ScanChanges([
+            new CineGloss.Core.Library.ScannedFile(new CineGloss.Core.Library.MediaFileInfo(path, 100, now),
+                CineGloss.Core.Library.FileNameIdentifier.Identify(path), CineGloss.Core.Library.FileNameIdentifier.Version)
+        ], []), _ => true, now);
+        var mediaId = Assert.Single(library.ListFiles(root.Id)).MediaId;
+        var titleId = Assert.Single(library.ListTitles(CineGloss.Core.Library.MediaKind.Tv)).Id;
+        library.SaveMetadata(titleId, new CineGloss.Core.Library.MediaMetadata(
+            CineGloss.Core.Library.MediaKind.Tv, 202, "示例剧集", "Sample Show", "简介", 8.0,
+            ["剧情"], "2015-04-12", null, 5, null, null, ["Jon"]), [], null, null, false, now);
+
+        var found = items.Find(mediaId);
+        Assert.NotNull(found?.Binding);
+        Assert.Equal(202, found.Binding.TmdbId);
+        Assert.Equal("示例剧集", found.Binding.Title);
+        Assert.Equal(["Jon"], found.Binding.Characters);
+    }
+
     private SqliteMediaItemRepository CreateRepository() => new(new SqliteDatabase(Path.Combine(directory, "test.db")));
 
     private VideoIdentity CreateIdentity(string name) => new(Path.Combine(directory, name), 100, DateTimeOffset.UnixEpoch);

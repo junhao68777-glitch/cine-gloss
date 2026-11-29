@@ -96,6 +96,60 @@ public sealed class SeriesContextPreparerTests
         Assert.Equal("Name 1", result.Glossary[0].Source);
     }
 
+    [Fact]
+    public async Task Reuses_context_under_fallback_key()
+    {
+        var fixture = new Fixture();
+        var saved = fixture.Store.Save("tv:sample", true, "旧背景", [new GlossaryEntry("Jon", "琼恩", "角色")],
+            new SeriesContextSources(false, 0), DateTimeOffset.UtcNow);
+        var request = new SeriesRequest("tmdb:tv:7", "Sample", 2015, 5) { FallbackSeriesKey = "tv:sample" };
+
+        var result = await fixture.PrepareAsync(request, false);
+
+        Assert.Same(saved, result);
+        Assert.Empty(fixture.Chat.Requests);
+    }
+
+    [Fact]
+    public async Task Sends_tmdb_facts_in_body()
+    {
+        var withFacts = new Fixture();
+        var requestWithFacts = new SeriesRequest("tmdb:tv:7", "Sample", 2015, 5)
+        {
+            Facts = new SeriesFacts("示例剧", "Sample", "简介", ["Jon Snow"])
+        };
+        await withFacts.PrepareAsync(requestWithFacts, false);
+        using (var doc = JsonDocument.Parse(Assert.Single(withFacts.Chat.Requests).UserContent))
+        {
+            var tmdb = doc.RootElement.GetProperty("tmdb");
+            Assert.Equal("示例剧", tmdb.GetProperty("title").GetString());
+            Assert.Equal("Sample", tmdb.GetProperty("original_title").GetString());
+            Assert.Equal("简介", tmdb.GetProperty("overview").GetString());
+            Assert.Equal("Jon Snow", tmdb.GetProperty("characters")[0].GetString());
+        }
+
+        var withoutFacts = new Fixture();
+        await withoutFacts.PrepareAsync(Series, false);
+        using (var doc = JsonDocument.Parse(Assert.Single(withoutFacts.Chat.Requests).UserContent))
+        {
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("tmdb").ValueKind);
+        }
+    }
+
+    [Fact]
+    public async Task New_context_is_saved_under_primary_key()
+    {
+        var fixture = new Fixture();
+        var request = new SeriesRequest("tmdb:tv:7", "Sample", 2015, 5) { FallbackSeriesKey = "tv:sample" };
+
+        var result = await fixture.PrepareAsync(request, false);
+
+        Assert.NotNull(result);
+        Assert.Equal("tmdb:tv:7", result.SeriesKey);
+        Assert.NotNull(fixture.Store.LatestReady("tmdb:tv:7"));
+        Assert.Null(fixture.Store.LatestReady("tv:sample"));
+    }
+
     private sealed class Fixture(bool enabled = true, ChatProvider provider = ChatProvider.DeepSeek)
     {
         public MockChat Chat { get; } = new();
@@ -104,11 +158,13 @@ public sealed class SeriesContextPreparerTests
         public MockClockDelay ClockDelay { get; } = new();
         public MockLog Log { get; } = new();
 
-        public Task<SeriesContextRecord?> PrepareAsync(bool allow)
+        public Task<SeriesContextRecord?> PrepareAsync(bool allow) => PrepareAsync(Series, allow);
+
+        public Task<SeriesContextRecord?> PrepareAsync(SeriesRequest request, bool allow)
         {
             var settings = new MockSettings(new AppSettings { Translation = new() { WebSearch = enabled, Provider = provider } });
             var preparer = new SeriesContextPreparer(Chat, Search, Store, settings, ClockDelay, ClockDelay, Log);
-            return preparer.PrepareAsync(Series, ModelProfile.TryCreate(settings.Current.Translation)!, allow, Token);
+            return preparer.PrepareAsync(request, ModelProfile.TryCreate(settings.Current.Translation)!, allow, Token);
         }
     }
 

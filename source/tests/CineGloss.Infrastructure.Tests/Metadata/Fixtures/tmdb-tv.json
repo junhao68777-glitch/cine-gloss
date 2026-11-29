@@ -1,0 +1,20 @@
+{
+  "id": 202,
+  "name": "示例剧集",
+  "original_name": "Sample Show",
+  "overview": "一部虚构的测试电视剧。",
+  "vote_average": 0,
+  "genres": [
+    { "id": 18, "name": "剧情" }
+  ],
+  "first_air_date": "2015-04-12",
+  "number_of_seasons": 5,
+  "poster_path": "/show-poster.jpg",
+  "backdrop_path": "/show-backdrop.jpg",
+  "aggregate_credits": {
+    "cast": [
+      { "roles": [ { "character": "Jon Sample" }, { "character": "jon sample" } ] },
+      { "roles": [ { "character": "Arya Sample" } ] }
+    ]
+  }
+}

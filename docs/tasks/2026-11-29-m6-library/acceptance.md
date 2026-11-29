@@ -11,9 +11,9 @@
 | A02 | 设置“媒体库”组与首页空状态检查 | T01 步骤 10～11 | 通过（截图受限） | 2026-11-29 | `LibrarySettingsViewModelTests` 4 项通过，Debug 构建零警告；开发构建实测首次扫描 `6/0/0/0`、运行中监视新增 `1/0/0/0`、重启扫描 `1/0/0/1` 及模拟手柄管道均通过；当前会话锁屏导致 `CopyFromScreen` 无法截屏，视觉由 T07 真机检查覆盖 |
 | A03 | 探测与截帧测试（LIB-02） | T02 步骤 2～6 | 通过 | 2026-11-29 | `New-TestSamples.ps1` 含 `hdr10.mkv` 两次校验通过；`MpvMediaProberTests` 3 项、`MediaProbeWorkerTests` 3 项、`SqliteLibraryRepositoryTests` 9 项、`SqliteMigratorTests` 6 项、`AppDataPathsTests` 4 项全通过，Debug 构建零警告 |
 | A04 | HDR 色调映射对照实验结论与截帧检查 | T02 步骤 1、7 | 通过 | 2026-11-29 | 真实 4K HDR10 片源对比 C1 优于 C2（C2 明显偏暗），选定 `scale=640:-2` 记入 `record.md`；开发构建 1 秒内写出 6 张样片 JPEG 到 `tmp/appdata-m6-t02/Cache/frames/`，读图确认对应 10% 处画面 |
-| A05 | TMDB 客户端与资料服务测试（LIB-02、LIB-03） | T03 步骤 1～2、8 | 未验证 | | |
-| A06 | 剧集背景回退与 TMDB 接入测试（TRN-18） | T03 步骤 3、7～8 | 未验证 | | |
-| A07 | 设置 TMDB 部分与无 Key 不发请求检查（TRN-02、LIB-02） | T03 步骤 9～10、12 | 未验证 | | |
+| A05 | TMDB 客户端与资料服务测试（LIB-02、LIB-03） | T03 步骤 1～2、8 | 通过 | 2026-11-29 | `TmdbMetadataProviderTests`、`MetadataServiceTests`、`SqliteLibraryRepositoryTests`、`SqliteMediaItemRepositoryTests`、`SqliteMigratorTests`、`SecretLeakTests` 共 43 项全部通过 |
+| A06 | 剧集背景回退与 TMDB 接入测试（TRN-18） | T03 步骤 3、7～8 | 通过 | 2026-11-29 | `SeriesRequestsTests`、`SeriesContextPreparerTests`、`TranslationQueueTests` 共 32 项全部通过 |
+| A07 | 设置 TMDB 部分与无 Key 不发请求检查（TRN-02、LIB-02） | T03 步骤 9～10、12 | 通过（真实 TMDB 留 T07 U02） | 2026-11-29 | `LibrarySettingsViewModelTests` 与 `TranslationPanelViewModelTests` 共 30 项通过，Debug 构建零警告；隔离凭据运行开发构建 8 秒日志含 0 条 `tmdb` 记录；本机无 `CineGloss/tmdb/default` 凭据，真实 TMDB 请求记为未验证（T07 U02） |
 | A08 | 海报墙、首页、详情与导航 ViewModel 测试 | T04 步骤 1～3 | 未验证 | | |
 | A09 | 海报墙、首页与基本详情页开发者检查（LIB-01） | T04 步骤 6 | 未验证 | | |
 | A10 | 完整详情页与重新匹配测试和检查（LIB-03） | T05 步骤 1～5 | 未验证 | | |

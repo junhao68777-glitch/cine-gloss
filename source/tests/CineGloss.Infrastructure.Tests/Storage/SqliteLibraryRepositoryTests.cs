@@ -215,6 +215,34 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         Assert.Equal(tech, detail.Files[0].Tech);
     }
 
+    [Fact]
+    public void Saved_metadata_appears_in_summary_and_detail()
+    {
+        var root = repository.AddRoot(@"D:\TV", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([
+            Scanned(@"D:\TV\Sample.Show.S01E02.mkv", 100, BaseTime)
+        ], []), _ => true, BaseTime);
+        var titleId = Assert.Single(repository.ListTitles(MediaKind.Tv)).Id;
+
+        var meta = new MediaMetadata(MediaKind.Tv, 202, "示例剧集", "Sample Show", "测试简介", 8.6,
+            ["剧情", "奇幻"], "2015-04-12", null, 5, "/p.jpg", "/b.jpg", ["Jon Sample"]);
+        repository.SaveMetadata(titleId, meta, [new EpisodeName(1, 2, "黑与白之屋")],
+            "tmdb-tv-202-poster.jpg", "tmdb-tv-202-backdrop.jpg", false, BaseTime.AddMinutes(5));
+
+        var summary = Assert.Single(repository.ListTitles(MediaKind.Tv));
+        Assert.Equal("示例剧集", summary.Title);
+        Assert.True(summary.IsMatched);
+        Assert.Equal(8.6, summary.Rating);
+        Assert.Equal("tmdb-tv-202-poster.jpg", summary.PosterFile);
+
+        var detail = repository.GetTitle(titleId);
+        Assert.NotNull(detail);
+        Assert.Equal("测试简介", detail.Overview);
+        Assert.Equal(["剧情", "奇幻"], detail.Genres);
+        Assert.Equal(202, detail.TmdbId);
+        Assert.Equal("黑与白之屋", Assert.Single(detail.Files).EpisodeName);
+    }
+
     private static ScannedFile Scanned(string path, long size, DateTimeOffset lastWrite) =>
         new(new MediaFileInfo(path, size, lastWrite), FileNameIdentifier.Identify(path), FileNameIdentifier.Version);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,6 +15,8 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher dispatcher;
     private readonly Func<string, bool> directoryExists;
     private readonly TimeZoneInfo timeZone;
+    private readonly ISecretStore secrets;
+    private readonly IMetadataService metadata;
 
     private IReadOnlyList<LibraryFolderItem> folders = [];
     private bool isScanning;
@@ -23,13 +26,17 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
         LibraryChanges changes,
         IUiDispatcher dispatcher,
         Func<string, bool> directoryExists,
-        TimeZoneInfo timeZone)
+        TimeZoneInfo timeZone,
+        ISecretStore secrets,
+        IMetadataService metadata)
     {
         this.library = library;
         this.changes = changes;
         this.dispatcher = dispatcher;
         this.directoryExists = directoryExists;
         this.timeZone = timeZone;
+        this.secrets = secrets;
+        this.metadata = metadata;
         this.changes.Changed += OnLibraryChanged;
         Reload();
     }
@@ -51,6 +58,31 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
     }
 
     public string ScanText => IsScanning ? "正在扫描…" : string.Empty;
+
+    public bool HasKey => !string.IsNullOrWhiteSpace(secrets.Read(MetadataSecrets.TmdbKey));
+
+    public string KeyStatusText => HasKey ? "已配置" : "未配置";
+
+    public void SaveKey(string key)
+    {
+        var trimmed = (key ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return;
+        secrets.Write(MetadataSecrets.TmdbKey, trimmed);
+        OnPropertyChanged(nameof(HasKey));
+        OnPropertyChanged(nameof(KeyStatusText));
+        metadata.KeyChanged();
+    }
+
+    public void ClearKey()
+    {
+        secrets.Delete(MetadataSecrets.TmdbKey);
+        OnPropertyChanged(nameof(HasKey));
+        OnPropertyChanged(nameof(KeyStatusText));
+    }
+
+    public Task<string> TestConnectionAsync(CancellationToken ct = default) =>
+        metadata.TestConnectionAsync(ct);
 
     public void Add(string path) => library.AddFolder(path);
 

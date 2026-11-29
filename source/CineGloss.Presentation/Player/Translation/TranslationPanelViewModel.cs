@@ -377,7 +377,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         var state = snap?.Context ?? ContextState.NotNeeded;
         var record = snap?.ContextRecord ?? translations.LockedContext;
         if (record is null && series is not null && state is ContextState.NotNeeded or ContextState.NotGenerated)
-            record = queue.PreparedContext(series.SeriesKey);
+            record = queue.PreparedContext(series);
 
         ContextRecord = state == ContextState.Generating ? null : record;
         ContextStatus = state switch

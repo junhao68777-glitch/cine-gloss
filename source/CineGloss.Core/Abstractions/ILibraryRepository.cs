@@ -13,4 +13,8 @@ public interface ILibraryRepository
     LibraryTitleDetail? GetTitle(long titleId);
     IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit);
     void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version);
+    IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed);
+    void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
+        string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc);
+    void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc);
 }

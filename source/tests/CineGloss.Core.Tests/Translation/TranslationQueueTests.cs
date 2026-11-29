@@ -89,6 +89,24 @@ public sealed class TranslationQueueTests
     }
 
     [Fact]
+    public void CanSearchFor_is_false_when_fallback_key_is_ready()
+    {
+        var contexts = new MemoryContexts();
+        contexts.Save("tv:sample", true, "旧背景", [new GlossaryEntry("Jon", "琼恩", "角色")],
+            new SeriesContextSources(false, 0), T0);
+        var (queue, _, _, _, _, _) = Create(contexts: contexts);
+        using (queue)
+        {
+            var request = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false)
+            {
+                Series = new SeriesRequest("tmdb:tv:7", "Sample", 2015, 5) { FallbackSeriesKey = "tv:sample" }
+            };
+            Assert.False(queue.CanSearchFor(request));
+            Assert.NotNull(queue.PreparedContext(request.Series));
+        }
+    }
+
+    [Fact]
     public async Task First_batch_is_requesting_within_one_second()
     {
         var (queue, transport, _, _, _, _) = Create();
