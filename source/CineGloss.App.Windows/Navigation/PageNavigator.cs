@@ -18,23 +18,26 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
 
     public Task OpenFileAsync() => Shell.OpenFileAsync();
 
-    public void Navigate(PageKey page, bool fromNavigationMenu)
+    public void Navigate(PageRequest page, bool fromNavigationMenu)
     {
         stack.Navigate(page, fromNavigationMenu);
         ShowContent(page);
     }
 
+    public void Navigate(PageKey page, bool fromNavigationMenu) =>
+        Navigate(new PageRequest(page), fromNavigationMenu);
+
     public void Play(PlayerSession session)
     {
-        if (stack.Current == PageKey.Player || !root.Navigate(typeof(PlayerPage), session))
+        if (stack.Current.Page == PageKey.Player || !root.Navigate(typeof(PlayerPage), session))
             return;
-        stack.Navigate(PageKey.Player, false);
+        stack.Navigate(new PageRequest(PageKey.Player), false);
         window.SetTitleBar(((PlayerPage)root.Content).TitleBarElement);
     }
 
     public void GoBack()
     {
-        var wasPlayer = stack.Current == PageKey.Player;
+        var wasPlayer = stack.Current.Page == PageKey.Player;
         if (!stack.GoBack())
             return;
         if (wasPlayer)
@@ -42,7 +45,7 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
         ShowContent(stack.Current);
     }
 
-    private void ShowContent(PageKey page)
+    private void ShowContent(PageRequest page)
     {
         Shell.ShowContent(page);
         window.SetTitleBar(Shell.TitleBarElement);

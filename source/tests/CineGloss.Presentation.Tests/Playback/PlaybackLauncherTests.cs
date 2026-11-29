@@ -29,4 +29,17 @@ public sealed class PlaybackLauncherTests
         Assert.Equal(minutes is { } start ? TimeSpan.FromMinutes(start) : null, session.StartAt);
         Assert.Equal("sample", ((IMediaItemRepository)store).Find(session.MediaId)?.Title);
     }
+
+    [Fact]
+    public void From_start_ignores_resume_position()
+    {
+        const string path = "sample.mkv";
+        var store = new MemoryHistory();
+        var sources = new TestSources();
+        store.Save(new(path, DateTimeOffset.UnixEpoch, TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), false));
+
+        var session = Assert.IsType<LaunchResult.Ready>(new PlaybackLauncher(sources, store, store).Prepare(path, fromStart: true)).Session;
+
+        Assert.Null(session.StartAt);
+    }
 }

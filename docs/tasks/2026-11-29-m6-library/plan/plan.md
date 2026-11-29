@@ -631,7 +631,7 @@ public static class SeriesRequests
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。步骤 12 时系统凭据里没有 `CineGloss/tmdb/default`：真实 TMDB 检查记为“未验证（T07 U02）”，继续下一步，不停下。
 
-**结果：** 未完成
+**结果：** 已合并（`69b7fc6`，PR #51；CI 通过；本机无 TMDB 凭据，真实请求留 T07 U02）
 
 ### 实施步骤
 
@@ -846,7 +846,7 @@ public sealed class TitleDetailViewModel(long titleId, ILibraryRepository librar
 
 ### 实施步骤
 
-- [ ] **步骤 1：从 `main` 拉分支 `m6/poster-walls`；写 ViewModel 测试**
+- [x] **步骤 1：从 `main` 拉分支 `m6/poster-walls`；写 ViewModel 测试**
 
 用内存假仓储（`ILibraryRepository` 的测试替身）和 `ManualTimerFactory`：
 
@@ -859,21 +859,21 @@ public sealed class TitleDetailViewModel(long titleId, ILibraryRepository librar
 - `RecentViewModelTests`：加 `Items_carry_frame_thumbnail`；
 - `PlaybackLauncherTests.From_start_ignores_resume_position`。
 
-- [ ] **步骤 2：运行测试，确认失败**
+- [x] **步骤 2：运行测试，确认失败**
 
 ```bash
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~Library|FullyQualifiedName~NavigationStackTests|FullyQualifiedName~RecentViewModelTests|FullyQualifiedName~PlaybackLauncherTests"
 ```
 
-- [ ] **步骤 3：实现 Presentation 类型，重跑步骤 2 的命令确认通过**
+- [x] **步骤 3：实现 Presentation 类型，重跑步骤 2 的命令确认通过**
 
 时长格式：不足 1 小时 `"m 分"`，否则 `"h 小时 m 分"`；评分保留一位小数（`InvariantCulture`）；日期原样用 TMDB 的 `yyyy-MM-dd`，没有日期但有年份时用年份。
 
-- [ ] **步骤 4：导航**
+- [x] **步骤 4：导航**
 
 `PageNavigator` 和 `ShellPage.ShowContent(PageRequest)`：`Movies`、`Tv` → `LibraryWallPage`（参数为 `MediaKind`），`Detail` → `TitleDetailPage`（参数为 `TitleId`）；同一 `PageRequest` 不重复导航。左侧导航在“最近观看”后加“电影”（`&#xE8B2;`）、“电视剧”（`&#xE7F4;`），选中样式同现有项；`Sections = [Home, Recent, Movies, Tv, Settings]`。`FocusContent` 的导航项回退映射补上两项。
 
-- [ ] **步骤 5：卡片控件与页面**
+- [x] **步骤 5：卡片控件与页面**
 
 - `PosterCard`：`Button` 内 128×192 海报（`BitmapImage.DecodePixelWidth = 256`，无图时 `BrowseHoverBrush` 底加片名首字）、左上角状态标签（`Success` 绿、`Warning` 橙、`Accent` 蓝）、右下角评分、下方 13px 片名和 12px 弱化色副标题；悬停和获得焦点时上移 3px 并加 `ThemeShadow`（UX-VIS-04），焦点描边沿用 M5 `FocusVisuals`。
 - `WideCard`：16:9 截帧（最小宽 220、默认 256）、底部 3px 进度条、左上角状态标签、标题和详情。
@@ -890,7 +890,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 预期：零警告；`ShellPage.xaml.cs` 不超过 400 行。
 
-- [ ] **步骤 6：开发者检查**
+- [x] **步骤 6：开发者检查**
 
 数据目录 `tmp/appdata-m6-t04`，`-Library` 指向样片，先用开发构建播放 `Sample.Show.S01E02.mkv` 到 50% 后退出（制造观看记录），`CINEGLOSS_GAMEPAD_EMULATION=1`：
 
@@ -902,7 +902,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 `acceptance.md` 登记 A08（ViewModel 测试）、A09（海报墙与首页检查）。
 
-- [ ] **步骤 7：开 PR、合并**
+- [x] **步骤 7：开 PR、合并**
 
 PR 写 LIB-01、UX-BRW-01～06。CI 通过后合并并登记。
 

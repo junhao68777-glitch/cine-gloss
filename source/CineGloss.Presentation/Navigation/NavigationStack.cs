@@ -2,11 +2,11 @@ namespace CineGloss.Presentation.Navigation;
 
 public sealed class NavigationStack
 {
-    private readonly Stack<PageKey> history = new();
-    public PageKey Current { get; private set; } = PageKey.Home;
+    private readonly Stack<PageRequest> history = new();
+    public PageRequest Current { get; private set; } = new(PageKey.Home);
     public bool CanGoBack => history.Count != 0;
 
-    public void Navigate(PageKey page, bool fromNavigationMenu)
+    public void Navigate(PageRequest page, bool fromNavigationMenu)
     {
         if (fromNavigationMenu)
             history.Clear();

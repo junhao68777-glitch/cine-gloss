@@ -56,6 +56,18 @@ public sealed class RecentViewModelTests
         Assert.EndsWith(" · 部分翻译", byId[id3].Detail);
     }
 
+    [Fact]
+    public void Items_carry_frame_thumbnail()
+    {
+        var store = new MemoryHistory();
+        var id = Add(store, "thumb.mkv");
+        var vm = new RecentViewModel(store, _ => true, TimeZoneInfo.Utc, frameImage: mid => $@"E:\frames\{mid}.jpg");
+
+        vm.Reload();
+
+        Assert.Equal($@"E:\frames\{id}.jpg", Assert.Single(vm.Items).ImagePath);
+    }
+
     private static string Add(MemoryHistory store, string name)
     {
         var id = store.GetOrAdd(new VideoIdentity(name, 1, DateTimeOffset.UnixEpoch)).Id;

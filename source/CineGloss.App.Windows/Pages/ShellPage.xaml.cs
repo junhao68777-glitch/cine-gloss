@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CineGloss.App.Windows.Input;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Input;
+using CineGloss.Core.Library;
 using CineGloss.App.Windows.Files;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
@@ -26,8 +27,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private static readonly SolidColorBrush Transparent = new(Color.FromArgb(0, 0, 0, 0));
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
-    private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Settings];
-    private PageKey? current;
+    private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Movies, PageKey.Tv, PageKey.Settings];
+    private PageRequest? current;
     private bool collapsed;
     private bool picking;
 
@@ -78,25 +79,44 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         }
     }
 
-    internal void ShowContent(PageKey page)
+    internal void ShowContent(PageRequest request)
     {
-        if (current != page)
+        if (current != request)
         {
-            var type = page switch
+            switch (request.Page)
             {
-                PageKey.Home => typeof(HomePage),
-                PageKey.Recent => typeof(RecentPage),
-                PageKey.Settings => typeof(SettingsPage),
-                _ => throw new ArgumentOutOfRangeException(nameof(page))
-            };
-            ContentFrame.Navigate(type);
-            current = page;
+                case PageKey.Home:
+                    ContentFrame.Navigate(typeof(HomePage));
+                    break;
+                case PageKey.Recent:
+                    ContentFrame.Navigate(typeof(RecentPage));
+                    break;
+                case PageKey.Movies:
+                    ContentFrame.Navigate(typeof(LibraryWallPage), MediaKind.Movie);
+                    break;
+                case PageKey.Tv:
+                    ContentFrame.Navigate(typeof(LibraryWallPage), MediaKind.Tv);
+                    break;
+                case PageKey.Detail:
+                    ContentFrame.Navigate(typeof(TitleDetailPage), request.TitleId ?? 0L);
+                    break;
+                case PageKey.Settings:
+                    ContentFrame.Navigate(typeof(SettingsPage));
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(request));
+            }
+            current = request;
         }
         if (ContentFrame.Content is RecentPage recent)
             recent.Refresh();
-        SetSelected(HomeButton, page == PageKey.Home);
-        SetSelected(RecentButton, page == PageKey.Recent);
-        SetSelected(SettingsButton, page == PageKey.Settings);
+        else if (ContentFrame.Content is HomePage home)
+            home.Refresh();
+        SetSelected(HomeButton, request.Page == PageKey.Home);
+        SetSelected(RecentButton, request.Page == PageKey.Recent);
+        SetSelected(MoviesButton, request.Page == PageKey.Movies);
+        SetSelected(TvButton, request.Page == PageKey.Tv);
+        SetSelected(SettingsButton, request.Page == PageKey.Settings);
     }
 
     private static void SetSelected(Button button, bool selected)
@@ -110,13 +130,15 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     {
         collapsed = !collapsed;
         NavigationWidth.Width = new GridLength(collapsed ? 56 : 208);
-        HomeLabel.Visibility = RecentLabel.Visibility = SettingsLabel.Visibility = GroupName.Visibility =
-            collapsed ? Visibility.Collapsed : Visibility.Visible;
+        HomeLabel.Visibility = RecentLabel.Visibility = MoviesLabel.Visibility = TvLabel.Visibility =
+            SettingsLabel.Visibility = GroupName.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void OnHome(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(PageKey.Home, true);
-    private void OnRecent(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(PageKey.Recent, true);
-    private void OnSettings(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(PageKey.Settings, true);
+    private void OnHome(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Home), true);
+    private void OnRecent(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Recent), true);
+    private void OnMovies(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Movies), true);
+    private void OnTv(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Tv), true);
+    private void OnSettings(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Settings), true);
 
     private async void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -154,7 +176,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
                     Host.MainWindow.Navigator.GoBack();
                 break;
             case InputAction.SwitchSection:
-                var next = Array.IndexOf(Sections, current ?? PageKey.Home) + command.Amount;
+                var next = Array.IndexOf(Sections, current?.Page ?? PageKey.Home) + command.Amount;
                 if (next >= 0 && next < Sections.Length)
                     NavigateFromGamepad(Sections[next]);
                 break;
@@ -173,10 +195,11 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 
     private void NavigateFromGamepad(PageKey page)
     {
-        Host.MainWindow.Navigator.Navigate(page, true);
+        var request = new PageRequest(page);
+        Host.MainWindow.Navigator.Navigate(request, true);
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (IsLoaded && current == page && Host.MainWindow.Gamepad.LastInputWasGamepad)
+            if (IsLoaded && current == request && Host.MainWindow.Gamepad.LastInputWasGamepad)
                 FocusContent();
         });
     }
@@ -184,9 +207,11 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private void FocusContent()
     {
         var first = FocusManager.FindFirstFocusableElement(ContentFrame) as Control;
-        var navigation = current switch
+        var navigation = current?.Page switch
         {
             PageKey.Recent => RecentButton,
+            PageKey.Movies => MoviesButton,
+            PageKey.Tv => TvButton,
             PageKey.Settings => SettingsButton,
             _ => HomeButton
         };

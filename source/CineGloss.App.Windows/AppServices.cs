@@ -2,6 +2,7 @@ using System.Net;
 using System.Diagnostics;
 using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Security;
+using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
@@ -120,6 +121,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<TranslationTasksViewModel>()
             .AddSingleton<VideoFilePicker>()
             .AddSingleton<LibraryFolderPicker>()
+            .AddSingleton(_ => new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
             .AddTransient<SettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
             .AddTransient(services => new LibrarySettingsViewModel(
@@ -133,11 +135,25 @@ internal sealed class AppServices : IDisposable
             .AddTransient(services =>
             {
                 var queue = services.GetRequiredService<TranslationQueue>();
+                return new HomeViewModel(
+                    services.GetRequiredService<ILibraryRepository>(),
+                    services.GetRequiredService<IWatchHistoryRepository>(),
+                    services.GetRequiredService<IMediaItemRepository>(),
+                    services.GetRequiredService<LibraryImages>(),
+                    queue.StatusOf,
+                    File.Exists,
+                    TimeZoneInfo.Local);
+            })
+            .AddTransient(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                var images = services.GetRequiredService<LibraryImages>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(),
                     File.Exists,
                     TimeZoneInfo.Local,
-                    id => TranslationText.VideoStatus(queue.StatusOf(id)));
+                    id => TranslationText.VideoStatus(queue.StatusOf(id)),
+                    id => images.Frame($"{id}.jpg"));
             })
             .BuildServiceProvider();
     }

@@ -11,12 +11,12 @@ public abstract record LaunchResult
 
 public sealed class PlaybackLauncher(IVideoSourceFactory sources, IMediaItemRepository items, IWatchHistoryRepository history)
 {
-    public LaunchResult Prepare(string path)
+    public LaunchResult Prepare(string path, bool fromStart = false)
     {
         if (sources.TryCreate(path) is not { } source)
             return new LaunchResult.MissingFile();
         var item = items.GetOrAdd(source.Identity);
-        return new LaunchResult.Ready(new PlayerSession(item.Id, item.Title, source,
-            ResumePolicy.GetStartPosition(history.Find(item.Id))));
+        var start = fromStart ? (TimeSpan?)null : ResumePolicy.GetStartPosition(history.Find(item.Id));
+        return new LaunchResult.Ready(new PlayerSession(item.Id, item.Title, source, start));
     }
 }
