@@ -1,7 +1,7 @@
 # 架构：播放、字幕与输入
 
-用途：播放内核嵌入、HDR、音频、字幕提取与显示、输入的技术方案；总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，媒体库见 [architecture-library.md](architecture-library.md)。
-更新：2026-11-29，v1.18（写 M6 计划时把第 6 节媒体库拆到 architecture-library.md；v1.17 为第 5 节改写为动作与上下文、手柄读取、焦点导航、虚拟光标四小节）。
+用途：播放内核嵌入、HDR、音频、字幕提取与显示、单词命中与查词卡片的技术方案；输入（键盘、手柄、虚拟光标）见 [architecture-input.md](architecture-input.md)，总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，媒体库见 [architecture-library.md](architecture-library.md)。
+更新：2026-11-30，v1.19（第 5 节输入拆到 architecture-input.md；3.4 加换行合并、模糊遮挡、句子条，3.5 改为扩大的指向范围、字幕位置锁定和查词计时；v1.18 把第 6 节媒体库拆到 architecture-library.md）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -74,7 +74,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ## 3. 字幕
 
-3.1～3.5 已实现。
+3.1～3.3 已实现；3.4、3.5 中标注“目标规则，尚未实现”的条目除外，其余已实现。
 
 ### 3.1 条目模型
 
@@ -114,47 +114,19 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 - **当前条目**：在按开始时间排序的数组上二分查找 `time-pos`；同时有多条重叠时按开始时间从上到下排列。位置更新来自 `time-pos` 属性变化，界面在两次更新之间按播放速度插值，保证换句时机误差不超过一帧。
 - **译文来源**：译文和本句释义从当前视频的翻译结果读取，结果的选取规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。
 - **字幕列表**（SUB-09）：用虚拟化的 `ListView`，数据源就是条目数组。
+- **换行合并**（UX-SUB-15，目标规则，尚未实现）：Core 的 `CueText.JoinDisplayLines(string displayText) -> string` 在 `CueText.ForDisplay` 之后、分词之前处理：先去掉各行首尾空白和空行；以 `-` 开头的行开始一个新段，其他行并入上一段（第一行不以 `-` 开头时它自成第一段）。第一行以 `-` 开头且有两段以上时是多人对话，各段之间保留一个换行；否则全部合并成一段。段内的行合并时，前一行末字符或后一行首字符是 ASCII 字符就用一个空格连接，否则直接相连（中文）。`SubtitleLinePresenter` 对原文和译文都调用它。它只用于显示；`Cue.Text`、`source_hash`、翻译请求和导出不变。原文的 `TextBlock` 已是 `TextWrapping.Wrap`、最大宽度为视频宽的 82%，合并后自动折行。
+- **模糊遮挡**（UX-SUB-16～UX-SUB-18，目标规则，尚未实现）：设置 `SubtitleSettings.OriginalModeTranslation`（`OriginalModeTranslation.Blur` 默认 / `OnDemand`）。原文模式、该句已翻译且译文没有被揭开时，`SubtitleLinePresenter` 给出带 `TranslationBlurred = true` 的行。界面上译文 `TextBlock` 的 `Opacity` 为 0，在它下层用合成 `DropShadow`（`Mask = TextBlock.GetAlphaMask()`，颜色同译文 #FFE9A8，`BlurRadius` 12，不透明度 0.85，无偏移）画出模糊的字形，并隐藏这一行的黑色描边阴影（`TextShadow`，否则描边会透出字形）。不需要 Win2D 或自写特效。揭开时文字 `Opacity` 0→1、模糊层 0.85→0，描边恢复，150 ms 合成动画；“减少动画”时直接切换。揭开有两种来源：按键（`LineTranslationReveal`，规则同按需显示，保持到这一句结束）和指向（界面层：鼠标或虚拟光标在模糊行的范围加 8 px 内即揭开，离开 300 ms 后恢复，不改 `LineTranslationReveal`）。模糊行的范围由 `SubtitleOverlay` 与单词矩形一起算出，按字幕层坐标保存。
+- **句子条**（UX-PLY-06、SUB-10，目标规则，尚未实现）：Presentation 的 `CueStripWindow.Build(IReadOnlyList<Cue> cues, TimeSpan now, TimeSpan halfSpan) -> IReadOnlyList<CueStripSegment>` 用二分查找取出与 `[now − halfSpan, now + halfSpan)` 相交的条目，`CueStripSegment(int CueIndex, double Start, double End, bool IsCurrent)` 中 `Start`、`End` 是相对窗口的比例（0～1，裁到窗口内）；`halfSpan` 为 30 秒。界面 `CueStripView` 每帧（`CompositionTarget.Rendering`，只在可见时订阅）用 `PlayerSubtitles.Position` 重建，复用已有的矩形元素，不每帧新建；点击按命中的 `CueIndex` 调 `PlayerViewModel.JumpToCue`。设置 `SubtitleSettings.ShowCueStrip`（默认 `true`）和 `CueStripPlacement`（`WithControls` 默认 / `Always`）。原来按翻译批次着色的进度条底色（`PlayerPage.ProgressSegments`）删除；`PlayerTranslations.Segments` 仍供翻译过程页的进度条使用。翻译按钮加红点：`ControlDot.Failed`，在翻译停止或结束且有失败批次时取代 `Done`。
 
 ### 3.5 单词边界与命中
 
 - 原文的每个单词是 `TextBlock` 里一个独立的 `Run`，按它在这一句里是第几个单词编号（与 [architecture-lexicon.md](architecture-lexicon.md) 第 2 节的单词序号相同）。排版完成后（`LayoutUpdated`），用 `TextPointer.GetCharacterRect` 取每个单词首尾的位置，合成单词矩形，存成当前各行的命中表。
 - 矩形按字幕层根元素自己的坐标保存。控制栏显示时字幕层整体位移，这种位移不触发 `LayoutUpdated`，所以查询时再把指针位置换算到字幕层坐标；位移动画结束后，即使鼠标没动也重新判断指着哪个词。
-- 鼠标指向（UX-DIC-01）和手柄光标吸附（UX-DIC-02）都查这一张命中表。
-- 查词高亮和考研、六级下划线（UX-DIC-06）都画在字幕层里文字下层的 `Canvas` 上，跟着字幕一起移动。下划线不用文字装饰，而是 3 px 的矩形，这样可以控制颜色和间距。
+- **指向范围**（UX-DIC-01，目标规则，尚未实现）：Core 的 `WordHitAreas.Build(IReadOnlyList<CursorBox> words) -> IReadOnlyList<CursorBox>` 把单词矩形扩成指向范围：`Top` 相差不到 2 px 的词算同一视觉行；同一行相邻两词各向对方延伸到空隙的中点，行首词向左、行尾词向右多延伸 8 px；上下取这一行所有词矩形的最小 `Top` 和最大 `Bottom`。`WordHitAreas.Find(double x, double y, IReadOnlyList<CursorBox> areas) -> int?` 返回包含该点的范围序号（边界含在内，没有时为 `null`）。鼠标（`SubtitleOverlay.HitTest`）和虚拟光标（[architecture-input.md](architecture-input.md) 第 4 节）都查它，不再按距离找最近的词。高亮和卡片位置仍按原来的单词矩形。
+- **字幕区域与位置锁定**（UX-DIC-09，目标规则，尚未实现）：字幕区域 = `LinesHost` 在字幕层坐标里的范围四周各扩 24 px，由 `SubtitleOverlay.InteractionBounds` 给出。Presentation 的 `SubtitleShiftLock` 管理字幕是否上移：`SetControlsVisible(bool)`、`SetPointerInside(bool)`、`SetCursorInside(bool)`、`SetCardOpen(bool)`，只读属性 `bool Raised`，变化时发 `Changed`。任一锁定条件为真时 `Raised` 保持不变；全部解除后 `Raised` 跟随控制栏是否可见。`PlayerPage` 用 `Raised` 调 `SubtitleOverlay.SetControlsVisible` 和 ASS 原样模式的 `EngineSubtitleLift`。
+- **查词计时**（UX-DIC-01、UX-DIC-03，目标规则，尚未实现）：`PlayerLookup` 的打开延迟从 200 ms 改为 100 ms，并且只在没有卡片打开时使用；卡片已打开时指向另一个词立即换卡（等同 `OpenAt`）；关闭延迟 250 ms 不变。鼠标指着的单元（`PlayerLookup.HoveredSpan`，`WordSpan?`）在开卡之前就高亮。卡片视图先以 `Opacity` 0 显示、测量并定位，定位完成后 100 ms 淡入到 1；换词时直接更新位置和内容，不再淡入。
+- 查词高亮和考研、六级下划线（UX-DIC-06）都画在字幕层里文字下层的 `Canvas` 上，跟着字幕一起移动。下划线不用文字装饰，而是 3 px 的矩形，这样可以控制颜色和间距。高亮（目标规则，尚未实现）为白色圆角矩形：比单词左右各宽 5 px、上下与单词矩形相同，圆角 7 px，指着时不透明度 0.18、卡片打开时 0.24，出现时 100 ms 淡入；原来的 50% 蓝色矩形删除。
 
 ## 4. 查词
 
 分词、词形还原、短语、基础词与考试词、词典数据 `dict.db` 的规则见 [architecture-lexicon.md](architecture-lexicon.md)。
-
-## 5. 输入（INP 系列）
-
-### 5.1 统一动作与上下文
-
-- 输入由 `InputCommand(Action, Amount, Direction, Phase)` 携带：跳转的数值为秒数，音量为步长，`SwitchSection` 为 ±1；`Navigate` 带方向；`Phase` 区分按下和松开，只有按住类动作（RT 的 `TemporarySpeedUp`）发出松开。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`、`SwitchSection`、`More`、`OpenSettings`。
-- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`。每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 6 节写在代码里。设置里的只读按键表按这张表和产品按键说明展示。INP-05 以后改绑时替换这张表。
-- 播放页的手柄上下文由 `PlayerFocus` 区域决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换。面板打开时进入面板，关闭时回到视频。控制栏获得手柄焦点时暂停自动隐藏，字幕列表获得焦点时暂停自动滚动。
-
-### 5.2 手柄读取
-
-- 用 WGI `Gamepad`：只取第一个已连接的手柄；用 `GamepadAdded`、`GamepadRemoved` 维护，事件回到界面线程处理。
-- 窗口激活时，界面线程上 16 ms 的定时器读取；Core 的 `GamepadInterpreter` 把读数转成按下、连发、松开：扳机 ≥ 0.5 按下、< 0.3 松开；左摇杆按主轴转成四个方向，幅度 ≥ 0.5 按下、< 0.3 松开；方向键和左摇杆方向按住 400 ms 后每 100 ms 连发一次，其余按键不连发。
-- 窗口失活、手柄断开、换页时释放持续动作；恢复后以当前读数为基线，按住的键要先松开才会再次触发。
-- 不启用 WinUI 的手柄转键盘路由（`GamepadKeyRouting`）。XAML 收不到手柄按键，焦点移动和确认由 5.3 的焦点驱动完成。
-- 开发调试：环境变量 `CINEGLOSS_GAMEPAD_EMULATION=1` 时，应用从命名管道 `CineGloss.GamepadEmulation` 读入模拟按键（脚本 `scripts/Send-Gamepad.ps1`），与真实读数合并后走同一条路径；未设置时不建管道。
-
-### 5.3 焦点导航（UX-NAV-09、UX-VIS-03）
-
-- 方向：`FocusManager.TryMoveFocus`。搜索范围依次为打开的对话框、焦点所在的弹出菜单、页面给出的范围（浏览页为整个外壳，播放页为控制栏或右侧面板）。焦点不在范围内时，第一次按键只放置焦点。移动后焦点为键盘状态，显示双层描边。
-- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框由应用直接打开、选中；其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
-- 返回：先关对话框、弹出菜单、下拉框，再走页面的返回顺序。弹出菜单由焦点驱动登记，打开时聚焦已勾选项或第一项，关闭后焦点回到打开它的按钮。
-- 焦点描边：获得焦点的元素统一设为外层黑色 2 px、内层白色 2 px。
-- 键盘：浏览页开启 XAML 自带的方向键焦点导航（`XYFocusKeyboardNavigation`）；播放页的方向键仍是快捷键。
-
-### 5.4 虚拟光标（INP-03、UX-DIC-02）
-
-- 径向死区 0.20，输出 `t = clamp((r − 0.20) / 0.80, 0, 1)`。每帧位移 = 方向 × t^1.7 × 速度 × Δt；Δt 用单调时钟，最大取 50 ms。速度（摇杆推满时）：慢 600、中 1000、快 1600 逻辑像素 / 秒。
-- 光标坐标用视频区的 XAML 逻辑像素，单词矩形换算到同一坐标系。点落在单词矩形内或离矩形不到 28 px 时吸附；离开超过 36 px 才解除吸附，防止来回跳。吸附时光标画在单词下方，单词高亮。
-- 第一次出现在当前原文行中央，之后从上次的位置出现；出现那一帧只放置不移动。3 秒没有移动就隐藏，卡片打开期间不隐藏；鼠标移动时立即隐藏。
-- 吸附后立即通过 `PlayerLookup.OpenAt` 打开卡片，换词更新卡片，解除吸附或隐藏光标时关闭由光标打开的卡片。按 B 关闭后，新的吸附才会打开卡片。只在观看状态且词典可用时响应。
-- 光标通常画在卡片层，控制栏弹出菜单打开后改画在不接收指针输入的上层 `Popup`。按下右摇杆时，光标隐藏则跳到首词，光标可见则在应用内命中当前位置，调用按钮、弹出菜单项或滑块的操作。
-- 虚拟光标用底部控制栏的布局矩形判断是否悬停，控制栏淡出后仍可命中这个区域。光标进入时立即唤出控制栏，离开或隐藏时解除悬停，控制栏恢复约 3 秒的自动隐藏计时。鼠标和虚拟光标的悬停状态各自记录。

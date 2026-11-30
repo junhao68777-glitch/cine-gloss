@@ -1,7 +1,7 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.15（第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-11-30，v1.16（用途行加 architecture-input.md 链接；v1.15 第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 

@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-29，v1.10（写 M7 计划时把 M7 改为 6 个任务；v1.9 为把 M6 拆成 6 个任务；更早的版本见 git 历史）。
+更新：2026-11-30，v1.11（M5 输入规则的链接改指 architecture-input.md；v1.10 写 M7 计划时把 M7 改为 6 个任务；v1.9 为把 M6 拆成 6 个任务；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -133,7 +133,7 @@ M4 收尾时，用默认预设在应用里完整翻译真实剧集的两集，�
 
 ### M5 手柄
 
-规则见 [architecture-player.md](architecture/architecture-player.md) 第 5 节。
+规则见 [architecture-input.md](architecture/architecture-input.md)。
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
