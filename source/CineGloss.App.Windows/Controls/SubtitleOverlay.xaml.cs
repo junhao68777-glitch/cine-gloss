@@ -159,7 +159,7 @@ public sealed partial class SubtitleOverlay : UserControl
         {
             SubtitleBottomOffset.Higher => 96,
             SubtitleBottomOffset.Highest => 144,
-            _ => 48
+            _ => 64
         };
         Root.Margin = new Thickness(0, 0, 0, bottom + extraBottom);
     }
@@ -178,7 +178,7 @@ public sealed partial class SubtitleOverlay : UserControl
         if (visible == controlsVisible)
             return;
         controlsVisible = visible;
-        var targetY = visible ? -72.0 : 0.0;
+        var targetY = visible ? -56.0 : 0.0;
         shiftAnimation?.Stop();
         shiftAnimation = null;
         if (Themes.Motion.IsReduced)
