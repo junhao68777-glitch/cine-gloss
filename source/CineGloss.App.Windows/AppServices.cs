@@ -56,6 +56,7 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISecretStore>(),
                 HttpChatTransportOptions.Default))
             .AddSingleton<IChatTransport>(services => services.GetRequiredService<HttpChatTransport>())
+            .AddSingleton<IModelCatalog>(services => services.GetRequiredService<HttpChatTransport>())
             .AddSingleton(services => new ConnectionTester(
                 services.GetRequiredService<IChatTransport>(),
                 () => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency))

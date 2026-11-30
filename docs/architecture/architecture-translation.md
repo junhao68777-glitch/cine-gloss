@@ -1,7 +1,7 @@
 # 架构：AI 翻译
 
-用途：翻译流程的技术方案，包括模型配置、请求协议、批次规划、校验、重试、缓存、队列、剧集背景和进度事件；总览见 [architecture.md](architecture.md)。
-更新：2026-11-29，v1.5（写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
+用途：翻译流程的技术方案，包括请求协议、批次规划、校验、重试、缓存、队列、剧集背景和进度事件；模型配置见 [architecture-translation-model.md](architecture-translation-model.md)，总览见 [architecture.md](architecture.md)。
+更新：2026-11-30，v1.6（第 2 节模型配置移到 architecture-translation-model.md；v1.5 为写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
 
 依据：旧项目规则 T08（L01～L18）、批次与调用层 T09（B01～B10）、决定 D06、D09～D13、D18、D19。
 
@@ -20,27 +20,7 @@
 
 ## 2. 模型配置（TRN-01、TRN-20、TRN-21）
 
-已实现（M4～M7）。
-
-V1 只有一个模型配置（配置 ID `default`）。它包含：服务类型（`deepseek` 或 `openai-compatible`）、接口地址、Key（存在 `ISecretStore`，名称 `CineGloss/ai/default`，配置里不存）、模型名、上下文长度、最大输出 tokens、思考强度，以及首批条数、之后每批条数、前后上下文条数（第 4.1 节）。接口地址不是 http/https 绝对地址、模型名为空或读不到 Key 时视为未配置，“开始翻译”置灰，不发任何请求。
-
-**DeepSeek 预设**（D11，2026-11-28 按官方文档核实）：
-
-| 项 | 值 |
-| --- | --- |
-| 接口地址 | `https://api.deepseek.com` |
-| 模型名 | `deepseek-flash`（官方说明即 DeepSeek V4.1 Flash；旧名 `deepseek-v4-flash` 由同一模型服务），可改成 `deepseek-v4-pro` 或任意自填名称 |
-| 上下文长度 / 最大输出 | 1,000,000 / 393,216 tokens |
-| 思考强度 | `none`（M4 T07 真实接口试验定稿） |
-
-其他服务的思考强度默认是“跟随服务默认”。
-
-**思考强度**：下拉框列出“跟随服务默认”和该服务接受的英文取值，选中的值原样作为 `reasoning_effort` 发送，不做映射：
-
-- `deepseek`：`none`（关闭思考）、`low`、`high`、`max`；DeepSeek 不带该参数时默认开启思考，强度为 `high`；
-- `openai-compatible`：`none`、`low`、`medium`、`high`；
-- 选“跟随服务默认”时请求里不带 `reasoning_effort`；不使用 DeepSeek 的 `thinking` 对象。
-- 服务返回“参数不支持”（HTTP 400 或 422，且错误信息提到该参数）时记为配置错误（第 7.1 节），界面提示改回“跟随服务默认”。
+模型配置、DeepSeek 预设、思考强度取值、模型列表和翻译面板上的模型选择见 [architecture-translation-model.md](architecture-translation-model.md)。
 
 ## 3. 请求协议
 
@@ -74,7 +54,7 @@ V1 只有一个模型配置（配置 ID `default`）。它包含：服务类型�
   - 两条消息都用 `system`、`user` 角色；
   - `stream: true`，`stream_options.include_usage: true`；
   - 输出上限按第 4.2 节计算：`deepseek` 写 `max_tokens`，`openai-compatible` 写 `max_completion_tokens`；
-  - `reasoning_effort` 见第 2 节；
+  - `reasoning_effort` 见 [architecture-translation-model.md](architecture-translation-model.md) 第 1 节；
   - `deepseek` 设 `response_format: {"type": "json_object"}`，`openai-compatible` 不设；
   - 不设 `temperature`、`top_p`，用服务默认值。
 - 请求格式、流解析、错误分类的细则和测试夹具见 M4 计划的协议附录（`docs/tasks/2026-11-28-m4-translation/plan/appendix-protocol.md`）。

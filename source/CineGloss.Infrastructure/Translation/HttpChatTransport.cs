@@ -19,7 +19,7 @@ public sealed record HttpChatTransportOptions(TimeSpan IdleTimeout, long MaxResp
         $"CineGloss/{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0"}");
 }
 
-public sealed class HttpChatTransport : IChatTransport, IDisposable
+public sealed class HttpChatTransport : IChatTransport, IModelCatalog, IDisposable
 {
     private const int ErrorBodyPrefixLimit = 4096;
 
@@ -168,7 +168,88 @@ public sealed class HttpChatTransport : IChatTransport, IDisposable
         }
     }
 
+    public async Task<IReadOnlyList<string>> ListModelsAsync(ModelProfile profile, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var apiKey = secrets.Read(TranslationSecrets.ApiKey);
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new ChatTransportException(ChatErrorKind.MissingKey, null, null);
+
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, BuildModelsEndpoint(profile.BaseUrl));
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        httpRequest.Headers.TryAddWithoutValidation("User-Agent", options.UserAgent);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, timeout.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ChatTransportException(ChatErrorKind.Timeout, null, null);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ChatTransportException(ChatErrorKind.Network, null, null);
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                var prefix = await ReadErrorPrefixAsync(response.Content, timeout.Token, ct, timeout).ConfigureAwait(false);
+                throw ChatErrorClassifier.FromResponse(response.StatusCode, response.Headers, prefix);
+            }
+
+            var body = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
+            return ParseModelIds(body);
+        }
+    }
+
+    internal static IReadOnlyList<string> ParseModelIds(ReadOnlySpan<byte> body)
+    {
+        var ids = new SortedSet<string>(StringComparer.Ordinal);
+        try
+        {
+            var reader = new Utf8JsonReader(body);
+            using var doc = JsonDocument.ParseValue(ref reader);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("data", out var data) &&
+                data.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in data.EnumerateArray())
+                {
+                    if (entry.ValueKind == JsonValueKind.Object &&
+                        entry.TryGetProperty("id", out var id) &&
+                        id.ValueKind == JsonValueKind.String &&
+                        id.GetString() is { Length: > 0 } value)
+                    {
+                        ids.Add(value);
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            throw new ChatTransportException(ChatErrorKind.InvalidStream, null, null);
+        }
+        return ids.ToArray();
+    }
+
     public void Dispose() => client.Dispose();
+
+    private static string BuildModelsEndpoint(Uri baseUrl)
+    {
+        var trimmed = baseUrl.ToString().TrimEnd('/');
+        if (trimmed.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[..^"/chat/completions".Length];
+        return trimmed + "/models";
+    }
 
     private static string BuildEndpoint(Uri baseUrl)
     {

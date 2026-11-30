@@ -10,8 +10,8 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <SelectorBar x:Name="Tabs" Margin="12,12,12,4" Loaded="OnTabsLoaded" SelectionChanged="OnTabChanged">
-            <SelectorBarItem x:Name="ListTab" Text="字幕列表" />
-            <SelectorBarItem x:Name="TranslationTab" Text="翻译过程" />
+            <SelectorBarItem x:Name="ListTab" Text="字幕" />
+            <SelectorBarItem x:Name="TranslationTab" Text="翻译" />
         </SelectorBar>
         <ListView x:Name="CueList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="OnItemClick" ContainerContentChanging="OnContainerContentChanging"

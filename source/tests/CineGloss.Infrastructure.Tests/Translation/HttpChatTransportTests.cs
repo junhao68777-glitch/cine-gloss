@@ -433,6 +433,44 @@ public sealed class HttpChatTransportTests
 
     private sealed record RecordedRequest(string Uri, string? Authorization, string Body);
 
+    [Theory]
+    [InlineData("https://api.deepseek.com", "https://api.deepseek.com/models")]
+    [InlineData("http://localhost:8080/v1/", "http://localhost:8080/v1/models")]
+    [InlineData("http://localhost:8080/v1/chat/completions", "http://localhost:8080/v1/models")]
+    public async Task Lists_models_sorted_from_models_endpoint(string baseUrl, string expectedUrl)
+    {
+        var json = """{"object":"list","data":[{"id":"deepseek-v4-pro","object":"model"},{"id":"deepseek-flash"},{"id":""},{"name":"x"}]}""";
+        var handler = ReplayHandler.FromBytes(Encoding.UTF8.GetBytes(json));
+        using var transport = CreateTransport(handler);
+
+        var models = await transport.ListModelsAsync(CompatibleProfile(baseUrl), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["deepseek-flash", "deepseek-v4-pro"], models);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(expectedUrl, request.Uri);
+        Assert.Equal("Bearer test-key", request.Authorization);
+    }
+
+    [Fact]
+    public async Task List_models_without_key_fails_before_sending()
+    {
+        var handler = ReplayHandler.FromBytes([]);
+        using var transport = CreateTransport(handler, apiKey: null);
+
+        var error = await Assert.ThrowsAsync<ChatTransportException>(
+            () => transport.ListModelsAsync(DeepSeekProfile(), TestContext.Current.CancellationToken));
+
+        Assert.Equal(ChatErrorKind.MissingKey, error.Kind);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public void Model_list_that_is_not_json_is_invalid()
+    {
+        var error = Assert.Throws<ChatTransportException>(() => HttpChatTransport.ParseModelIds("<html>"u8));
+        Assert.Equal(ChatErrorKind.InvalidStream, error.Kind);
+    }
+
     private sealed class ReplayHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         public List<RecordedRequest> Requests { get; } = [];

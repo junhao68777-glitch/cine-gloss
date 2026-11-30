@@ -11,9 +11,6 @@ public sealed partial class TranslationSettingsViewModel(
     ISecretStore secrets,
     ConnectionTester tester) : ObservableObject
 {
-    private static readonly string[] DeepSeekSuggestions = ["deepseek-flash", "deepseek-v4-pro"];
-    private static readonly string[] EmptySuggestions = [];
-
     private string? baseUrlError;
     private bool isTesting;
     private string? connectionResultText;
@@ -88,8 +85,7 @@ public sealed partial class TranslationSettingsViewModel(
         }
     }
 
-    public IReadOnlyList<string> ModelSuggestions =>
-        Provider == ChatProvider.DeepSeek ? DeepSeekSuggestions : EmptySuggestions;
+    public IReadOnlyList<string> ModelSuggestions => TranslationModelOptions.Suggestions(Provider);
 
     public int ContextTokens
     {
@@ -122,29 +118,14 @@ public sealed partial class TranslationSettingsViewModel(
         }
     }
 
-    public IReadOnlyList<SettingOption<string?>> EffortOptions
-    {
-        get
-        {
-            var allowed = ReasoningEfforts.For(Provider);
-            var list = new List<SettingOption<string?>>(allowed.Count + 1)
-            {
-                new(null, "跟随服务默认")
-            };
-            foreach (var effort in allowed)
-                list.Add(new(effort, effort));
-            return list;
-        }
-    }
+    public IReadOnlyList<SettingOption<string?>> EffortOptions => TranslationModelOptions.Efforts(Provider);
 
     public string? ReasoningEffort
     {
         get => settings.Current.Translation.ReasoningEffort;
         set
         {
-            var normalized = value is not null && ReasoningEfforts.For(Provider).Contains(value, StringComparer.Ordinal)
-                ? value
-                : null;
+            var normalized = TranslationModelOptions.NormalizeEffort(Provider, value);
             if (normalized == ReasoningEffort)
                 return;
             UpdateTranslation(t => t with { ReasoningEffort = normalized });
