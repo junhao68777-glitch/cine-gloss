@@ -465,12 +465,8 @@ public sealed partial class PlayerPage : Page
     {
         try
         {
-            var headerBottom = Header.TransformToVisual(PlayerRoot).TransformPoint(new Point(0, Header.ActualHeight)).Y;
-            var controlsTop = Controls.TransformToVisual(PlayerRoot).TransformPoint(new Point(0, 0)).Y;
-            double? subtitlesBottom = SubtitlesView.InteractionBounds is { } bounds
-                ? SubtitlesView.WordRoot.TransformToVisual(PlayerRoot).TransformPoint(new Point(0, bounds.Bottom)).Y
-                : null;
-            return new(headerBottom, ControlsRevealBands.BottomBandTop(controlsTop, subtitlesBottom));
+            var stage = VideoStage.TransformToVisual(PlayerRoot).TransformBounds(new Rect(0, 0, VideoStage.ActualWidth, VideoStage.ActualHeight));
+            return ControlsRevealBands.ForStage(stage.Top, stage.Bottom);
         }
         catch (ArgumentException)
         {
