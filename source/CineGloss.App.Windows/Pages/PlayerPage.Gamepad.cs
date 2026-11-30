@@ -213,7 +213,9 @@ public sealed partial class PlayerPage : IGamepadHandler
         if (gamepadCursor is { IsVisible: true } cursor && Controls.ActualWidth > 0 && Controls.ActualHeight > 0)
         {
             var position = VideoStage.TransformToVisual(Controls).TransformPoint(new Point(cursor.X, cursor.Y));
-            overControls = new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(position);
+            // The low subtitles overlap the faded bar; pointing at them is reading, not reaching for the controls.
+            overControls = new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(position) &&
+                !InSubtitleArea(VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y)));
         }
 
         vm.SetGamepadCursorOverControls(overControls);

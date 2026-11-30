@@ -32,20 +32,25 @@ public sealed class ControlsAutoHide : IDisposable
             timer.Start();
     }
 
-    public void SetPaused(bool value) => SetInhibitor(ref paused, value);
+    public void SetPaused(bool value) => SetPaused(value, reveal: true);
+
+    /// <param name="reveal">False when the pause is not the user's doing (lookup auto-pause): it then only keeps visible controls from fading.</param>
+    public void SetPaused(bool value, bool reveal) => SetInhibitor(ref paused, value, reveal);
     public void SetMenuOpen(bool value) => SetInhibitor(ref menuOpen, value);
     public void SetPointerOverControls(bool value) => SetInhibitor(ref pointerOverControls, value);
     public void SetGamepadCursorOverControls(bool value) => SetInhibitor(ref gamepadCursorOverControls, value);
-    public void SetCardOpen(bool value) => SetInhibitor(ref cardOpen, value);
+    /// <summary>An open lookup card keeps visible controls from fading but does not bring hidden ones back.</summary>
+    public void SetCardOpen(bool value) => SetInhibitor(ref cardOpen, value, reveal: false);
 
     public void SetControlsFocused(bool value) => SetInhibitor(ref controlsFocused, value);
 
-    private void SetInhibitor(ref bool flag, bool value)
+    private void SetInhibitor(ref bool flag, bool value, bool reveal = true)
     {
         if (flag == value)
             return;
         flag = value;
-        ReportActivity();
+        if (IsVisible || (reveal && value))
+            ReportActivity();
     }
 
     private void OnTick(object? sender, EventArgs args)

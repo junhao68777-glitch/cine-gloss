@@ -120,6 +120,27 @@ public sealed class PlayerViewModelLookupTests
     }
 
     [Fact]
+    public async Task Card_with_auto_pause_does_not_bring_back_hidden_controls()
+    {
+        var (vm, lookup, engine, advance) = await CreateAsync(new StoreLexicon(LexiconFixture.Create()));
+        await using var _ = vm;
+        engine.Push(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(2.5), Speed = 1 });
+        advance(TimeSpan.FromSeconds(3));
+        Assert.False(vm.AreControlsVisible);
+
+        lookup.PointerAt(new WordRef(0, 1));
+        advance(TimeSpan.FromMilliseconds(100));
+        Assert.NotNull(lookup.Card);
+        Assert.True(lookup.IsPausedByLookup);
+        engine.Push(PlaybackState.Initial with { IsLoaded = true, IsPaused = true, Position = TimeSpan.FromSeconds(2.5), Speed = 1 });
+        Assert.False(vm.AreControlsVisible);
+
+        lookup.CloseCard();
+        engine.Push(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(2.5), Speed = 1 });
+        Assert.False(vm.AreControlsVisible);
+    }
+
+    [Fact]
     public async Task Missing_dictionary_toast_once()
     {
         var (vm, _, engine, advance) = await CreateAsync(lexicon: null);
