@@ -208,14 +208,14 @@ public sealed partial class PlayerPage : IGamepadHandler
         if (viewModel is not { } vm)
             return;
 
-        // The arranged bounds are still available while the bar is faded out.
         var overControls = false;
         if (gamepadCursor is { IsVisible: true } cursor && Controls.ActualWidth > 0 && Controls.ActualHeight > 0)
         {
-            var position = VideoStage.TransformToVisual(Controls).TransformPoint(new Point(cursor.X, cursor.Y));
-            // The low subtitles overlap the faded bar; pointing at them is reading, not reaching for the controls.
-            overControls = new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(position) &&
-                !InSubtitleArea(VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y)));
+            var inControls = VideoStage.TransformToVisual(Controls).TransformPoint(new Point(cursor.X, cursor.Y));
+            var inRoot = VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y));
+            // The low subtitles overlap the faded bar, so while it is hidden only the band below them counts.
+            overControls = ControlsRevealBands.CursorOverControls(controlsVisible, InSubtitleArea(inRoot),
+                new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(inControls), inRoot.Y, CurrentRevealBands());
         }
 
         vm.SetGamepadCursorOverControls(overControls);

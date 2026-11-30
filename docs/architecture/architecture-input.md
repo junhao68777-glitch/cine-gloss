@@ -1,7 +1,7 @@
 # 架构：输入
 
 用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
-更新：2026-11-30，v1.0（从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
+更新：2026-11-30，v1.1（控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
 
 ## 1. 统一动作与上下文（INP 系列）
 
@@ -13,7 +13,7 @@
 
 - Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余返回 `false`。键盘和手柄共用这一张表。
 - `PlayerViewModel.Handle` 只在 `ShowsControls` 为真时调用 `ReportActivity()`；`PlayerPage.OnGamepad` 不再无条件报告活动。观看状态以外（控制栏或面板有焦点）控制栏本来就因焦点保持显示，不受影响。
-- 鼠标：`PlayerPage.OnPointerActivity` 在指针位于字幕区域内（[architecture-player.md](architecture-player.md) 3.5）时不报告活动，只更新查词和模糊行的指向；点击和区域外移动照常报告。
+- 鼠标：点击总是报告活动。移动是否报告由 Presentation 的 `ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, y, bands)` 决定：在字幕区域内（[architecture-player.md](architecture-player.md) 3.5）不报告，只更新查词和模糊行的指向；控制栏可见时区域外移动都报告；控制栏淡出后只有落在唤出范围里才报告。`RevealBands(HeaderBottom, BottomTop)` 由 `PlayerPage` 按 `PlayerRoot` 坐标算出：`HeaderBottom` 是顶栏下边；`BottomTop` 是控制栏上边和字幕区域下边中较低的一个（`ControlsRevealBands.BottomBandTop`），没有字幕时就是控制栏上边。字幕在低位时，移向字幕的路上不会唤出控制栏。
 - 虚拟光标在视频区移动不报告活动；进入控制栏区域的规则见第 4 节。
 
 ## 2. 手柄读取
@@ -40,4 +40,4 @@
 - 指着的词变化时立即通过 `PlayerLookup.OpenAt` 打开卡片，换词更新卡片，离开所有单词或隐藏光标时关闭由光标打开的卡片。按 B 关闭后，指向新的词才会打开卡片。只在观看状态且词典可用时响应。光标的样子固定为白色圆点加细黑边，不随指着的词变色。
 - 光标也参与字幕区域和模糊行的判断（[architecture-player.md](architecture-player.md) 3.4、3.5），规则与鼠标相同。
 - 光标通常画在卡片层，控制栏弹出菜单打开后改画在不接收指针输入的上层 `Popup`。按下右摇杆时，光标隐藏则跳到首词，光标可见则在应用内命中当前位置，调用按钮、弹出菜单项或滑块的操作。
-- 虚拟光标用底部控制栏的布局矩形判断是否悬停，控制栏淡出后仍可命中这个区域。光标进入时立即唤出控制栏，但落在字幕区域里时不算进入（字幕在低位时与淡出的控制栏区域重叠）；离开或隐藏时解除悬停，控制栏恢复约 3 秒的自动隐藏计时。鼠标和虚拟光标的悬停状态各自记录。
+- 虚拟光标是否停在控制栏上由 `ControlsRevealBands.CursorOverControls(controlsVisible, inSubtitles, inControlsRect, y, bands)` 判断：落在字幕区域里时不算；控制栏可见时用控制栏的布局矩形；控制栏淡出后只看光标是否进入底部唤出范围（`y >= BottomTop`），从侧面移向低位字幕时不会唤出。光标进入时立即唤出控制栏；离开或隐藏时解除悬停，控制栏恢复约 3 秒的自动隐藏计时。鼠标和虚拟光标的悬停状态各自记录。
