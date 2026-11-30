@@ -13,7 +13,7 @@
 
 - Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余返回 `false`。键盘和手柄共用这一张表。
 - `PlayerViewModel.Handle` 只在 `ShowsControls` 为真时调用 `ReportActivity()`；`PlayerPage.OnGamepad` 不再无条件报告活动。观看状态以外（控制栏或面板有焦点）控制栏本来就因焦点保持显示，不受影响。
-- 鼠标：点击总是报告活动。移动是否报告由 Presentation 的 `ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, y, bands)` 决定：在字幕区域内（[architecture-player.md](architecture-player.md) 3.5）不报告，只更新查词和模糊行的指向；控制栏可见时区域外移动都报告；控制栏淡出后只有落在唤出范围里才报告。`RevealBands(HeaderBottom, BottomTop)` 由 `PlayerPage` 按 `PlayerRoot` 坐标算出：`HeaderBottom` 是顶栏下边；`BottomTop` 是控制栏上边和字幕区域下边中较低的一个（`ControlsRevealBands.BottomBandTop`），没有字幕时就是控制栏上边。字幕在低位时，移向字幕的路上不会唤出控制栏。
+- 鼠标：点击总是报告活动。移动是否报告由 Presentation 的 `ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, y, bands)` 决定：在字幕区域内（[architecture-player.md](architecture-player.md) 3.5）不报告，只更新查词和模糊行的指向；控制栏可见时区域外移动都报告；控制栏淡出后只有落在唤出范围里才报告。`RevealBands(HeaderBottom, BottomTop)` 由 `ControlsRevealBands.ForStage(stageTop, stageBottom)` 给出：`VideoStage` 在 `PlayerRoot` 坐标里的上边和下边各向内 16 px（`EdgeHeight`）。低位字幕的字幕区域下边离底约 40 px，与底部那一条之间留有空隙，移向字幕或稍微滑过头都不会唤出控制栏。
 - 虚拟光标在视频区移动不报告活动；进入控制栏区域的规则见第 4 节。
 
 ## 2. 手柄读取

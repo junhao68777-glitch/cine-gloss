@@ -213,7 +213,7 @@ public sealed partial class PlayerPage : IGamepadHandler
         {
             var inControls = VideoStage.TransformToVisual(Controls).TransformPoint(new Point(cursor.X, cursor.Y));
             var inRoot = VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y));
-            // The low subtitles overlap the faded bar, so while it is hidden only the band below them counts.
+            // The low subtitles overlap the faded bar, so while it is hidden only the bottom edge band counts.
             overControls = ControlsRevealBands.CursorOverControls(controlsVisible, InSubtitleArea(inRoot),
                 new Rect(0, 0, Controls.ActualWidth, Controls.ActualHeight).Contains(inControls), inRoot.Y, CurrentRevealBands());
         }

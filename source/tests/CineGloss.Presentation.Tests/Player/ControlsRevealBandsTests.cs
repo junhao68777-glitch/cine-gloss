@@ -4,26 +4,26 @@ namespace CineGloss.Presentation.Tests.Player;
 
 public sealed class ControlsRevealBandsTests
 {
-    // A 1000 px tall page: header ends at 88, the bar starts at 880, low subtitles end at 960.
-    private static readonly RevealBands Bands = new(88, ControlsRevealBands.BottomBandTop(880, 960));
+    // A 1000 px tall video area; low subtitles end at 936 and their area at 960.
+    private static readonly RevealBands Bands = ControlsRevealBands.ForStage(0, 1000);
 
     [Fact]
-    public void Bottom_band_starts_below_low_subtitles()
+    public void Bands_are_16px_along_the_edges()
     {
-        Assert.Equal(960, ControlsRevealBands.BottomBandTop(880, 960));
-        Assert.Equal(880, ControlsRevealBands.BottomBandTop(880, 700));
-        Assert.Equal(880, ControlsRevealBands.BottomBandTop(880, null));
+        Assert.Equal(new RevealBands(16, 984), Bands);
+        Assert.Equal(new RevealBands(116, 484), ControlsRevealBands.ForStage(100, 500));
     }
 
     [Theory]
+    [InlineData(40)]
     [InlineData(500)]
-    [InlineData(900)]
+    [InlineData(970)]
     public void Moving_in_the_middle_keeps_hidden_controls_hidden(double y) =>
         Assert.False(ControlsRevealBands.PointerMoveReveals(controlsVisible: false, inSubtitles: false, y, Bands));
 
     [Theory]
-    [InlineData(40)]
-    [InlineData(980)]
+    [InlineData(10)]
+    [InlineData(990)]
     public void Moving_in_a_band_brings_hidden_controls_back(double y) =>
         Assert.True(ControlsRevealBands.PointerMoveReveals(controlsVisible: false, inSubtitles: false, y, Bands));
 
@@ -32,14 +32,14 @@ public sealed class ControlsRevealBandsTests
     {
         Assert.True(ControlsRevealBands.PointerMoveReveals(controlsVisible: true, inSubtitles: false, 500, Bands));
         Assert.False(ControlsRevealBands.PointerMoveReveals(controlsVisible: true, inSubtitles: true, 500, Bands));
-        Assert.False(ControlsRevealBands.PointerMoveReveals(controlsVisible: false, inSubtitles: true, 980, Bands));
+        Assert.False(ControlsRevealBands.PointerMoveReveals(controlsVisible: false, inSubtitles: true, 990, Bands));
     }
 
     [Fact]
     public void Cursor_beside_low_subtitles_is_not_over_hidden_controls()
     {
-        Assert.False(ControlsRevealBands.CursorOverControls(controlsVisible: false, inSubtitles: false, inControlsRect: true, 920, Bands));
-        Assert.True(ControlsRevealBands.CursorOverControls(controlsVisible: false, inSubtitles: false, inControlsRect: true, 970, Bands));
+        Assert.False(ControlsRevealBands.CursorOverControls(controlsVisible: false, inSubtitles: false, inControlsRect: true, 970, Bands));
+        Assert.True(ControlsRevealBands.CursorOverControls(controlsVisible: false, inSubtitles: false, inControlsRect: true, 990, Bands));
     }
 
     [Fact]
