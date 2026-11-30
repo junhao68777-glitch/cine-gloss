@@ -5,6 +5,7 @@ using CineGloss.App.Windows.Input;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Settings;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -38,6 +39,8 @@ public sealed partial class TranslationPanel : UserControl
 
     private readonly HashSet<string> expandedLabels = new(StringComparer.Ordinal);
     private TranslationPanelViewModel? viewModel;
+    private TranslationModelChoice? modelChoice;
+    private bool syncingModel;
     private SeriesContextRecord? renderedContext;
     private bool askingSearchConsent;
 
@@ -45,9 +48,13 @@ public sealed partial class TranslationPanel : UserControl
     public event EventHandler? RetranslateRequested;
     public event Action<string>? ToastRequested;
 
+    private readonly KeyedRows<QueueRowItem, QueueRowView> queueRows;
+
     public TranslationPanel()
     {
         InitializeComponent();
+        queueRows = new KeyedRows<QueueRowItem, QueueRowView>(
+            QueueListHost, item => item.MediaId, CreateQueueRow, UpdateQueueRow, row => row.Root);
         FocusDriver.Track(MoreMenu);
     }
 
@@ -68,6 +75,90 @@ public sealed partial class TranslationPanel : UserControl
         if (viewModel is not null)
             viewModel.PropertyChanged += OnViewModelChanged;
         Render();
+    }
+
+    public void BindModelChoice(TranslationModelChoice? choice)
+    {
+        if (modelChoice is not null)
+            modelChoice.PropertyChanged -= OnModelChoiceChanged;
+        modelChoice = choice;
+        ModelSection.Visibility = choice is null ? Visibility.Collapsed : Visibility.Visible;
+        if (choice is null)
+            return;
+        choice.PropertyChanged += OnModelChoiceChanged;
+        SyncModelOptions();
+        SyncModelLock();
+    }
+
+    private void OnModelChoiceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TranslationModelChoice.IsLocked) or nameof(TranslationModelChoice.HintText))
+            SyncModelLock();
+        else
+            SyncModelOptions();
+    }
+
+    private void SyncModelOptions()
+    {
+        if (modelChoice is not { } choice)
+            return;
+        syncingModel = true;
+        try
+        {
+            var options = choice.ModelOptions;
+            ModelPicker.ItemsSource = options;
+            ModelPicker.SelectedItem = options.Contains(choice.Model, StringComparer.Ordinal) ? choice.Model : null;
+            ModelPicker.Text = choice.Model;
+            var efforts = choice.EffortOptions;
+            EffortPicker.ItemsSource = efforts;
+            EffortPicker.SelectedItem = efforts.FirstOrDefault(o => o.Value == choice.ReasoningEffort) ?? efforts[0];
+        }
+        finally
+        {
+            syncingModel = false;
+        }
+    }
+
+    private void SyncModelLock()
+    {
+        if (modelChoice is not { } choice)
+            return;
+        ModelPicker.IsEnabled = !choice.IsLocked;
+        EffortPicker.IsEnabled = !choice.IsLocked;
+        ModelHint.Text = choice.HintText;
+    }
+
+    private async void OnModelDropDownOpened(object? sender, object e)
+    {
+        if (modelChoice is { } choice)
+            await choice.LoadModelsAsync(CancellationToken.None);
+    }
+
+    private void OnModelSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!syncingModel && ModelPicker.SelectedItem is string model)
+            modelChoice?.SetModel(model);
+    }
+
+    private void OnModelTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (!syncingModel)
+            modelChoice?.SetModel(args.Text);
+    }
+
+    private void OnModelLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (syncingModel || modelChoice is not { } choice)
+            return;
+        choice.SetModel(ModelPicker.Text);
+        if (ModelPicker.Text != choice.Model)
+            SyncModelOptions();
+    }
+
+    private void OnEffortSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!syncingModel && EffortPicker.SelectedItem is SettingOption<string?> option)
+            modelChoice?.SetEffort(option.Value);
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Render();
@@ -276,29 +367,41 @@ public sealed partial class TranslationPanel : UserControl
 
     private void RenderQueue(IReadOnlyList<QueueRowItem> items)
     {
-        QueueListHost.Children.Clear();
         if (items.Count == 0)
         {
+            queueRows.Clear();
             QueueListHost.Children.Add(new TextBlock { Text = "当前没有后台翻译任务", FontSize = 12, Foreground = SubtleBrush });
             return;
         }
-        foreach (var item in items)
-        {
-            var stack = new StackPanel { Spacing = 4 };
-            var top = new Grid { ColumnSpacing = 8 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var name = new TextBlock { Text = item.Title, FontSize = 12, Foreground = WhiteBrush, TextTrimming = TextTrimming.CharacterEllipsis };
-            Grid.SetColumn(name, 0);
-            top.Children.Add(name);
-            var st = new TextBlock { Text = item.StatusText, FontSize = 11, Foreground = MutedBrush };
-            Grid.SetColumn(st, 1);
-            top.Children.Add(st);
-            stack.Children.Add(top);
-            stack.Children.Add(new ProgressBar { Maximum = 1, Value = item.Progress, Height = 3 });
-            QueueListHost.Children.Add(stack);
-        }
+        queueRows.Show(items);
     }
+
+    private static QueueRowView CreateQueueRow(QueueRowItem item)
+    {
+        var stack = new StackPanel { Spacing = 4 };
+        var top = new Grid { ColumnSpacing = 8 };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var name = new TextBlock { FontSize = 12, Foreground = WhiteBrush, TextTrimming = TextTrimming.CharacterEllipsis };
+        Grid.SetColumn(name, 0);
+        top.Children.Add(name);
+        var status = new TextBlock { FontSize = 11, Foreground = MutedBrush };
+        Grid.SetColumn(status, 1);
+        top.Children.Add(status);
+        stack.Children.Add(top);
+        var bar = new ProgressBar { Maximum = 1, Height = 3 };
+        stack.Children.Add(bar);
+        return new QueueRowView(stack, name, status, bar);
+    }
+
+    private static void UpdateQueueRow(QueueRowView row, QueueRowItem item)
+    {
+        row.Name.Text = item.Title;
+        row.Status.Text = item.StatusText;
+        row.Bar.Value = item.Progress;
+    }
+
+    private sealed record QueueRowView(StackPanel Root, TextBlock Name, TextBlock Status, ProgressBar Bar);
 
     private void RenderContext(TranslationPanelViewModel vm)
     {

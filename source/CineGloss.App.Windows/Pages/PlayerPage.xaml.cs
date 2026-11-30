@@ -18,6 +18,7 @@ using CineGloss.App.Windows.Video;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Mpv;
 using CineGloss.Infrastructure.Storage;
@@ -57,6 +58,7 @@ public sealed partial class PlayerPage : Page
     private PlayerViewModel? viewModel;
     private PlayerTranslations? playerTranslations;
     private TranslationPanelViewModel? translationPanel;
+    private TranslationModelChoice? modelChoice;
     private TranslationQueue? translationQueue;
     private int? lastReportedCue;
     private FlyoutBase? openFlyout;
@@ -208,6 +210,11 @@ public sealed partial class PlayerPage : Page
         translationPanel = panelVm;
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);
+        var choice = new TranslationModelChoice(settingsStore, translationQueue,
+            services.GetRequiredService<IModelCatalog>(), uiDispatcher);
+        modelChoice = choice;
+        choice.PropertyChanged += OnModelChoiceChanged;
+        SidePanel.TranslationPanel.BindModelChoice(choice);
         SidePanel.TranslationPanel.GoToSettingsRequested += OnGoToSettingsRequested;
         SidePanel.TranslationPanel.RetranslateRequested += OnRetranslateRequested;
         SidePanel.TranslationPanel.ToastRequested += OnPanelToastRequested;
@@ -256,6 +263,12 @@ public sealed partial class PlayerPage : Page
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => UpdateView();
+
+    private void OnModelChoiceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TranslationModelChoice.Model) or nameof(TranslationModelChoice.ReasoningEffort))
+            playerTranslations?.Reload();
+    }
 
     private void UpdateView()
     {
@@ -865,6 +878,9 @@ public sealed partial class PlayerPage : Page
             }
             return;
         }
+        // Typing into a text field (e.g. the editable model box on the translation panel) must not trigger shortcuts.
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+            return;
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
             return;
@@ -1022,6 +1038,13 @@ public sealed partial class PlayerPage : Page
             SidePanel.TranslationPanel.ToastRequested -= OnPanelToastRequested;
             SidePanel.TranslationPanel.Bind(null);
             panel.Dispose();
+        }
+        if (modelChoice is { } choice)
+        {
+            modelChoice = null;
+            choice.PropertyChanged -= OnModelChoiceChanged;
+            SidePanel.TranslationPanel.BindModelChoice(null);
+            choice.Dispose();
         }
         if (playerTranslations is { } translations)
         {

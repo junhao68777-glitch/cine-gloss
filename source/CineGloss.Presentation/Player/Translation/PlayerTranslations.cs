@@ -46,6 +46,13 @@ public sealed class PlayerTranslations : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Re-resolves the cached translation, e.g. after the model or reasoning effort changed the cache key.</summary>
+    public void Reload()
+    {
+        RefreshDisplay();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SetDuration(TimeSpan totalDuration)
     {
         if (duration == totalDuration)

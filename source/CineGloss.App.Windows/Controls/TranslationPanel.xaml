@@ -34,6 +34,19 @@
                     </Border>
                     <TextBlock x:Name="ProgressLabel" FontSize="12" Foreground="#D0D0D8" />
                     <Grid x:Name="StatsGrid" ColumnSpacing="12" RowSpacing="4" />
+                    <StackPanel x:Name="ModelSection" Spacing="4" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ModelPicker" Header="模型" FontSize="12" IsEditable="True" HorizontalAlignment="Stretch"
+                                      DropDownOpened="OnModelDropDownOpened" SelectionChanged="OnModelSelectionChanged"
+                                      TextSubmitted="OnModelTextSubmitted" LostFocus="OnModelLostFocus"
+                                      AutomationProperties.Name="模型" />
+                            <ComboBox x:Name="EffortPicker" Grid.Column="1" Header="思考强度" FontSize="12" MinWidth="120"
+                                      DisplayMemberPath="Label" SelectionChanged="OnEffortSelectionChanged"
+                                      AutomationProperties.Name="思考强度" />
+                        </Grid>
+                        <TextBlock x:Name="ModelHint" FontSize="11" Foreground="#7C7C86" TextWrapping="Wrap" />
+                    </StackPanel>
                     <Grid ColumnSpacing="8" Margin="0,4,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <Button x:Name="MainActionButton" HorizontalAlignment="Stretch" Click="OnMainActionClick" />

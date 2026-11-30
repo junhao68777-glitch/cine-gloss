@@ -5,6 +5,12 @@ public interface IChatTransport
     IAsyncEnumerable<ChatStreamUpdate> StreamAsync(ChatRequest request, CancellationToken ct);
 }
 
+public interface IModelCatalog
+{
+    /// <summary>Model ids the service offers (GET <c>/models</c>), sorted; throws when the service cannot be reached.</summary>
+    Task<IReadOnlyList<string>> ListModelsAsync(ModelProfile profile, CancellationToken ct);
+}
+
 public sealed record ChatRequest(
     ModelProfile Profile,
     string SystemPrompt,

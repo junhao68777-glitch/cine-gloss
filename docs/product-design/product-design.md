@@ -1,11 +1,11 @@
 # 产品设计
 
 用途：界面与交互（长什么样、怎么用）：整体结构、视觉规范（含软件图标）、浏览页；设置见 [product-design-settings.md](product-design-settings.md)，播放页相关见 [product-design-player.md](product-design-player.md) 和 [product-design-player-translation.md](product-design-player-translation.md)，安装程序见 [product-design-installer.md](product-design-installer.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-11-30，v1.8（播放页的翻译部分拆到 product-design-player-translation.md，更新文件分工；v1.7 加安装程序设计与原型链接；v1.6 加软件图标 2.6 节；设置整节移到 product-design-settings.md；v1.5 为写 M7 计划时补外观、缓存管理、关于页和更新提示的规则 UX-SET-04～07）。
+更新：2026-11-30，v1.9（面板标签页改名为“字幕”“翻译”；v1.8 播放页的翻译部分拆到 product-design-player-translation.md，更新文件分工；v1.7 加安装程序设计与原型链接；v1.6 加软件图标 2.6 节；设置整节移到 product-design-settings.md；v1.5 为写 M7 计划时补外观、缓存管理、关于页和更新提示的规则 UX-SET-04～07）。
 
 ## 0. 约定
 
-- **文件分工**：本文件写整体结构、视觉规范、浏览页；[product-design-settings.md](product-design-settings.md) 写设置；[product-design-player.md](product-design-player.md) 写播放页布局、字幕、原文模式下的译文、查词、按键表；[product-design-player-translation.md](product-design-player-translation.md) 写翻译按钮和翻译过程页；[product-design-installer.md](product-design-installer.md) 写安装程序。
+- **文件分工**：本文件写整体结构、视觉规范、浏览页；[product-design-settings.md](product-design-settings.md) 写设置；[product-design-player.md](product-design-player.md) 写播放页布局、字幕、原文模式下的译文、查词、按键表；[product-design-player-translation.md](product-design-player-translation.md) 写翻译按钮和“翻译”页；[product-design-installer.md](product-design-installer.md) 写安装程序。
 - **原型**：[prototypes/](prototypes/) 下的 HTML 用浏览器直接打开，可点击、可用方向键模拟手柄。片名、海报、字幕、释义均为虚构示意数据。原型与本文不一致时以本文为准。
   - [browse.html](prototypes/browse.html)：浏览页、设置、深色主题、后台翻译任务入口。
   - [player.html](prototypes/player.html)：播放页、单句译文、字幕列表、查词、手柄光标。
@@ -156,7 +156,7 @@
 
 | ID | 规则 |
 | --- | --- |
-| UX-BRW-08 | 标题栏的后台翻译任务标记：有任务时显示“● 翻译中 n”，没有任务时隐藏。点开是任务列表：每个任务显示视频名、状态（翻译中第 x / y 批、排队中）、进度条；点一个任务打开该视频播放页的“翻译过程”面板（TRN-19）。 |
+| UX-BRW-08 | 标题栏的后台翻译任务标记：有任务时显示“● 翻译中 n”，没有任务时隐藏。点开是任务列表：每个任务显示视频名、状态（翻译中第 x / y 批、排队中）、进度条；点一个任务打开该视频播放页面板的“翻译”页（TRN-19）。 |
 | UX-BRW-09 | 最近观看：按最近观看时间排列，每行是缩略图（进度条、翻译状态）、片名、“第 x 季 第 y 集 · 看到 mm:ss · 观看时间 · 翻译状态”、“删除”按钮。源文件已不存在的记录，片名后标红“源文件已移动或删除”。右上角“全部清空”，确认框写明“所有观看记录和播放位置都会被删除，翻译缓存不受影响”（PLY-10）。 |
 | UX-BRW-10 | 搜索：点标题栏搜索框、按 Ctrl+F 或手柄 Y，弹出浮层，输入时即时显示结果（海报、片名、电影或剧集、年份），按片名和文件名匹配。返回键关闭浮层。 |
 | UX-BRW-11 | “打开文件”和“添加文件夹”调用系统的文件或文件夹选择框；添加文件夹后立即开始扫描。 |

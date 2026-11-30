@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
@@ -7,6 +8,7 @@ using CineGloss.Core.Library;
 using CineGloss.App.Windows.Files;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
+    private KeyedRows<QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Movies, PageKey.Tv, PageKey.Settings];
     private PageRequest? current;
@@ -128,34 +131,48 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     {
         TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         TasksBadgeText.Text = tasks.BadgeText;
-        TasksListHost.Children.Clear();
-        var secondary = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
-        foreach (var item in tasks.Items)
-        {
-            var stack = new StackPanel { Spacing = 4 };
-            stack.Children.Add(new TextBlock { Text = item.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            stack.Children.Add(new TextBlock { Text = item.StatusText, FontSize = 12, Foreground = secondary });
-            stack.Children.Add(new ProgressBar { Maximum = 1, Value = item.Progress });
-            var btn = new Button
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = null,
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(6),
-                Content = stack
-            };
-            var mediaId = item.MediaId;
-            btn.Click += async (_, _) =>
-            {
-                TasksFlyout.Hide();
-                var media = Host.Services.Provider.GetRequiredService<IMediaItemRepository>().Find(mediaId);
-                if (media is not null)
-                    await Host.OpenPathAsync(media.Path, XamlRoot, openTranslationPanel: true);
-            };
-            TasksListHost.Children.Add(btn);
-        }
+        taskRows ??= new KeyedRows<QueueRowItem, TaskRowView>(
+            TasksListHost, item => item.MediaId, CreateTaskRow, UpdateTaskRow, row => row.Root);
+        taskRows.Show(tasks.Items);
     }
+
+    private TaskRowView CreateTaskRow(QueueRowItem item)
+    {
+        var stack = new StackPanel { Spacing = 4 };
+        var title = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var status = new TextBlock { FontSize = 12, Foreground = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush") };
+        var bar = new ProgressBar { Maximum = 1 };
+        stack.Children.Add(title);
+        stack.Children.Add(status);
+        stack.Children.Add(bar);
+        var btn = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = null,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6),
+            Content = stack
+        };
+        var mediaId = item.MediaId;
+        btn.Click += async (_, _) =>
+        {
+            TasksFlyout.Hide();
+            var media = Host.Services.Provider.GetRequiredService<IMediaItemRepository>().Find(mediaId);
+            if (media is not null)
+                await Host.OpenPathAsync(media.Path, XamlRoot, openTranslationPanel: true);
+        };
+        return new TaskRowView(btn, title, status, bar);
+    }
+
+    private static void UpdateTaskRow(TaskRowView row, QueueRowItem item)
+    {
+        row.Title.Text = item.Title;
+        row.Status.Text = item.StatusText;
+        row.Bar.Value = item.Progress;
+    }
+
+    private sealed record TaskRowView(Button Root, TextBlock Title, TextBlock Status, ProgressBar Bar);
 
     internal void ShowContent(PageRequest request)
     {
