@@ -269,6 +269,25 @@ public sealed class TranslationPanelViewModelTests
     }
 
     [Fact]
+    public async Task Failed_batches_show_failed_dot()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        for (var i = 0; i < 4; i++)
+            transport.EnqueueError(ChatErrorKind.Network);
+
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Dot == ControlDot.Failed) failed.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(ControlDot.Failed, vm.Dot);
+    }
+
+    [Fact]
     public async Task Ready_shows_translated_disabled()
     {
         var (vm, queue, transport, _, _, _, pt) = Create();

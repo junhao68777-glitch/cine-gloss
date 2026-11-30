@@ -77,6 +77,8 @@ public sealed partial class PlayerPage : Page
     {
         InitializeComponent();
         shiftLock.Changed += OnShiftLockChanged;
+        CueStrip.CueClicked += OnCueStripClicked;
+        StageCueStrip.CueClicked += OnCueStripClicked;
         foreach (var flyout in new FlyoutBase[] { ModeMenu, AudioMenu, SpeedMenu, VolumeFlyout })
         {
             flyout.ShouldConstrainToRootBounds = true;
@@ -150,6 +152,7 @@ public sealed partial class PlayerPage : Page
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
         settingsStore = services.GetRequiredService<ISettingsStore>();
+        settingsStore.Changed += OnSubtitleSettingsChanged;
         var settings = settingsStore.Current.Playback;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
@@ -286,6 +289,7 @@ public sealed partial class PlayerPage : Page
             SubtitlesView.SetStyle(subs.Style);
             SubtitlesView.SetLines(subs.CurrentLines);
             SubtitlesView.SetStatus(subs.StatusText);
+            UpdateCueStrips();
             SidePanel.SetItems(subs.ListItems);
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
             translationPanel?.SetCurrentCue(subs.CurrentListIndex);
@@ -313,46 +317,50 @@ public sealed partial class PlayerPage : Page
             TranslateDot.Fill = SegActiveBrush;
         else if (panel.Dot == ControlDot.Done)
             TranslateDot.Fill = SegDoneBrush;
-
-        DrawProgressSegments(panel.Segments);
+        else if (panel.Dot == ControlDot.Failed)
+            TranslateDot.Fill = SegFailedBrush;
     }
 
-    private void OnProgressSegmentsSizeChanged(object sender, SizeChangedEventArgs e)
+    private bool cueStripRendering;
+
+    /// <summary>Shows the cue strip in the control bar, and at the bottom of the video when it is set to stay on screen.</summary>
+    private void UpdateCueStrips()
     {
-        if (translationPanel is { } panel)
-            DrawProgressSegments(panel.Segments);
+        var style = settingsStore?.Current.Subtitle;
+        var show = style is { ShowCueStrip: true } && viewModel?.Subtitles is { HasCues: true, IsOriginalAssStyle: false };
+        var onStage = show && style!.CueStripPlacement == CueStripPlacement.Always && !controlsVisible;
+        CueStrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        StageCueStrip.Visibility = onStage ? Visibility.Visible : Visibility.Collapsed;
+        SubtitlesView.SetExtraBottom(onStage ? 25 : 0);
+
+        var render = show && (controlsVisible || onStage);
+        if (render == cueStripRendering)
+            return;
+        cueStripRendering = render;
+        if (render)
+            CompositionTarget.Rendering += OnCueStripRendering;
+        else
+            CompositionTarget.Rendering -= OnCueStripRendering;
     }
 
-    private void DrawProgressSegments(IReadOnlyList<ProgressSegment> segments)
+    private void OnCueStripRendering(object? sender, object e)
     {
-        ProgressSegments.Children.Clear();
-        if (segments.Count == 0)
-        {
-            ProgressSegments.Visibility = Visibility.Collapsed;
+        if (viewModel?.Subtitles is not { Timeline: { } timeline } subtitles)
             return;
-        }
-        ProgressSegments.Visibility = Visibility.Visible;
-        var width = ProgressSegments.ActualWidth;
-        if (width <= 0)
-            return;
-        foreach (var seg in segments)
-        {
-            var rect = new Microsoft.UI.Xaml.Shapes.Rectangle
-            {
-                Width = Math.Max(2, seg.Width * width),
-                Height = 3,
-                Fill = seg.Kind switch
-                {
-                    SegmentKind.Done => SegDoneBrush,
-                    SegmentKind.Active => SegActiveBrush,
-                    _ => SegFailedBrush
-                }
-            };
-            Canvas.SetLeft(rect, seg.Start * width);
-            Canvas.SetTop(rect, 0);
-            ProgressSegments.Children.Add(rect);
-        }
+        var segments = CueStripWindow.Build(timeline.Cues, subtitles.Position, CueStripWindow.HalfSpan);
+        if (StageCueStrip.Visibility == Visibility.Visible)
+            StageCueStrip.Update(segments);
+        else
+            CueStrip.Update(segments);
     }
+
+    private void OnCueStripClicked(int cueIndex) => viewModel?.JumpToCue(cueIndex);
+
+    private void OnSubtitleSettingsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        UpdateCueStrips();
+        UpdateRevealButton();
+    });
 
     private void OnTranslateButtonClick(object sender, RoutedEventArgs e)
     {
@@ -426,6 +434,7 @@ public sealed partial class PlayerPage : Page
             next.Begin();
         }
         shiftLock.SetControlsVisible(visible);
+        UpdateCueStrips();
     }
 
     private void OnShiftLockChanged(object? sender, EventArgs e)
@@ -1017,6 +1026,13 @@ public sealed partial class PlayerPage : Page
         subtitleLift?.Detach();
         subtitleLift = null;
         translationLeaveTimer?.Stop();
+        if (settingsStore is not null)
+            settingsStore.Changed -= OnSubtitleSettingsChanged;
+        if (cueStripRendering)
+        {
+            cueStripRendering = false;
+            CompositionTarget.Rendering -= OnCueStripRendering;
+        }
         if (active is not null)
             await active.DisposeAsync();
     }

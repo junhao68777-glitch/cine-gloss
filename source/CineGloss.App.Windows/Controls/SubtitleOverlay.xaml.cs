@@ -55,6 +55,7 @@ public sealed partial class SubtitleOverlay : UserControl
     private Border? highlightRect;
     private bool boxesDirty;
     private bool controlsVisible = true;
+    private double extraBottom;
     private Storyboard? shiftAnimation;
 
     public SubtitleOverlay()
@@ -138,14 +139,29 @@ public sealed partial class SubtitleOverlay : UserControl
         if (currentStyle == style)
             return;
         currentStyle = style;
-        var bottom = style.BottomOffset switch
+        ApplyBottomMargin();
+        Rebuild();
+    }
+
+    /// <summary>Extra space below the subtitles, e.g. for the cue strip that stays on screen.</summary>
+    public void SetExtraBottom(double value)
+    {
+        if (value == extraBottom)
+            return;
+        extraBottom = value;
+        ApplyBottomMargin();
+        boxesDirty = wordRuns.Count > 0;
+    }
+
+    private void ApplyBottomMargin()
+    {
+        var bottom = currentStyle.BottomOffset switch
         {
             SubtitleBottomOffset.Higher => 96,
             SubtitleBottomOffset.Highest => 144,
             _ => 48
         };
-        Root.Margin = new Thickness(0, 0, 0, bottom);
-        Rebuild();
+        Root.Margin = new Thickness(0, 0, 0, bottom + extraBottom);
     }
 
     public void SetMaxWidth(double videoWidth)

@@ -18,7 +18,7 @@ public enum BatchFilter { All, Active, Failed, Done }
 
 public enum SegmentKind { Done, Active, Failed }
 
-public enum ControlDot { None, Running, Done }
+public enum ControlDot { None, Running, Done, Failed }
 
 public sealed record ProgressSegment(double Start, double Width, SegmentKind Kind);
 
@@ -301,6 +301,11 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         {
             ControlButtonText = $"翻译中 {pct}%";
             Dot = ControlDot.Running;
+        }
+        else if (snap is not null && failedBatches > 0)
+        {
+            ControlButtonText = isReady ? "已翻译" : $"翻译 · {pct}%";
+            Dot = ControlDot.Failed;
         }
         else if (isReady)
         {
