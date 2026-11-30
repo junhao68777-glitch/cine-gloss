@@ -128,6 +128,36 @@ public sealed class PlayerViewModelGamepadTests
         Assert.Equal(LineTranslationReveal.AlreadyShowingHint, vm.Toast);
     }
 
+    [Fact]
+    public async Task Line_translation_does_not_show_controls()
+    {
+        var (vm, _, advance) = await CreateAsync();
+        await using var _ = vm;
+
+        advance(TimeSpan.FromSeconds(3));
+        Assert.False(vm.AreControlsVisible);
+
+        vm.Handle(new InputCommand(InputAction.ShowLineTranslation));
+        Assert.False(vm.AreControlsVisible);
+        vm.Handle(new InputCommand(InputAction.NextCue));
+        Assert.False(vm.AreControlsVisible);
+        vm.Handle(new InputCommand(InputAction.CycleSubtitleMode));
+        Assert.False(vm.AreControlsVisible);
+    }
+
+    [Fact]
+    public async Task Seek_shows_controls()
+    {
+        var (vm, _, advance) = await CreateAsync();
+        await using var _ = vm;
+
+        advance(TimeSpan.FromSeconds(3));
+        Assert.False(vm.AreControlsVisible);
+
+        vm.Handle(new InputCommand(InputAction.SeekForward, 10));
+        Assert.True(vm.AreControlsVisible);
+    }
+
     private sealed class QueuedDispatcher : IUiDispatcher
     {
         private readonly ConcurrentQueue<Action> pending = new();

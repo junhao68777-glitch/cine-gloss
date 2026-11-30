@@ -85,7 +85,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public PlayerViewAction Handle(InputCommand command)
     {
-        ReportActivity();
+        if (InputActionTraits.ShowsControls(command.Action))
+            ReportActivity();
         if (command.Phase == InputPhase.Released)
         {
             if (command.Action == InputAction.TemporarySpeedUp)

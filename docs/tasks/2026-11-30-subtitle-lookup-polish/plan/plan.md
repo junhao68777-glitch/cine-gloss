@@ -138,10 +138,10 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `InputActionTraitsTests.Shows_controls`：`[Theory]`，对 `TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 断言 `true`；`Hides_controls`：对 `Confirm`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`ReplayCue`、`ToggleCueLoop`、`TemporarySpeedUp`、`PointFirstWord`、`Back`、`ToggleSidePanel` 断言 `false`。
   - `PlayerViewModelGamepadTests.Line_translation_does_not_show_controls`：播放状态推进 3 秒，`Assert.False(vm.AreControlsVisible)`；`vm.Handle(new(InputAction.ShowLineTranslation))` 后仍 `False`；同样对 `NextCue`、`CycleSubtitleMode` 各断言一次。`Seek_shows_controls`：淡出后 `vm.Handle(new(InputAction.SeekForward, 10))`，断言 `True`。
-- [ ] **步骤 2：运行确认失败**
+- [x] **步骤 2：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~InputActionTraitsTests"
@@ -150,11 +150,11 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 预期：前者因缺 `InputActionTraits` 编译失败；后者 `Line_translation_does_not_show_controls` 失败。
 
-- [ ] **步骤 3：实现**：新建 `InputActionTraits`（`switch` 表达式，列出 7 个返回 `true` 的动作）；`Handle` 第一行改为 `if (InputActionTraits.ShowsControls(command.Action)) ReportActivity();`；删除 `OnGamepad` 中 `ApplyAction(vm.Handle(command))` 之前那一处无条件 `vm.ReportActivity();`。
-- [ ] **步骤 4：重跑步骤 2 的命令，确认全部通过**；再跑 `--filter "FullyQualifiedName~PlayerViewModel|FullyQualifiedName~ControlsAutoHideTests"` 确认原有测试不受影响。
-- [ ] **步骤 5：构建并模拟检查**：`dotnet build source/CineGloss.slnx -c Debug` 无警告。设 `CINEGLOSS_GAMEPAD_EMULATION=1`、`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t01`，`scripts/Start-App.ps1 -File tmp/samples/external/clip.mp4`；等 5 秒让控制栏淡出后截图 `t01-hidden`；`Send-Gamepad.ps1 -Commands 'press A'` 后 0.5 秒内截图 `t01-a`，判据：没有控制栏；`press RightShoulder` 后截图 `t01-rb`，判据：控制栏出现。
-- [ ] **步骤 6：文档**：`architecture-input.md` 第 1.1 节开头改为“目标规则，尚未实现：鼠标在字幕区域内不报告活动（第 3 条）。”；`product-design-player.md` 第 5.1 节标注删去“本节‘唤出控制栏’一段”，第 5.3 节标注删去“表下‘唤出控制栏’一句”。
-- [ ] **步骤 7：自审、提交、PR、合并**：只对照本任务目标和写入边界自审 diff；提交 `feat: show player controls only for actions that change them`；推分支、开 PR、CI 通过后 squash 合并；`acceptance.md` A01 登记结果；填本任务“结果”行。
+- [x] **步骤 3：实现**：新建 `InputActionTraits`（`switch` 表达式，列出 7 个返回 `true` 的动作）；`Handle` 第一行改为 `if (InputActionTraits.ShowsControls(command.Action)) ReportActivity();`；删除 `OnGamepad` 中 `ApplyAction(vm.Handle(command))` 之前那一处无条件 `vm.ReportActivity();`。
+- [x] **步骤 4：重跑步骤 2 的命令，确认全部通过**；再跑 `--filter "FullyQualifiedName~PlayerViewModel|FullyQualifiedName~ControlsAutoHideTests"` 确认原有测试不受影响。
+- [x] **步骤 5：构建并模拟检查**：`dotnet build source/CineGloss.slnx -c Debug` 无警告。设 `CINEGLOSS_GAMEPAD_EMULATION=1`、`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t01`，`scripts/Start-App.ps1 -File tmp/samples/external/clip.mp4`；等 5 秒让控制栏淡出后截图 `t01-hidden`；`Send-Gamepad.ps1 -Commands 'press A'` 后 0.5 秒内截图 `t01-a`，判据：没有控制栏；`press RightShoulder` 后截图 `t01-rb`，判据：控制栏出现。
+- [x] **步骤 6：文档**：`architecture-input.md` 第 1.1 节开头改为“目标规则，尚未实现：鼠标在字幕区域内不报告活动（第 3 条）。”；`product-design-player.md` 第 5.1 节标注删去“本节‘唤出控制栏’一段”，第 5.3 节标注删去“表下‘唤出控制栏’一句”。
+- [x] **步骤 7：自审、提交、PR、合并**：只对照本任务目标和写入边界自审 diff；提交 `feat: show player controls only for actions that change them`；推分支、开 PR、CI 通过后 squash 合并；`acceptance.md` A01 登记结果；填本任务“结果”行。
 
 ## T02：换行合并
 
