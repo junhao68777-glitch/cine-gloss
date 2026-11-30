@@ -435,6 +435,8 @@ public sealed partial class PlayerPage : Page
         }
         shiftLock.SetControlsVisible(visible);
         UpdateCueStrips();
+        // What counts as "on the controls" for the gamepad cursor depends on whether they are shown.
+        UpdateGamepadControlsHover();
     }
 
     private void OnShiftLockChanged(object? sender, EventArgs e)
@@ -458,6 +460,20 @@ public sealed partial class PlayerPage : Page
         }
     }
 
+    /// <summary>The bands where moving brings hidden controls back, in <see cref="PlayerRoot"/> coordinates.</summary>
+    private RevealBands CurrentRevealBands()
+    {
+        try
+        {
+            var stage = VideoStage.TransformToVisual(PlayerRoot).TransformBounds(new Rect(0, 0, VideoStage.ActualWidth, VideoStage.ActualHeight));
+            return ControlsRevealBands.ForStage(stage.Top, stage.Bottom);
+        }
+        catch (ArgumentException)
+        {
+            return new(double.NegativeInfinity, double.PositiveInfinity);
+        }
+    }
+
     private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: false);
 
     private void OnPointerPressedActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: true);
@@ -470,8 +486,8 @@ public sealed partial class PlayerPage : Page
         lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
         var inSubtitles = InSubtitleArea(lastPointerInRoot);
         shiftLock.SetPointerInside(inSubtitles);
-        // Moving over the subtitles is reading, not asking for the controls; a click still is.
-        if (!inSubtitles || pressed)
+        // Moving over the subtitles, or toward them while the bar is hidden, is reading; a click still asks for the controls.
+        if (pressed || ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, lastPointerInRoot.Y, CurrentRevealBands()))
             viewModel?.ReportActivity();
         UpdateHover();
     }
