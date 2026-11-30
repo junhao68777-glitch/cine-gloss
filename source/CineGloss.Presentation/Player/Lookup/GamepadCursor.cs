@@ -7,20 +7,20 @@ public sealed record CursorTarget(WordRef Word, CursorBox Box);
 
 public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, Func<TimeSpan> clock)
 {
-    private const double SnapOffset = 13;
     private IReadOnlyList<CursorTarget> targets = [];
     private IReadOnlyList<CursorBox> boxes = [];
     private CursorBox? primaryLine;
     private double width, height, x, y;
     private bool hasPosition;
-    private int? snappedIndex;
+    private int? pointedIndex;
     private WordRef? cardWord;
     private TimeSpan lastMovement;
 
     public bool IsVisible { get; private set; }
-    public double X => snappedIndex is { } index ? boxes[index].CenterX : x;
-    public double Y => snappedIndex is { } index ? boxes[index].Bottom + SnapOffset : y;
-    public WordRef? Snapped => snappedIndex is { } index ? targets[index].Word : null;
+    public double X => x;
+    public double Y => y;
+    /// <summary>The word whose pointing area contains the cursor; the cursor is never pulled onto it.</summary>
+    public WordRef? PointedWord => pointedIndex is { } index ? targets[index].Word : null;
     public event EventHandler? Changed;
 
     public void SetArea(double width, double height)
@@ -35,24 +35,23 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
     public void SetTargets(IReadOnlyList<CursorTarget> targets, CursorBox? primaryLine)
     {
         var previous = DisplayState();
-        var previousBox = snappedIndex is { } index ? boxes[index] : (CursorBox?)null;
+        var previousBox = pointedIndex is { } index ? boxes[index] : (CursorBox?)null;
         this.targets = targets;
         boxes = targets.Select(target => target.Box).ToArray();
         this.primaryLine = primaryLine;
-        snappedIndex = null;
         if (previous.Word is { } word && previousBox is { } oldBox)
         {
             for (var i = 0; i < targets.Count; i++)
             {
                 if (targets[i].Word != word)
                     continue;
-                snappedIndex = i;
                 x += boxes[i].CenterX - oldBox.CenterX;
                 y += boxes[i].CenterY - oldBox.CenterY;
                 ClampPosition();
                 break;
             }
         }
+        pointedIndex = IsVisible ? WordHitAreas.Find(x, y, boxes) : null;
         NotifyIfChanged(previous);
     }
 
@@ -86,7 +85,7 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
                 VirtualCursor.PixelsPerSecond(settings.Current.Gamepad.CursorSpeed), elapsed, width, height);
         }
         lastMovement = clock();
-        snappedIndex = VirtualCursor.Snap(x, y, boxes, snappedIndex);
+        pointedIndex = WordHitAreas.Find(x, y, boxes);
         NotifyIfChanged(previous);
     }
 
@@ -100,7 +99,7 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
         ClampPosition();
         hasPosition = IsVisible = true;
         lastMovement = clock();
-        snappedIndex = 0;
+        pointedIndex = WordHitAreas.Find(x, y, boxes) ?? 0;
         NotifyIfChanged(previous);
     }
 
@@ -113,7 +112,7 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
 
         var previous = DisplayState();
         IsVisible = false;
-        snappedIndex = null;
+        pointedIndex = null;
         NotifyIfChanged(previous);
     }
 
@@ -123,7 +122,7 @@ public sealed class GamepadCursor(PlayerLookup lookup, ISettingsStore settings, 
         y = Math.Clamp(y, 0, height);
     }
 
-    private (bool Visible, double X, double Y, WordRef? Word) DisplayState() => (IsVisible, X, Y, Snapped);
+    private (bool Visible, double X, double Y, WordRef? Word) DisplayState() => (IsVisible, X, Y, PointedWord);
 
     private void NotifyIfChanged((bool Visible, double X, double Y, WordRef? Word) previous)
     {

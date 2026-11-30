@@ -183,7 +183,7 @@ public sealed partial class PlayerPage : IGamepadHandler
             return new(box.Left, box.Top, box.Right, box.Bottom);
         }
 
-        var targets = SubtitlesView.WordBoxes.Select(box => new CursorTarget(box.Word, ToStage(box.Bounds))).ToArray();
+        var targets = SubtitlesView.HitAreas.Select(area => new CursorTarget(area.Word, ToStage(area.Area))).ToArray();
         var line = SubtitlesView.PrimaryOriginalBounds();
         cursor.SetTargets(targets, line is { } bounds ? ToStage(bounds) : null);
     }
@@ -229,5 +229,5 @@ public sealed partial class PlayerPage : IGamepadHandler
     }
 
     private void UpdateLookupHighlight() => SubtitlesView.SetHighlight(displayedCard?.Span ??
-        (gamepadCursor?.Snapped is { } word ? new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex) : null));
+        (gamepadCursor?.PointedWord is { } word ? new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex) : null));
 }

@@ -1,4 +1,5 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Input;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player.Lookup;
@@ -33,6 +34,7 @@ public sealed partial class SubtitleOverlay : UserControl
     private readonly List<(WordRef Word, TextBlock Block, Run Run)> wordRuns = [];
     private readonly List<Border> underlineRects = [];
     private IReadOnlyList<(WordRef Word, Rect Bounds)> wordBoxes = [];
+    private IReadOnlyList<(WordRef Word, Rect Area)> hitAreas = [];
     private IReadOnlyList<SubtitleLine> currentLines = [];
     private Func<SubtitleLine, IReadOnlyList<ExamMark>?>? markProvider;
     private string? currentStatus;
@@ -52,6 +54,9 @@ public sealed partial class SubtitleOverlay : UserControl
 
     public UIElement WordRoot => Root;
     public IReadOnlyList<(WordRef Word, Rect Bounds)> WordBoxes => wordBoxes;
+
+    /// <summary>Pointing areas of <see cref="WordBoxes"/> (same order, same coordinates), see <see cref="WordHitAreas"/>.</summary>
+    public IReadOnlyList<(WordRef Word, Rect Area)> HitAreas => hitAreas;
 
     public event EventHandler? WordBoxesChanged;
     public event EventHandler? Shifted;
@@ -128,15 +133,8 @@ public sealed partial class SubtitleOverlay : UserControl
 
     public WordRef? HitTest(Point inRoot)
     {
-        foreach (var (word, bounds) in wordBoxes)
-        {
-            if (inRoot.X >= bounds.Left - 1 && inRoot.X <= bounds.Right + 1 &&
-                inRoot.Y >= bounds.Top && inRoot.Y <= bounds.Bottom)
-            {
-                return word;
-            }
-        }
-        return null;
+        var areas = hitAreas.Select(area => ToBox(area.Area)).ToArray();
+        return WordHitAreas.Find(inRoot.X, inRoot.Y, areas) is { } index ? hitAreas[index].Word : null;
     }
 
     public Rect? BoundsOf(WordSpan span)
@@ -207,6 +205,7 @@ public sealed partial class SubtitleOverlay : UserControl
         LinesHost.Children.Clear();
         wordRuns.Clear();
         wordBoxes = [];
+        hitAreas = [];
         ClearHighlightVisual();
         ClearUnderlineVisuals();
 
@@ -347,10 +346,15 @@ public sealed partial class SubtitleOverlay : UserControl
         }
 
         wordBoxes = boxes;
+        var areas = WordHitAreas.Build(boxes.Select(box => ToBox(box.Bounds)).ToArray());
+        hitAreas = boxes.Select((box, i) => (box.Word, new Rect(areas[i].Left, areas[i].Top,
+            areas[i].Right - areas[i].Left, areas[i].Bottom - areas[i].Top))).ToArray();
         RedrawHighlight();
         RedrawUnderlines();
         WordBoxesChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private static CursorBox ToBox(Rect rect) => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
 
     private void RedrawHighlight()
     {

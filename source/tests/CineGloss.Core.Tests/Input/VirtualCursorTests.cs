@@ -16,20 +16,6 @@ public sealed class VirtualCursorTests
     [Fact] public void Result_is_clamped_to_area() => Assert.Equal((800.0, 0.0),
         VirtualCursor.Move(790, 5, 1, 1, 100000, TimeSpan.FromMilliseconds(50), 800, 600));
 
-    [Fact]
-    public void Snaps_within_28_and_releases_beyond_36()
-    {
-        CursorBox[] boxes = [new(100, 100, 140, 120)];
-        Assert.Null(VirtualCursor.Snap(168, 110, boxes, null));
-        Assert.Equal(0, VirtualCursor.Snap(167, 110, boxes, null));
-        Assert.Equal(0, VirtualCursor.Snap(176, 110, boxes, 0));
-        Assert.Null(VirtualCursor.Snap(177, 110, boxes, 0));
-    }
-
-    [Fact]
-    public void Containing_box_wins_over_current() => Assert.Equal(1,
-        VirtualCursor.Snap(160, 110, [new(100, 100, 140, 120), new(150, 100, 190, 120)], 0));
-
     [Theory, InlineData(GamepadCursorSpeed.Slow, 600), InlineData(GamepadCursorSpeed.Medium, 1000), InlineData(GamepadCursorSpeed.Fast, 1600)]
     public void Speed_values(GamepadCursorSpeed speed, double pps) => Assert.Equal(pps, VirtualCursor.PixelsPerSecond(speed));
 }
