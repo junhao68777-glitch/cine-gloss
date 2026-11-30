@@ -11,7 +11,7 @@
 
 ### 1.1 控制栏唤出（UX-PLY-03、第 5.1 节“唤出控制栏”）
 
-目标规则，尚未实现。
+目标规则，尚未实现：鼠标在字幕区域内不报告活动（第 3 条）。
 
 - Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余返回 `false`。键盘和手柄共用这一张表。
 - `PlayerViewModel.Handle` 只在 `ShowsControls` 为真时调用 `ReportActivity()`；`PlayerPage.OnGamepad` 不再无条件报告活动。观看状态以外（控制栏或面板有焦点）控制栏本来就因焦点保持显示，不受影响。

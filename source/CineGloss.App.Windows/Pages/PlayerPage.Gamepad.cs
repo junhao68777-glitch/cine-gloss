@@ -29,7 +29,6 @@ public sealed partial class PlayerPage : IGamepadHandler
             return;
         }
 
-        vm.ReportActivity();
         if (command.Action == InputAction.Back)
         {
             if (!FocusDriver.ClosePopup(XamlRoot))
