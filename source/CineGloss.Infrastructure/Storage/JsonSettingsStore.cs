@@ -84,6 +84,10 @@ public sealed class JsonSettingsStore : ISettingsStore
             subtitle = subtitle with { TranslationSize = SubtitleTextSize.Medium };
         if (!Enum.IsDefined(subtitle.BottomOffset))
             subtitle = subtitle with { BottomOffset = SubtitleBottomOffset.Standard };
+        if (!Enum.IsDefined(subtitle.OriginalModeTranslation))
+            subtitle = subtitle with { OriginalModeTranslation = OriginalModeTranslation.Blur };
+        if (!Enum.IsDefined(subtitle.CueStripPlacement))
+            subtitle = subtitle with { CueStripPlacement = CueStripPlacement.WithControls };
 
         var lookup = settings.Lookup ?? new LookupSettings();
         var gamepad = settings.Gamepad ?? new GamepadSettings();

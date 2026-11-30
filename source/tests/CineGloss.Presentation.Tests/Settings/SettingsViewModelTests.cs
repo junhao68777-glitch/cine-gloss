@@ -105,4 +105,28 @@ public sealed class SettingsViewModelTests
         Assert.Equal(AppTheme.Dark, store.Current.Appearance.Theme);
         Assert.True(store.Current.Appearance.ReduceMotion);
     }
+
+    [Fact]
+    public void Original_mode_translation_updates_settings()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+        Assert.Equal(OriginalModeTranslation.Blur, vm.OriginalModeTranslation);
+        Assert.Equal(["模糊遮挡", "按需显示"], vm.OriginalModeTranslationOptions.Select(o => o.Label).ToArray());
+        vm.OriginalModeTranslation = OriginalModeTranslation.OnDemand;
+        Assert.Equal(OriginalModeTranslation.OnDemand, store.Current.Subtitle.OriginalModeTranslation);
+    }
+
+    [Fact]
+    public void Cue_strip_settings_update()
+    {
+        var store = new MemorySettings();
+        var vm = new SettingsViewModel(store, new TestAudioCatalog());
+        Assert.True(vm.ShowCueStrip);
+        Assert.Equal(["跟随控制栏", "常驻"], vm.CueStripPlacementOptions.Select(o => o.Label).ToArray());
+        vm.ShowCueStrip = false;
+        vm.CueStripPlacement = CueStripPlacement.Always;
+        Assert.False(store.Current.Subtitle.ShowCueStrip);
+        Assert.Equal(CueStripPlacement.Always, store.Current.Subtitle.CueStripPlacement);
+    }
 }

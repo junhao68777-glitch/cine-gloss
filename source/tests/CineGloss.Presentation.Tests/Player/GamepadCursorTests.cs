@@ -35,7 +35,7 @@ public sealed class GamepadCursorTests : IDisposable
         cursor.Update(.5, 0, Frame);
         Assert.True(cursor.IsVisible);
         Assert.Equal((150.0, 410.0), (cursor.X, cursor.Y));
-        Assert.Null(cursor.Snapped);
+        Assert.Null(cursor.PointedWord);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class GamepadCursorTests : IDisposable
         now = TimeSpan.FromSeconds(3);
         cursor.Update(0, 0, Frame);
         Assert.False(cursor.IsVisible);
-        Assert.Null(cursor.Snapped);
+        Assert.Null(cursor.PointedWord);
     }
 
     [Fact]
@@ -84,10 +84,11 @@ public sealed class GamepadCursorTests : IDisposable
     }
 
     [Fact]
-    public void Snapping_opens_card_immediately()
+    public void Pointing_at_word_opens_card_immediately()
     {
         cursor.Update(.5, 0, Frame);
-        Assert.Equal(Second, cursor.Snapped);
+        Assert.Equal((150.0, 410.0), (cursor.X, cursor.Y));
+        Assert.Equal(Second, cursor.PointedWord);
         Assert.True(lookup.IsCardFor(Second));
     }
 
@@ -97,21 +98,21 @@ public sealed class GamepadCursorTests : IDisposable
         cursor.JumpToFirstWord();
         Assert.True(lookup.IsCardFor(First));
         cursor.Update(1, 0, TimeSpan.FromMilliseconds(40));
-        Assert.Equal(Second, cursor.Snapped);
+        Assert.Equal(Second, cursor.PointedWord);
         Assert.True(lookup.IsCardFor(Second));
         cursor.Update(1, 0, TimeSpan.FromMilliseconds(50));
         cursor.Update(1, 0, TimeSpan.FromMilliseconds(50));
-        Assert.Null(cursor.Snapped);
+        Assert.Null(cursor.PointedWord);
         Assert.Null(lookup.Card);
     }
 
     [Fact]
-    public void Closing_card_keeps_it_closed_until_a_new_snap()
+    public void Closing_card_keeps_it_closed_until_another_word()
     {
         cursor.JumpToFirstWord();
         Assert.True(lookup.CloseCard());
         cursor.Update(.5, 0, Frame);
-        Assert.Equal(First, cursor.Snapped);
+        Assert.Equal(First, cursor.PointedWord);
         Assert.Null(lookup.Card);
         cursor.Update(1, 0, TimeSpan.FromMilliseconds(40));
         Assert.True(lookup.IsCardFor(Second));
@@ -127,31 +128,41 @@ public sealed class GamepadCursorTests : IDisposable
     }
 
     [Fact]
-    public void Jump_to_first_word_snaps_first_target()
+    public void Jump_to_first_word_points_at_first_target()
     {
         cursor.JumpToFirstWord();
         Assert.True(cursor.IsVisible);
-        Assert.Equal(First, cursor.Snapped);
-        Assert.Equal(433, cursor.Y);
+        Assert.Equal(First, cursor.PointedWord);
+        Assert.Equal((120.0, 410.0), (cursor.X, cursor.Y));
     }
 
     [Fact]
-    public void Targets_update_keeps_snap_when_word_still_present()
+    public void Targets_update_keeps_pointed_word_when_still_present()
     {
         cursor.JumpToFirstWord();
         cursor.SetTargets([new(First, new(100, 360, 140, 380))], null);
-        Assert.Equal(First, cursor.Snapped);
-        Assert.Equal(393, cursor.Y);
+        Assert.Equal(First, cursor.PointedWord);
+        Assert.Equal(370, cursor.Y);
         cursor.Update(.5, 0, Frame);
-        Assert.Equal(First, cursor.Snapped);
+        Assert.Equal(First, cursor.PointedWord);
     }
 
     [Fact]
-    public void Targets_without_snapped_word_clear_snap()
+    public void Targets_without_pointed_word_clear_it()
     {
         cursor.JumpToFirstWord();
         cursor.SetTargets([Targets[1]], null);
-        Assert.Null(cursor.Snapped);
+        Assert.Null(cursor.PointedWord);
+    }
+
+    [Fact]
+    public void Near_but_outside_area_points_at_nothing()
+    {
+        cursor.SetTargets(Targets, new(100, 430, 140, 430));
+        cursor.Update(.5, 0, Frame);
+        Assert.Equal((120.0, 430.0), (cursor.X, cursor.Y));
+        Assert.Null(cursor.PointedWord);
+        Assert.Null(lookup.Card);
     }
 
     [Fact]

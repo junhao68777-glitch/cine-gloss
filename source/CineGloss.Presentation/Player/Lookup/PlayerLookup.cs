@@ -40,6 +40,9 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     [ObservableProperty] public partial LookupCard? Card { get; private set; }
 
+    /// <summary>The unit under the pointer, highlighted before its card opens.</summary>
+    [ObservableProperty] public partial WordSpan? HoveredSpan { get; private set; }
+
     public PlayerLookup(
         ILexicon? lexicon,
         ISettingsStore settings,
@@ -59,7 +62,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         markCet6 = lookupSettings.MarkCet6;
         settings.Changed += OnSettingsChanged;
 
-        openTimer = timers.Create(TimeSpan.FromMilliseconds(200), repeating: false);
+        openTimer = timers.Create(TimeSpan.FromMilliseconds(100), repeating: false);
         openTimer.Tick += OnOpenTick;
         closeTimer = timers.Create(TimeSpan.FromMilliseconds(250), repeating: false);
         closeTimer.Tick += OnCloseTick;
@@ -112,7 +115,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
         openTimer.Stop();
         pendingTarget = null;
-        hoveredTarget = target;
+        SetHovered(target);
         OpenCard(target, Stopwatch.GetTimestamp());
         return true;
     }
@@ -128,12 +131,18 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         if (target == hoveredTarget)
             return;
 
-        hoveredTarget = target;
+        SetHovered(target);
 
         openTimer.Stop();
         pendingTarget = null;
-        if (target is not null && target != currentCardTarget)
+        if (target is { } next && target != currentCardTarget)
         {
+            if (Card is not null)
+            {
+                // A card is already open: switching words should feel instant.
+                OpenCard(next, Stopwatch.GetTimestamp());
+                return;
+            }
             pendingTarget = target;
             openTimer.Start();
         }
@@ -185,7 +194,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
             cacheOrder.Clear();
             openTimer.Stop();
             pendingTarget = null;
-            hoveredTarget = null;
+            SetHovered(null);
             overCard = false;
             CloseCard();
             return;
@@ -258,6 +267,25 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         openTimer.Dispose();
         closeTimer.Tick -= OnCloseTick;
         closeTimer.Dispose();
+    }
+
+    private void SetHovered((int CueIndex, int UnitIndex)? target)
+    {
+        hoveredTarget = target;
+        HoveredSpan = target is { } t ? SpanOf(t) : null;
+    }
+
+    private WordSpan? SpanOf((int CueIndex, int UnitIndex) t)
+    {
+        foreach (var line in currentLines)
+        {
+            if (line.CueIndex != t.CueIndex || line.Words is null)
+                continue;
+            if (ForLine(line)?.Analysis.Units is { } units && t.UnitIndex < units.Count)
+                return new WordSpan(t.CueIndex, units[t.UnitIndex].FirstWord, units[t.UnitIndex].LastWord);
+            return null;
+        }
+        return null;
     }
 
     private (int CueIndex, int UnitIndex)? ResolveTarget(WordRef? word)

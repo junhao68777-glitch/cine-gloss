@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CineGloss.Core.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using WgiGamepad = Windows.Gaming.Input.Gamepad;
 
 namespace CineGloss.App.Windows.Input;
@@ -14,13 +15,13 @@ internal sealed class GamepadInput : IDisposable
     private readonly bool emulation;
     private readonly GamepadInterpreter interpreter = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
-    private readonly DispatcherQueueTimer timer;
     private readonly GamepadEmulationServer? emulationServer;
 
     private WgiGamepad? currentGamepad;
     private IGamepadHandler? activeHandler;
     private TimeSpan lastTick;
     private bool windowActive;
+    private bool reading;
     private bool disposed;
 
     public GamepadInput(Window window, DispatcherQueue queue, Func<IGamepadHandler?> currentHandler, bool emulation)
@@ -32,11 +33,6 @@ internal sealed class GamepadInput : IDisposable
 
         if (emulation)
             emulationServer = new GamepadEmulationServer();
-
-        timer = queue.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(16);
-        timer.IsRepeating = true;
-        timer.Tick += OnTick;
 
         WgiGamepad.GamepadAdded += OnGamepadAdded;
         WgiGamepad.GamepadRemoved += OnGamepadRemoved;
@@ -62,7 +58,7 @@ internal sealed class GamepadInput : IDisposable
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
             windowActive = false;
-            timer.Stop();
+            StopReading();
             ReleaseActiveHandler();
             interpreter.Reset();
         }
@@ -101,18 +97,28 @@ internal sealed class GamepadInput : IDisposable
     private void UpdateTimerState()
     {
         var shouldRun = !disposed && windowActive && (currentGamepad is not null || emulation);
-        if (shouldRun && !timer.IsRunning)
+        if (shouldRun && !reading)
         {
             lastTick = clock.Elapsed;
-            timer.Start();
+            CompositionTarget.Rendering += OnRendering;
+            reading = true;
         }
-        else if (!shouldRun && timer.IsRunning)
+        else if (!shouldRun)
         {
-            timer.Stop();
+            StopReading();
         }
     }
 
-    private void OnTick(DispatcherQueueTimer sender, object args)
+    private void StopReading()
+    {
+        if (!reading)
+            return;
+        CompositionTarget.Rendering -= OnRendering;
+        reading = false;
+    }
+
+    // One reading per rendered frame keeps cursor steps even (a 16 ms dispatcher tick fired every 15-31 ms).
+    private void OnRendering(object? sender, object args)
     {
         if (disposed || !windowActive)
             return;
@@ -197,8 +203,7 @@ internal sealed class GamepadInput : IDisposable
         if (disposed)
             return;
         disposed = true;
-        timer.Stop();
-        timer.Tick -= OnTick;
+        StopReading();
         WgiGamepad.GamepadAdded -= OnGamepadAdded;
         WgiGamepad.GamepadRemoved -= OnGamepadRemoved;
         window.Activated -= OnWindowActivated;

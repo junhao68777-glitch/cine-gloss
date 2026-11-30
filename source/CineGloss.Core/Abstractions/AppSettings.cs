@@ -9,6 +9,11 @@ public enum SubtitleBottomOffset { Standard, Higher, Highest }
 
 public enum GamepadCursorSpeed { Slow, Medium, Fast }
 
+/// <summary>How line translations appear in original mode: blurred until pointed at, or only on demand.</summary>
+public enum OriginalModeTranslation { Blur, OnDemand }
+
+public enum CueStripPlacement { WithControls, Always }
+
 public enum AppTheme { System, Light, Dark }
 
 public sealed record AppearanceSettings
@@ -68,4 +73,7 @@ public sealed record SubtitleSettings
     public SubtitleTextSize TranslationSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleBottomOffset BottomOffset { get; init; } = SubtitleBottomOffset.Standard;
     public bool ShowTranslationOnManualPause { get; init; }
+    public OriginalModeTranslation OriginalModeTranslation { get; init; } = OriginalModeTranslation.Blur;
+    public bool ShowCueStrip { get; init; } = true;
+    public CueStripPlacement CueStripPlacement { get; init; } = CueStripPlacement.WithControls;
 }

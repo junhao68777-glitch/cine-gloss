@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.UI;
 
 namespace CineGloss.App.Windows.Controls;
@@ -41,11 +42,20 @@ public sealed partial class LookupCardView : UserControl
         InitializeComponent();
     }
 
+    /// <summary>True from opening a card until <see cref="FadeIn"/>: the card is laid out but still transparent.</summary>
+    public bool FadePending { get; private set; }
+
     public event EventHandler? CardPointerEntered;
     public event EventHandler? CardPointerExited;
 
     public void Show(LookupCard card)
     {
+        if (Visibility != Visibility.Visible)
+        {
+            // Opening (not switching words): stay transparent until positioned, then fade in.
+            Opacity = 0;
+            FadePending = true;
+        }
         ContentStack.Children.Clear();
 
         // 1. Headword + phonetics
@@ -198,8 +208,27 @@ public sealed partial class LookupCardView : UserControl
         Visibility = Visibility.Visible;
     }
 
+    public void FadeIn()
+    {
+        if (!FadePending)
+            return;
+        FadePending = false;
+        if (Themes.Motion.IsReduced)
+        {
+            Opacity = 1;
+            return;
+        }
+        var anim = new DoubleAnimation { From = 0, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(100)) };
+        var storyboard = new Storyboard();
+        Storyboard.SetTarget(anim, this);
+        Storyboard.SetTargetProperty(anim, nameof(Opacity));
+        storyboard.Children.Add(anim);
+        storyboard.Begin();
+    }
+
     public void Hide()
     {
+        FadePending = false;
         Visibility = Visibility.Collapsed;
         ContentStack.Children.Clear();
     }

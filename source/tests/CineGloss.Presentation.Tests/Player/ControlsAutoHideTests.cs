@@ -81,6 +81,28 @@ public sealed class ControlsAutoHideTests
     }
 
     [Fact]
+    public void Card_opening_while_hidden_keeps_controls_hidden()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        controls.SetCardOpen(true);
+        Assert.False(controls.IsVisible);
+        controls.SetCardOpen(false);
+        Assert.False(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Lookup_pause_while_hidden_keeps_controls_hidden()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        controls.SetPaused(true, reveal: false);
+        Assert.False(controls.IsVisible);
+        controls.SetPaused(false);
+        Assert.False(controls.IsVisible);
+    }
+
+    [Fact]
     public void Controls_focused_keeps_controls_visible()
     {
         using var controls = new ControlsAutoHide(timers);

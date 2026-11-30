@@ -1,13 +1,16 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Input;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
@@ -25,22 +28,34 @@ public sealed partial class SubtitleOverlay : UserControl
     private static readonly SolidColorBrush StatusBgBrush = new(Color.FromArgb(0x8C, 0x00, 0x00, 0x00));
     private static readonly SolidColorBrush FallbackTextBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
     private static readonly SolidColorBrush FallbackBgBrush = new(Color.FromArgb(0x99, 0x00, 0x00, 0x00));
-    private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x80, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush HighlightBrush = new(Colors.White);
+    private const double HighlightPointedOpacity = 0.18;
+    private const double HighlightCardOpacity = 0.24;
+    private const double InteractionMargin = 24;
+    private const double TranslationAreaMargin = 8;
+    private const float BlurRadius = 12f;
+    private static readonly TimeSpan RevealDuration = TimeSpan.FromMilliseconds(150);
     private static readonly SolidColorBrush KaoyanBrush = new(Color.FromArgb(0xFF, 0xFF, 0x9F, 0x43));
     private static readonly SolidColorBrush Cet6Brush = new(Color.FromArgb(0xFF, 0x4F, 0xB3, 0xFF));
     private const double UnderlineOffsetFactor = 1.32;
 
     private readonly List<(WordRef Word, TextBlock Block, Run Run)> wordRuns = [];
     private readonly List<Border> underlineRects = [];
+    private readonly List<BlurredTranslation> blurredTranslations = [];
+    private HashSet<int> previouslyBlurred = [];
+    private int? pointedTranslation;
     private IReadOnlyList<(WordRef Word, Rect Bounds)> wordBoxes = [];
+    private IReadOnlyList<(WordRef Word, Rect Area)> hitAreas = [];
     private IReadOnlyList<SubtitleLine> currentLines = [];
     private Func<SubtitleLine, IReadOnlyList<ExamMark>?>? markProvider;
     private string? currentStatus;
     private SubtitleSettings currentStyle = new();
     private WordSpan? highlightSpan;
+    private bool highlightStrong;
     private Border? highlightRect;
     private bool boxesDirty;
     private bool controlsVisible = true;
+    private double extraBottom;
     private Storyboard? shiftAnimation;
 
     public SubtitleOverlay()
@@ -52,6 +67,52 @@ public sealed partial class SubtitleOverlay : UserControl
 
     public UIElement WordRoot => Root;
     public IReadOnlyList<(WordRef Word, Rect Bounds)> WordBoxes => wordBoxes;
+
+    /// <summary>Pointing areas of <see cref="WordBoxes"/> (same order, same coordinates), see <see cref="WordHitAreas"/>.</summary>
+    public IReadOnlyList<(WordRef Word, Rect Area)> HitAreas => hitAreas;
+
+    /// <summary>
+    /// The subtitle area in <see cref="WordRoot"/> coordinates: the lines plus 24 px on every side; null without subtitles.
+    /// </summary>
+    public Rect? InteractionBounds
+    {
+        get
+        {
+            if (currentLines.Count == 0 || LinesHost.ActualWidth <= 0 || LinesHost.ActualHeight <= 0)
+                return null;
+            var bounds = LinesHost.TransformToVisual(Root).TransformBounds(new Rect(0, 0, LinesHost.ActualWidth, LinesHost.ActualHeight));
+            return new Rect(bounds.Left - InteractionMargin, bounds.Top - InteractionMargin,
+                bounds.Width + 2 * InteractionMargin, bounds.Height + 2 * InteractionMargin);
+        }
+    }
+
+    /// <summary>Blurred translation lines in <see cref="WordRoot"/> coordinates, already grown by 8 px.</summary>
+    public IReadOnlyList<(int CueIndex, Rect Area)> TranslationAreas
+    {
+        get
+        {
+            var areas = new List<(int, Rect)>(blurredTranslations.Count);
+            foreach (var entry in blurredTranslations)
+            {
+                if (entry.Host.ActualWidth <= 0)
+                    continue;
+                var bounds = entry.Host.TransformToVisual(Root).TransformBounds(new Rect(0, 0, entry.Host.ActualWidth, entry.Host.ActualHeight));
+                areas.Add((entry.CueIndex, new Rect(bounds.Left - TranslationAreaMargin, bounds.Top - TranslationAreaMargin,
+                    bounds.Width + 2 * TranslationAreaMargin, bounds.Height + 2 * TranslationAreaMargin)));
+            }
+            return areas;
+        }
+    }
+
+    /// <summary>Reveals the blurred translation of one cue while it is pointed at; null blurs them all again.</summary>
+    public void SetPointedTranslation(int? cueIndex)
+    {
+        if (cueIndex == pointedTranslation)
+            return;
+        pointedTranslation = cueIndex;
+        foreach (var entry in blurredTranslations)
+            SetRevealed(entry, entry.CueIndex == cueIndex, animate: true);
+    }
 
     public event EventHandler? WordBoxesChanged;
     public event EventHandler? Shifted;
@@ -78,14 +139,29 @@ public sealed partial class SubtitleOverlay : UserControl
         if (currentStyle == style)
             return;
         currentStyle = style;
-        var bottom = style.BottomOffset switch
+        ApplyBottomMargin();
+        Rebuild();
+    }
+
+    /// <summary>Extra space below the subtitles, e.g. for the cue strip that stays on screen.</summary>
+    public void SetExtraBottom(double value)
+    {
+        if (value == extraBottom)
+            return;
+        extraBottom = value;
+        ApplyBottomMargin();
+        boxesDirty = wordRuns.Count > 0;
+    }
+
+    private void ApplyBottomMargin()
+    {
+        var bottom = currentStyle.BottomOffset switch
         {
             SubtitleBottomOffset.Higher => 96,
             SubtitleBottomOffset.Highest => 144,
             _ => 48
         };
-        Root.Margin = new Thickness(0, 0, 0, bottom);
-        Rebuild();
+        Root.Margin = new Thickness(0, 0, 0, bottom + extraBottom);
     }
 
     public void SetMaxWidth(double videoWidth)
@@ -128,15 +204,8 @@ public sealed partial class SubtitleOverlay : UserControl
 
     public WordRef? HitTest(Point inRoot)
     {
-        foreach (var (word, bounds) in wordBoxes)
-        {
-            if (inRoot.X >= bounds.Left - 1 && inRoot.X <= bounds.Right + 1 &&
-                inRoot.Y >= bounds.Top && inRoot.Y <= bounds.Bottom)
-            {
-                return word;
-            }
-        }
-        return null;
+        var areas = hitAreas.Select(area => ToBox(area.Area)).ToArray();
+        return WordHitAreas.Find(inRoot.X, inRoot.Y, areas) is { } index ? hitAreas[index].Word : null;
     }
 
     public Rect? BoundsOf(WordSpan span)
@@ -188,10 +257,20 @@ public sealed partial class SubtitleOverlay : UserControl
         return union;
     }
 
-    public void SetHighlight(WordSpan? span)
+    /// <summary>Highlights a word span: faint while pointed at, stronger while its card is open.</summary>
+    public void SetHighlight(WordSpan? span, bool strong)
     {
+        if (span == highlightSpan && strong == highlightStrong)
+            return;
+        var isNew = span != highlightSpan;
         highlightSpan = span;
-        RedrawHighlight();
+        highlightStrong = strong;
+        if (!isNew && highlightRect is not null)
+        {
+            highlightRect.Opacity = strong ? HighlightCardOpacity : HighlightPointedOpacity;
+            return;
+        }
+        RedrawHighlight(fadeIn: true);
     }
 
     public void SetMarkProvider(Func<SubtitleLine, IReadOnlyList<ExamMark>?> provider)
@@ -207,6 +286,10 @@ public sealed partial class SubtitleOverlay : UserControl
         LinesHost.Children.Clear();
         wordRuns.Clear();
         wordBoxes = [];
+        hitAreas = [];
+        var wasBlurred = previouslyBlurred;
+        previouslyBlurred = [];
+        blurredTranslations.Clear();
         ClearHighlightVisual();
         ClearUnderlineVisuals();
 
@@ -304,7 +387,18 @@ public sealed partial class SubtitleOverlay : UserControl
                     TextWrapping = TextWrapping.Wrap,
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
-                container.Children.Add(WrapWithShadow(block));
+                if (line.TranslationBlurred)
+                {
+                    container.Children.Add(WrapBlurred(line.CueIndex, block));
+                    previouslyBlurred.Add(line.CueIndex);
+                }
+                else
+                {
+                    container.Children.Add(WrapWithShadow(block));
+                    // Revealed by key: fade in from the blur rather than popping in.
+                    if (wasBlurred.Contains(line.CueIndex) && !Themes.Motion.IsReduced)
+                        Animate(ElementCompositionPreview.GetElementVisual(block), 0f, 1f);
+                }
             }
             else if (!string.IsNullOrEmpty(line.StatusText))
             {
@@ -347,29 +441,51 @@ public sealed partial class SubtitleOverlay : UserControl
         }
 
         wordBoxes = boxes;
+        var areas = WordHitAreas.Build(boxes.Select(box => ToBox(box.Bounds)).ToArray());
+        hitAreas = boxes.Select((box, i) => (box.Word, new Rect(areas[i].Left, areas[i].Top,
+            areas[i].Right - areas[i].Left, areas[i].Bottom - areas[i].Top))).ToArray();
         RedrawHighlight();
         RedrawUnderlines();
         WordBoxesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void RedrawHighlight()
+    private static CursorBox ToBox(Rect rect) => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
+
+    private void RedrawHighlight(bool fadeIn = false)
     {
         ClearHighlightVisual();
         if (highlightSpan is not { } span || BoundsOf(span) is not { } bounds)
             return;
 
+        var opacity = highlightStrong ? HighlightCardOpacity : HighlightPointedOpacity;
         var rect = new Border
         {
             Background = HighlightBrush,
-            CornerRadius = new CornerRadius(4),
-            Width = bounds.Width + 2,
+            CornerRadius = new CornerRadius(7),
+            Width = bounds.Width + 10,
             Height = bounds.Height,
+            Opacity = opacity,
             IsHitTestVisible = false
         };
-        Canvas.SetLeft(rect, bounds.Left - 1);
+        Canvas.SetLeft(rect, bounds.Left - 5);
         Canvas.SetTop(rect, bounds.Top);
         WordLayer.Children.Insert(0, rect);
         highlightRect = rect;
+
+        if (fadeIn && !Themes.Motion.IsReduced)
+        {
+            var anim = new DoubleAnimation
+            {
+                From = 0,
+                To = opacity,
+                Duration = new Duration(TimeSpan.FromMilliseconds(100))
+            };
+            var storyboard = new Storyboard();
+            Storyboard.SetTarget(anim, rect);
+            Storyboard.SetTargetProperty(anim, nameof(Opacity));
+            storyboard.Children.Add(anim);
+            storyboard.Begin();
+        }
     }
 
     private void ClearHighlightVisual()
@@ -448,6 +564,47 @@ public sealed partial class SubtitleOverlay : UserControl
         TextShadow.Attach(text, shadowHost);
         return grid;
     }
+
+    private Grid WrapBlurred(int cueIndex, TextBlock text)
+    {
+        var shadowHost = new Grid();
+        var blurHost = new Grid();
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+        grid.Children.Add(blurHost);
+        grid.Children.Add(shadowHost);
+        grid.Children.Add(text);
+        var outline = TextShadow.Attach(text, shadowHost);
+        var blur = TextShadow.AttachBlur(text, blurHost, TranslationBrush.Color, BlurRadius);
+        var entry = new BlurredTranslation(cueIndex, grid, ElementCompositionPreview.GetElementVisual(text), outline, blur);
+        blurredTranslations.Add(entry);
+        SetRevealed(entry, cueIndex == pointedTranslation, animate: false);
+        return grid;
+    }
+
+    private static void SetRevealed(BlurredTranslation entry, bool revealed, bool animate)
+    {
+        var clear = revealed ? 1f : 0f;
+        animate &= !Themes.Motion.IsReduced;
+        foreach (var (visual, target) in new[] { (entry.Text, clear), (entry.Outline, clear), (entry.Blur, 1f - clear) })
+        {
+            if (animate)
+                Animate(visual, visual.Opacity, target);
+            else
+                visual.Opacity = target;
+        }
+    }
+
+    private static void Animate(Visual visual, float from, float to)
+    {
+        var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertKeyFrame(0f, from);
+        animation.InsertKeyFrame(1f, to);
+        animation.Duration = RevealDuration;
+        visual.Opacity = to;
+        visual.StartAnimation(nameof(Visual.Opacity), animation);
+    }
+
+    private sealed record BlurredTranslation(int CueIndex, FrameworkElement Host, Visual Text, Visual Outline, Visual Blur);
 
     private static Border CreateStatusBadge(string text) => new()
     {

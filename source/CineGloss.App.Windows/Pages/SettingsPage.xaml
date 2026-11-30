@@ -74,9 +74,39 @@
                     </Grid>
                     <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="手动暂停时自动显示译文" VerticalAlignment="Center" />
-                        <ToggleSwitch x:Name="RevealOnPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="原文模式下的译文" />
+                            <TextBlock Text="模糊遮挡：译文模糊显示在原文下方，指向它或按 T、手柄 A 时变清楚。按需显示：按 T、手柄 A 或点“译”才出现" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="OriginalModeTranslationPicker" Grid.Column="1" DisplayMemberPath="Label" VerticalAlignment="Center"
+                                  SelectionChanged="OnOriginalModeTranslationChanged" AutomationProperties.Name="原文模式下的译文" />
+                    </Grid>
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="手动暂停时自动显示译文" />
+                            <TextBlock Text="只显示原文时，手动暂停后当前句译文自动显示或变清楚" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="RevealOnPauseToggle" Grid.Column="1" OffContent="关" OnContent="开" VerticalAlignment="Center"
                                       Toggled="OnRevealOnPauseChanged" AutomationProperties.Name="手动暂停时自动显示译文" />
+                    </Grid>
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="显示句子条" />
+                            <TextBlock Text="在进度条下方按句显示前后约 1 分钟的字幕，点击跳到该句" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="ShowCueStripToggle" Grid.Column="1" OffContent="关" OnContent="开" VerticalAlignment="Center"
+                                      Toggled="OnShowCueStripChanged" AutomationProperties.Name="显示句子条" />
+                    </Grid>
+                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="句子条位置" />
+                            <TextBlock Text="常驻：控制栏隐藏后仍显示在画面底部" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="CueStripPlacementPicker" Grid.Column="1" DisplayMemberPath="Label" VerticalAlignment="Center"
+                                  SelectionChanged="OnCueStripPlacementChanged" AutomationProperties.Name="句子条位置" />
                     </Grid>
                 </StackPanel>
                 <StackPanel x:Name="LookupSection" Spacing="16">

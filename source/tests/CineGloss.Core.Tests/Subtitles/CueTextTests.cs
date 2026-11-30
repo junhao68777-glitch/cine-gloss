@@ -40,4 +40,47 @@ public sealed class CueTextTests
             new TextSegment(" 4th", TextSegmentKind.Other),
         ], segments);
     }
+
+    [Fact]
+    public void Join_merges_single_speaker_lines() =>
+        Assert.Equal("People used to bet against me when I fought in the pits.",
+            CueText.JoinDisplayLines("People used to bet against me\nwhen I fought in the pits."));
+
+    [Fact]
+    public void Join_keeps_dialogue_lines()
+    {
+        Assert.Equal("-Look out!\n-Fire! Fire!", CueText.JoinDisplayLines("-Look out!\n-Fire! Fire!"));
+        Assert.Equal("-The way ahead is clear.\n-We ride.", CueText.JoinDisplayLines("-The way ahead\nis clear.\n-We ride."));
+    }
+
+    [Fact]
+    public void Join_single_dash_line_is_not_dialogue() =>
+        Assert.Equal("- I know what you did.", CueText.JoinDisplayLines("- I know\nwhat you did."));
+
+    [Fact]
+    public void Join_merges_chinese_without_space()
+    {
+        Assert.Equal("人们以前常赌我输，那时我在斗技场打斗。", CueText.JoinDisplayLines("人们以前常赌我输，\n那时我在斗技场打斗。"));
+        Assert.Equal("琼恩 Snow", CueText.JoinDisplayLines("琼恩\nSnow"));
+    }
+
+    [Fact]
+    public void Join_trims_and_drops_blank_lines()
+    {
+        Assert.Equal("a b", CueText.JoinDisplayLines("  a  \n\n  b "));
+        Assert.Equal("", CueText.JoinDisplayLines(""));
+    }
+
+    [Theory]
+    [InlineData("People used to bet against me\nwhen I fought in the pits.")]
+    [InlineData("-Look out!\n-Fire! Fire!")]
+    [InlineData("-The way ahead\nis clear.\n-We ride.")]
+    [InlineData("- I know\nwhat you did.")]
+    [InlineData("  a  \n\n  b ")]
+    public void Join_keeps_word_sequence(string text)
+    {
+        static string[] Words(string t) =>
+            CueText.Segment(t).Where(s => s.Kind == TextSegmentKind.Word).Select(s => s.Text).ToArray();
+        Assert.Equal(Words(text), Words(CueText.JoinDisplayLines(text)));
+    }
 }

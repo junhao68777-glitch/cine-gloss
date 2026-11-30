@@ -53,6 +53,18 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         new(SubtitleBottomOffset.Highest, "更高"),
     });
 
+    public IReadOnlyList<SettingOption<OriginalModeTranslation>> OriginalModeTranslationOptions { get; } = Array.AsReadOnly(new SettingOption<OriginalModeTranslation>[]
+    {
+        new(OriginalModeTranslation.Blur, "模糊遮挡"),
+        new(OriginalModeTranslation.OnDemand, "按需显示"),
+    });
+
+    public IReadOnlyList<SettingOption<CueStripPlacement>> CueStripPlacementOptions { get; } = Array.AsReadOnly(new SettingOption<CueStripPlacement>[]
+    {
+        new(CueStripPlacement.WithControls, "跟随控制栏"),
+        new(CueStripPlacement.Always, "常驻"),
+    });
+
     public IReadOnlyList<SettingOption<GamepadCursorSpeed>> CursorSpeedOptions { get; } = Array.AsReadOnly(new SettingOption<GamepadCursorSpeed>[]
     {
         new(GamepadCursorSpeed.Slow, "慢"),
@@ -138,6 +150,36 @@ public sealed class SettingsViewModel(ISettingsStore settings, IAudioDeviceCatal
         {
             if (value != ShowTranslationOnManualPause)
                 UpdateSubtitle(subtitle => subtitle with { ShowTranslationOnManualPause = value });
+        }
+    }
+
+    public OriginalModeTranslation OriginalModeTranslation
+    {
+        get => settings.Current.Subtitle.OriginalModeTranslation;
+        set
+        {
+            if (value != OriginalModeTranslation && Enum.IsDefined(value))
+                UpdateSubtitle(subtitle => subtitle with { OriginalModeTranslation = value });
+        }
+    }
+
+    public bool ShowCueStrip
+    {
+        get => settings.Current.Subtitle.ShowCueStrip;
+        set
+        {
+            if (value != ShowCueStrip)
+                UpdateSubtitle(subtitle => subtitle with { ShowCueStrip = value });
+        }
+    }
+
+    public CueStripPlacement CueStripPlacement
+    {
+        get => settings.Current.Subtitle.CueStripPlacement;
+        set
+        {
+            if (value != CueStripPlacement && Enum.IsDefined(value))
+                UpdateSubtitle(subtitle => subtitle with { CueStripPlacement = value });
         }
     }
 

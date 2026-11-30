@@ -47,6 +47,10 @@ public sealed partial class PlayerPage : Page
     private CancellationTokenSource? audioRetry;
     private SwapChainBinder? binder;
     private EngineSubtitleLift? subtitleLift;
+    private readonly SubtitleShiftLock shiftLock = new(controlsVisible: true);
+    private ISettingsStore? settingsStore;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? translationLeaveTimer;
+    private int? pointedTranslationCue;
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
     private Task? closing;
@@ -72,6 +76,9 @@ public sealed partial class PlayerPage : Page
     public PlayerPage()
     {
         InitializeComponent();
+        shiftLock.Changed += OnShiftLockChanged;
+        CueStrip.CueClicked += OnCueStripClicked;
+        StageCueStrip.CueClicked += OnCueStripClicked;
         foreach (var flyout in new FlyoutBase[] { ModeMenu, AudioMenu, SpeedMenu, VolumeFlyout })
         {
             flyout.ShouldConstrainToRootBounds = true;
@@ -80,7 +87,7 @@ public sealed partial class PlayerPage : Page
         }
         PlayerRoot.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnPointerActivity), true);
         PlayerRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerActivity), true);
-        PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerActivity), true);
+        PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerPressedActivity), true);
         Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
         Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
@@ -144,7 +151,8 @@ public sealed partial class PlayerPage : Page
         appLog = log;
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
-        var settingsStore = services.GetRequiredService<ISettingsStore>();
+        settingsStore = services.GetRequiredService<ISettingsStore>();
+        settingsStore.Changed += OnSubtitleSettingsChanged;
         var settings = settingsStore.Current.Playback;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
@@ -281,6 +289,7 @@ public sealed partial class PlayerPage : Page
             SubtitlesView.SetStyle(subs.Style);
             SubtitlesView.SetLines(subs.CurrentLines);
             SubtitlesView.SetStatus(subs.StatusText);
+            UpdateCueStrips();
             SidePanel.SetItems(subs.ListItems);
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
             translationPanel?.SetCurrentCue(subs.CurrentListIndex);
@@ -308,46 +317,50 @@ public sealed partial class PlayerPage : Page
             TranslateDot.Fill = SegActiveBrush;
         else if (panel.Dot == ControlDot.Done)
             TranslateDot.Fill = SegDoneBrush;
-
-        DrawProgressSegments(panel.Segments);
+        else if (panel.Dot == ControlDot.Failed)
+            TranslateDot.Fill = SegFailedBrush;
     }
 
-    private void OnProgressSegmentsSizeChanged(object sender, SizeChangedEventArgs e)
+    private bool cueStripRendering;
+
+    /// <summary>Shows the cue strip in the control bar, and at the bottom of the video when it is set to stay on screen.</summary>
+    private void UpdateCueStrips()
     {
-        if (translationPanel is { } panel)
-            DrawProgressSegments(panel.Segments);
+        var style = settingsStore?.Current.Subtitle;
+        var show = style is { ShowCueStrip: true } && viewModel?.Subtitles is { HasCues: true, IsOriginalAssStyle: false };
+        var onStage = show && style!.CueStripPlacement == CueStripPlacement.Always && !controlsVisible;
+        CueStrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        StageCueStrip.Visibility = onStage ? Visibility.Visible : Visibility.Collapsed;
+        SubtitlesView.SetExtraBottom(onStage ? 25 : 0);
+
+        var render = show && (controlsVisible || onStage);
+        if (render == cueStripRendering)
+            return;
+        cueStripRendering = render;
+        if (render)
+            CompositionTarget.Rendering += OnCueStripRendering;
+        else
+            CompositionTarget.Rendering -= OnCueStripRendering;
     }
 
-    private void DrawProgressSegments(IReadOnlyList<ProgressSegment> segments)
+    private void OnCueStripRendering(object? sender, object e)
     {
-        ProgressSegments.Children.Clear();
-        if (segments.Count == 0)
-        {
-            ProgressSegments.Visibility = Visibility.Collapsed;
+        if (viewModel?.Subtitles is not { Timeline: { } timeline } subtitles)
             return;
-        }
-        ProgressSegments.Visibility = Visibility.Visible;
-        var width = ProgressSegments.ActualWidth;
-        if (width <= 0)
-            return;
-        foreach (var seg in segments)
-        {
-            var rect = new Microsoft.UI.Xaml.Shapes.Rectangle
-            {
-                Width = Math.Max(2, seg.Width * width),
-                Height = 3,
-                Fill = seg.Kind switch
-                {
-                    SegmentKind.Done => SegDoneBrush,
-                    SegmentKind.Active => SegActiveBrush,
-                    _ => SegFailedBrush
-                }
-            };
-            Canvas.SetLeft(rect, seg.Start * width);
-            Canvas.SetTop(rect, 0);
-            ProgressSegments.Children.Add(rect);
-        }
+        var segments = CueStripWindow.Build(timeline.Cues, subtitles.Position, CueStripWindow.HalfSpan);
+        if (StageCueStrip.Visibility == Visibility.Visible)
+            StageCueStrip.Update(segments);
+        else
+            CueStrip.Update(segments);
     }
+
+    private void OnCueStripClicked(int cueIndex) => viewModel?.JumpToCue(cueIndex);
+
+    private void OnSubtitleSettingsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        UpdateCueStrips();
+        UpdateRevealButton();
+    });
 
     private void OnTranslateButtonClick(object sender, RoutedEventArgs e)
     {
@@ -420,23 +433,53 @@ public sealed partial class PlayerPage : Page
             controlsAnimation = next;
             next.Begin();
         }
-        SubtitlesView.SetControlsVisible(visible);
-        subtitleLift?.SetControlsVisible(visible);
+        shiftLock.SetControlsVisible(visible);
+        UpdateCueStrips();
     }
 
-    private void OnPointerActivity(object sender, PointerRoutedEventArgs e)
+    private void OnShiftLockChanged(object? sender, EventArgs e)
+    {
+        SubtitlesView.SetControlsVisible(shiftLock.Raised);
+        subtitleLift?.SetControlsVisible(shiftLock.Raised);
+    }
+
+    /// <summary>Whether a point in <see cref="PlayerRoot"/> coordinates lies in the subtitle area.</summary>
+    private bool InSubtitleArea(Point inPlayerRoot)
+    {
+        if (SubtitlesView.InteractionBounds is not { } bounds)
+            return false;
+        try
+        {
+            return bounds.Contains(PlayerRoot.TransformToVisual(SubtitlesView.WordRoot).TransformPoint(inPlayerRoot));
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: false);
+
+    private void OnPointerPressedActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: true);
+
+    private void HandlePointer(PointerRoutedEventArgs e, bool pressed)
     {
         HostWindow.Gamepad.MarkOtherInput();
         gamepadCursor?.Hide();
-        viewModel?.ReportActivity();
         pointerInRoot = true;
         lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
+        var inSubtitles = InSubtitleArea(lastPointerInRoot);
+        shiftLock.SetPointerInside(inSubtitles);
+        // Moving over the subtitles is reading, not asking for the controls; a click still is.
+        if (!inSubtitles || pressed)
+            viewModel?.ReportActivity();
         UpdateHover();
     }
 
     private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
     {
         pointerInRoot = false;
+        shiftLock.SetPointerInside(false);
         viewModel?.Lookup?.PointerAt(null);
         RevealLineButton.Visibility = Visibility.Collapsed;
     }
@@ -469,9 +512,60 @@ public sealed partial class PlayerPage : Page
     private void OnTranslationsChanged(object? sender, EventArgs e) =>
         viewModel?.Lookup?.OnTranslationsChanged();
 
+    private bool BlursTranslations => settingsStore?.Current.Subtitle.OriginalModeTranslation == OriginalModeTranslation.Blur;
+
+    /// <summary>
+    /// Reveals the blurred translation line under the pointer or gamepad cursor (a point in <see cref="PlayerRoot"/>
+    /// coordinates, null when neither points anywhere); leaving it blurs it again after 300 ms.
+    /// </summary>
+    private void UpdateTranslationPointing(Point? inPlayerRoot)
+    {
+        int? cue = null;
+        if (inPlayerRoot is { } point)
+        {
+            try
+            {
+                var inRoot = PlayerRoot.TransformToVisual(SubtitlesView.WordRoot).TransformPoint(point);
+                foreach (var (cueIndex, area) in SubtitlesView.TranslationAreas)
+                {
+                    if (area.Contains(inRoot))
+                    {
+                        cue = cueIndex;
+                        break;
+                    }
+                }
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        if (cue is not null)
+        {
+            translationLeaveTimer?.Stop();
+            pointedTranslationCue = cue;
+            SubtitlesView.SetPointedTranslation(cue);
+            return;
+        }
+        if (pointedTranslationCue is null || translationLeaveTimer?.IsRunning == true)
+            return;
+        if (translationLeaveTimer is null)
+        {
+            translationLeaveTimer = DispatcherQueue.CreateTimer();
+            translationLeaveTimer.Interval = TimeSpan.FromMilliseconds(300);
+            translationLeaveTimer.IsRepeating = false;
+            translationLeaveTimer.Tick += (_, _) =>
+            {
+                pointedTranslationCue = null;
+                SubtitlesView.SetPointedTranslation(null);
+            };
+        }
+        translationLeaveTimer.Start();
+    }
+
     private void UpdateRevealButton()
     {
-        if (!pointerInRoot ||
+        if (!pointerInRoot || BlursTranslations ||
             viewModel?.Subtitles is not { Mode: SubtitleDisplayMode.Original, IsOriginalAssStyle: false } ||
             SubtitlesView.PrimaryOriginalBounds() is not { } origBounds)
         {
@@ -514,6 +608,8 @@ public sealed partial class PlayerPage : Page
     private void UpdateHover()
     {
         UpdateRevealButton();
+        if (gamepadCursor?.IsVisible != true)
+            UpdateTranslationPointing(pointerInRoot ? lastPointerInRoot : null);
         if (gamepadCursor?.IsVisible == true || viewModel?.Lookup is not { IsAvailable: true } lookup)
             return;
         if (!pointerInRoot)
@@ -536,11 +632,17 @@ public sealed partial class PlayerPage : Page
 
     private void OnLookupPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(PlayerLookup.HoveredSpan))
+        {
+            UpdateLookupHighlight();
+            return;
+        }
         if (e.PropertyName != nameof(PlayerLookup.Card) || viewModel?.Lookup is not { } lookup)
             return;
 
         var card = lookup.Card;
         displayedCard = card;
+        shiftLock.SetCardOpen(card is not null);
         UpdateLookupHighlight();
         if (card is null)
         {
@@ -562,6 +664,11 @@ public sealed partial class PlayerPage : Page
 
     private void OnCardViewLayoutUpdated(object? sender, object e)
     {
+        if (CardView.FadePending && CardView.ActualHeight > 0 && displayedCard is not null)
+        {
+            PositionCard(displayedCard);
+            CardView.FadeIn();
+        }
         if (cardOpenStamp == 0 || CardView.Visibility != Visibility.Visible)
             return;
         var ms = (long)Stopwatch.GetElapsedTime(cardOpenStamp).TotalMilliseconds;
@@ -918,6 +1025,14 @@ public sealed partial class PlayerPage : Page
         binder = null;
         subtitleLift?.Detach();
         subtitleLift = null;
+        translationLeaveTimer?.Stop();
+        if (settingsStore is not null)
+            settingsStore.Changed -= OnSubtitleSettingsChanged;
+        if (cueStripRendering)
+        {
+            cueStripRendering = false;
+            CompositionTarget.Rendering -= OnCueStripRendering;
+        }
         if (active is not null)
             await active.DisposeAsync();
     }

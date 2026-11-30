@@ -16,7 +16,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel Spacing="4" VerticalAlignment="Center">
                 <TextBlock Text="减少动画" />
-                <TextBlock Text="关闭页面切换、控制栏淡入淡出和字幕移动的动画；Windows 设置里关闭了动画效果时也会减少"
+                <TextBlock Text="关闭页面切换、控制栏淡入淡出、字幕移动和译文模糊过渡的动画；Windows 设置里关闭了动画效果时也会减少"
                            Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
             <ToggleSwitch x:Name="ReduceMotionToggle" Grid.Column="1" OffContent="关" OnContent="开"
