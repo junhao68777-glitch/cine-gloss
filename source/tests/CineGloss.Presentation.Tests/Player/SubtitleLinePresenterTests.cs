@@ -80,4 +80,27 @@ public sealed class SubtitleLinePresenterTests
         var translating = SubtitleLinePresenter.Present(Sample, SubtitleDisplayMode.Original, null, true, revealed: true);
         Assert.Equal("翻译中…", translating.StatusText);
     }
+
+    [Fact]
+    public void Original_words_have_no_line_break_for_single_speaker()
+    {
+        var cue = new Cue(1, TimeSpan.Zero, TimeSpan.FromSeconds(2), "People used to bet against me\nwhen I fought in the pits.", null);
+        var line = SubtitleLinePresenter.Present(cue, SubtitleDisplayMode.Original, null, false);
+        Assert.DoesNotContain(line.Words!, w => w.Kind == TextSegmentKind.LineBreak);
+    }
+
+    [Fact]
+    public void Dialogue_keeps_one_line_break()
+    {
+        var cue = new Cue(1, TimeSpan.Zero, TimeSpan.FromSeconds(2), "-The way ahead\nis clear.\n-We ride.", null);
+        var line = SubtitleLinePresenter.Present(cue, SubtitleDisplayMode.Original, null, false);
+        Assert.Single(line.Words!, w => w.Kind == TextSegmentKind.LineBreak);
+    }
+
+    [Fact]
+    public void Translation_lines_are_joined()
+    {
+        var line = SubtitleLinePresenter.Present(Sample, SubtitleDisplayMode.Bilingual, "第一行\n第二行", false);
+        Assert.Equal("第一行第二行", line.Translation);
+    }
 }

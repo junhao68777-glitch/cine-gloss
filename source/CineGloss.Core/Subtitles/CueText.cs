@@ -21,6 +21,49 @@ public static partial class CueText
         return TagOrOverride().Replace(text, "").Trim();
     }
 
+    /// <summary>
+    /// Joins manual line breaks for display: lines of one speaker become one line (a space between
+    /// ASCII neighbours, nothing between CJK), and a dialogue cue (first line starts with "-" and
+    /// another line does too) keeps one line per speaker.
+    /// </summary>
+    public static string JoinDisplayLines(string displayText)
+    {
+        if (string.IsNullOrEmpty(displayText))
+            return "";
+
+        var lines = displayText.ReplaceLineEndings("\n").Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .ToList();
+        if (lines.Count == 0)
+            return "";
+
+        var speakers = new List<List<string>>();
+        foreach (var line in lines)
+        {
+            if (speakers.Count == 0 || line.StartsWith('-'))
+                speakers.Add([line]);
+            else
+                speakers[^1].Add(line);
+        }
+
+        var isDialogue = lines[0].StartsWith('-') && speakers.Count >= 2;
+        var parts = isDialogue ? speakers.Select(JoinLines) : [JoinLines(lines)];
+        return string.Join('\n', parts);
+    }
+
+    private static string JoinLines(IReadOnlyList<string> lines)
+    {
+        var builder = new System.Text.StringBuilder(lines[0]);
+        for (var i = 1; i < lines.Count; i++)
+        {
+            if (char.IsAscii(builder[^1]) || char.IsAscii(lines[i][0]))
+                builder.Append(' ');
+            builder.Append(lines[i]);
+        }
+        return builder.ToString();
+    }
+
     public static IReadOnlyList<TextSegment> Segment(string displayText)
     {
         if (string.IsNullOrEmpty(displayText))

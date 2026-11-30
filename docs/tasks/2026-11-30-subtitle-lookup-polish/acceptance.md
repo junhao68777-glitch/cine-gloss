@@ -8,7 +8,7 @@
 | 编号 | 检查 | 来源 | 结果 | 日期 | 依据 |
 | --- | --- | --- | --- | --- | --- |
 | A01 | 只有改变控制栏内容的动作唤出控制栏 | T01 | 通过 | 2026-11-30 | `InputActionTraitsTests` 18 项、`PlayerViewModel*` 与 `ControlsAutoHideTests` 57 项全部通过（含新增 `Line_translation_does_not_show_controls`、`Seek_shows_controls`）；Debug 构建 0 警告；模拟手柄在样片上：控制栏淡出后按 A 只出现“未翻译”小字、控制栏不出现，按 RB 控制栏出现 |
-| A02 | 换行合并、多人对话一人一行 | T02 | 未验证 | | |
+| A02 | 换行合并、多人对话一人一行 | T02 | 通过 | 2026-11-30 | `CueTextTests` 等 Core 119 项、`SubtitleLinePresenterTests` 与 `PlayerSubtitles*` 46 项全部通过（含 `Join_keeps_word_sequence`）；Debug 构建 0 警告；样片截图：单人两行合成一行，“-Look out! / -Fire! Fire!”两行，“-The way ahead is clear. / -We ride for Winterfell.”两行，“bet”“pits”的下划线在词正下方 |
 | A03 | 指向范围、手柄不吸附、按帧读取 | T03 | 未验证 | | |
 | A04 | 查词计时、白色高亮、卡片淡入、字幕位置锁定 | T04 | 未验证 | | |
 | A05 | 原文模式下的模糊遮挡译文 | T05 | 未验证 | | |

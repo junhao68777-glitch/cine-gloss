@@ -134,7 +134,7 @@
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（PR #63，`43d1ecd`）。
 
 ### 实施步骤
 
@@ -181,26 +181,26 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试（`CueTextTests`）**
+- [x] **步骤 1：写测试（`CueTextTests`）**
   - `Join_merges_single_speaker_lines`：`"People used to bet against me\nwhen I fought in the pits."` → `"People used to bet against me when I fought in the pits."`
   - `Join_keeps_dialogue_lines`：`"-Look out!\n-Fire! Fire!"` → 原样；`"-The way ahead\nis clear.\n-We ride."` → `"-The way ahead is clear.\n-We ride."`
   - `Join_single_dash_line_is_not_dialogue`：`"- I know\nwhat you did."` → `"- I know what you did."`（只有一段）
   - `Join_merges_chinese_without_space`：`"人们以前常赌我输，\n那时我在斗技场打斗。"` → `"人们以前常赌我输，那时我在斗技场打斗。"`；`"琼恩\nSnow"` → `"琼恩 Snow"`
   - `Join_trims_and_drops_blank_lines`：`"  a  \n\n  b "` → `"a b"`；空串 → 空串
   - `Join_keeps_word_sequence`：对上面每个英文输入，`CueText.Segment(x)` 与 `CueText.Segment(CueText.JoinDisplayLines(x))` 中 `Kind == Word` 的文本序列相等。
-- [ ] **步骤 2：写测试（`SubtitleLinePresenterTests`）**：`Original_words_have_no_line_break_for_single_speaker`（`Words` 里没有 `LineBreak` 段）；`Dialogue_keeps_one_line_break`（恰好一个 `LineBreak`）；`Translation_lines_are_joined`（双语模式，译文 `"第一行\n第二行"` → `"第一行第二行"`）。
-- [ ] **步骤 3：运行确认失败**
+- [x] **步骤 2：写测试（`SubtitleLinePresenterTests`）**：`Original_words_have_no_line_break_for_single_speaker`（`Words` 里没有 `LineBreak` 段）；`Dialogue_keeps_one_line_break`（恰好一个 `LineBreak`）；`Translation_lines_are_joined`（双语模式，译文 `"第一行\n第二行"` → `"第一行第二行"`）。
+- [x] **步骤 3：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~CueTextTests"
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~SubtitleLinePresenterTests"
 ```
 
-- [ ] **步骤 4：实现** `JoinDisplayLines`（规则按 architecture-player 3.4：行首尾去空白、去空行；`-` 开头的行开新段；第一行以 `-` 开头且段数 ≥ 2 时段间用 `\n`，否则一段；段内行间：前一行末字符或后一行首字符 `char.IsAscii` 时加一个空格，否则直接相连）；`SubtitleLinePresenter` 原文用 `CueText.Segment(CueText.JoinDisplayLines(CueText.ForDisplay(cue.Text)))`，译文非空时 `CueText.JoinDisplayLines(translation)`。
-- [ ] **步骤 5：重跑步骤 3 的命令确认通过**；再跑 `--filter "FullyQualifiedName~PlayerSubtitles"`（Presentation）和 `--filter "FullyQualifiedName~Translation"`（Core）确认原有测试不受影响。
-- [ ] **步骤 6：样片检查**：`New-Item -ItemType Directory -Force tmp/polish-samples`；复制 `tmp/samples/external/clip.mp4` 为 `tmp/polish-samples/clip.mp4`；写 `tmp/polish-samples/clip.srt`（UTF-8）四条：00:00:01,000→00:00:05,000 `People used to bet against me` / `when I fought in the pits.`；00:00:05,500→00:00:09,000 `-Look out!` / `-Fire! Fire!`；00:00:09,500→00:00:13,000 `-The way ahead` / `is clear.` / `-We ride for Winterfell.`；00:00:13,500→00:00:17,000 `I don't want to lead my people into that hell.`。构建，`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t02`，打开 `tmp/polish-samples/clip.mp4`，在 2、7、11 秒暂停截图（`t02-joined`、`t02-dialogue`、`t02-dialogue3`）。判据：第一条一行；第二条两行各以“-”开头；第三条两行，第一行是“-The way ahead is clear.”；有下划线的词，下划线在该词正下方。
-- [ ] **步骤 7：文档**：删去 `product-design-player.md` 第 2 节标注整行；删去 architecture-player 3.4“换行合并”条目里的“目标规则，尚未实现”。
-- [ ] **步骤 8：自审、提交 `feat: join manual subtitle line breaks for display`、PR、合并**；`acceptance.md` A02 登记；填“结果”行。
+- [x] **步骤 4：实现** `JoinDisplayLines`（规则按 architecture-player 3.4：行首尾去空白、去空行；`-` 开头的行开新段；第一行以 `-` 开头且段数 ≥ 2 时段间用 `\n`，否则一段；段内行间：前一行末字符或后一行首字符 `char.IsAscii` 时加一个空格，否则直接相连）；`SubtitleLinePresenter` 原文用 `CueText.Segment(CueText.JoinDisplayLines(CueText.ForDisplay(cue.Text)))`，译文非空时 `CueText.JoinDisplayLines(translation)`。
+- [x] **步骤 5：重跑步骤 3 的命令确认通过**；再跑 `--filter "FullyQualifiedName~PlayerSubtitles"`（Presentation）和 `--filter "FullyQualifiedName~Translation"`（Core）确认原有测试不受影响。
+- [x] **步骤 6：样片检查**：`New-Item -ItemType Directory -Force tmp/polish-samples`；复制 `tmp/samples/external/clip.mp4` 为 `tmp/polish-samples/clip.mp4`；写 `tmp/polish-samples/clip.srt`（UTF-8）四条：00:00:01,000→00:00:05,000 `People used to bet against me` / `when I fought in the pits.`；00:00:05,500→00:00:09,000 `-Look out!` / `-Fire! Fire!`；00:00:09,500→00:00:13,000 `-The way ahead` / `is clear.` / `-We ride for Winterfell.`；00:00:13,500→00:00:17,000 `I don't want to lead my people into that hell.`。构建，`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t02`，打开 `tmp/polish-samples/clip.mp4`，在 2、7、11 秒暂停截图（`t02-joined`、`t02-dialogue`、`t02-dialogue3`）。判据：第一条一行；第二条两行各以“-”开头；第三条两行，第一行是“-The way ahead is clear.”；有下划线的词，下划线在该词正下方。
+- [x] **步骤 7：文档**：删去 `product-design-player.md` 第 2 节标注整行；删去 architecture-player 3.4“换行合并”条目里的“目标规则，尚未实现”。
+- [x] **步骤 8：自审、提交 `feat: join manual subtitle line breaks for display`、PR、合并**；`acceptance.md` A02 登记；填“结果”行。
 
 ## T03：指向范围、手柄不吸附、按帧读取
 

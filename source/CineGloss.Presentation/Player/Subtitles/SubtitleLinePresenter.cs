@@ -19,6 +19,8 @@ public static class SubtitleLinePresenter
         bool isTranslating,
         bool revealed = false)
     {
+        if (!string.IsNullOrEmpty(translation))
+            translation = CueText.JoinDisplayLines(translation);
         var hasTranslation = !string.IsNullOrEmpty(translation);
         return mode switch
         {
@@ -40,5 +42,5 @@ public static class SubtitleLinePresenter
         };
     }
 
-    private static IReadOnlyList<TextSegment> WordsOf(Cue cue) => CueText.Segment(CueText.ForDisplay(cue.Text));
+    private static IReadOnlyList<TextSegment> WordsOf(Cue cue) => CueText.Segment(CueText.JoinDisplayLines(CueText.ForDisplay(cue.Text)));
 }
