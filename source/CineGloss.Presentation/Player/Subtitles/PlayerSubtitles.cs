@@ -39,6 +39,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private int[] lastActiveIndices = [];
     private SubtitleDisplayMode lastLinesMode;
     private bool lastLinesOriginalAss;
+    private OriginalModeTranslation lastOriginalModeTranslation;
     private int? lastRevealedCue;
 
     [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
@@ -467,6 +468,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (!force &&
             lastLinesMode == Mode &&
             lastLinesOriginalAss == IsOriginalAssStyle &&
+            lastOriginalModeTranslation == settings.Current.Subtitle.OriginalModeTranslation &&
             lastRevealedCue == currentRevealed &&
             SameIndices(lastActiveIndices, active))
             return;
@@ -474,6 +476,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         lastActiveIndices = active.Select(c => c.Index).ToArray();
         lastLinesMode = Mode;
         lastLinesOriginalAss = IsOriginalAssStyle;
+        lastOriginalModeTranslation = settings.Current.Subtitle.OriginalModeTranslation;
         lastRevealedCue = currentRevealed;
         CurrentLines = active.Select(c => PresentCue(c, allowReveal: true)).ToArray();
     }
@@ -484,7 +487,9 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         var text = result is not null ? CueText.ForDisplay(result.Translation) : null;
         var isTranslating = translations?.IsTranslating(cue.Index) == true;
         var revealed = allowReveal && reveal?.RevealedCue == cue.Index;
-        return SubtitleLinePresenter.Present(cue, Mode, text, isTranslating, revealed);
+        // The blur only applies on screen; the subtitle list (allowReveal false) keeps original-only lines.
+        var originalModeTranslation = allowReveal ? settings.Current.Subtitle.OriginalModeTranslation : OriginalModeTranslation.OnDemand;
+        return SubtitleLinePresenter.Present(cue, Mode, text, isTranslating, revealed, originalModeTranslation);
     }
 
     private static bool SameIndices(int[] previous, IReadOnlyList<Cue> active)

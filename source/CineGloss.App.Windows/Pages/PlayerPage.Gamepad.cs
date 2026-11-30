@@ -190,8 +190,12 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     private void OnGamepadCursorChanged(object? sender, EventArgs e)
     {
-        shiftLock.SetCursorInside(gamepadCursor is { IsVisible: true } cursor &&
-            InSubtitleArea(VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y))));
+        Point? cursorInRoot = gamepadCursor is { IsVisible: true } cursor
+            ? VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y))
+            : null;
+        shiftLock.SetCursorInside(cursorInRoot is { } point && InSubtitleArea(point));
+        if (gamepadCursor?.IsVisible == true || !pointerInRoot)
+            UpdateTranslationPointing(cursorInRoot);
         UpdateCursorView();
         UpdateGamepadControlsHover();
         UpdateLookupHighlight();

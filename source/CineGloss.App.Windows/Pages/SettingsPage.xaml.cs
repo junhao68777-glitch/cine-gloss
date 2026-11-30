@@ -43,6 +43,12 @@ public sealed partial class SettingsPage : Page
         BottomOffsetPicker.ItemsSource = viewModel.BottomOffsetOptions;
         BottomOffsetPicker.SelectedItem = viewModel.BottomOffsetOptions.FirstOrDefault(o => o.Value == viewModel.SubtitleBottomOffset);
         RevealOnPauseToggle.IsOn = viewModel.ShowTranslationOnManualPause;
+        OriginalModeTranslationPicker.ItemsSource = viewModel.OriginalModeTranslationOptions;
+        OriginalModeTranslationPicker.SelectedItem = viewModel.OriginalModeTranslationOptions.First(o => o.Value == viewModel.OriginalModeTranslation);
+        ShowCueStripToggle.IsOn = viewModel.ShowCueStrip;
+        CueStripPlacementPicker.ItemsSource = viewModel.CueStripPlacementOptions;
+        CueStripPlacementPicker.SelectedItem = viewModel.CueStripPlacementOptions.First(o => o.Value == viewModel.CueStripPlacement);
+        CueStripPlacementPicker.IsEnabled = viewModel.ShowCueStrip;
         MarkKaoyanToggle.IsOn = viewModel.MarkKaoyan;
         MarkCet6Toggle.IsOn = viewModel.MarkCet6;
         AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
@@ -195,6 +201,24 @@ public sealed partial class SettingsPage : Page
 
     private void OnRevealOnPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.ShowTranslationOnManualPause = ((ToggleSwitch)sender).IsOn;
+
+    private void OnOriginalModeTranslationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OriginalModeTranslationPicker.SelectedItem is SettingOption<OriginalModeTranslation> option)
+            viewModel.OriginalModeTranslation = option.Value;
+    }
+
+    private void OnShowCueStripChanged(object sender, RoutedEventArgs e)
+    {
+        viewModel.ShowCueStrip = ((ToggleSwitch)sender).IsOn;
+        CueStripPlacementPicker.IsEnabled = viewModel.ShowCueStrip;
+    }
+
+    private void OnCueStripPlacementChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (CueStripPlacementPicker.SelectedItem is SettingOption<CueStripPlacement> option)
+            viewModel.CueStripPlacement = option.Value;
+    }
 
     private void OnMarkKaoyanChanged(object sender, RoutedEventArgs e) =>
         viewModel.MarkKaoyan = ((ToggleSwitch)sender).IsOn;

@@ -1,3 +1,4 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
 
 namespace CineGloss.Presentation.Player.Subtitles;
@@ -8,7 +9,8 @@ public sealed record SubtitleLine(
     string? Translation,
     bool TranslationUsesOriginalSize,
     string? StatusText,
-    bool ShowFallbackTag);
+    bool ShowFallbackTag,
+    bool TranslationBlurred = false);
 
 public static class SubtitleLinePresenter
 {
@@ -17,13 +19,17 @@ public static class SubtitleLinePresenter
         SubtitleDisplayMode mode,
         string? translation,
         bool isTranslating,
-        bool revealed = false)
+        bool revealed = false,
+        OriginalModeTranslation originalModeTranslation = OriginalModeTranslation.OnDemand)
     {
         if (!string.IsNullOrEmpty(translation))
             translation = CueText.JoinDisplayLines(translation);
         var hasTranslation = !string.IsNullOrEmpty(translation);
+        var blur = originalModeTranslation == OriginalModeTranslation.Blur;
         return mode switch
         {
+            SubtitleDisplayMode.Original when blur && !revealed && hasTranslation =>
+                new SubtitleLine(cue.Index, WordsOf(cue), translation, false, null, false, TranslationBlurred: true),
             SubtitleDisplayMode.Original when revealed && hasTranslation =>
                 new SubtitleLine(cue.Index, WordsOf(cue), translation, false, null, false),
             SubtitleDisplayMode.Original when revealed =>

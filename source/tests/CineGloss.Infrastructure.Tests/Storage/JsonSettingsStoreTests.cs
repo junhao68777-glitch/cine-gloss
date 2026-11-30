@@ -189,4 +189,30 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(directory, recursive: true);
+
+    [Fact]
+    public void Original_mode_translation_defaults_to_blur_and_round_trips()
+    {
+        Assert.Equal(OriginalModeTranslation.Blur, new JsonSettingsStore(SettingsFile).Current.Subtitle.OriginalModeTranslation);
+
+        var store = new JsonSettingsStore(SettingsFile);
+        store.Update(s => s with { Subtitle = s.Subtitle with { OriginalModeTranslation = OriginalModeTranslation.OnDemand } });
+        Assert.Equal(OriginalModeTranslation.OnDemand, new JsonSettingsStore(SettingsFile).Current.Subtitle.OriginalModeTranslation);
+
+        File.WriteAllText(SettingsFile, """{"subtitle":{"originalModeTranslation":9}}""");
+        Assert.Equal(OriginalModeTranslation.Blur, new JsonSettingsStore(SettingsFile).Current.Subtitle.OriginalModeTranslation);
+    }
+
+    [Fact]
+    public void Cue_strip_settings_default_and_fallback()
+    {
+        var defaults = new JsonSettingsStore(SettingsFile).Current.Subtitle;
+        Assert.True(defaults.ShowCueStrip);
+        Assert.Equal(CueStripPlacement.WithControls, defaults.CueStripPlacement);
+
+        File.WriteAllText(SettingsFile, """{"subtitle":{"showCueStrip":false,"cueStripPlacement":9}}""");
+        var subtitle = new JsonSettingsStore(SettingsFile).Current.Subtitle;
+        Assert.False(subtitle.ShowCueStrip);
+        Assert.Equal(CueStripPlacement.WithControls, subtitle.CueStripPlacement);
+    }
 }

@@ -48,6 +48,9 @@ public sealed partial class PlayerPage : Page
     private SwapChainBinder? binder;
     private EngineSubtitleLift? subtitleLift;
     private readonly SubtitleShiftLock shiftLock = new(controlsVisible: true);
+    private ISettingsStore? settingsStore;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? translationLeaveTimer;
+    private int? pointedTranslationCue;
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
     private Task? closing;
@@ -146,7 +149,7 @@ public sealed partial class PlayerPage : Page
         appLog = log;
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
         hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
-        var settingsStore = services.GetRequiredService<ISettingsStore>();
+        settingsStore = services.GetRequiredService<ISettingsStore>();
         var settings = settingsStore.Current.Playback;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
@@ -500,9 +503,60 @@ public sealed partial class PlayerPage : Page
     private void OnTranslationsChanged(object? sender, EventArgs e) =>
         viewModel?.Lookup?.OnTranslationsChanged();
 
+    private bool BlursTranslations => settingsStore?.Current.Subtitle.OriginalModeTranslation == OriginalModeTranslation.Blur;
+
+    /// <summary>
+    /// Reveals the blurred translation line under the pointer or gamepad cursor (a point in <see cref="PlayerRoot"/>
+    /// coordinates, null when neither points anywhere); leaving it blurs it again after 300 ms.
+    /// </summary>
+    private void UpdateTranslationPointing(Point? inPlayerRoot)
+    {
+        int? cue = null;
+        if (inPlayerRoot is { } point)
+        {
+            try
+            {
+                var inRoot = PlayerRoot.TransformToVisual(SubtitlesView.WordRoot).TransformPoint(point);
+                foreach (var (cueIndex, area) in SubtitlesView.TranslationAreas)
+                {
+                    if (area.Contains(inRoot))
+                    {
+                        cue = cueIndex;
+                        break;
+                    }
+                }
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        if (cue is not null)
+        {
+            translationLeaveTimer?.Stop();
+            pointedTranslationCue = cue;
+            SubtitlesView.SetPointedTranslation(cue);
+            return;
+        }
+        if (pointedTranslationCue is null || translationLeaveTimer?.IsRunning == true)
+            return;
+        if (translationLeaveTimer is null)
+        {
+            translationLeaveTimer = DispatcherQueue.CreateTimer();
+            translationLeaveTimer.Interval = TimeSpan.FromMilliseconds(300);
+            translationLeaveTimer.IsRepeating = false;
+            translationLeaveTimer.Tick += (_, _) =>
+            {
+                pointedTranslationCue = null;
+                SubtitlesView.SetPointedTranslation(null);
+            };
+        }
+        translationLeaveTimer.Start();
+    }
+
     private void UpdateRevealButton()
     {
-        if (!pointerInRoot ||
+        if (!pointerInRoot || BlursTranslations ||
             viewModel?.Subtitles is not { Mode: SubtitleDisplayMode.Original, IsOriginalAssStyle: false } ||
             SubtitlesView.PrimaryOriginalBounds() is not { } origBounds)
         {
@@ -545,6 +599,8 @@ public sealed partial class PlayerPage : Page
     private void UpdateHover()
     {
         UpdateRevealButton();
+        if (gamepadCursor?.IsVisible != true)
+            UpdateTranslationPointing(pointerInRoot ? lastPointerInRoot : null);
         if (gamepadCursor?.IsVisible == true || viewModel?.Lookup is not { IsAvailable: true } lookup)
             return;
         if (!pointerInRoot)
@@ -960,6 +1016,7 @@ public sealed partial class PlayerPage : Page
         binder = null;
         subtitleLift?.Detach();
         subtitleLift = null;
+        translationLeaveTimer?.Stop();
         if (active is not null)
             await active.DisposeAsync();
     }

@@ -5,10 +5,12 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
@@ -30,12 +32,18 @@ public sealed partial class SubtitleOverlay : UserControl
     private const double HighlightPointedOpacity = 0.18;
     private const double HighlightCardOpacity = 0.24;
     private const double InteractionMargin = 24;
+    private const double TranslationAreaMargin = 8;
+    private const float BlurRadius = 12f;
+    private static readonly TimeSpan RevealDuration = TimeSpan.FromMilliseconds(150);
     private static readonly SolidColorBrush KaoyanBrush = new(Color.FromArgb(0xFF, 0xFF, 0x9F, 0x43));
     private static readonly SolidColorBrush Cet6Brush = new(Color.FromArgb(0xFF, 0x4F, 0xB3, 0xFF));
     private const double UnderlineOffsetFactor = 1.32;
 
     private readonly List<(WordRef Word, TextBlock Block, Run Run)> wordRuns = [];
     private readonly List<Border> underlineRects = [];
+    private readonly List<BlurredTranslation> blurredTranslations = [];
+    private HashSet<int> previouslyBlurred = [];
+    private int? pointedTranslation;
     private IReadOnlyList<(WordRef Word, Rect Bounds)> wordBoxes = [];
     private IReadOnlyList<(WordRef Word, Rect Area)> hitAreas = [];
     private IReadOnlyList<SubtitleLine> currentLines = [];
@@ -75,6 +83,34 @@ public sealed partial class SubtitleOverlay : UserControl
             return new Rect(bounds.Left - InteractionMargin, bounds.Top - InteractionMargin,
                 bounds.Width + 2 * InteractionMargin, bounds.Height + 2 * InteractionMargin);
         }
+    }
+
+    /// <summary>Blurred translation lines in <see cref="WordRoot"/> coordinates, already grown by 8 px.</summary>
+    public IReadOnlyList<(int CueIndex, Rect Area)> TranslationAreas
+    {
+        get
+        {
+            var areas = new List<(int, Rect)>(blurredTranslations.Count);
+            foreach (var entry in blurredTranslations)
+            {
+                if (entry.Host.ActualWidth <= 0)
+                    continue;
+                var bounds = entry.Host.TransformToVisual(Root).TransformBounds(new Rect(0, 0, entry.Host.ActualWidth, entry.Host.ActualHeight));
+                areas.Add((entry.CueIndex, new Rect(bounds.Left - TranslationAreaMargin, bounds.Top - TranslationAreaMargin,
+                    bounds.Width + 2 * TranslationAreaMargin, bounds.Height + 2 * TranslationAreaMargin)));
+            }
+            return areas;
+        }
+    }
+
+    /// <summary>Reveals the blurred translation of one cue while it is pointed at; null blurs them all again.</summary>
+    public void SetPointedTranslation(int? cueIndex)
+    {
+        if (cueIndex == pointedTranslation)
+            return;
+        pointedTranslation = cueIndex;
+        foreach (var entry in blurredTranslations)
+            SetRevealed(entry, entry.CueIndex == cueIndex, animate: true);
     }
 
     public event EventHandler? WordBoxesChanged;
@@ -235,6 +271,9 @@ public sealed partial class SubtitleOverlay : UserControl
         wordRuns.Clear();
         wordBoxes = [];
         hitAreas = [];
+        var wasBlurred = previouslyBlurred;
+        previouslyBlurred = [];
+        blurredTranslations.Clear();
         ClearHighlightVisual();
         ClearUnderlineVisuals();
 
@@ -332,7 +371,18 @@ public sealed partial class SubtitleOverlay : UserControl
                     TextWrapping = TextWrapping.Wrap,
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
-                container.Children.Add(WrapWithShadow(block));
+                if (line.TranslationBlurred)
+                {
+                    container.Children.Add(WrapBlurred(line.CueIndex, block));
+                    previouslyBlurred.Add(line.CueIndex);
+                }
+                else
+                {
+                    container.Children.Add(WrapWithShadow(block));
+                    // Revealed by key: fade in from the blur rather than popping in.
+                    if (wasBlurred.Contains(line.CueIndex) && !Themes.Motion.IsReduced)
+                        Animate(ElementCompositionPreview.GetElementVisual(block), 0f, 1f);
+                }
             }
             else if (!string.IsNullOrEmpty(line.StatusText))
             {
@@ -498,6 +548,47 @@ public sealed partial class SubtitleOverlay : UserControl
         TextShadow.Attach(text, shadowHost);
         return grid;
     }
+
+    private Grid WrapBlurred(int cueIndex, TextBlock text)
+    {
+        var shadowHost = new Grid();
+        var blurHost = new Grid();
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+        grid.Children.Add(blurHost);
+        grid.Children.Add(shadowHost);
+        grid.Children.Add(text);
+        var outline = TextShadow.Attach(text, shadowHost);
+        var blur = TextShadow.AttachBlur(text, blurHost, TranslationBrush.Color, BlurRadius);
+        var entry = new BlurredTranslation(cueIndex, grid, ElementCompositionPreview.GetElementVisual(text), outline, blur);
+        blurredTranslations.Add(entry);
+        SetRevealed(entry, cueIndex == pointedTranslation, animate: false);
+        return grid;
+    }
+
+    private static void SetRevealed(BlurredTranslation entry, bool revealed, bool animate)
+    {
+        var clear = revealed ? 1f : 0f;
+        animate &= !Themes.Motion.IsReduced;
+        foreach (var (visual, target) in new[] { (entry.Text, clear), (entry.Outline, clear), (entry.Blur, 1f - clear) })
+        {
+            if (animate)
+                Animate(visual, visual.Opacity, target);
+            else
+                visual.Opacity = target;
+        }
+    }
+
+    private static void Animate(Visual visual, float from, float to)
+    {
+        var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertKeyFrame(0f, from);
+        animation.InsertKeyFrame(1f, to);
+        animation.Duration = RevealDuration;
+        visual.Opacity = to;
+        visual.StartAnimation(nameof(Visual.Opacity), animation);
+    }
+
+    private sealed record BlurredTranslation(int CueIndex, FrameworkElement Host, Visual Text, Visual Outline, Visual Blur);
 
     private static Border CreateStatusBadge(string text) => new()
     {
