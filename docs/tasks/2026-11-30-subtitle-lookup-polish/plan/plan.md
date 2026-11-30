@@ -25,7 +25,7 @@
 
 **创建时间：** 2026-11-30 12:36（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 执行中（T01～T06 已完成，等待 T07 用户检查）
 
 ## 规格依据
 
@@ -177,7 +177,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`eeb7f6c`；按用户 2026-11-30 的要求，T02～T06 合在一个分支和一个 PR 里，PR #64 关闭）。
 
 ### 实施步骤
 
@@ -226,30 +226,30 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。若 `CompositionTarget.Rendering` 在没有画面变化时不触发、导致模拟检查里光标不动：改为在 `Rendering` 之外保留 16 ms 定时器作兜底，只在 `Rendering` 超过 50 ms 未触发时由定时器读取，并在“结果”行写明。
 
-**结果：** 未完成
+**结果：** 完成（`fe248c4`，同一 PR）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试 `WordHitAreasTests`**
+- [x] **步骤 1：写测试 `WordHitAreasTests`**
   - `Neighbours_meet_at_gap_midpoint`：同一行两词 `(10,0,50,30)`、`(60,0,100,30)` → 第一个 `Right == 55`，第二个 `Left == 55`。
   - `Line_ends_extend_by_8`：上例第一个 `Left == 2`，第二个 `Right == 108`。
   - `Vertical_spans_whole_line`：同一行 `(10,2,50,28)`、`(60,0,100,30)` → 两个都是 `Top == 0`、`Bottom == 30`。
   - `Separate_lines_do_not_merge`：`Top` 为 0 和 40 的两个词各自成行，互不延伸。
   - `Find_returns_index_or_null`：`Find(55, 15, areas) == 0 或 1`（边界含在内，取第一个），`Find(200, 15, areas) == null`。
-- [ ] **步骤 2：改写光标测试**：删去 `VirtualCursorTests` 中两项吸附测试（见“全局约束”的例外，由上一步的 `WordHitAreasTests` 取代）。`GamepadCursorTests`：`Snapping_opens_card_immediately` 改名 `Pointing_at_word_opens_card_immediately`（光标坐标落入范围即开卡，且 `X`、`Y` 等于摇杆坐标）；`Closing_card_keeps_it_closed_until_a_new_snap` 改名 `Closing_card_keeps_it_closed_until_another_word`；`Jump_to_first_word_snaps_first_target` 改名 `Jump_to_first_word_points_at_first_target`；`Targets_update_keeps_snap_when_word_still_present` 改名 `Targets_update_keeps_pointed_word_when_still_present`（光标随单词平移的行为保留）；`Targets_without_snapped_word_clear_snap` 改名 `Targets_without_pointed_word_clear_it`。新增 `Near_but_outside_area_points_at_nothing`：离范围 10 px 时 `PointedWord == null`。
-- [ ] **步骤 3：运行确认失败**
+- [x] **步骤 2：改写光标测试**：删去 `VirtualCursorTests` 中两项吸附测试（见“全局约束”的例外，由上一步的 `WordHitAreasTests` 取代）。`GamepadCursorTests`：`Snapping_opens_card_immediately` 改名 `Pointing_at_word_opens_card_immediately`（光标坐标落入范围即开卡，且 `X`、`Y` 等于摇杆坐标）；`Closing_card_keeps_it_closed_until_a_new_snap` 改名 `Closing_card_keeps_it_closed_until_another_word`；`Jump_to_first_word_snaps_first_target` 改名 `Jump_to_first_word_points_at_first_target`；`Targets_update_keeps_snap_when_word_still_present` 改名 `Targets_update_keeps_pointed_word_when_still_present`（光标随单词平移的行为保留）；`Targets_without_snapped_word_clear_snap` 改名 `Targets_without_pointed_word_clear_it`。新增 `Near_but_outside_area_points_at_nothing`：离范围 10 px 时 `PointedWord == null`。
+- [x] **步骤 3：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~WordHitAreasTests|FullyQualifiedName~VirtualCursorTests"
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~GamepadCursorTests"
 ```
 
-- [ ] **步骤 4：实现 Core 与 Presentation**：`WordHitAreas` 按 architecture-player 3.5（同一行 = `Top` 相差 < 2 px，行内按 `Left` 排序后两两取空隙中点）；删 `VirtualCursor.Snap` 及两个常量；`GamepadCursor` 删 `snappedIndex`、`SnapOffset`，`X`/`Y` 返回自身坐标，`PointedWord` = `WordHitAreas.Find` 命中的目标，`NotifyIfChanged` 按 `PointedWord` 变化开卡、关卡（逻辑同原吸附）；`JumpToFirstWord` 把坐标放到第一个范围中心。
-- [ ] **步骤 5：实现 App.Windows**：`SubtitleOverlay.OnLayoutUpdated` 在得到单词矩形后用 `WordHitAreas.Build` 算 `HitAreas`；`HitTest` 改为在 `HitAreas` 上 `Find`；`PlayerPage.UpdateCursorTargets` 传 `HitAreas`；`UpdateLookupHighlight` 改读 `PointedWord`；`GamepadCursorView` 只保留白色填充（`#CCFFFFFF`）加黑色 1 px 描边，删 `snapped` 画刷；`GamepadInput` 把定时器换成订阅 `CompositionTarget.Rendering`（`UpdateTimerState` 里订阅 / 取消，`OnTick` 逻辑不变，Δt 仍用 `clock.Elapsed`）。
-- [ ] **步骤 6：重跑步骤 3 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
-- [ ] **步骤 7：模拟检查**：样片同 T02 步骤 6，`CINEGLOSS_GAMEPAD_EMULATION=1`、`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t03`；到第一条字幕时按 X 暂停。① 鼠标：`MoveCursor` 依次到“bet”中心、“bet”与“against”之间的空隙中点、“against”中心，各截图——判据：三张都有卡片，空隙那张卡片仍是“bet”或已换成“against”，没有关闭。② 手柄：`rstick 0.3 0 400`（从行中央向右）后截图——判据：光标白色、位置不在任何词的正下方 13 px 处（即没有被拽过去），指着的词有高亮和卡片。③ `rstick 0 -0.5 300` 把光标移到字幕下方空白处后截图——判据：卡片关闭。
-- [ ] **步骤 8：文档**：删去 architecture-input 第 2 节“（目标规则，尚未实现；现为……光标移动不匀）”括号整句，第 4 节开头标注整行；architecture-player 3.5“指向范围”条目的标注；product-design-player 第 4 节标注中的“UX-DIC-02”。
-- [ ] **步骤 9：自审、提交 `feat: point at words by hit areas and drop gamepad cursor snapping`、PR、合并**；`acceptance.md` A03 登记；填“结果”行。
+- [x] **步骤 4：实现 Core 与 Presentation**：`WordHitAreas` 按 architecture-player 3.5（同一行 = `Top` 相差 < 2 px，行内按 `Left` 排序后两两取空隙中点）；删 `VirtualCursor.Snap` 及两个常量；`GamepadCursor` 删 `snappedIndex`、`SnapOffset`，`X`/`Y` 返回自身坐标，`PointedWord` = `WordHitAreas.Find` 命中的目标，`NotifyIfChanged` 按 `PointedWord` 变化开卡、关卡（逻辑同原吸附）；`JumpToFirstWord` 把坐标放到第一个范围中心。
+- [x] **步骤 5：实现 App.Windows**：`SubtitleOverlay.OnLayoutUpdated` 在得到单词矩形后用 `WordHitAreas.Build` 算 `HitAreas`；`HitTest` 改为在 `HitAreas` 上 `Find`；`PlayerPage.UpdateCursorTargets` 传 `HitAreas`；`UpdateLookupHighlight` 改读 `PointedWord`；`GamepadCursorView` 只保留白色填充（`#CCFFFFFF`）加黑色 1 px 描边，删 `snapped` 画刷；`GamepadInput` 把定时器换成订阅 `CompositionTarget.Rendering`（`UpdateTimerState` 里订阅 / 取消，`OnTick` 逻辑不变，Δt 仍用 `clock.Elapsed`）。
+- [x] **步骤 6：重跑步骤 3 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
+- [x] **步骤 7：模拟检查**：样片同 T02 步骤 6，`CINEGLOSS_GAMEPAD_EMULATION=1`、`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t03`；到第一条字幕时按 X 暂停。① 鼠标：`MoveCursor` 依次到“bet”中心、“bet”与“against”之间的空隙中点、“against”中心，各截图——判据：三张都有卡片，空隙那张卡片仍是“bet”或已换成“against”，没有关闭。② 手柄：`rstick 0.3 0 400`（从行中央向右）后截图——判据：光标白色、位置不在任何词的正下方 13 px 处（即没有被拽过去），指着的词有高亮和卡片。③ `rstick 0 -0.5 300` 把光标移到字幕下方空白处后截图——判据：卡片关闭。
+- [x] **步骤 8：文档**：删去 architecture-input 第 2 节“（目标规则，尚未实现；现为……光标移动不匀）”括号整句，第 4 节开头标注整行；architecture-player 3.5“指向范围”条目的标注；product-design-player 第 4 节标注中的“UX-DIC-02”。
+- [x] **步骤 9：自审、提交 `feat: point at words by hit areas and drop gamepad cursor snapping`、PR、合并**；`acceptance.md` A03 登记；填“结果”行。
 
 ## T04：查词跟手
 
@@ -276,28 +276,28 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`0105029`，另有 `054c84d` 修正开卡唤出控制栏，见记录“实施中的偏差”）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `PlayerLookupTests.Opens_after_200ms` 改名 `Opens_after_100ms`：99 ms 未开、100 ms 开。新增 `Switches_immediately_while_card_open`：开卡后 `PointerAt` 另一个词，不推进时间，`Card` 已是新词。新增 `Hovered_span_updates_before_card_opens`：`PointerAt` 后立即 `HoveredSpan` 等于该词的 `WordSpan`，`Card` 仍为 `null`；`PointerAt(null)` 后 `HoveredSpan == null`。
   - `SubtitleShiftLockTests`：`Follows_controls_when_unlocked`；`Pointer_inside_freezes_position`（上移状态下 `SetPointerInside(true)`，再 `SetControlsVisible(false)` → 仍 `Raised`；`SetPointerInside(false)` → 变为 `false` 并发 `Changed`）；`Card_open_freezes_lowered_position`（下移状态下开卡后控制栏出现 → 仍不上移）；`Cursor_and_pointer_are_independent`（两个都为真时解除其一仍锁定）；`Changed_fires_only_on_change`。
-- [ ] **步骤 2：运行确认失败**
+- [x] **步骤 2：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~PlayerLookupTests|FullyQualifiedName~SubtitleShiftLockTests"
 ```
 
-- [ ] **步骤 3：实现 Presentation**：`PlayerLookup` 打开定时器 100 ms；`PointerAt` 在 `Card is not null` 且新目标非空、不同于当前卡片目标时直接 `OpenCard`（同 `OpenAt` 的路径），否则照旧走定时器；维护 `HoveredSpan`。`SubtitleShiftLock` 按接口实现：锁定条件 = 指针、光标、卡片任一为真；锁定期间记下最新的控制栏状态，解锁时 `Raised` 取它。
-- [ ] **步骤 4：实现 App.Windows**：
+- [x] **步骤 3：实现 Presentation**：`PlayerLookup` 打开定时器 100 ms；`PointerAt` 在 `Card is not null` 且新目标非空、不同于当前卡片目标时直接 `OpenCard`（同 `OpenAt` 的路径），否则照旧走定时器；维护 `HoveredSpan`。`SubtitleShiftLock` 按接口实现：锁定条件 = 指针、光标、卡片任一为真；锁定期间记下最新的控制栏状态，解锁时 `Raised` 取它。
+- [x] **步骤 4：实现 App.Windows**：
   - `SubtitleOverlay`：`HighlightBrush` 改为白色，`Border` 圆角 7、左右各外扩 5 px、上下同单词矩形；新增 `SetHighlight(WordSpan? span, bool strong)`，`strong` 为真时不透明度 0.24 否则 0.18，新出现时用 100 ms `DoubleAnimation` 从 0 淡入（“减少动画”时直接设）；计算并公开 `InteractionBounds`。
   - `PlayerPage`：高亮 = `displayedCard?.Span`（strong）?? `PointedWord`/`HoveredSpan`（不 strong）；新建 `SubtitleShiftLock`，控制栏可见性变化、卡片开关、指针与光标是否在 `InteractionBounds` 内都喂给它，`Changed` 时用 `Raised` 调 `SubtitlesView.SetControlsVisible` 和 `subtitleLift?.SetControlsVisible`；`OnPointerActivity` 中，指针换算到字幕层坐标后在 `InteractionBounds` 内时不调用 `ReportActivity()`（`PointerPressed` 仍调用）。
   - `LookupCardView`/`PlayerPage.OnLookupPropertyChanged`：卡片从无到有时先 `Opacity = 0` 显示，等 `SizeChanged` 拿到非零高度并 `PositionCard` 后 100 ms 淡入到 1；已开卡换词时直接更新内容和位置，不重放淡入。
-- [ ] **步骤 5：重跑步骤 2 的命令确认通过**；再跑 `--filter "FullyQualifiedName~PlayerViewModelLookupTests|FullyQualifiedName~GamepadCursorTests"`；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
-- [ ] **步骤 6：文档**：删去规格中本任务条目的标注：product-design-player 第 1 节标注里的“UX-PLY-03 的‘操作’范围”、第 4 节标注里剩下的 UX-DIC-01、UX-DIC-03、UX-DIC-09（第 4 节标注删空则删整行）；architecture-player 3.5 三条的标注；architecture-input 第 1.1 节标注整行。
-- [ ] **步骤 7：样片检查**：样片同 T02 步骤 6，`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t04`。① 播放中鼠标移到“bet”上，0.05 秒内截图——判据：有白色圆角底、还没有卡片；0.3 秒后截图——判据：卡片已出现，位置在单词正上方。② 等控制栏淡出（字幕在低位），鼠标从画面中部直接移到字幕上并在字幕上来回移动 5 秒后截图——判据：控制栏没有出现，字幕仍在低位。③ 鼠标先在画面中部移动唤出控制栏（字幕上移），再移到字幕上停 5 秒后截图——判据：控制栏已淡出但字幕仍在高位。④ 把鼠标移到画面顶部，0.5 秒后截图——判据：字幕回到低位。
-- [ ] **步骤 8：自审、提交 `feat: make word lookup follow the pointer smoothly`、PR、合并**；`acceptance.md` A04 登记；填“结果”行。
+- [x] **步骤 5：重跑步骤 2 的命令确认通过**；再跑 `--filter "FullyQualifiedName~PlayerViewModelLookupTests|FullyQualifiedName~GamepadCursorTests"`；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
+- [x] **步骤 6：文档**：删去规格中本任务条目的标注：product-design-player 第 1 节标注里的“UX-PLY-03 的‘操作’范围”、第 4 节标注里剩下的 UX-DIC-01、UX-DIC-03、UX-DIC-09（第 4 节标注删空则删整行）；architecture-player 3.5 三条的标注；architecture-input 第 1.1 节标注整行。
+- [x] **步骤 7：样片检查**：样片同 T02 步骤 6，`CINEGLOSS_DATA_DIR=E:\watch\tmp\appdata-polish-t04`。① 播放中鼠标移到“bet”上，0.05 秒内截图——判据：有白色圆角底、还没有卡片；0.3 秒后截图——判据：卡片已出现，位置在单词正上方。② 等控制栏淡出（字幕在低位），鼠标从画面中部直接移到字幕上并在字幕上来回移动 5 秒后截图——判据：控制栏没有出现，字幕仍在低位。③ 鼠标先在画面中部移动唤出控制栏（字幕上移），再移到字幕上停 5 秒后截图——判据：控制栏已淡出但字幕仍在高位。④ 把鼠标移到画面顶部，0.5 秒后截图——判据：字幕回到低位。
+- [x] **步骤 8：自审、提交 `feat: make word lookup follow the pointer smoothly`、PR、合并**；`acceptance.md` A04 登记；填“结果”行。
 
 ## T05：模糊遮挡译文
 
@@ -319,29 +319,29 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。模糊强度预案见步骤 8。
 
-**结果：** 未完成
+**结果：** 完成（`f3bb4fb`，模糊强度未用预案）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `SubtitleLinePresenterTests`：`Blur_style_blurs_translated_line_in_original_mode`（`Translation` 非空且 `TranslationBlurred`）；`Blur_style_reveals_when_revealed`（`revealed: true` → `TranslationBlurred == false`）；`Blur_style_hides_untranslated_line`（无译文、未揭开 → `Translation == null`、`StatusText == null`）；`Blur_style_shows_status_when_revealed_untranslated`（→ `StatusText == "未翻译"` 或 `"翻译中…"`）；`Bilingual_is_never_blurred`。
   - `JsonSettingsStoreTests.Original_mode_translation_defaults_to_blur_and_round_trips`：新文件默认 `Blur`；写 `OnDemand` 后重读相等；JSON 里写非法字符串时回退 `Blur`。
   - `SettingsViewModelTests.Original_mode_translation_updates_settings`。
   - `LineTranslationRevealTests`：现有测试不变，确认在两种方式下行为一致（不新增）。
-- [ ] **步骤 2：运行确认失败**
+- [x] **步骤 2：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~SubtitleLinePresenterTests|FullyQualifiedName~SettingsViewModelTests|FullyQualifiedName~LineTranslationRevealTests"
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~JsonSettingsStoreTests"
 ```
 
-- [ ] **步骤 3：实现设置与呈现**：按 Files 加枚举、属性、回退、设置行；`Present` 在 `mode == Original && originalModeTranslation == Blur` 时：有译文且未揭开 → `TranslationBlurred = true` 带译文；有译文且揭开 → 清楚的译文；无译文且揭开 → 状态小字；无译文且未揭开 → 只有原文。
-- [ ] **步骤 4：实现模糊层**：`TextShadow.Attach` 返回 `TextShadowHandle`（`SetVisible(bool)`，切换描边容器的 `Opacity`）。`SubtitleOverlay.Rebuild` 对 `TranslationBlurred` 的行：文字 `Opacity = 0`，描边隐藏，在同一个宿主里加一层 `SpriteVisual`，其 `Shadow` 为 `DropShadow { Mask = text.GetAlphaMask(), Color = #FFE9A8, BlurRadius = 12, Opacity = 0.85, Offset = 0 }`，大小随宿主。揭开（按键揭开走 `TranslationBlurred = false` 重建；指向揭开走 `SetPointedTranslation`）：用合成 `ScalarKeyFrameAnimation` 150 ms 把文字可见度到 1、模糊层 `Opacity` 到 0、描边恢复；恢复模糊反向；“减少动画”时直接设值。按 architecture-player 3.4 计算 `TranslationAreas`。
-- [ ] **步骤 5：实现指向与按钮**：`PlayerPage.UpdateHover` 和光标变化时，把指针或光标坐标换算到字幕层，在 `TranslationAreas` 内就 `SetPointedTranslation(该句)`，离开后启动 300 ms 定时器再 `SetPointedTranslation(null)`；`UpdateRevealButton` 在 `OriginalModeTranslation == Blur` 时始终隐藏按钮。
-- [ ] **步骤 6：重跑步骤 2 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
-- [ ] **步骤 7：文档**：删去规格中本任务条目的标注（product-design-player 第 2.1 节标注整行、第 5.1 节和第 5.3 节标注中 A / T 键部分，删空则删整行；settings 标注中的“原文模式下的译文”和“模糊过渡”；architecture-player 3.4“模糊遮挡”）。
-- [ ] **步骤 8：真实片源检查（含模糊预案）**：按全局约束复制 `tmp/appdata-polish-t05-real`，打开 S05E02，显示模式为原文，跳到 10:00 附近已翻译的句子并暂停。① 截图 `t05-blur` 后用 `Read` 放大查看译文行——判据：看得出有一行淡黄色，认不出任何汉字，没有黑色轮廓。认得出时依次把 `BlurRadius` 改为 16、20 重试；20 仍认得出时在下层再叠一层同样的 `DropShadow`（两层各 0.6 不透明）重试；仍认得出则按“执行授权”第 3 条停下。② 鼠标移到译文行上截图——判据：译文清楚、原文单词没有高亮或卡片。③ 鼠标从译文行移到原文“下方 30 px 之外”，0.5 秒后截图——判据：恢复模糊。④ 按 T 截图——判据：清楚；按 D（下一句）后截图——判据：新句子模糊。⑤ 鼠标移到原文上——判据：没有“译”按钮。⑥ 设置里改为“按需显示”回到播放页——判据：译文行消失，鼠标移到原文上出现“译”按钮。
-- [ ] **步骤 9：自审、提交 `feat: blur line translations in original mode by default`、PR、合并**；`acceptance.md` A05 登记；填“结果”行。
+- [x] **步骤 3：实现设置与呈现**：按 Files 加枚举、属性、回退、设置行；`Present` 在 `mode == Original && originalModeTranslation == Blur` 时：有译文且未揭开 → `TranslationBlurred = true` 带译文；有译文且揭开 → 清楚的译文；无译文且揭开 → 状态小字；无译文且未揭开 → 只有原文。
+- [x] **步骤 4：实现模糊层**：`TextShadow.Attach` 返回 `TextShadowHandle`（`SetVisible(bool)`，切换描边容器的 `Opacity`）。`SubtitleOverlay.Rebuild` 对 `TranslationBlurred` 的行：文字 `Opacity = 0`，描边隐藏，在同一个宿主里加一层 `SpriteVisual`，其 `Shadow` 为 `DropShadow { Mask = text.GetAlphaMask(), Color = #FFE9A8, BlurRadius = 12, Opacity = 0.85, Offset = 0 }`，大小随宿主。揭开（按键揭开走 `TranslationBlurred = false` 重建；指向揭开走 `SetPointedTranslation`）：用合成 `ScalarKeyFrameAnimation` 150 ms 把文字可见度到 1、模糊层 `Opacity` 到 0、描边恢复；恢复模糊反向；“减少动画”时直接设值。按 architecture-player 3.4 计算 `TranslationAreas`。
+- [x] **步骤 5：实现指向与按钮**：`PlayerPage.UpdateHover` 和光标变化时，把指针或光标坐标换算到字幕层，在 `TranslationAreas` 内就 `SetPointedTranslation(该句)`，离开后启动 300 ms 定时器再 `SetPointedTranslation(null)`；`UpdateRevealButton` 在 `OriginalModeTranslation == Blur` 时始终隐藏按钮。
+- [x] **步骤 6：重跑步骤 2 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
+- [x] **步骤 7：文档**：删去规格中本任务条目的标注（product-design-player 第 2.1 节标注整行、第 5.1 节和第 5.3 节标注中 A / T 键部分，删空则删整行；settings 标注中的“原文模式下的译文”和“模糊过渡”；architecture-player 3.4“模糊遮挡”）。
+- [x] **步骤 8：真实片源检查（含模糊预案）**：按全局约束复制 `tmp/appdata-polish-t05-real`，打开 S05E02，显示模式为原文，跳到 10:00 附近已翻译的句子并暂停。① 截图 `t05-blur` 后用 `Read` 放大查看译文行——判据：看得出有一行淡黄色，认不出任何汉字，没有黑色轮廓。认得出时依次把 `BlurRadius` 改为 16、20 重试；20 仍认得出时在下层再叠一层同样的 `DropShadow`（两层各 0.6 不透明）重试；仍认得出则按“执行授权”第 3 条停下。② 鼠标移到译文行上截图——判据：译文清楚、原文单词没有高亮或卡片。③ 鼠标从译文行移到原文“下方 30 px 之外”，0.5 秒后截图——判据：恢复模糊。④ 按 T 截图——判据：清楚；按 D（下一句）后截图——判据：新句子模糊。⑤ 鼠标移到原文上——判据：没有“译”按钮。⑥ 设置里改为“按需显示”回到播放页——判据：译文行消失，鼠标移到原文上出现“译”按钮。
+- [x] **步骤 9：自审、提交 `feat: blur line translations in original mode by default`、PR、合并**；`acceptance.md` A05 登记；填“结果”行。
 
 ## T06：句子条与翻译红点
 
@@ -364,27 +364,27 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`06a796f`）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `CueStripWindowTests`：`Includes_only_cues_intersecting_window`（`now = 60 s`，条目 [20,25)、[29,32)、[59,62)、[89,91)、[95,96) → 返回后四个中的前三个，[20,25) 和 [95,96) 不在内）；`Positions_are_fractions_clipped_to_window`（[29,32) → `Start == 0`、`End == (32−30)/60`；[59,62) → `Start == 29/60`）；`Marks_cue_containing_now_as_current`；`Empty_when_no_cues`。
   - `TranslationPanelViewModelTests.Failed_batches_show_failed_dot`：翻译结束且有失败批次 → `Dot == ControlDot.Failed`；全部成功 → `Done`。
   - `SettingsViewModelTests.Cue_strip_settings_update`；`JsonSettingsStoreTests.Cue_strip_settings_default_and_fallback`（默认 `true` / `WithControls`，非法枚举回退 `WithControls`）。
-- [ ] **步骤 2：运行确认失败**
+- [x] **步骤 2：运行确认失败**
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~CueStripWindowTests|FullyQualifiedName~TranslationPanelViewModelTests|FullyQualifiedName~SettingsViewModelTests"
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~JsonSettingsStoreTests"
 ```
 
-- [ ] **步骤 3：实现 Presentation 与设置**：`CueStripWindow.Build` 用二分查找找第一个 `End > now − halfSpan` 的条目，向后取到 `Start ≥ now + halfSpan` 为止；`TranslationPanelViewModel` 在原来给 `Done` 或 `None` 的分支里，有失败批次且不在进行中时给 `Failed`；设置三件套照 T05 写法。
-- [ ] **步骤 4：实现视图**：`CueStripView`（`Canvas`，高 13 px，段高 5 px 垂直居中，圆角 2.5，普通 `#38FFFFFF`、当前 `#D9FFFFFF`、悬停 `#80FFFFFF`，正中 2 px 白色竖线高 13 px；`Update` 复用已有 `Border`，多余的折叠，不足时新建；点击按 `X / 宽度` 找到所在段发 `CueClicked`）。`PlayerPage`：删 `ProgressSegments`；在原位置（`Controls` 第 1 行）放 `CueStripView`；“常驻”时另一个实例放在 `VideoStage` 底部（`VerticalAlignment=Bottom`、`Margin="24,0,24,12"`），只在控制栏隐藏时可见；可见的实例才订阅 `CompositionTarget.Rendering`，每帧用 `CueStripWindow.Build(timeline.Cues, viewModel.Subtitles.Position, CueStripWindow.HalfSpan)` 更新；`CueClicked` → `viewModel.JumpToCue`。没有字幕或 ASS 原样模式时都隐藏。常驻且控制栏隐藏时，`SubtitleOverlay` 的低位底边距加 25 px（让字幕在句子条上方）。红点：`ControlDot.Failed` 用 `#FF6B6B`。
-- [ ] **步骤 5：重跑步骤 2 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
-- [ ] **步骤 6：文档**：删去规格中本任务条目的标注（product-design-player 第 1 节标注整行；product-design-player-translation 第 1 节标注整行；settings 标注整行；architecture-player 3.4“句子条”）。
-- [ ] **步骤 7：真实片源检查**：复制 `tmp/appdata-polish-t06-real`，打开 S05E02，播放中晃动鼠标唤出控制栏。① 截图——判据：进度条为灰色、没有绿色条；下方有句子条，正中竖线落在当前句（较亮的一段）上。② 点句子条右侧某段，截图——判据：字幕换成那一句。③ 设置改“常驻”，回到播放等控制栏淡出后截图——判据：底部仍有句子条，字幕在它上方不重叠。④ 连续播放 60 秒，期间每 20 秒截图一次——判据：句子条各段随时间左移、当前段始终在竖线下；流畅程度记“未验证（T07 用户检查）”。⑤ 设置关闭“显示句子条”——判据：句子条消失，“句子条位置”变灰。
-- [ ] **步骤 8：自审、提交 `feat: replace translation-colored progress with a cue strip`、PR、合并**；`acceptance.md` A06 登记；填“结果”行。
+- [x] **步骤 3：实现 Presentation 与设置**：`CueStripWindow.Build` 用二分查找找第一个 `End > now − halfSpan` 的条目，向后取到 `Start ≥ now + halfSpan` 为止；`TranslationPanelViewModel` 在原来给 `Done` 或 `None` 的分支里，有失败批次且不在进行中时给 `Failed`；设置三件套照 T05 写法。
+- [x] **步骤 4：实现视图**：`CueStripView`（`Canvas`，高 13 px，段高 5 px 垂直居中，圆角 2.5，普通 `#38FFFFFF`、当前 `#D9FFFFFF`、悬停 `#80FFFFFF`，正中 2 px 白色竖线高 13 px；`Update` 复用已有 `Border`，多余的折叠，不足时新建；点击按 `X / 宽度` 找到所在段发 `CueClicked`）。`PlayerPage`：删 `ProgressSegments`；在原位置（`Controls` 第 1 行）放 `CueStripView`；“常驻”时另一个实例放在 `VideoStage` 底部（`VerticalAlignment=Bottom`、`Margin="24,0,24,12"`），只在控制栏隐藏时可见；可见的实例才订阅 `CompositionTarget.Rendering`，每帧用 `CueStripWindow.Build(timeline.Cues, viewModel.Subtitles.Position, CueStripWindow.HalfSpan)` 更新；`CueClicked` → `viewModel.JumpToCue`。没有字幕或 ASS 原样模式时都隐藏。常驻且控制栏隐藏时，`SubtitleOverlay` 的低位底边距加 25 px（让字幕在句子条上方）。红点：`ControlDot.Failed` 用 `#FF6B6B`。
+- [x] **步骤 5：重跑步骤 2 的命令确认通过**；`dotnet build source/CineGloss.slnx -c Debug` 无警告。
+- [x] **步骤 6：文档**：删去规格中本任务条目的标注（product-design-player 第 1 节标注整行；product-design-player-translation 第 1 节标注整行；settings 标注整行；architecture-player 3.4“句子条”）。
+- [x] **步骤 7：真实片源检查**：复制 `tmp/appdata-polish-t06-real`，打开 S05E02，播放中晃动鼠标唤出控制栏。① 截图——判据：进度条为灰色、没有绿色条；下方有句子条，正中竖线落在当前句（较亮的一段）上。② 点句子条右侧某段，截图——判据：字幕换成那一句。③ 设置改“常驻”，回到播放等控制栏淡出后截图——判据：底部仍有句子条，字幕在它上方不重叠。④ 连续播放 60 秒，期间每 20 秒截图一次——判据：句子条各段随时间左移、当前段始终在竖线下；流畅程度记“未验证（T07 用户检查）”。⑤ 设置关闭“显示句子条”——判据：句子条消失，“句子条位置”变灰。
+- [x] **步骤 8：自审、提交 `feat: replace translation-colored progress with a cue strip`、PR、合并**；`acceptance.md` A06 登记；填“结果”行。
 
 ## T07：用户真机检查与收尾
 
