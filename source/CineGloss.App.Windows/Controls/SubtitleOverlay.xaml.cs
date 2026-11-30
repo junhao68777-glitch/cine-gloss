@@ -26,7 +26,10 @@ public sealed partial class SubtitleOverlay : UserControl
     private static readonly SolidColorBrush StatusBgBrush = new(Color.FromArgb(0x8C, 0x00, 0x00, 0x00));
     private static readonly SolidColorBrush FallbackTextBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
     private static readonly SolidColorBrush FallbackBgBrush = new(Color.FromArgb(0x99, 0x00, 0x00, 0x00));
-    private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x80, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush HighlightBrush = new(Colors.White);
+    private const double HighlightPointedOpacity = 0.18;
+    private const double HighlightCardOpacity = 0.24;
+    private const double InteractionMargin = 24;
     private static readonly SolidColorBrush KaoyanBrush = new(Color.FromArgb(0xFF, 0xFF, 0x9F, 0x43));
     private static readonly SolidColorBrush Cet6Brush = new(Color.FromArgb(0xFF, 0x4F, 0xB3, 0xFF));
     private const double UnderlineOffsetFactor = 1.32;
@@ -40,6 +43,7 @@ public sealed partial class SubtitleOverlay : UserControl
     private string? currentStatus;
     private SubtitleSettings currentStyle = new();
     private WordSpan? highlightSpan;
+    private bool highlightStrong;
     private Border? highlightRect;
     private bool boxesDirty;
     private bool controlsVisible = true;
@@ -57,6 +61,21 @@ public sealed partial class SubtitleOverlay : UserControl
 
     /// <summary>Pointing areas of <see cref="WordBoxes"/> (same order, same coordinates), see <see cref="WordHitAreas"/>.</summary>
     public IReadOnlyList<(WordRef Word, Rect Area)> HitAreas => hitAreas;
+
+    /// <summary>
+    /// The subtitle area in <see cref="WordRoot"/> coordinates: the lines plus 24 px on every side; null without subtitles.
+    /// </summary>
+    public Rect? InteractionBounds
+    {
+        get
+        {
+            if (currentLines.Count == 0 || LinesHost.ActualWidth <= 0 || LinesHost.ActualHeight <= 0)
+                return null;
+            var bounds = LinesHost.TransformToVisual(Root).TransformBounds(new Rect(0, 0, LinesHost.ActualWidth, LinesHost.ActualHeight));
+            return new Rect(bounds.Left - InteractionMargin, bounds.Top - InteractionMargin,
+                bounds.Width + 2 * InteractionMargin, bounds.Height + 2 * InteractionMargin);
+        }
+    }
 
     public event EventHandler? WordBoxesChanged;
     public event EventHandler? Shifted;
@@ -186,10 +205,20 @@ public sealed partial class SubtitleOverlay : UserControl
         return union;
     }
 
-    public void SetHighlight(WordSpan? span)
+    /// <summary>Highlights a word span: faint while pointed at, stronger while its card is open.</summary>
+    public void SetHighlight(WordSpan? span, bool strong)
     {
+        if (span == highlightSpan && strong == highlightStrong)
+            return;
+        var isNew = span != highlightSpan;
         highlightSpan = span;
-        RedrawHighlight();
+        highlightStrong = strong;
+        if (!isNew && highlightRect is not null)
+        {
+            highlightRect.Opacity = strong ? HighlightCardOpacity : HighlightPointedOpacity;
+            return;
+        }
+        RedrawHighlight(fadeIn: true);
     }
 
     public void SetMarkProvider(Func<SubtitleLine, IReadOnlyList<ExamMark>?> provider)
@@ -356,24 +385,41 @@ public sealed partial class SubtitleOverlay : UserControl
 
     private static CursorBox ToBox(Rect rect) => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
 
-    private void RedrawHighlight()
+    private void RedrawHighlight(bool fadeIn = false)
     {
         ClearHighlightVisual();
         if (highlightSpan is not { } span || BoundsOf(span) is not { } bounds)
             return;
 
+        var opacity = highlightStrong ? HighlightCardOpacity : HighlightPointedOpacity;
         var rect = new Border
         {
             Background = HighlightBrush,
-            CornerRadius = new CornerRadius(4),
-            Width = bounds.Width + 2,
+            CornerRadius = new CornerRadius(7),
+            Width = bounds.Width + 10,
             Height = bounds.Height,
+            Opacity = opacity,
             IsHitTestVisible = false
         };
-        Canvas.SetLeft(rect, bounds.Left - 1);
+        Canvas.SetLeft(rect, bounds.Left - 5);
         Canvas.SetTop(rect, bounds.Top);
         WordLayer.Children.Insert(0, rect);
         highlightRect = rect;
+
+        if (fadeIn && !Themes.Motion.IsReduced)
+        {
+            var anim = new DoubleAnimation
+            {
+                From = 0,
+                To = opacity,
+                Duration = new Duration(TimeSpan.FromMilliseconds(100))
+            };
+            var storyboard = new Storyboard();
+            Storyboard.SetTarget(anim, rect);
+            Storyboard.SetTargetProperty(anim, nameof(Opacity));
+            storyboard.Children.Add(anim);
+            storyboard.Begin();
+        }
     }
 
     private void ClearHighlightVisual()

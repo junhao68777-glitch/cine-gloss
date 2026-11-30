@@ -62,17 +62,43 @@ public sealed class PlayerLookupTests
     }
 
     [Fact]
-    public void Opens_after_200ms()
+    public void Opens_after_100ms()
     {
         var (lookup, _, _, timers) = Create();
         using var _ = lookup;
         lookup.PointerAt(new WordRef(0, 1));
-        timers.Advance(TimeSpan.FromMilliseconds(199));
+        timers.Advance(TimeSpan.FromMilliseconds(99));
         Assert.Null(lookup.Card);
         timers.Advance(TimeSpan.FromMilliseconds(1));
         Assert.NotNull(lookup.Card);
         Assert.Equal("look", lookup.Card.Headword);
         Assert.Equal(new WordSpan(0, 1, 1), lookup.Card.Span);
+    }
+
+    [Fact]
+    public void Switches_immediately_while_card_open()
+    {
+        var (lookup, _, _, timers) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        timers.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.Equal("look", lookup.Card?.Headword);
+
+        lookup.PointerAt(new WordRef(0, 4));
+        Assert.Equal("word", lookup.Card?.Headword);
+    }
+
+    [Fact]
+    public void Hovered_span_updates_before_card_opens()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+        lookup.PointerAt(new WordRef(0, 1));
+        Assert.Equal(new WordSpan(0, 1, 1), lookup.HoveredSpan);
+        Assert.Null(lookup.Card);
+
+        lookup.PointerAt(null);
+        Assert.Null(lookup.HoveredSpan);
     }
 
     [Fact]

@@ -190,6 +190,8 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     private void OnGamepadCursorChanged(object? sender, EventArgs e)
     {
+        shiftLock.SetCursorInside(gamepadCursor is { IsVisible: true } cursor &&
+            InSubtitleArea(VideoStage.TransformToVisual(PlayerRoot).TransformPoint(new Point(cursor.X, cursor.Y))));
         UpdateCursorView();
         UpdateGamepadControlsHover();
         UpdateLookupHighlight();
@@ -228,6 +230,16 @@ public sealed partial class PlayerPage : IGamepadHandler
         CursorPopup.IsOpen = inPopup;
     }
 
-    private void UpdateLookupHighlight() => SubtitlesView.SetHighlight(displayedCard?.Span ??
-        (gamepadCursor?.PointedWord is { } word ? new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex) : null));
+    private void UpdateLookupHighlight()
+    {
+        if (displayedCard is not null)
+        {
+            SubtitlesView.SetHighlight(displayedCard.Span, strong: true);
+            return;
+        }
+        var pointed = gamepadCursor is { IsVisible: true } cursor
+            ? cursor.PointedWord is { } word ? new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex) : null
+            : viewModel?.Lookup?.HoveredSpan;
+        SubtitlesView.SetHighlight(pointed, strong: false);
+    }
 }

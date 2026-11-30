@@ -47,6 +47,7 @@ public sealed partial class PlayerPage : Page
     private CancellationTokenSource? audioRetry;
     private SwapChainBinder? binder;
     private EngineSubtitleLift? subtitleLift;
+    private readonly SubtitleShiftLock shiftLock = new(controlsVisible: true);
     private DisplayHdrMonitor? hdrMonitor;
     private IDisposable? startupObservation;
     private Task? closing;
@@ -72,6 +73,7 @@ public sealed partial class PlayerPage : Page
     public PlayerPage()
     {
         InitializeComponent();
+        shiftLock.Changed += OnShiftLockChanged;
         foreach (var flyout in new FlyoutBase[] { ModeMenu, AudioMenu, SpeedMenu, VolumeFlyout })
         {
             flyout.ShouldConstrainToRootBounds = true;
@@ -80,7 +82,7 @@ public sealed partial class PlayerPage : Page
         }
         PlayerRoot.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnPointerActivity), true);
         PlayerRoot.AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerActivity), true);
-        PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerActivity), true);
+        PlayerRoot.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerPressedActivity), true);
         Progress.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
         Progress.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
         Progress.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressReleased), true);
@@ -420,23 +422,52 @@ public sealed partial class PlayerPage : Page
             controlsAnimation = next;
             next.Begin();
         }
-        SubtitlesView.SetControlsVisible(visible);
-        subtitleLift?.SetControlsVisible(visible);
+        shiftLock.SetControlsVisible(visible);
     }
 
-    private void OnPointerActivity(object sender, PointerRoutedEventArgs e)
+    private void OnShiftLockChanged(object? sender, EventArgs e)
+    {
+        SubtitlesView.SetControlsVisible(shiftLock.Raised);
+        subtitleLift?.SetControlsVisible(shiftLock.Raised);
+    }
+
+    /// <summary>Whether a point in <see cref="PlayerRoot"/> coordinates lies in the subtitle area.</summary>
+    private bool InSubtitleArea(Point inPlayerRoot)
+    {
+        if (SubtitlesView.InteractionBounds is not { } bounds)
+            return false;
+        try
+        {
+            return bounds.Contains(PlayerRoot.TransformToVisual(SubtitlesView.WordRoot).TransformPoint(inPlayerRoot));
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: false);
+
+    private void OnPointerPressedActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: true);
+
+    private void HandlePointer(PointerRoutedEventArgs e, bool pressed)
     {
         HostWindow.Gamepad.MarkOtherInput();
         gamepadCursor?.Hide();
-        viewModel?.ReportActivity();
         pointerInRoot = true;
         lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
+        var inSubtitles = InSubtitleArea(lastPointerInRoot);
+        shiftLock.SetPointerInside(inSubtitles);
+        // Moving over the subtitles is reading, not asking for the controls; a click still is.
+        if (!inSubtitles || pressed)
+            viewModel?.ReportActivity();
         UpdateHover();
     }
 
     private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
     {
         pointerInRoot = false;
+        shiftLock.SetPointerInside(false);
         viewModel?.Lookup?.PointerAt(null);
         RevealLineButton.Visibility = Visibility.Collapsed;
     }
@@ -536,11 +567,17 @@ public sealed partial class PlayerPage : Page
 
     private void OnLookupPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(PlayerLookup.HoveredSpan))
+        {
+            UpdateLookupHighlight();
+            return;
+        }
         if (e.PropertyName != nameof(PlayerLookup.Card) || viewModel?.Lookup is not { } lookup)
             return;
 
         var card = lookup.Card;
         displayedCard = card;
+        shiftLock.SetCardOpen(card is not null);
         UpdateLookupHighlight();
         if (card is null)
         {
@@ -562,6 +599,11 @@ public sealed partial class PlayerPage : Page
 
     private void OnCardViewLayoutUpdated(object? sender, object e)
     {
+        if (CardView.FadePending && CardView.ActualHeight > 0 && displayedCard is not null)
+        {
+            PositionCard(displayedCard);
+            CardView.FadeIn();
+        }
         if (cardOpenStamp == 0 || CardView.Visibility != Visibility.Visible)
             return;
         var ms = (long)Stopwatch.GetElapsedTime(cardOpenStamp).TotalMilliseconds;
