@@ -1,7 +1,13 @@
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Core.Translation.Validation;
+
+public sealed record GlossFilterResult(
+    IReadOnlyList<Gloss> Kept,
+    IReadOnlyList<TraceDroppedGloss> Dropped,
+    bool CapHit);
 
 public sealed class GlossFilter(ILexicon? lexicon)
 {
@@ -12,11 +18,20 @@ public sealed class GlossFilter(ILexicon? lexicon)
         IReadOnlyList<Gloss> glosses,
         IReadOnlyList<string> unlisted)
     {
+        var result = FilterDetailed(cueText, glosses, unlisted);
+        return (result.Kept, result.CapHit);
+    }
+
+    public GlossFilterResult FilterDetailed(
+        string cueText,
+        IReadOnlyList<Gloss> glosses,
+        IReadOnlyList<string> unlisted)
+    {
         ArgumentNullException.ThrowIfNull(glosses);
         ArgumentNullException.ThrowIfNull(unlisted);
 
         if (glosses.Count == 0)
-            return ([], false);
+            return new GlossFilterResult([], [], false);
 
         var sentenceWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sentenceLemmas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -34,6 +49,7 @@ public sealed class GlossFilter(ILexicon? lexicon)
         }
 
         var valid = new List<Gloss>(glosses.Count);
+        var dropped = new List<TraceDroppedGloss>();
         foreach (var gloss in glosses)
         {
             var termWords = CueText.Segment(gloss.Term)
@@ -41,7 +57,10 @@ public sealed class GlossFilter(ILexicon? lexicon)
                 .Select(s => s.Text)
                 .ToArray();
             if (termWords.Length == 0)
+            {
+                dropped.Add(new TraceDroppedGloss(gloss.Term, gloss.Meaning, GlossDropReason.NotInCue));
                 continue;
+            }
 
             var allFound = true;
             foreach (var word in termWords)
@@ -55,42 +74,52 @@ public sealed class GlossFilter(ILexicon? lexicon)
                 break;
             }
             if (!allFound)
+            {
+                dropped.Add(new TraceDroppedGloss(gloss.Term, gloss.Meaning, GlossDropReason.NotInCue));
                 continue;
+            }
 
             if (termWords.Length == 1 && lexicon is not null)
             {
                 var lookup = lexicon.Lookup(termWords[0]);
                 if (lookup is not null && lookup.Entry.IsBasic)
+                {
+                    dropped.Add(new TraceDroppedGloss(gloss.Term, gloss.Meaning, GlossDropReason.BasicWord));
                     continue;
+                }
             }
 
             valid.Add(gloss);
         }
 
         if (valid.Count <= MaxPerCue)
-            return (valid, false);
+            return new GlossFilterResult(valid, dropped, false);
 
         var unlistedSet = new HashSet<string>(unlisted, StringComparer.OrdinalIgnoreCase);
+        var keptIndices = new HashSet<int>();
         var prioritized = new List<Gloss>(MaxPerCue);
-        foreach (var g in valid)
+        for (var i = 0; i < valid.Count && prioritized.Count < MaxPerCue; i++)
         {
-            if (unlistedSet.Contains(g.Term))
+            if (unlistedSet.Contains(valid[i].Term))
             {
-                prioritized.Add(g);
-                if (prioritized.Count == MaxPerCue)
-                    return (prioritized, true);
+                prioritized.Add(valid[i]);
+                keptIndices.Add(i);
             }
         }
-        foreach (var g in valid)
+        for (var i = 0; i < valid.Count && prioritized.Count < MaxPerCue; i++)
         {
-            if (unlistedSet.Contains(g.Term))
+            if (keptIndices.Contains(i))
                 continue;
-            prioritized.Add(g);
-            if (prioritized.Count == MaxPerCue)
-                break;
+            prioritized.Add(valid[i]);
+            keptIndices.Add(i);
+        }
+        for (var i = 0; i < valid.Count; i++)
+        {
+            if (!keptIndices.Contains(i))
+                dropped.Add(new TraceDroppedGloss(valid[i].Term, valid[i].Meaning, GlossDropReason.OverCap));
         }
 
-        return (prioritized, true);
+        return new GlossFilterResult(prioritized, dropped, true);
     }
 
     private string? ResolveLemma(string word)

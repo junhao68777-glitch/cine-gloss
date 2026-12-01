@@ -3,8 +3,11 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Core.Translation.Requests;
+
+public sealed record UserMessage(string Json, IReadOnlyList<TracePart> Parts);
 
 public static class TranslationRequestBuilder
 {
@@ -18,15 +21,34 @@ public static class TranslationRequestBuilder
         SeriesGlossary? glossary,
         IReadOnlyList<Cue> before,
         IReadOnlyList<TranslationItem> items,
+        IReadOnlyList<Cue> after) =>
+        BuildUserWithParts(glossary, before, items, after).Json;
+
+    public static UserMessage BuildUserWithParts(
+        SeriesGlossary? glossary,
+        IReadOnlyList<Cue> before,
+        IReadOnlyList<TranslationItem> items,
         IReadOnlyList<Cue> after)
     {
         var buffer = new ArrayBufferWriter<byte>();
+        var byteRanges = new (TracePartName Name, int StartByte, int EndByte, int Count)[5];
+
         using (var writer = new Utf8JsonWriter(buffer, WriterOptions))
         {
             writer.WriteStartObject();
-            writer.WriteString("series_background", glossary?.Background ?? string.Empty);
 
-            writer.WriteStartArray("glossary");
+            var background = glossary?.Background ?? string.Empty;
+            writer.WritePropertyName("series_background");
+            writer.Flush();
+            var bgStart = buffer.WrittenCount;
+            writer.WriteStringValue(background);
+            writer.Flush();
+            byteRanges[0] = (TracePartName.SeriesBackground, bgStart, buffer.WrittenCount, background.Length == 0 ? 0 : 1);
+
+            writer.WritePropertyName("glossary");
+            writer.Flush();
+            var glossaryStart = buffer.WrittenCount;
+            writer.WriteStartArray();
             if (glossary is not null)
             {
                 foreach (var entry in glossary.Entries)
@@ -38,8 +60,13 @@ public static class TranslationRequestBuilder
                 }
             }
             writer.WriteEndArray();
+            writer.Flush();
+            byteRanges[1] = (TracePartName.Glossary, glossaryStart, buffer.WrittenCount, glossary?.Entries.Count ?? 0);
 
-            writer.WriteStartArray("context_before");
+            writer.WritePropertyName("context_before");
+            writer.Flush();
+            var beforeStart = buffer.WrittenCount;
+            writer.WriteStartArray();
             foreach (var cue in before)
             {
                 writer.WriteStartObject();
@@ -48,8 +75,13 @@ public static class TranslationRequestBuilder
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
+            writer.Flush();
+            byteRanges[2] = (TracePartName.ContextBefore, beforeStart, buffer.WrittenCount, before.Count);
 
-            writer.WriteStartArray("items");
+            writer.WritePropertyName("items");
+            writer.Flush();
+            var itemsStart = buffer.WrittenCount;
+            writer.WriteStartArray();
             foreach (var item in items)
             {
                 writer.WriteStartObject();
@@ -65,8 +97,13 @@ public static class TranslationRequestBuilder
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
+            writer.Flush();
+            byteRanges[3] = (TracePartName.Items, itemsStart, buffer.WrittenCount, items.Count);
 
-            writer.WriteStartArray("context_after");
+            writer.WritePropertyName("context_after");
+            writer.Flush();
+            var afterStart = buffer.WrittenCount;
+            writer.WriteStartArray();
             foreach (var cue in after)
             {
                 writer.WriteStartObject();
@@ -75,10 +112,23 @@ public static class TranslationRequestBuilder
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
+            writer.Flush();
+            byteRanges[4] = (TracePartName.ContextAfter, afterStart, buffer.WrittenCount, after.Count);
 
             writer.WriteEndObject();
         }
 
-        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        var span = buffer.WrittenSpan;
+        var json = Encoding.UTF8.GetString(span);
+        var parts = new TracePart[byteRanges.Length];
+        for (var i = 0; i < byteRanges.Length; i++)
+        {
+            var (name, startByte, endByte, count) = byteRanges[i];
+            var startChar = Encoding.UTF8.GetCharCount(span[..startByte]);
+            var endChar = Encoding.UTF8.GetCharCount(span[..endByte]);
+            parts[i] = new TracePart(name, startChar, endChar - startChar, count);
+        }
+
+        return new UserMessage(json, parts);
     }
 }
