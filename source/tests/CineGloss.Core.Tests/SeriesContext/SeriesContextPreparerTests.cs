@@ -6,6 +6,7 @@ using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using Xunit;
 
 namespace CineGloss.Core.Tests.SeriesContext;
@@ -157,15 +158,60 @@ public sealed class SeriesContextPreparerTests
         public MockStore Store { get; } = new();
         public MockClockDelay ClockDelay { get; } = new();
         public MockLog Log { get; } = new();
+        public MemoryRequestTraceStore Traces { get; } = new();
 
         public Task<SeriesContextRecord?> PrepareAsync(bool allow) => PrepareAsync(Series, allow);
 
         public Task<SeriesContextRecord?> PrepareAsync(SeriesRequest request, bool allow)
         {
             var settings = new MockSettings(new AppSettings { Translation = new() { WebSearch = enabled, Provider = provider } });
-            var preparer = new SeriesContextPreparer(Chat, Search, Store, settings, ClockDelay, ClockDelay, Log);
+            var preparer = new SeriesContextPreparer(Chat, Search, Store, settings, ClockDelay, ClockDelay, Log, Traces);
             return preparer.PrepareAsync(request, ModelProfile.TryCreate(settings.Current.Translation)!, allow, Token);
         }
+    }
+
+    [Fact]
+    public async Task Saves_series_trace_with_searches()
+    {
+        var fixture = new Fixture();
+        var result = await fixture.PrepareAsync(true);
+
+        Assert.NotNull(result);
+        var rec = Assert.Single(fixture.Traces.Saved).Record;
+        Assert.Equal(TraceKind.Series, rec.Kind);
+        Assert.Null(rec.Video);
+        Assert.Equal(TraceOutcome.Succeeded, rec.Result.Outcome);
+        Assert.NotNull(rec.Series);
+        Assert.Equal(fixture.Search.Queries.Count, rec.Series.Searches.Count);
+        Assert.Equal(result.Revision, rec.Series.GlossaryRevision);
+        Assert.Single(rec.Series.Glossary!);
+    }
+
+    [Fact]
+    public async Task Series_trace_on_parse_failure()
+    {
+        var fixture = new Fixture();
+        fixture.Chat.Response = "not json";
+
+        var result = await fixture.PrepareAsync(false);
+
+        Assert.Null(result);
+        var rec = Assert.Single(fixture.Traces.Saved).Record;
+        Assert.Equal(TraceKind.Series, rec.Kind);
+        Assert.Equal(TraceOutcome.Failed, rec.Result.Outcome);
+        Assert.NotNull(rec.Series!.ParseError);
+        Assert.Null(rec.Series.GlossaryRevision);
+    }
+
+    [Fact]
+    public async Task Reused_context_saves_no_trace()
+    {
+        var fixture = new Fixture();
+        await fixture.PrepareAsync(false);
+        Assert.Single(fixture.Traces.Saved);
+
+        await fixture.PrepareAsync(false);
+        Assert.Single(fixture.Traces.Saved);
     }
 
     private sealed class MockSettings(AppSettings initial) : ISettingsStore

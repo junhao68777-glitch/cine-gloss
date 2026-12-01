@@ -25,6 +25,8 @@ public sealed record TranslationJobRequest(
 {
     public SeriesRequest? Series { get; init; }
     public bool AllowSearch { get; init; }
+    public int? Season { get; init; }
+    public int? Episode { get; init; }
 }
 
 public enum JobState
@@ -62,8 +64,10 @@ public sealed record BatchSnapshot(
     IReadOnlyList<BatchAttemptUsage> Usage,
     TimeSpan Elapsed,
     IReadOnlyList<BatchAttemptFailure> Failures,
-    IReadOnlyList<string> Preview,
-    int GlossCapHits);
+    int GlossCapHits)
+{
+    public IReadOnlyList<long> TraceIds { get; init; } = [];
+}
 
 public enum ContextState
 {
@@ -92,6 +96,7 @@ public sealed record JobSnapshot(
 {
     public SeriesContextRecord? ContextRecord { get; init; }
     public ChatUsage? ContextUsage { get; init; }
+    public long? RevisionId { get; init; }
 }
 
 public enum TranslationChangeKind

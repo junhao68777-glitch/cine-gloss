@@ -6,6 +6,7 @@ using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Requests;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Core.Translation.Queue;
 
@@ -24,6 +25,7 @@ public sealed class TranslationQueue : IDisposable
     private readonly TranslationCache cache;
     private readonly SeriesContextPreparer? preparer;
     private readonly ISeriesContextStore? contexts;
+    private readonly IRequestTraceStore? traces;
 
     private readonly object gate = new();
     private readonly Dictionary<string, TranslationJob> jobs = new(StringComparer.Ordinal);
@@ -45,7 +47,8 @@ public sealed class TranslationQueue : IDisposable
         IAppLog log,
         Func<double> random,
         SeriesContextPreparer? preparer = null,
-        ISeriesContextStore? contexts = null)
+        ISeriesContextStore? contexts = null,
+        IRequestTraceStore? traces = null)
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.store = store ?? throw new ArgumentNullException(nameof(store));
@@ -58,6 +61,7 @@ public sealed class TranslationQueue : IDisposable
         this.random = random ?? throw new ArgumentNullException(nameof(random));
         this.preparer = preparer;
         this.contexts = contexts;
+        this.traces = traces;
         cache = new TranslationCache(store);
         workerTask = Task.Run(WorkerLoopAsync);
     }
@@ -153,7 +157,8 @@ public sealed class TranslationQueue : IDisposable
                 random,
                 RaiseChanged,
                 preparer,
-                contexts);
+                contexts,
+                traces);
 
             jobs[request.MediaId] = job;
             activeOrder.RemoveAll(j => j.MediaId == request.MediaId);

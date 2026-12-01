@@ -502,7 +502,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 metaText,
                 isCurrent,
                 detailText,
-                row.Preview,
+                [],
                 failureLines,
                 canRetry)
             {

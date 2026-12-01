@@ -1,10 +1,12 @@
 using System.Text.Json;
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Requests;
 using CineGloss.Core.Translation.Running;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 using Xunit;
 
@@ -311,5 +313,179 @@ public sealed class BatchRunnerTests
         var acceptedIds = observer.AcceptedBatches.SelectMany(b => b).Select(r => r.CueIndex).ToList();
         Assert.Equal(1500, acceptedIds.Count);
         Assert.Equal(1500, acceptedIds.Distinct().Count());
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
+
+    private static BatchTraceContext SampleTraceContext =>
+        new(new TraceVideo("m1", "Show", 5, 4), 7, "k1", BatchOrigin.Forward, null);
+
+    private static (BatchRunner Runner, FakeChatTransport Transport, MemoryRequestTraceStore Traces, RecordingBatchObserver Observer) CreateTraced()
+    {
+        var transport = new FakeChatTransport();
+        var validator = new BatchResponseValidator(new GlossFilter(null));
+        var estimator = new OutputEstimator();
+        var delay = new ManualDelay();
+        var log = new MemoryLog();
+        var traces = new MemoryRequestTraceStore();
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 1, 4, 0, 0, TimeSpan.Zero));
+        var observer = new RecordingBatchObserver();
+        var runner = new BatchRunner(transport, validator, estimator, delay, () => 0.5, log, traces, clock);
+        return (runner, transport, traces, observer);
+    }
+
+    [Fact]
+    public async Task Trace_success_records_one_attempt()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req));
+        var work = MakeWork(first: 10, count: 3, totalCues: 30) with { Trace = SampleTraceContext };
+
+        var outcome = await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BatchOutcome.Succeeded>(outcome);
+        var (id, rec) = Assert.Single(traces.Saved);
+        Assert.Equal(1, id);
+        Assert.Equal(TraceKind.Batch, rec.Kind);
+        Assert.Equal(1, rec.Attempt);
+        Assert.False(rec.IsRepair);
+        Assert.Equal(TraceOutcome.Succeeded, rec.Result.Outcome);
+        Assert.Equal(3, rec.Result.Cues.Count);
+        Assert.Equal(5, rec.Composition!.Parts.Count);
+        Assert.Equal(transport.Requests[0].MaxTokens, rec.Estimate!.MaxTokens);
+        Assert.Equal("k1", rec.BatchKey);
+        Assert.Equal(7, rec.RevisionId);
+        Assert.Equal([1L], observer.TraceIds);
+    }
+
+    [Fact]
+    public async Task Trace_repair_records_two_attempts()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req, skip: [11]));
+        transport.Enqueue(req => Answer(req));
+        var work = MakeWork(first: 10, count: 3, totalCues: 30) with { Trace = SampleTraceContext };
+
+        var outcome = await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BatchOutcome.Succeeded>(outcome);
+        Assert.Equal(2, traces.Saved.Count);
+        var first = traces.Saved[0].Record;
+        var second = traces.Saved[1].Record;
+        Assert.Equal(TraceOutcome.RepairNext, first.Result.Outcome);
+        Assert.False(first.IsRepair);
+        Assert.Equal(TraceOutcome.Succeeded, second.Result.Outcome);
+        Assert.True(second.IsRepair);
+        Assert.Equal([10, 12], second.Composition!.NotSent.Select(n => n.CueIndex));
+        Assert.All(second.Composition.NotSent, n => Assert.Equal(NotSentReason.AlreadyAccepted, n.Reason));
+        Assert.Equal(10, first.FirstCue);
+        Assert.Equal(12, first.LastCue);
+        Assert.Equal(10, second.FirstCue);
+        Assert.Equal(12, second.LastCue);
+    }
+
+    [Fact]
+    public async Task Trace_truncation_records_split()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req, finish: ChatFinish.Length));
+        var work = MakeWork(first: 10, count: 4, totalCues: 30) with { Trace = SampleTraceContext };
+
+        var outcome = await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BatchOutcome.Split>(outcome);
+        var rec = Assert.Single(traces.Saved).Record;
+        Assert.Equal(TraceOutcome.Split, rec.Result.Outcome);
+        Assert.Equal(BatchFailureKind.Truncated, rec.Result.FailureKind);
+    }
+
+    [Fact]
+    public async Task Trace_transport_failure_records_failed()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.EnqueueError(ChatErrorKind.Unauthorized, 401);
+        var work = MakeWork(first: 10, count: 3, totalCues: 30) with { Trace = SampleTraceContext };
+
+        var outcome = await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BatchOutcome.Failed>(outcome);
+        var rec = Assert.Single(traces.Saved).Record;
+        Assert.Equal(TraceOutcome.Failed, rec.Result.Outcome);
+        Assert.Equal(ChatErrorKind.Unauthorized, rec.Result.TransportError);
+    }
+
+    [Fact]
+    public async Task Trace_retryable_failure_records_retry_next()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.EnqueueError(ChatErrorKind.ServerError, 500);
+        transport.Enqueue(req => Answer(req));
+        var work = MakeWork(first: 10, count: 3, totalCues: 30) with { Trace = SampleTraceContext };
+
+        var outcome = await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BatchOutcome.Succeeded>(outcome);
+        Assert.Equal(2, traces.Saved.Count);
+        Assert.Equal(TraceOutcome.RetryNext, traces.Saved[0].Record.Result.Outcome);
+        Assert.Equal(1, traces.Saved[0].Record.Attempt);
+        Assert.Equal(TraceOutcome.Succeeded, traces.Saved[1].Record.Result.Outcome);
+        Assert.Equal(2, traces.Saved[1].Record.Attempt);
+    }
+
+    [Fact]
+    public async Task Trace_cancel_records_cancelled()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.EnqueueHang();
+        var work = MakeWork(first: 10, count: 3, totalCues: 30) with { Trace = SampleTraceContext };
+        using var cts = new CancellationTokenSource();
+
+        var runTask = runner.RunAsync(work, observer, cts.Token);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runTask);
+        var rec = Assert.Single(traces.Saved).Record;
+        Assert.Equal(TraceOutcome.Cancelled, rec.Result.Outcome);
+    }
+
+    [Fact]
+    public async Task No_trace_without_context()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req));
+        var work = MakeWork(first: 10, count: 3, totalCues: 30);
+
+        await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.Empty(traces.Saved);
+    }
+
+    [Fact]
+    public async Task NotSent_lists_passthrough_cues()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req));
+
+        var cues = new Cue[]
+        {
+            new(0, TimeSpan.FromSeconds(0), TimeSpan.FromSeconds(1), "Hello.", null),
+            new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "♪ ♪", null),
+            new(2, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), "World.", null)
+        };
+        var row = new TranslationRow("1", 0, 2, TranslationRowKind.Batch, [0, 1, 2]);
+        var items = new[] { TranslationItems.Create(cues[0], null), TranslationItems.Create(cues[2], null) };
+        var work = new BatchWork(row, cues, items, null, Profile, Limits, "fp-test") { Trace = SampleTraceContext };
+
+        await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        var rec = Assert.Single(traces.Saved).Record;
+        var ns = Assert.Single(rec.Composition!.NotSent);
+        Assert.Equal(1, ns.CueIndex);
+        Assert.Equal("♪ ♪", ns.Text);
+        Assert.Equal(NotSentReason.NoLetters, ns.Reason);
     }
 }

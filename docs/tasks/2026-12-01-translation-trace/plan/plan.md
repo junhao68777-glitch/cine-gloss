@@ -209,7 +209,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`412447a`，构建 0 警告，4 项 Core + 40 项 Infrastructure 测试通过）。
 
 ### 实施步骤
 
@@ -287,8 +287,8 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 ### 实施步骤
 
-- [ ] **步骤 1：Shared 假存储**：`MemoryRequestTraceStore : IRequestTraceStore`：`Saved`（`List<(long Id, TraceRecord Record)>`），ID 从 1 递增，`Save` 里同步调用 `onSaved`；`Pruned`（`List<long>`）；`Groups`（测试可设的 `List<(long RevisionId, TraceBatchGroup Group)>`，`RecordedBatches` 按范围过滤返回）；`SeriesLatest`（`Dictionary<string,long>`）；`RecordedBatchesCalls`（调用次数）；`ReadAsync` 从 `Saved` 返回（ID 在 `Missing` 集合里时返回 null）；`TotalBytes` 返回可设的值；`RootDirectory` 返回 `"memory"`。
-- [ ] **步骤 2：写测试**（`BatchRunnerTests` 统一给 `work` 加 `Trace = new BatchTraceContext(new("m1","Show",5,4), 7, "k1", BatchOrigin.Forward, null)`，构造 runner 时传假存储和一个返回固定时间的 `IClock`，写法参照 `TranslationQueueTests.FixedClock`）
+- [x] **步骤 1：Shared 假存储**：`MemoryRequestTraceStore : IRequestTraceStore`：`Saved`（`List<(long Id, TraceRecord Record)>`），ID 从 1 递增，`Save` 里同步调用 `onSaved`；`Pruned`（`List<long>`）；`Groups`（测试可设的 `List<(long RevisionId, TraceBatchGroup Group)>`，`RecordedBatches` 按范围过滤返回）；`SeriesLatest`（`Dictionary<string,long>`）；`RecordedBatchesCalls`（调用次数）；`ReadAsync` 从 `Saved` 返回（ID 在 `Missing` 集合里时返回 null）；`TotalBytes` 返回可设的值；`RootDirectory` 返回 `"memory"`。
+- [x] **步骤 2：写测试**（`BatchRunnerTests` 统一给 `work` 加 `Trace = new BatchTraceContext(new("m1","Show",5,4), 7, "k1", BatchOrigin.Forward, null)`，构造 runner 时传假存储和一个返回固定时间的 `IClock`，写法参照 `TranslationQueueTests.FixedClock`）
   - `Trace_success_records_one_attempt`：3 条全部合格。断言存储一份：`Kind == Batch`、`Attempt == 1`、`IsRepair == false`、`Result.Outcome == Succeeded`、`Result.Cues.Count == 3`、`Composition.Parts.Count == 5`、`Estimate.MaxTokens` 等于传输层收到的 `MaxTokens`、`BatchKey == "k1"`、`RevisionId == 7`；`observer.TraceIds` 为 `[1]`。
   - `Trace_repair_records_two_attempts`：第一次回复缺 1 条。断言两份：第一份 `RepairNext`、`IsRepair == false`；第二份 `Succeeded`、`IsRepair == true`、`Composition.NotSent` 含另外两条且原因为 `AlreadyAccepted`；两份 `FirstCue`/`LastCue` 都等于这一批的范围。
   - `Trace_truncation_records_split`：4 条，`finish_reason=length`，结论 `Split`。
@@ -304,7 +304,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - `SeriesContextPreparerTests.Saves_series_trace_with_searches`：开启搜索、两条查询各返回结果：一份 `Kind == Series` 记录，`Series.Searches.Count` 等于查询数、`GlossaryRevision` 等于保存的修订号、`Result.Outcome == Succeeded`、`Series.Glossary.Count` 等于解析出的条数、`Video` 为 null。
   - `SeriesContextPreparerTests.Series_trace_on_parse_failure`：回复 "not json"：`Failed`、`ParseError` 非空、`GlossaryRevision` 为 null。
   - `SeriesContextPreparerTests.Reused_context_saves_no_trace`：已有可用背景时不存记录。
-- [ ] **步骤 3：实现 `BatchRunner`**
+- [x] **步骤 3：实现 `BatchRunner`**
   - 每次尝试开始：`recorder = new TraceRecorder(clock.UtcNow)`；`request = request with { Trace = recorder }`；用户消息改用 `BuildUserWithParts`；`NotSent` = `work.Row.CueIds` 中不在 `pending` 里的条目，`TranslationItems.IsPassthrough(text)` 为真记 `NoLetters`，否则 `AlreadyAccepted`；`Estimate.CappedByLimit` = 不设上限时算出的值大于 `MaxOutputTokens`；`OutputPerCueIsInitial` = `work.Limits.OutputPerCue == TokenEstimator.InitialOutputPerCue`。
   - 每个出口在返回、`continue` 或重新抛出前保存一次，结论按下表；`Result.Cues` 取 `validation.Reports`（没走到校验时为空）；`Response` 用 `recorder.BuildResponse(content, completed)`；`Video`、`RevisionId`、`BatchKey`、`Origin`、`SplitFrom` 取自 `work.Trace`，`BatchLabel`、`FirstCue`、`LastCue` 取自 `work.Row`。
 
@@ -318,7 +318,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
     | `OperationCanceledException` | `Cancelled` | null |
 
   - 保存用 `traces.Save(record, id => observer.TraceSaved(id))`，整个组装和保存包在 `try/catch`，异常只写 `translation.trace` 日志。
-- [ ] **步骤 4：实现 `TranslationJob` 与队列**
+- [x] **步骤 4：实现 `TranslationJob` 与队列**
   - `MutableRow` 加 `Origin`、`SplitFrom`、`BatchKey`（每次 `RunSingleBatchAsync` 开始时新生成 `Guid.NewGuid().ToString("N")`）、`List<long> TraceIds`。
   - 规划后：`PriorityOrder(批次行, positionCue)` 的第一行为 `FirstFromPosition`；其余 `FirstCue >= positionCue` 为 `Forward`，否则 `Backfill`。拆出的两行为 `SplitFrom`，`SplitFrom` = 被拆行的 `Label`。`PrepareRetry` 把重置的行设为 `UserRetry`（`singleLabel` 非 null）或 `RetryFailed`，并清空 `TraceIds`。
   - `RunSingleBatchAsync` 构造 `BatchWork` 时填 `Trace`（`TraceVideo` 用 `request.MediaId`、`request.Title`、`request.Season`、`request.Episode`）；runner 构造时传 `traces` 和 `clock`。
@@ -326,8 +326,8 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - 两处 `store.Promote(id)` 之后调用 `traces?.PruneAfterPromote(id)`。
   - 快照带 `TraceIds`、`RevisionId = activeRevisionId`（Ready 直接完成的路径用那个 ready 修订的 ID）。
   - 删除预览：`MutableRow.Preview`、`Received` 的预览参数、`BatchRunner` 里 `previewSent` 那段。
-- [ ] **步骤 5：实现 `SeriesContextPreparer`**：只在真正生成时（不走 `LatestReady` 复用）记录一份。`TraceRecorder` 放进 `PreparationProgress`，生成请求带 `Trace = recorder`；每次搜索记 `TraceSearch`（查询、条数、耗时毫秒、是否失败）；在 `PrepareWithUsageAsync` 的 `finally` 里组装并保存：成功 `Succeeded`（`GlossaryRevision` = 保存记录的 `Revision`，`Background`、`Glossary` 为解析结果）；传输错误、结束原因不是 stop、解析失败为 `Failed`（解析失败时 `ParseError` 写 `JsonException.Message` 或“缺少 background 或 glossary 字段”）；超过时限或用户取消为 `Cancelled`。`Config` 用传入的 `profile`；`Estimate`、`Composition` 为 null；`UsedTmdb = request.Facts is not null`。
-- [ ] **步骤 6：运行**
+- [x] **步骤 5：实现 `SeriesContextPreparer`**：只在真正生成时（不走 `LatestReady` 复用）记录一份。`TraceRecorder` 放进 `PreparationProgress`，生成请求带 `Trace = recorder`；每次搜索记 `TraceSearch`（查询、条数、耗时毫秒、是否失败）；在 `PrepareWithUsageAsync` 的 `finally` 里组装并保存：成功 `Succeeded`（`GlossaryRevision` = 保存记录的 `Revision`，`Background`、`Glossary` 为解析结果）；传输错误、结束原因不是 stop、解析失败为 `Failed`（解析失败时 `ParseError` 写 `JsonException.Message` 或“缺少 background 或 glossary 字段”）；超过时限或用户取消为 `Cancelled`。`Config` 用传入的 `profile`；`Estimate`、`Composition` 为 null；`UsedTmdb = request.Facts is not null`。
+- [x] **步骤 6：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

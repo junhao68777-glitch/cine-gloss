@@ -1,6 +1,7 @@
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 
 namespace CineGloss.Core.Translation.Running;
@@ -12,7 +13,10 @@ public sealed record BatchWork(
     SeriesGlossary? Glossary,
     ModelProfile Profile,
     BatchLimits Limits,
-    string ProfileFingerprint);
+    string ProfileFingerprint)
+{
+    public BatchTraceContext? Trace { get; init; }
+}
 
 public enum BatchFailureKind
 {
@@ -57,8 +61,9 @@ public abstract record BatchOutcome
 public interface IBatchObserver
 {
     void Attempting(int attempt, bool isRetry);
-    void Received(int itemCount, string? previewLine);
+    void Received(int itemCount);
     void Accepted(IReadOnlyList<CueResult> results);
     void Usage(BatchAttemptUsage usage);
     void AttemptFailed(BatchAttemptFailure failure);
+    void TraceSaved(long traceId);
 }
