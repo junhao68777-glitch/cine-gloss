@@ -16,6 +16,8 @@ public sealed class PlayerTranslations : IDisposable
     private readonly string mediaId;
     private readonly TranslationQueue queue;
     private readonly IUiDispatcher dispatcher;
+    private readonly int? season;
+    private readonly int? episode;
     private TimeSpan duration;
     private bool disposed;
 
@@ -25,7 +27,11 @@ public sealed class PlayerTranslations : IDisposable
         this.queue = queue;
         this.dispatcher = dispatcher;
         if (media?.Find(mediaId) is { } item)
+        {
             Series = SeriesRequests.From(item);
+            season = item.Identification?.Season;
+            episode = item.Identification?.Episode;
+        }
         Display = EmptyDisplay;
         queue.Changed += OnQueueChanged;
     }
@@ -76,7 +82,9 @@ public sealed class PlayerTranslations : IDisposable
             retranslate)
         {
             Series = Series,
-            AllowSearch = allowSearch
+            AllowSearch = allowSearch,
+            Season = season,
+            Episode = episode
         };
     }
 

@@ -7,6 +7,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using Xunit;
 
 namespace CineGloss.Core.Tests.Translation;
@@ -41,7 +42,8 @@ public sealed class TranslationQueueTests
         int firstBatchSize = 10,
         int batchSize = 10,
         bool withKey = true,
-        ISeriesContextStore? contexts = null)
+        ISeriesContextStore? contexts = null,
+        IRequestTraceStore? traces = null)
     {
         var transport = new FakeChatTransport();
         var store = new MemoryTranslationStore();
@@ -57,8 +59,8 @@ public sealed class TranslationQueueTests
             delay.HoldNext();
         var clock = new FixedClock(T0);
         var log = new MemoryLog();
-        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, new UnusedSearch(), contexts, settings, delay, clock, log);
-        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts);
+        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, new UnusedSearch(), contexts, settings, delay, clock, log, traces);
+        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts, traces);
         return (queue, transport, store, settings, secrets, log);
     }
 
@@ -693,6 +695,102 @@ public sealed class TranslationQueueTests
                 lock (gate)
                     inFlight--;
             }
+        }
+    }
+
+    [Fact]
+    public async Task Batch_snapshot_lists_trace_ids()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (queue, transport, store, _, _, _) = Create(firstBatchSize: 5, batchSize: 5, traces: traces);
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req);
+            queue.Start(new TranslationJobRequest("m1", "Show", "t1", MakeCues(10), "h1", 0, Retranslate: false));
+
+            var done = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            Assert.All(done.Rows.Where(r => r.Kind == Core.Translation.Batching.TranslationRowKind.Batch), r => Assert.NotEmpty(r.TraceIds));
+            var ready = store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Ready);
+            Assert.NotNull(ready);
+            Assert.Equal(ready.Id, done.RevisionId);
+            Assert.Equal([ready.Id], traces.Pruned);
+        }
+    }
+
+    [Fact]
+    public async Task Origins_follow_plan_order()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (queue, transport, _, _, _, _) = Create(firstBatchSize: 5, batchSize: 5, traces: traces);
+        using (queue)
+        {
+            transport.Fallback = req => AnswerAll(req);
+            queue.Start(new TranslationJobRequest("m1", "Show", "t1", MakeCues(15), "h1", StartCueIndex: 5, Retranslate: false));
+
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            var byFirst = traces.Saved.Select(s => s.Record).ToDictionary(r => r.FirstCue!.Value);
+            Assert.Equal(BatchOrigin.Backfill, byFirst[0].Origin);
+            Assert.Equal(BatchOrigin.FirstFromPosition, byFirst[5].Origin);
+            Assert.Equal(BatchOrigin.Forward, byFirst[10].Origin);
+        }
+    }
+
+    [Fact]
+    public async Task Retry_marks_origin_and_clears_trace_ids()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (queue, transport, _, _, _, _) = Create(firstBatchSize: 5, batchSize: 5, traces: traces);
+        using (queue)
+        {
+            transport.EnqueueError(ChatErrorKind.BadRequest, 400);
+            transport.EnqueueError(ChatErrorKind.BadRequest, 400);
+            queue.Start(new TranslationJobRequest("m1", "Show", "t1", MakeCues(10), "h1", 0, Retranslate: false));
+
+            var failed = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
+            var firstLabel = failed.Rows[0].Label;
+            Assert.NotEmpty(failed.Rows[0].TraceIds);
+
+            transport.Fallback = req => AnswerAll(req);
+            queue.RetryBatch("m1", firstLabel);
+            var afterSingle = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
+            var retriedFirst = traces.Saved.Last(s => s.Record.BatchLabel == firstLabel).Record;
+            Assert.Equal(BatchOrigin.UserRetry, retriedFirst.Origin);
+            Assert.Single(afterSingle.Rows[0].TraceIds);
+
+            queue.RetryFailed("m1");
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            var retriedSecond = traces.Saved.Last(s => s.Record.BatchLabel == failed.Rows[1].Label).Record;
+            Assert.Equal(BatchOrigin.RetryFailed, retriedSecond.Origin);
+        }
+    }
+
+    [Fact]
+    public async Task Split_rows_record_origin()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (queue, transport, _, _, _, _) = Create(firstBatchSize: 6, batchSize: 6, traces: traces);
+        using (queue)
+        {
+            var first = true;
+            transport.Fallback = req =>
+            {
+                if (first)
+                {
+                    first = false;
+                    return
+                    [
+                        new ChatStreamUpdate.Content("""{"items":[]}"""),
+                        new ChatStreamUpdate.Completed(ChatFinish.Length, "length", null)
+                    ];
+                }
+                return AnswerAll(req);
+            };
+            queue.Start(new TranslationJobRequest("m1", "Show", "t1", MakeCues(6), "h1", 0, Retranslate: false));
+
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
+            var splitRecords = traces.Saved.Select(s => s.Record).Where(r => r.Origin == BatchOrigin.SplitFrom).ToArray();
+            Assert.Equal(2, splitRecords.Length);
+            Assert.All(splitRecords, r => Assert.Equal("1", r.SplitFrom));
         }
     }
 }

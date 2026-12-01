@@ -139,6 +139,8 @@ public sealed class PlayerViewModelGamepadTests
 
         vm.Handle(new InputCommand(InputAction.ShowLineTranslation));
         Assert.False(vm.AreControlsVisible);
+        vm.Handle(new InputCommand(InputAction.TogglePlay));
+        Assert.False(vm.AreControlsVisible);
         vm.Handle(new InputCommand(InputAction.NextCue));
         Assert.False(vm.AreControlsVisible);
         vm.Handle(new InputCommand(InputAction.CycleSubtitleMode));

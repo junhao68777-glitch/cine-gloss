@@ -31,6 +31,32 @@
     <SolidColorBrush x:Key="CgBadgeBrush" Color="#8C0A0A0E" />
     <SolidColorBrush x:Key="CgInputBrush" Color="#40000000" />
 
+    <!-- Request trace overlay brushes (TRN-22) -->
+    <SolidColorBrush x:Key="CgTraceScrimBrush" Color="#DB141419" />
+    <SolidColorBrush x:Key="CgTraceSheetBrush" Color="#F716161B" />
+    <SolidColorBrush x:Key="CgTraceSheetBorderBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="CgTraceC1Brush" Color="#8B9CFF" />
+    <SolidColorBrush x:Key="CgTraceC2Brush" Color="#C08BFF" />
+    <SolidColorBrush x:Key="CgTraceC3Brush" Color="#FF9BD0" />
+    <SolidColorBrush x:Key="CgTraceC4Brush" Color="#6FD6FF" />
+    <SolidColorBrush x:Key="CgTraceC5Brush" Color="#3CCF7F" />
+    <SolidColorBrush x:Key="CgTraceC6Brush" Color="#9BE2C4" />
+    <SolidColorBrush x:Key="CgTraceC7Brush" Color="#6B6B78" />
+    <SolidColorBrush x:Key="CgCodeBgBrush" Color="#52000000" />
+    <SolidColorBrush x:Key="CgCodePlainBrush" Color="#D7D7E0" />
+    <SolidColorBrush x:Key="CgCodeKeyBrush" Color="#8FB4FF" />
+    <SolidColorBrush x:Key="CgCodeStringBrush" Color="#FFD59A" />
+    <SolidColorBrush x:Key="CgCodeNumberBrush" Color="#9BE2C4" />
+    <SolidColorBrush x:Key="CgCodeLiteralBrush" Color="#FF9BD0" />
+    <SolidColorBrush x:Key="CgCodeHeaderBrush" Color="#C0C0CC" />
+    <SolidColorBrush x:Key="CgCodeRedactedBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="CgUnlistedBrush" Color="#D3B0FF" />
+    <SolidColorBrush x:Key="CgUnlistedSoftBrush" Color="#29C08BFF" />
+    <SolidColorBrush x:Key="CgUnlistedLineBrush" Color="#80C08BFF" />
+    <SolidColorBrush x:Key="CgRowFlagBrush" Color="#0FF2B040" />
+    <SolidColorBrush x:Key="CgRowMissBrush" Color="#12FF6B6B" />
+    <SolidColorBrush x:Key="CgRowHitBrush" Color="#145B8CFF" />
+
     <!-- Frosted layers (UX-VIS-15). In-app acrylic cannot sample the video swap chain, so the player uses CgOverlayBrush. -->
     <AcrylicBrush x:Key="CgGlassBrush" TintColor="#1E1E24" TintOpacity="0.56" TintLuminosityOpacity="0.5" FallbackColor="#E6141419" />
     <AcrylicBrush x:Key="CgGlassStrongBrush" TintColor="#141419" TintOpacity="0.86" TintLuminosityOpacity="0.7" FallbackColor="#F2141419" />

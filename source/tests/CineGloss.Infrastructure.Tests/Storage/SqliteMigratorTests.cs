@@ -14,7 +14,11 @@ public sealed class SqliteMigratorTests : IDisposable
     {
         using var connection = Open();
         SqliteMigrator.Migrate(connection);
-        Assert.Equal(10L, Execute(connection, VersionQuery));
+        var migrationCount = typeof(SqliteMigrator).Assembly
+            .GetManifestResourceNames()
+            .Count(name => name.StartsWith("migrations/", StringComparison.Ordinal) && name.EndsWith(".sql", StringComparison.Ordinal));
+        Assert.Equal((long)migrationCount, Execute(connection, VersionQuery));
+        Assert.True(HasTable(connection, "request_trace"));
         Assert.True(HasTable(connection, "series_context"));
         Assert.True(HasTable(connection, "library_root"));
         Assert.True(HasTable(connection, "library_title"));

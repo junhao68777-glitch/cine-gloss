@@ -309,6 +309,17 @@
                             </controls:SettingsRow>
                         </StackPanel>
                     </Border>
+                    <TextBlock Text="请求记录" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="请求与回复" Hint="保存在本机，用于翻译页的“查看请求与回复”；不含 API Key，删除这一集的译文时一并删除">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock x:Name="TraceSizeText" FontSize="13" Foreground="{StaticResource CgSubBrush}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource CgSmallButtonStyle}" Content="打开文件夹" Click="OnOpenTraceFolderClick" />
+                                </StackPanel>
+                            </controls:SettingsRow>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- 媒体库 -->

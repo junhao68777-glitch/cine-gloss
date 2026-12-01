@@ -8,6 +8,7 @@ using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Infrastructure.Translation;
 
@@ -67,6 +68,20 @@ public sealed class HttpChatTransport : IChatTransport, IModelCatalog, IDisposab
         httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         httpRequest.Headers.TryAddWithoutValidation("User-Agent", options.UserAgent);
 
+        var trace = request.Trace;
+        if (trace is not null)
+        {
+            trace.RequestSent(
+                "POST",
+                TraceRedaction.Url(endpoint),
+                [
+                    new TraceHeader("Content-Type", "application/json"),
+                    new TraceHeader("Accept", "text/event-stream"),
+                    new TraceHeader("User-Agent", options.UserAgent)
+                ],
+                Encoding.UTF8.GetString(payload));
+        }
+
         using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         idleCts.CancelAfter(options.IdleTimeout);
 
@@ -93,10 +108,16 @@ public sealed class HttpChatTransport : IChatTransport, IModelCatalog, IDisposab
         {
             if (!response.IsSuccessStatusCode)
             {
+                if (trace is not null)
+                    trace.ResponseStarted((int)response.StatusCode, CollectErrorHeaders(response));
+
                 var prefix = await ReadErrorPrefixAsync(response.Content, idleCts.Token, ct, idleCts)
                     .ConfigureAwait(false);
+                trace?.ErrorBody(prefix);
                 throw ChatErrorClassifier.FromResponse(response.StatusCode, response.Headers, prefix);
             }
+
+            trace?.ResponseStarted((int)response.StatusCode, []);
 
             idleCts.CancelAfter(options.IdleTimeout);
 
@@ -153,6 +174,8 @@ public sealed class HttpChatTransport : IChatTransport, IModelCatalog, IDisposab
 
                         if (!moved)
                             break;
+
+                        trace?.StreamEvent(enumerator.Current);
 
                         var updates = ParseEvent(enumerator.Current, ref rawFinishReason, ref usage);
                         foreach (var update in updates)
@@ -242,6 +265,18 @@ public sealed class HttpChatTransport : IChatTransport, IModelCatalog, IDisposab
     }
 
     public void Dispose() => client.Dispose();
+
+    private static IReadOnlyList<TraceHeader> CollectErrorHeaders(HttpResponseMessage response)
+    {
+        var headers = new List<TraceHeader>(3);
+        if (response.Content.Headers.TryGetValues("Content-Type", out var contentType))
+            headers.Add(new TraceHeader("Content-Type", string.Join(", ", contentType)));
+        if (response.Headers.TryGetValues("Retry-After", out var retryAfter))
+            headers.Add(new TraceHeader("Retry-After", string.Join(", ", retryAfter)));
+        if (response.Headers.TryGetValues("retry-after-ms", out var retryAfterMs))
+            headers.Add(new TraceHeader("retry-after-ms", string.Join(", ", retryAfterMs)));
+        return headers;
+    }
 
     private static string BuildModelsEndpoint(Uri baseUrl)
     {

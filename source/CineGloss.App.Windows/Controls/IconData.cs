@@ -52,5 +52,11 @@ internal static class IconData
         ["db"] = """<ellipse class="lid" cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>""",
         ["about"] = """<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path class="idot" d="M12 8h.01"/>""",
         ["languages"] = """<path d="M4 5h9M8.5 3v2M11 5c-.8 4-3.5 7-7 8.5M6.5 9c1 2 3 3.6 5.5 4.5"/><path d="M13 21l4-9 4 9M14.5 18h5"/>""",
+        ["list"] = """<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="1"/><circle cx="4.5" cy="12" r="1" fill="1"/><circle cx="4.5" cy="18" r="1" fill="1"/>""",
+        ["cols"] = """<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>""",
+        ["shield"] = """<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/>""",
+        ["copy"] = """<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>""",
+        ["send"] = """<path d="M4 12 20 4l-6 16-3-7z"/>""",
+        ["down"] = """<path d="M12 4v13M6 11l6 6 6-6M5 20h14"/>""",
     };
 }

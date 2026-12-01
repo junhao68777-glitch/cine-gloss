@@ -6,6 +6,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Requests;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 
 namespace CineGloss.Core.Translation.Running;
@@ -16,7 +17,9 @@ public sealed class BatchRunner(
     OutputEstimator estimator,
     IDelay delay,
     Func<double> random,
-    IAppLog log)
+    IAppLog log,
+    IRequestTraceStore? traces = null,
+    IClock? clock = null)
 {
     public const int MaxRetries = 3;
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(60);
@@ -34,7 +37,7 @@ public sealed class BatchRunner(
         var isRepair = false;
         var attempt = 1;
         var wholeRetryCount = 0;
-        var previewSent = 0;
+        var shouldTrace = traces is not null && clock is not null && work.Trace is not null;
 
         while (true)
         {
@@ -42,11 +45,16 @@ public sealed class BatchRunner(
             observer.Attempting(attempt, attempt > 1);
 
             var (before, after) = BuildContext(work.Cues, cuePosByIndex, pending, work.Limits.ContextCues, isRepair);
-            var userJson = TranslationRequestBuilder.BuildUser(work.Glossary, before, pending, after);
+            var userMessage = TranslationRequestBuilder.BuildUserWithParts(work.Glossary, before, pending, after);
+            var userJson = userMessage.Json;
             var estIn = EstimateInputTokens(TranslationPrompt.System, userJson);
             var estOut = (int)Math.Ceiling(1.5 * pending.Count * work.Limits.OutputPerCue);
             var maxTokens = TokenEstimator.MaxTokens(pending.Count, work.Limits);
-            var request = new ChatRequest(work.Profile, TranslationPrompt.System, userJson, maxTokens, JsonObject: true);
+            var recorder = shouldTrace ? new TraceRecorder(clock!.UtcNow) : null;
+            var request = new ChatRequest(work.Profile, TranslationPrompt.System, userJson, maxTokens, JsonObject: true)
+            {
+                Trace = recorder
+            };
 
             var serviceTag = work.Profile.Provider == ChatProvider.DeepSeek ? "deepseek" : "openai-compatible";
             log.Write(
@@ -59,6 +67,38 @@ public sealed class BatchRunner(
             var idMarkerCount = 0;
             ChatStreamUpdate.Completed? completed = null;
 
+            void RecordAttempt(
+                TraceOutcome outcome,
+                BatchFailureKind? failureKind = null,
+                ChatErrorKind? transportError = null,
+                BatchValidation? validationResult = null)
+            {
+                if (recorder is null)
+                    return;
+                SaveTrace(
+                    work,
+                    observer,
+                    recorder,
+                    attempt,
+                    isRepair,
+                    pending,
+                    cuePosByIndex,
+                    userMessage,
+                    estIn,
+                    estOut,
+                    maxTokens,
+                    contentBuilder.ToString(),
+                    completed,
+                    new TraceResult(
+                        outcome,
+                        failureKind,
+                        transportError,
+                        validationResult is null ? null : validationResult.Parsed,
+                        validationResult is { Parsed: true } ? validationResult.ItemCount : null,
+                        validationResult?.ExtraIds ?? 0,
+                        validationResult is { Parsed: true } ? validationResult.Reports : []));
+            }
+
             try
             {
                 await foreach (var update in transport.StreamAsync(request, ct).ConfigureAwait(false))
@@ -67,11 +107,11 @@ public sealed class BatchRunner(
                     {
                         var prevLen = contentBuilder.Length;
                         contentBuilder.Append(chunk.Text);
-                        var added = CountNewIdMarkers(contentBuilder, prevLen);
+                        var added = IdMarkers.CountNew(contentBuilder, prevLen);
                         if (added > 0)
                         {
                             idMarkerCount += added;
-                            observer.Received(idMarkerCount, null);
+                            observer.Received(idMarkerCount);
                         }
                     }
                     else if (update is ChatStreamUpdate.Completed done)
@@ -82,6 +122,7 @@ public sealed class BatchRunner(
             }
             catch (OperationCanceledException)
             {
+                RecordAttempt(TraceOutcome.Cancelled);
                 throw;
             }
             catch (ChatTransportException ex)
@@ -95,6 +136,7 @@ public sealed class BatchRunner(
                         observer,
                         work.Row.Label,
                         new BatchAttemptFailure(attempt, BatchFailureKind.Transport, ex.Kind, ex.StatusCode, [], pending.Count, 0, null, null));
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Transport, ex.Kind);
                     return new BatchOutcome.Failed(IsConfigurationError: true);
                 }
 
@@ -105,6 +147,7 @@ public sealed class BatchRunner(
                         observer,
                         work.Row.Label,
                         new BatchAttemptFailure(attempt, BatchFailureKind.RetryAfterTooLong, ex.Kind, ex.StatusCode, [], pending.Count, 0, null, waitSec));
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.RetryAfterTooLong, ex.Kind);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
                 }
 
@@ -114,8 +157,12 @@ public sealed class BatchRunner(
                     new BatchAttemptFailure(attempt, BatchFailureKind.Transport, ex.Kind, ex.StatusCode, [], pending.Count, 0, null, null));
 
                 if (!ex.IsRetryable || attempt - 1 >= MaxRetries)
+                {
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Transport, ex.Kind);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
+                }
 
+                RecordAttempt(TraceOutcome.RetryNext, BatchFailureKind.Transport, ex.Kind);
                 wholeRetryCount++;
                 var wait = ex.RetryAfter ?? BackoffDelay(wholeRetryCount);
                 await delay.DelayAsync(wait, ct).ConfigureAwait(false);
@@ -141,6 +188,7 @@ public sealed class BatchRunner(
                         observer,
                         work.Row.Label,
                         new BatchAttemptFailure(attempt, BatchFailureKind.TruncatedSingle, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.TruncatedSingle);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
                 }
 
@@ -148,6 +196,7 @@ public sealed class BatchRunner(
                     observer,
                     work.Row.Label,
                     new BatchAttemptFailure(attempt, BatchFailureKind.Truncated, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
+                RecordAttempt(TraceOutcome.Split, BatchFailureKind.Truncated);
 
                 var rowToSplit = isRepair
                     ? new TranslationRow(work.Row.Label, pending[0].Id, pending[^1].Id, TranslationRowKind.Batch, pending.Select(i => i.Id).ToArray())
@@ -159,12 +208,14 @@ public sealed class BatchRunner(
             if (finish == ChatFinish.ContentFilter)
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.ContentFilter, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
+                RecordAttempt(TraceOutcome.Failed, BatchFailureKind.ContentFilter);
                 return new BatchOutcome.Failed(IsConfigurationError: false);
             }
 
             if (finish == ChatFinish.ToolCalls)
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.ToolCalls, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
+                RecordAttempt(TraceOutcome.Failed, BatchFailureKind.ToolCalls);
                 return new BatchOutcome.Failed(IsConfigurationError: false);
             }
 
@@ -172,7 +223,11 @@ public sealed class BatchRunner(
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.Transport, ChatErrorKind.ServerError, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
                 if (attempt - 1 >= MaxRetries)
+                {
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Transport, ChatErrorKind.ServerError);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
+                }
+                RecordAttempt(TraceOutcome.RetryNext, BatchFailureKind.Transport, ChatErrorKind.ServerError);
                 wholeRetryCount++;
                 await delay.DelayAsync(BackoffDelay(wholeRetryCount), ct).ConfigureAwait(false);
                 attempt++;
@@ -182,6 +237,7 @@ public sealed class BatchRunner(
             if (finish != ChatFinish.Stop)
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.UnknownFinish, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
+                RecordAttempt(TraceOutcome.Failed, BatchFailureKind.UnknownFinish);
                 return new BatchOutcome.Failed(IsConfigurationError: false);
             }
 
@@ -190,7 +246,11 @@ public sealed class BatchRunner(
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.Empty, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
                 if (attempt - 1 >= MaxRetries)
+                {
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Empty);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
+                }
+                RecordAttempt(TraceOutcome.RetryNext, BatchFailureKind.Empty);
                 wholeRetryCount++;
                 await delay.DelayAsync(BackoffDelay(wholeRetryCount), ct).ConfigureAwait(false);
                 attempt++;
@@ -202,7 +262,11 @@ public sealed class BatchRunner(
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.Unparsable, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
                 if (attempt - 1 >= MaxRetries)
+                {
+                    RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Unparsable, validationResult: validation);
                     return new BatchOutcome.Failed(IsConfigurationError: false);
+                }
+                RecordAttempt(TraceOutcome.RetryNext, BatchFailureKind.Unparsable, validationResult: validation);
                 wholeRetryCount++;
                 await delay.DelayAsync(BackoffDelay(wholeRetryCount), ct).ConfigureAwait(false);
                 attempt++;
@@ -213,20 +277,13 @@ public sealed class BatchRunner(
                 estimator.Record(work.ProfileFingerprint, pending.Count, usage);
 
             if (validation.Accepted.Count > 0)
-            {
                 observer.Accepted(validation.Accepted);
-                foreach (var res in validation.Accepted)
-                {
-                    if (previewSent >= 3)
-                        break;
-                    var firstLine = res.Translation.ReplaceLineEndings("\n").Split('\n')[0];
-                    observer.Received(idMarkerCount, $"{res.CueIndex + 1}｜{firstLine}");
-                    previewSent++;
-                }
-            }
 
             if (validation.Failed.Count == 0)
+            {
+                RecordAttempt(TraceOutcome.Succeeded, validationResult: validation);
                 return new BatchOutcome.Succeeded();
+            }
 
             ReportFailure(
                 observer,
@@ -234,12 +291,103 @@ public sealed class BatchRunner(
                 new BatchAttemptFailure(attempt, BatchFailureKind.Validation, null, 200, validation.Failed, pending.Count, validation.Accepted.Count, completed?.RawFinishReason, null));
 
             if (attempt - 1 >= MaxRetries)
+            {
+                RecordAttempt(TraceOutcome.Failed, BatchFailureKind.Validation, validationResult: validation);
                 return new BatchOutcome.Failed(IsConfigurationError: false);
+            }
 
+            RecordAttempt(TraceOutcome.RepairNext, BatchFailureKind.Validation, validationResult: validation);
             var failedIds = validation.Failed.Select(f => f.CueIndex).ToHashSet();
             pending = pending.Where(i => failedIds.Contains(i.Id)).ToList();
             isRepair = true;
             attempt++;
+        }
+    }
+
+    private void SaveTrace(
+        BatchWork work,
+        IBatchObserver observer,
+        TraceRecorder recorder,
+        int attempt,
+        bool isRepair,
+        List<TranslationItem> pending,
+        Dictionary<int, int> cuePosByIndex,
+        UserMessage userMessage,
+        int estIn,
+        int estOut,
+        int maxTokens,
+        string content,
+        ChatStreamUpdate.Completed? completed,
+        TraceResult result)
+    {
+        try
+        {
+            var ctx = work.Trace!;
+            var pendingSet = pending.Select(p => p.Id).ToHashSet();
+            var notSent = new List<TraceNotSent>();
+            foreach (var cueId in work.Row.CueIds)
+            {
+                if (pendingSet.Contains(cueId))
+                    continue;
+                var text = cuePosByIndex.TryGetValue(cueId, out var pos) ? work.Cues[pos].Text : string.Empty;
+                var reason = TranslationItems.IsPassthrough(text)
+                    ? NotSentReason.NoLetters
+                    : NotSentReason.AlreadyAccepted;
+                notSent.Add(new TraceNotSent(cueId, text, reason));
+            }
+
+            var rawMax = 1.5 * Math.Max(1, pending.Count) * work.Limits.OutputPerCue + 256 + work.Limits.ThinkingReserve;
+            var uncapped = 128 * (int)Math.Ceiling(rawMax / 128.0);
+
+            var record = new TraceRecord
+            {
+                FormatVersion = 1,
+                Kind = TraceKind.Batch,
+                Video = ctx.Video,
+                RevisionId = ctx.RevisionId,
+                BatchKey = ctx.BatchKey,
+                BatchLabel = work.Row.Label,
+                FirstCue = work.Row.FirstCue,
+                LastCue = work.Row.LastCue,
+                Origin = ctx.Origin,
+                SplitFrom = ctx.SplitFrom,
+                Attempt = attempt,
+                IsRepair = isRepair,
+                SentUtc = recorder.SentUtc,
+                Config = new TraceConfig(
+                    work.Profile.Provider,
+                    work.Profile.BaseUrl.Host,
+                    work.Profile.Model,
+                    string.IsNullOrEmpty(work.Profile.ReasoningEffort) ? null : work.Profile.ReasoningEffort,
+                    TranslationPrompt.PromptVersion,
+                    TranslationPrompt.OutputFormatVersion,
+                    TranslationPrompt.GlossRuleVersion),
+                Estimate = new TraceEstimate(
+                    estIn,
+                    estOut,
+                    maxTokens,
+                    pending.Count,
+                    work.Limits.OutputPerCue,
+                    work.Limits.OutputPerCue == TokenEstimator.InitialOutputPerCue,
+                    work.Limits.ThinkingReserve,
+                    work.Limits.MaxOutputTokens,
+                    uncapped > work.Limits.MaxOutputTokens),
+                Composition = new TraceComposition(
+                    TranslationPrompt.System.Length,
+                    userMessage.Json.Length,
+                    userMessage.Parts,
+                    notSent),
+                Request = recorder.Request,
+                Response = recorder.BuildResponse(content, completed),
+                Result = result,
+                Series = null
+            };
+
+            traces!.Save(record, id => observer.TraceSaved(id));
+        }
+        catch (Exception ex)
+        {
+            log.Write("translation.trace", $"status=error kind={ex.GetType().Name}");
         }
     }
 
@@ -306,32 +454,6 @@ public sealed class BatchRunner(
 
     private static int EstimateInputTokens(string systemPrompt, string userJson) =>
         (systemPrompt.Length + userJson.Length + 3) / 4 + 64;
-
-    private static int CountNewIdMarkers(StringBuilder sb, int prevLen)
-    {
-        const string marker = "\"id\":";
-        var start = Math.Max(0, prevLen - marker.Length + 1);
-        var count = 0;
-        var limit = sb.Length - marker.Length;
-        for (var i = start; i <= limit; i++)
-        {
-            var matched = true;
-            for (var j = 0; j < marker.Length; j++)
-            {
-                if (sb[i + j] != marker[j])
-                {
-                    matched = false;
-                    break;
-                }
-            }
-            if (matched)
-            {
-                count++;
-                i += marker.Length - 1;
-            }
-        }
-        return count;
-    }
 
     private static string FormatOptInt(int? value) =>
         value.HasValue ? value.Value.ToString(CultureInfo.InvariantCulture) : "na";

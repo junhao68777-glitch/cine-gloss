@@ -70,7 +70,7 @@ App.Windows → Infrastructure → Core
 | 命名空间 | 职责 | 对应需求 |
 | --- | --- | --- |
 | `Subtitles` | `Cue`、`SubtitleTrack` 模型，`ISubtitleSource`，选轨评分，当前条目查找，双语字幕导出 | SUB-01～09、TRN-11 |
-| `Translation` | 批次规划、请求构造、响应解析与校验、换行修复、重试与拆分、队列、缓存身份 | TRN 系列 |
+| `Translation` | 批次规划、请求构造、响应解析与校验、换行修复、重试与拆分、队列、缓存身份、`Tracing` 请求记录（索引表 `request_trace`） | TRN 系列 |
 | `SeriesContext` | 剧集背景与对照表的准备流程、`ISearchProvider` | TRN-18 |
 | `Lexicon` | 分词、词形还原、短语匹配、基础词判断、`ILexicon`（不叫 `Dictionary`，避免与 `System.Collections.Generic.Dictionary<,>` 冲突） | DIC 系列 |
 | `Library` | 媒体项模型、`IMediaIdentifier`、文件名识别规则、`IMetadataProvider` | LIB 系列 |

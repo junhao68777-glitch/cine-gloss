@@ -21,4 +21,12 @@ public static partial class MarkupTokens
             tokens[i] = matches[i].Value;
         return tokens;
     }
+
+    public static string Strip(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+
+        return TokenPattern().Replace(text, string.Empty);
+    }
 }

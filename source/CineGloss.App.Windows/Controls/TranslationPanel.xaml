@@ -82,9 +82,41 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Grid>
                                 <ComboBox x:Name="ModelPicker" Style="{StaticResource PickerStyle}" IsEditable="True"
+                                          VerticalContentAlignment="Stretch"
                                           DropDownOpened="OnModelDropDownOpened" SelectionChanged="OnModelSelectionChanged"
                                           TextSubmitted="OnModelTextSubmitted" LostFocus="OnModelLostFocus"
-                                          AutomationProperties.Name="模型" />
+                                          AutomationProperties.Name="模型">
+                                    <ComboBox.Resources>
+                                        <ResourceDictionary>
+                                            <Thickness x:Key="ComboBoxEditableTextPadding">12,18,32,6</Thickness>
+                                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="#F5F5F7" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F5F5F7" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Default">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </ComboBox.Resources>
+                                </ComboBox>
                                 <TextBlock Text="模型" Style="{StaticResource PickerLabelStyle}" />
                             </Grid>
                             <Grid Grid.Column="1">
@@ -143,6 +175,13 @@
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" CornerRadius="8" Click="OnBackgroundToggle"
                             AutomationProperties.Name="剧情背景（可能剧透，点击显示）">
                         <TextBlock x:Name="BackgroundText" FontSize="12" FontWeight="Normal" LineHeight="19" Foreground="{StaticResource CgSubBrush}" TextWrapping="Wrap" />
+                    </Button>
+                    <Button x:Name="ContextTraceButton" Style="{StaticResource CgSmallButtonStyle}" HorizontalAlignment="Left"
+                            Visibility="Collapsed" Click="OnContextTraceClick">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <controls:IconView Kind="code" Size="14" />
+                            <TextBlock Text="查看请求与回复" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
             </StackPanel>

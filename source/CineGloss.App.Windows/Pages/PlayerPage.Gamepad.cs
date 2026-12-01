@@ -20,6 +20,26 @@ public sealed partial class PlayerPage : IGamepadHandler
 
     public void OnGamepad(GamepadEvent gamepadEvent)
     {
+        if (TraceOverlay.IsOpen)
+        {
+            if (GamepadBindings.Resolve(InputContext.PlayerPanel, gamepadEvent) is not { } overlayCmd)
+                return;
+            switch (overlayCmd.Action)
+            {
+                case InputAction.Back:
+                    TraceOverlay.Close();
+                    break;
+                case InputAction.Navigate:
+                    FocusDriver.Move(XamlRoot, overlayCmd.Direction, TraceOverlay.FocusScope, () => TraceOverlay.FocusInitial());
+                    break;
+                case InputAction.Confirm:
+                    if (!FocusDriver.EnsureFocusIn(XamlRoot, TraceOverlay.FocusScope, () => TraceOverlay.FocusInitial()))
+                        FocusDriver.Confirm(XamlRoot);
+                    break;
+            }
+            return;
+        }
+
         if (viewModel is not { } vm || GamepadBindings.Resolve(vm.InputContext, gamepadEvent) is not { } command)
             return;
 

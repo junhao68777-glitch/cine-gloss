@@ -8,6 +8,7 @@ using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Requests;
 using CineGloss.Core.Translation.Running;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 
 namespace CineGloss.Core.Translation.Queue;
@@ -30,6 +31,7 @@ internal sealed class TranslationJob
     private readonly Action<TranslationChanged> notify;
     private readonly SeriesContextPreparer? preparer;
     private readonly ISeriesContextStore? contexts;
+    private readonly IRequestTraceStore? traces;
 
     private readonly object gate = new();
     private readonly List<MutableRow> rows = [];
@@ -65,7 +67,8 @@ internal sealed class TranslationJob
         Func<double> random,
         Action<TranslationChanged> notify,
         SeriesContextPreparer? preparer,
-        ISeriesContextStore? contexts)
+        ISeriesContextStore? contexts,
+        IRequestTraceStore? traces = null)
     {
         this.request = request;
         this.transport = transport;
@@ -81,6 +84,7 @@ internal sealed class TranslationJob
         this.notify = notify;
         this.preparer = preparer;
         this.contexts = contexts;
+        this.traces = traces;
         contextState = request.Series is null ? ContextState.NotNeeded : ContextState.NotGenerated;
         positionCue = request.StartCueIndex;
         cachedSnapshot = BuildSnapshotLocked();
@@ -156,6 +160,9 @@ internal sealed class TranslationJob
                 r.Attempt = 0;
                 r.Received = 0;
                 r.Failures.Clear();
+                r.TraceIds.Clear();
+                r.Origin = singleLabel is not null ? BatchOrigin.UserRetry : BatchOrigin.RetryFailed;
+                r.SplitFrom = null;
                 any = true;
             }
 
@@ -241,6 +248,7 @@ internal sealed class TranslationJob
         {
             lock (gate)
             {
+                activeRevisionId = ready.Id;
                 foreach (var cue in request.Cues)
                     doneCues.Add(cue.Index);
                 LoadLockedContext(ready);
@@ -307,6 +315,10 @@ internal sealed class TranslationJob
 
         var fixedInputTokens = (TranslationPrompt.System.Length + 3) / 4 + 64;
         var planned = BatchPlanner.Plan(request.Cues, allDone, positionCue, limits, fixedInputTokens);
+        var batchRows = planned.Where(r => r.Kind == TranslationRowKind.Batch).ToArray();
+        var priorityFirstLabel = batchRows.Length > 0
+            ? BatchPlanner.PriorityOrder(batchRows, positionCue).FirstOrDefault()?.Label
+            : null;
 
         lock (gate)
         {
@@ -321,9 +333,13 @@ internal sealed class TranslationJob
             rows.Clear();
             foreach (var row in planned)
             {
+                var origin = row.Label == priorityFirstLabel
+                    ? BatchOrigin.FirstFromPosition
+                    : (row.FirstCue >= positionCue ? BatchOrigin.Forward : BatchOrigin.Backfill);
                 rows.Add(new MutableRow(row)
                 {
-                    State = row.Kind == TranslationRowKind.Cached ? BatchState.Cached : BatchState.Waiting
+                    State = row.Kind == TranslationRowKind.Cached ? BatchState.Cached : BatchState.Waiting,
+                    Origin = origin
                 });
             }
         }
@@ -337,6 +353,7 @@ internal sealed class TranslationJob
         if (!planned.Any(r => r.Kind == TranslationRowKind.Batch))
         {
             store.Promote(revision.Id);
+            traces?.PruneAfterPromote(revision.Id);
             SetState(JobState.Completed);
             return false;
         }
@@ -360,7 +377,7 @@ internal sealed class TranslationJob
     {
         var lexicon = lexiconProvider();
         var validator = new BatchResponseValidator(new GlossFilter(lexicon));
-        var runner = new BatchRunner(transport, validator, outputEstimator, delay, random, log);
+        var runner = new BatchRunner(transport, validator, outputEstimator, delay, random, log, traces, clock);
         var cueByIndex = request.Cues.ToDictionary(c => c.Index);
 
         var inFlight = new List<Task>();
@@ -434,6 +451,7 @@ internal sealed class TranslationJob
         if (allComplete && activeRevisionId.HasValue)
         {
             store.Promote(activeRevisionId.Value);
+            traces?.PruneAfterPromote(activeRevisionId.Value);
             SetState(JobState.Completed);
         }
         else if (hasFailures)
@@ -494,7 +512,28 @@ internal sealed class TranslationJob
 
         var items = missingIds.Select(id => TranslationItems.Create(cueByIndex[id], lexicon)).ToArray();
         var limits = activeLimits! with { OutputPerCue = outputEstimator.PerCue(activeFingerprint!) };
-        var work = new BatchWork(target.Row, request.Cues, items, glossary, activeProfile!, limits, activeFingerprint!);
+        BatchTraceContext? traceContext = null;
+        if (activeRevisionId.HasValue)
+        {
+            BatchOrigin origin;
+            string? splitFrom;
+            lock (gate)
+            {
+                target.BatchKey = Guid.NewGuid().ToString("N");
+                origin = target.Origin;
+                splitFrom = target.SplitFrom;
+            }
+            traceContext = new BatchTraceContext(
+                new TraceVideo(request.MediaId, request.Title, request.Season, request.Episode),
+                activeRevisionId.Value,
+                target.BatchKey,
+                origin,
+                splitFrom);
+        }
+        var work = new BatchWork(target.Row, request.Cues, items, glossary, activeProfile!, limits, activeFingerprint!)
+        {
+            Trace = traceContext
+        };
         var observer = new RowObserver(this, target);
 
         BatchOutcome outcome;
@@ -530,8 +569,8 @@ internal sealed class TranslationJob
                 {
                     target.State = BatchState.Split;
                     var idx = rows.IndexOf(target);
-                    var rowA = new MutableRow(split.A) { State = BatchState.Waiting };
-                    var rowB = new MutableRow(split.B) { State = BatchState.Waiting };
+                    var rowA = new MutableRow(split.A) { State = BatchState.Waiting, Origin = BatchOrigin.SplitFrom, SplitFrom = target.Row.Label };
+                    var rowB = new MutableRow(split.B) { State = BatchState.Waiting, Origin = BatchOrigin.SplitFrom, SplitFrom = target.Row.Label };
                     if (idx >= 0)
                     {
                         rows.Insert(idx + 1, rowB);
@@ -646,8 +685,10 @@ internal sealed class TranslationJob
                 r.Usages.ToArray(),
                 batchElapsed,
                 r.Failures.ToArray(),
-                r.Preview.ToArray(),
-                r.GlossCapHits));
+                r.GlossCapHits)
+            {
+                TraceIds = r.TraceIds.ToArray()
+            });
         }
 
         return new JobSnapshot(
@@ -667,7 +708,8 @@ internal sealed class TranslationJob
             contextState)
         {
             ContextRecord = contextRecord,
-            ContextUsage = contextUsage
+            ContextUsage = contextUsage,
+            RevisionId = activeRevisionId
         };
     }
 
@@ -676,11 +718,14 @@ internal sealed class TranslationJob
         public TranslationRow Row { get; } = row;
         public TranslationRowKind Kind => Row.Kind;
         public BatchState State { get; set; }
+        public BatchOrigin Origin { get; set; }
+        public string? SplitFrom { get; set; }
+        public string? BatchKey { get; set; }
         public int Attempt { get; set; }
         public int Received { get; set; }
         public List<BatchAttemptUsage> Usages { get; } = [];
         public List<BatchAttemptFailure> Failures { get; } = [];
-        public List<string> Preview { get; } = [];
+        public List<long> TraceIds { get; } = [];
         public int GlossCapHits { get; set; }
     }
 
@@ -697,13 +742,11 @@ internal sealed class TranslationJob
             job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
         }
 
-        public void Received(int itemCount, string? previewLine)
+        public void Received(int itemCount)
         {
             lock (job.gate)
             {
                 row.Received = itemCount;
-                if (previewLine is not null && row.Preview.Count < 3)
-                    row.Preview.Add(previewLine);
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
             job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
@@ -743,6 +786,16 @@ internal sealed class TranslationJob
             lock (job.gate)
             {
                 row.Failures.Add(failure);
+                job.cachedSnapshot = job.BuildSnapshotLocked();
+            }
+            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+        }
+
+        public void TraceSaved(long traceId)
+        {
+            lock (job.gate)
+            {
+                row.TraceIds.Add(traceId);
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
             job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));

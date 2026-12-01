@@ -55,19 +55,19 @@ public static class GamepadBindings
 
         // PlayerWatch
         AddSharedPlayer(InputContext.PlayerWatch);
-        Add(InputContext.PlayerWatch, GamepadControl.DPadLeft, new(InputAction.PreviousCue));
-        Add(InputContext.PlayerWatch, GamepadControl.DPadRight, new(InputAction.NextCue));
+        Add(InputContext.PlayerWatch, GamepadControl.DPadLeft, new(InputAction.SeekBack, 10));
+        Add(InputContext.PlayerWatch, GamepadControl.DPadRight, new(InputAction.SeekForward, 10));
         Add(InputContext.PlayerWatch, GamepadControl.DPadUp, new(InputAction.RaiseVolume, 5), repeats: true);
         Add(InputContext.PlayerWatch, GamepadControl.DPadDown, new(InputAction.LowerVolume, 5), repeats: true);
-        Add(InputContext.PlayerWatch, GamepadControl.LeftShoulder, new(InputAction.SeekBack, 10));
-        Add(InputContext.PlayerWatch, GamepadControl.RightShoulder, new(InputAction.SeekForward, 10));
+        Add(InputContext.PlayerWatch, GamepadControl.LeftShoulder, new(InputAction.PreviousCue));
+        Add(InputContext.PlayerWatch, GamepadControl.RightShoulder, new(InputAction.NextCue));
         Add(InputContext.PlayerWatch, GamepadControl.RightThumb, new(InputAction.PointFirstWord));
 
         // PlayerMenu
         AddSharedPlayer(InputContext.PlayerMenu);
         AddNavigation(InputContext.PlayerMenu);
-        Add(InputContext.PlayerMenu, GamepadControl.LeftShoulder, new(InputAction.SeekBack, 10));
-        Add(InputContext.PlayerMenu, GamepadControl.RightShoulder, new(InputAction.SeekForward, 10));
+        Add(InputContext.PlayerMenu, GamepadControl.LeftShoulder, new(InputAction.PreviousCue));
+        Add(InputContext.PlayerMenu, GamepadControl.RightShoulder, new(InputAction.NextCue));
 
         // PlayerPanel
         AddSharedPlayer(InputContext.PlayerPanel);

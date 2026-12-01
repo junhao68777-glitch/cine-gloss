@@ -5,6 +5,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Running;
+using CineGloss.Core.Translation.Tracing;
 
 public sealed class MemorySecretStore : ISecretStore
 {
@@ -277,24 +278,97 @@ public sealed class RecordingBatchObserver : IBatchObserver
 {
     public List<(int Attempt, bool IsRetry)> Attempts { get; } = [];
     public List<int> ReceivedCounts { get; } = [];
-    public List<string> PreviewLines { get; } = [];
     public List<IReadOnlyList<CueResult>> AcceptedBatches { get; } = [];
     public List<BatchAttemptUsage> Usages { get; } = [];
     public List<BatchAttemptFailure> Failures { get; } = [];
+    public List<long> TraceIds { get; } = [];
 
     public void Attempting(int attempt, bool isRetry) => Attempts.Add((attempt, isRetry));
 
-    public void Received(int itemCount, string? previewLine)
-    {
-        if (previewLine is not null)
-            PreviewLines.Add(previewLine);
-        else
-            ReceivedCounts.Add(itemCount);
-    }
+    public void Received(int itemCount) => ReceivedCounts.Add(itemCount);
 
     public void Accepted(IReadOnlyList<CueResult> results) => AcceptedBatches.Add(results);
 
     public void Usage(BatchAttemptUsage usage) => Usages.Add(usage);
 
     public void AttemptFailed(BatchAttemptFailure failure) => Failures.Add(failure);
+
+    public void TraceSaved(long traceId) => TraceIds.Add(traceId);
+}
+
+public sealed class MemoryRequestTraceStore : IRequestTraceStore
+{
+    private readonly object gate = new();
+    private long nextId = 1;
+
+    public List<(long Id, TraceRecord Record)> Saved { get; } = [];
+    public List<long> Pruned { get; } = [];
+    public List<(long RevisionId, TraceBatchGroup Group)> Groups { get; } = [];
+    public Dictionary<string, long> SeriesLatest { get; } = new(StringComparer.Ordinal);
+    public HashSet<long> Missing { get; } = [];
+    public int RecordedBatchesCalls { get; private set; }
+    public long TotalBytesValue { get; set; }
+    public string RootDirectory { get; set; } = "memory";
+
+    public void Save(TraceRecord record, Action<long>? onSaved = null)
+    {
+        long id;
+        lock (gate)
+        {
+            id = nextId++;
+            Saved.Add((id, record));
+            if (record.Kind == TraceKind.Series && record.Series is { } series)
+                SeriesLatest[series.SeriesKey] = id;
+        }
+        onSaved?.Invoke(id);
+    }
+
+    public IReadOnlyList<TraceBatchGroup> RecordedBatches(long revisionId, int firstCue, int lastCue)
+    {
+        lock (gate)
+        {
+            RecordedBatchesCalls++;
+            return Groups
+                .Where(g => g.RevisionId == revisionId && g.Group.LastCue >= firstCue && g.Group.FirstCue <= lastCue)
+                .OrderBy(g => g.Group.FirstCue)
+                .ThenBy(g => g.Group.AttemptIds.Count > 0 ? g.Group.AttemptIds[0] : long.MaxValue)
+                .Select(g => g.Group)
+                .ToArray();
+        }
+    }
+
+    public long? LatestSeries(string seriesKey)
+    {
+        lock (gate)
+            return SeriesLatest.TryGetValue(seriesKey, out var id) ? id : null;
+    }
+
+    public Task<TraceRecord?> ReadAsync(long id, CancellationToken ct)
+    {
+        lock (gate)
+        {
+            if (Missing.Contains(id))
+                return Task.FromResult<TraceRecord?>(null);
+            var item = Saved.FirstOrDefault(s => s.Id == id);
+            return Task.FromResult<TraceRecord?>(item.Record);
+        }
+    }
+
+    public string? FilePath(long id)
+    {
+        lock (gate)
+        {
+            if (Missing.Contains(id) || Saved.All(s => s.Id != id))
+                return null;
+            return Path.Combine(RootDirectory, $"{id}.json.gz");
+        }
+    }
+
+    public void PruneAfterPromote(long revisionId)
+    {
+        lock (gate)
+            Pruned.Add(revisionId);
+    }
+
+    public long TotalBytes() => TotalBytesValue;
 }

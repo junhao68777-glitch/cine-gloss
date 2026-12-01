@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Core.Translation.Validation;
 
@@ -19,7 +20,11 @@ public sealed record BatchValidation(
     IReadOnlyList<CueResult> Accepted,
     IReadOnlyList<CueFailure> Failed,
     int ExtraIds,
-    int GlossCapHits);
+    int GlossCapHits)
+{
+    public IReadOnlyList<TraceCue> Reports { get; init; } = [];
+    public int ItemCount { get; init; }
+}
 
 public sealed class BatchResponseValidator(GlossFilter filter)
 {
@@ -50,6 +55,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                 return new BatchValidation(false, [], [], 0, 0);
             }
 
+            var itemCount = itemsElement.GetArrayLength();
             var expectedById = items.ToDictionary(i => i.Id);
             var seenCounts = new Dictionary<int, int>(items.Count);
             var rawEntries = new Dictionary<int, JsonElement>(items.Count);
@@ -78,19 +84,43 @@ public sealed class BatchResponseValidator(GlossFilter filter)
 
             var accepted = new List<CueResult>(items.Count);
             var failed = new List<CueFailure>();
+            var reports = new List<TraceCue>(items.Count);
             var glossCapHits = 0;
 
             foreach (var expected in items)
             {
+                var normSource = expected.Text.ReplaceLineEndings("\n");
+                var sourceLines = CountLineBreaks(normSource) + 1;
+
                 if (!seenCounts.TryGetValue(expected.Id, out var count))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.Missing));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Missing,
+                        CueFailureReason.Missing,
+                        null,
+                        null,
+                        sourceLines,
+                        null,
+                        [],
+                        []));
                     continue;
                 }
 
                 if (count > 1)
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.Duplicate));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.Duplicate,
+                        null,
+                        null,
+                        sourceLines,
+                        null,
+                        [],
+                        []));
                     continue;
                 }
 
@@ -99,13 +129,36 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                     transEl.ValueKind != JsonValueKind.String)
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.EmptyTranslation));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.EmptyTranslation,
+                        null,
+                        null,
+                        sourceLines,
+                        null,
+                        [],
+                        []));
                     continue;
                 }
 
                 var rawTranslation = transEl.GetString() ?? string.Empty;
+                var normTranslation = rawTranslation.ReplaceLineEndings("\n");
+                var transLines = CountLineBreaks(normTranslation) + 1;
+
                 if (!string.IsNullOrWhiteSpace(expected.Text) && string.IsNullOrWhiteSpace(rawTranslation))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.EmptyTranslation));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.EmptyTranslation,
+                        rawTranslation,
+                        null,
+                        sourceLines,
+                        transLines,
+                        [],
+                        []));
                     continue;
                 }
 
@@ -114,32 +167,82 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                 if (!sourceTokens.SequenceEqual(transTokens, StringComparer.Ordinal))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.MarkupMismatch));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.MarkupMismatch,
+                        rawTranslation,
+                        null,
+                        sourceLines,
+                        transLines,
+                        [],
+                        []));
                     continue;
                 }
 
                 var repaired = LineBreakRepair.Repair(expected.Text, rawTranslation);
-                var expectedBreaks = CountLineBreaks(expected.Text.ReplaceLineEndings("\n"));
+                var expectedBreaks = CountLineBreaks(normSource);
                 var actualBreaks = CountLineBreaks(repaired);
-                if (expectedBreaks != actualBreaks)
+                if (expectedBreaks != actualBreaks &&
+                    !LineBreakRepair.HasMatchingSpeakerTurns(normSource, repaired))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.LineBreakMismatch));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.LineBreakMismatch,
+                        rawTranslation,
+                        null,
+                        sourceLines,
+                        transLines,
+                        [],
+                        []));
                     continue;
                 }
+
+                var wasRepaired = !string.Equals(repaired, normTranslation, StringComparison.Ordinal);
 
                 if (!TryParseGlosses(entry, out var rawGlosses))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.InvalidGlosses));
+                    reports.Add(new TraceCue(
+                        expected.Id,
+                        CueOutcome.Invalid,
+                        CueFailureReason.InvalidGlosses,
+                        rawTranslation,
+                        wasRepaired ? repaired : null,
+                        sourceLines,
+                        transLines,
+                        [],
+                        []));
                     continue;
                 }
 
-                var (kept, capHit) = filter.Filter(expected.Text, rawGlosses, expected.Unlisted);
-                if (capHit)
+                var filterResult = filter.FilterDetailed(expected.Text, rawGlosses, expected.Unlisted);
+                if (filterResult.CapHit)
                     glossCapHits++;
 
-                accepted.Add(new CueResult(expected.Id, repaired, kept));
+                accepted.Add(new CueResult(expected.Id, repaired, filterResult.Kept));
+                var traceKept = filterResult.Kept.Count == 0
+                    ? Array.Empty<TraceGloss>()
+                    : filterResult.Kept.Select(g => new TraceGloss(g.Term, g.Meaning)).ToArray();
+                reports.Add(new TraceCue(
+                    expected.Id,
+                    wasRepaired ? CueOutcome.Repaired : CueOutcome.Accepted,
+                    null,
+                    rawTranslation,
+                    wasRepaired ? repaired : null,
+                    sourceLines,
+                    transLines,
+                    traceKept,
+                    filterResult.Dropped));
             }
 
-            return new BatchValidation(true, accepted, failed, extraIds, glossCapHits);
+            return new BatchValidation(true, accepted, failed, extraIds, glossCapHits)
+            {
+                Reports = reports,
+                ItemCount = itemCount
+            };
         }
     }
 

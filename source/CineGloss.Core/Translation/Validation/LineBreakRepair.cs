@@ -31,6 +31,32 @@ public static class LineBreakRepair
         return normTranslation;
     }
 
+    public static bool HasMatchingSpeakerTurns(string source, string translation)
+    {
+        if (string.IsNullOrEmpty(source) || string.IsNullOrEmpty(translation))
+            return false;
+
+        var normSource = source.ReplaceLineEndings("\n");
+        var normTranslation = translation.ReplaceLineEndings("\n");
+
+        if (!TryParseSpeakerTurns(normSource, out var sourceTurns, out var sourceStartsWithDash) ||
+            !TryParseSpeakerTurns(normTranslation, out var transTurns, out var transStartsWithDash))
+        {
+            return false;
+        }
+
+        if (sourceStartsWithDash != transStartsWithDash || sourceTurns.Count != transTurns.Count)
+            return false;
+
+        for (var i = 0; i < sourceTurns.Count; i++)
+        {
+            if (transTurns[i] > sourceTurns[i])
+                return false;
+        }
+
+        return true;
+    }
+
     private static int CountBreaks(string text)
     {
         var count = 0;
@@ -60,12 +86,83 @@ public static class LineBreakRepair
     {
         foreach (var line in text.Split('\n'))
         {
-            var trimmed = line.TrimStart();
-            if (trimmed.StartsWith('-'))
+            if (StartsWithSpeakerDash(line))
                 return true;
         }
         return false;
     }
+
+    private static bool TryParseSpeakerTurns(string text, out List<int> turnLineCounts, out bool startsWithDash)
+    {
+        turnLineCounts = [];
+        startsWithDash = false;
+
+        var lines = text.Split('\n');
+        var sawSpeakerDash = false;
+        var currentLines = 0;
+        var currentHasContent = false;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var stripped = MarkupTokens.Strip(lines[i]).Trim();
+            if (stripped.Length == 0)
+                return false;
+
+            var isDash = IsSpeakerDash(stripped[0]);
+            if (i == 0)
+                startsWithDash = isDash;
+
+            if (isDash)
+            {
+                sawSpeakerDash = true;
+                if (currentLines > 0)
+                {
+                    if (!currentHasContent)
+                        return false;
+                    turnLineCounts.Add(currentLines);
+                }
+
+                currentLines = 1;
+                currentHasContent = HasContentAfterLeadingDashes(stripped);
+            }
+            else if (i == 0)
+            {
+                currentLines = 1;
+                currentHasContent = true;
+            }
+            else
+            {
+                currentLines++;
+                currentHasContent = true;
+            }
+        }
+
+        if (!sawSpeakerDash || currentLines == 0 || !currentHasContent)
+            return false;
+
+        turnLineCounts.Add(currentLines);
+        return true;
+    }
+
+    private static bool StartsWithSpeakerDash(string line)
+    {
+        var stripped = MarkupTokens.Strip(line).TrimStart();
+        return stripped.Length > 0 && IsSpeakerDash(stripped[0]);
+    }
+
+    private static bool HasContentAfterLeadingDashes(string trimmedLine)
+    {
+        var idx = 0;
+        while (idx < trimmedLine.Length && IsSpeakerDash(trimmedLine[idx]))
+            idx++;
+
+        while (idx < trimmedLine.Length && char.IsWhiteSpace(trimmedLine[idx]))
+            idx++;
+
+        return idx < trimmedLine.Length;
+    }
+
+    private static bool IsSpeakerDash(char ch) => ch is '-' or '—' or '–' or '－';
 
     private static string RemoveBreaks(string text)
     {

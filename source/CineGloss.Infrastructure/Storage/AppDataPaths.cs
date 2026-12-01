@@ -22,6 +22,7 @@ public sealed class AppDataPaths(string root)
     public string LogsDirectory => Path.Combine(Root, "Logs");
     public string PostersDirectory => Path.Combine(Root, "Cache", "posters");
     public string FramesDirectory => Path.Combine(Root, "Cache", "frames");
+    public string RequestTracesDirectory => Path.Combine(Root, "Cache", "request-traces");
 
     /// <summary>
     /// Data root priority: <c>CINEGLOSS_DATA_DIR</c>, then <c>{install root}\data</c>, then the v1.0 folder
@@ -81,5 +82,6 @@ public sealed class AppDataPaths(string root)
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(PostersDirectory);
         Directory.CreateDirectory(FramesDirectory);
+        Directory.CreateDirectory(RequestTracesDirectory);
     }
 }

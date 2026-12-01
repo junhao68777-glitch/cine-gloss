@@ -1,7 +1,9 @@
+using System.Globalization;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Running;
+using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Presentation.Text;
 
@@ -80,4 +82,28 @@ public static class TranslationText
             _ => $"第 {failure.Attempt} 次：请求失败"
         };
     }
+
+    public static string TraceSize(long bytes)
+    {
+        if (bytes <= 0)
+            return "暂无记录";
+        const long oneMiB = 1_048_576;
+        if (bytes < oneMiB)
+        {
+            var kb = Math.Max(1, (int)Math.Round(bytes / 1024.0, MidpointRounding.AwayFromZero));
+            return string.Create(CultureInfo.InvariantCulture, $"共 {kb:0} KB");
+        }
+        return string.Create(CultureInfo.InvariantCulture, $"共 {bytes / (double)oneMiB:0.0} MB");
+    }
+
+    public static string Origin(BatchOrigin origin, string? splitFrom) => origin switch
+    {
+        BatchOrigin.FirstFromPosition => "从播放位置开始的第一批",
+        BatchOrigin.Forward => "向后的批次",
+        BatchOrigin.Backfill => "回头补的批次",
+        BatchOrigin.SplitFrom => $"从 #{splitFrom} 拆出",
+        BatchOrigin.UserRetry => "点“重试此批”重发",
+        BatchOrigin.RetryFailed => "重试失败的批次",
+        _ => ""
+    };
 }

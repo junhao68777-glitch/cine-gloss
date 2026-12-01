@@ -1,3 +1,5 @@
+using CineGloss.Core.Translation.Tracing;
+
 namespace CineGloss.Core.Translation.Chat;
 
 public interface IChatTransport
@@ -16,7 +18,10 @@ public sealed record ChatRequest(
     string SystemPrompt,
     string UserContent,
     int MaxTokens,
-    bool JsonObject);
+    bool JsonObject)
+{
+    public IChatTraceSink? Trace { get; init; }
+}
 
 public abstract record ChatStreamUpdate
 {

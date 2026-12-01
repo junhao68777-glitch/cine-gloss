@@ -27,6 +27,7 @@ using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Player.Translation.Trace;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -72,6 +73,9 @@ public sealed partial class PlayerPage : Page
     private long cardOpenStamp;
     private int cardLogCount;
     private IAppLog? appLog;
+    private bool pausedByTraceOverlay;
+    private UIElement? traceReturnFocus;
+    private bool closingForExit;
 
     private static MainWindow HostWindow => ((App)Application.Current).MainWindow;
 
@@ -209,7 +213,8 @@ public sealed partial class PlayerPage : Page
             translationQueue,
             translations,
             retranslate => translations.CreateRequest(opening.Title, subtitles.CurrentListIndex ?? 0, retranslate),
-            uiDispatcher);
+            uiDispatcher,
+            services.GetRequiredService<CineGloss.Core.Translation.Tracing.IRequestTraceStore>());
         translationPanel = panelVm;
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);
@@ -221,6 +226,8 @@ public sealed partial class PlayerPage : Page
         SidePanel.TranslationPanel.GoToSettingsRequested += OnGoToSettingsRequested;
         SidePanel.TranslationPanel.RetranslateRequested += OnRetranslateRequested;
         SidePanel.TranslationPanel.ToastRequested += OnPanelToastRequested;
+        SidePanel.TranslationPanel.TraceRequested += OnTraceRequested;
+        TraceOverlay.Closed += OnTraceOverlayClosed;
         var cursor = AttachGamepadCursor(lookup, settingsStore);
         viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup, cursor);
         if (opening.OpenTranslationPanel)
@@ -397,6 +404,30 @@ public sealed partial class PlayerPage : Page
     }
 
     private void OnPanelToastRequested(string message) => viewModel?.ShowToastMessage(message);
+
+    private void OnTraceRequested(TraceTarget target, UIElement returnFocus)
+    {
+        if (TraceOverlay.IsOpen)
+            return;
+        var services = ((App)Application.Current).Services.Provider;
+        var store = services.GetRequiredService<CineGloss.Core.Translation.Tracing.IRequestTraceStore>();
+        pausedByTraceOverlay = viewModel?.PauseForOverlay() ?? false;
+        traceReturnFocus = returnFocus;
+        _ = TraceOverlay.OpenAsync(new RequestTraceViewModel(store), target, returnFocus);
+    }
+
+    private void OnTraceOverlayClosed(object? sender, EventArgs e)
+    {
+        if (closingForExit)
+            return;
+        var shouldResume = pausedByTraceOverlay;
+        pausedByTraceOverlay = false;
+        var returnFocus = traceReturnFocus;
+        traceReturnFocus = null;
+        viewModel?.ResumeAfterOverlay(shouldResume);
+        if (returnFocus is Control control)
+            control.Focus(FocusState.Programmatic);
+    }
 
     private void OnGoToSettingsRequested(object? sender, EventArgs e)
     {
@@ -883,6 +914,15 @@ public sealed partial class PlayerPage : Page
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         HostWindow.Gamepad.MarkOtherInput();
+        if (TraceOverlay.IsOpen)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                TraceOverlay.Close();
+            }
+            return;
+        }
         if (viewModel is not { } vm)
             return;
         if (openFlyout is not null)
@@ -1028,6 +1068,12 @@ public sealed partial class PlayerPage : Page
         audioRetry?.Cancel();
         controlsAnimation?.Stop();
         DetachGamepadCursor();
+        closingForExit = true;
+        TraceOverlay.Closed -= OnTraceOverlayClosed;
+        if (TraceOverlay.IsOpen)
+            TraceOverlay.Close();
+        pausedByTraceOverlay = false;
+        traceReturnFocus = null;
         if (viewModel is { } vm)
         {
             viewModel = null;
@@ -1052,6 +1098,7 @@ public sealed partial class PlayerPage : Page
             SidePanel.TranslationPanel.GoToSettingsRequested -= OnGoToSettingsRequested;
             SidePanel.TranslationPanel.RetranslateRequested -= OnRetranslateRequested;
             SidePanel.TranslationPanel.ToastRequested -= OnPanelToastRequested;
+            SidePanel.TranslationPanel.TraceRequested -= OnTraceRequested;
             SidePanel.TranslationPanel.Bind(null);
             panel.Dispose();
         }

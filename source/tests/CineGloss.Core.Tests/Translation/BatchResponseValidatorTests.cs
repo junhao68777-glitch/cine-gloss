@@ -1,5 +1,6 @@
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 using Xunit;
 
@@ -104,6 +105,42 @@ public sealed class BatchResponseValidatorTests
     }
 
     [Fact]
+    public void Wrapped_speaker_turn_translated_as_single_line_per_speaker_is_accepted()
+    {
+        var items = new TranslationItem[]
+        {
+            new(375, "- And no one listened\nto my advice.\n- ( door opens )", []),
+            new(289, "- Some things\nyou can't rush.\n- You found out?", []),
+            new(151, "- I want to see\nwhere he's going.\n- Time to go.", [])
+        };
+        var json = """
+            {"items":[
+                {"id":375,"translation":"- 可没人听我的劝告。\n- （门开了）","glosses":[]},
+                {"id":289,"translation":"- 有些事急不得。\n- 你查到了？","glosses":[]},
+                {"id":151,"translation":"——我想看他去哪。\n——该走了。","glosses":[]}
+            ]}
+            """;
+
+        var result = validator.Validate(json, items);
+
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Failed);
+        Assert.Equal([375, 289, 151], result.Accepted.Select(a => a.CueIndex));
+        Assert.Equal("- 可没人听我的劝告。\n- （门开了）", result.Accepted[0].Translation);
+        Assert.All(result.Reports, r => Assert.Equal(CueOutcome.Accepted, r.Outcome));
+    }
+
+    [Fact]
+    public void Speaker_turn_missing_dash_in_translation_fails()
+    {
+        var items = new TranslationItem[] { new(0, "- And no one listened\nto my advice.\n- ( door opens )", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"可没人听我的劝告。\n（门开了）","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.LineBreakMismatch)], result.Failed);
+    }
+
+    [Fact]
     public void Glosses_not_array_fails()
     {
         var items = new TranslationItem[] { new(0, "Hello", []) };
@@ -127,5 +164,44 @@ public sealed class BatchResponseValidatorTests
         var items = new TranslationItem[] { new(0, "Hello", []) };
         var result = validator.Validate("```json\n{\"items\":[{\"id\":0,\"translation\":\"你好\",\"glosses\":[]}]}\n```", items);
         Assert.False(result.Parsed);
+    }
+
+    [Fact]
+    public void Reports_each_cue()
+    {
+        var items = new TranslationItem[]
+        {
+            new(1, "Hello", []),
+            new(2, "Old Pell says.\nNo one believed him.", []),
+            new(3, "Missing line", []),
+            new(4, "<i>Hi</i>", [])
+        };
+        var json = """
+            {"items":[
+                {"id":1,"translation":"你好","glosses":[]},
+                {"id":2,"translation":"老佩尔说了。没人信他。","glosses":[]},
+                {"id":4,"translation":"嗨","glosses":[]}
+            ]}
+            """;
+
+        var result = validator.Validate(json, items);
+
+        Assert.True(result.Parsed);
+        Assert.Equal(3, result.ItemCount);
+        Assert.Equal([1, 2], result.Accepted.Select(a => a.CueIndex));
+        Assert.Equal([3, 4], result.Failed.Select(f => f.CueIndex));
+        Assert.Equal(
+            [CueOutcome.Accepted, CueOutcome.Repaired, CueOutcome.Missing, CueOutcome.Invalid],
+            result.Reports.Select(r => r.Outcome));
+
+        var repaired = result.Reports[1];
+        Assert.Equal("老佩尔说了。没人信他。", repaired.Translation);
+        Assert.NotNull(repaired.RepairedTranslation);
+        Assert.Contains('\n', repaired.RepairedTranslation);
+        Assert.Equal(2, repaired.SourceLines);
+        Assert.Equal(1, repaired.TranslationLines);
+
+        var invalid = result.Reports[3];
+        Assert.Equal(CueFailureReason.MarkupMismatch, invalid.FailureReason);
     }
 }

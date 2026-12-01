@@ -10,14 +10,15 @@ namespace CineGloss.Presentation.Tests.Settings;
 
 public sealed class TranslationSettingsViewModelTests
 {
-    private static (TranslationSettingsViewModel Vm, MemorySettings Settings, MemorySecretStore Secrets, FakeChatTransport Transport) Create()
+    private static (TranslationSettingsViewModel Vm, MemorySettings Settings, MemorySecretStore Secrets, FakeChatTransport Transport) Create(
+        MemoryRequestTraceStore? traces = null)
     {
         var settings = new MemorySettings();
         var secrets = new MemorySecretStore();
         var transport = new FakeChatTransport();
         var ticks = 0L;
         var tester = new ConnectionTester(transport, () => ticks += 100);
-        return (new TranslationSettingsViewModel(settings, secrets, tester), settings, secrets, transport);
+        return (new TranslationSettingsViewModel(settings, secrets, tester, traces ?? new MemoryRequestTraceStore()), settings, secrets, transport);
     }
 
     [Fact]
@@ -111,5 +112,21 @@ public sealed class TranslationSettingsViewModelTests
         await vm.TestConnectionAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("连接失败：配置错误：账户余额不足（HTTP 402）", vm.ConnectionResultText);
+    }
+
+    [Fact]
+    public void Trace_size_text()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (vm, _, _, _) = Create(traces);
+
+        traces.TotalBytesValue = 0;
+        Assert.Equal("暂无记录", vm.TraceSizeText);
+
+        traces.TotalBytesValue = 524_288;
+        Assert.Equal("共 512 KB", vm.TraceSizeText);
+
+        traces.TotalBytesValue = 13_002_342;
+        Assert.Equal("共 12.4 MB", vm.TraceSizeText);
     }
 }

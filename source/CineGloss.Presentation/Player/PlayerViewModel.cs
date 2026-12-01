@@ -150,6 +150,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         return PlayerViewAction.None;
     }
 
+    public bool PauseForOverlay()
+    {
+        if (IsPaused)
+            return false;
+        engine.SetPaused(true);
+        return true;
+    }
+
+    public void ResumeAfterOverlay(bool pausedByOverlay)
+    {
+        if (pausedByOverlay)
+            engine.SetPaused(false);
+    }
+
     public PlayerViewAction Back()
     {
         if (lookup?.CloseCard() == true)
@@ -271,7 +285,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         IsPaused = state.IsPaused;
         Speed = state.Speed;
         Volume = state.Volume;
-        controls.SetPaused(state.IsPaused, reveal: Lookup?.IsPausedByLookup != true);
         lookup?.OnPausedChanged(state.IsPaused);
         AudioOutputText = Text.AudioOutputText.Format(state.AudioOutput);
         var passthrough = state.AudioOutput?.IsPassthrough == true;
