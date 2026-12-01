@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-12-01 12:40（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-12-01，2e69639）
 
 ## 规格依据
 
@@ -666,8 +666,8 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - 新建 `docs/tasks/2026-12-01-translation-trace/acceptance.md`（用途、日期两行；表格 A01～A08 对应 T01～T08 的自动检查，A09 为本任务步骤 3～7，每项“通过 / 失败 / 未验证”、日期、依据；“用户检查”一节列出下面的清单）；record.md 补上实测大小、遇到的问题和偏差，开头写 3～5 行摘要。
   - `docs/status.md`：“进行中任务”保留本任务一行并注明“等用户检查”；“未完成”加“断网后查看请求记录、手柄关闭详情页只由用户检查”。
   - 本计划：勾选、各任务“结果”行、计划状态。
-- [ ] **步骤 9：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/translation-trace`；`gh pr create --base main --title "feat: translation request records and the request/response page (TRN-22)"`，正文写做了什么、TRN-22、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
-- [ ] **步骤 10：交给用户检查**：在回复里列出用户检查清单：
+- [x] **步骤 9：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/translation-trace`；`gh pr create --base main --title "feat: translation request records and the request/response page (TRN-22)"`，正文写做了什么、TRN-22、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
+- [x] **步骤 10：交给用户检查**：在回复里列出用户检查清单：
   1. 断网后打开任意一批的“查看请求与回复”，三个分页都能看（TRN-22 验收第一条）。
   2. 用记事本打开解压后的任意一份记录（或用 7-Zip 直接看），搜索自己的 API Key，搜不到。
   3. 手柄：B 关闭详情页；方向键只在浮层里移动；关闭后焦点回到原来的按钮。
