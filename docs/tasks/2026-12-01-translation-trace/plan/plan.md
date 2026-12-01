@@ -529,7 +529,7 @@ public sealed record SeriesResultView(string? Background, IReadOnlyList<Glossary
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`9e8aa7e`，构建 0 警告，14 项 `Player.Trace` 定向测试通过）。
 
 ### 实施步骤
 
@@ -603,9 +603,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：展开区**：按附录第 11 节重写 `BuildBatchBody`（删掉 `DetailText`、`Preview` 两段）；按钮点击触发 `TraceRequested`。剧集背景展开时调用 `vm.RefreshContextTrace()`，`ContextTraceId` 有值才显示按钮。
-- [ ] **步骤 2：设置页**：在“剧集背景”小节后加小节标题“请求记录”和一个 `CgListStyle` 卡片，内含 `SettingsRow Label="请求与回复" Hint="保存在本机，用于翻译页的“查看请求与回复”；不含 API Key，删除这一集的译文时一并删除"`，右侧横排：`TextBlock`（`TraceSizeText`，13px `CgSubBrush`）和 `CgSmallButtonStyle` 按钮“打开文件夹”（先 `Directory.CreateDirectory`，再 `explorer.exe "<dir>"`）。进入 AI 翻译组时刷新大小文字。
-- [ ] **步骤 3：运行** `dotnet build source/CineGloss.slnx -c Debug`，预期 0 警告。界面在 T09 截图检查。提交，填“结果”行。
+- [x] **步骤 1：展开区**：按附录第 11 节重写 `BuildBatchBody`（删掉 `DetailText`、`Preview` 两段）；按钮点击触发 `TraceRequested`。剧集背景展开时调用 `vm.RefreshContextTrace()`，`ContextTraceId` 有值才显示按钮。
+- [x] **步骤 2：设置页**：在“剧集背景”小节后加小节标题“请求记录”和一个 `CgListStyle` 卡片，内含 `SettingsRow Label="请求与回复" Hint="保存在本机，用于翻译页的“查看请求与回复”；不含 API Key，删除这一集的译文时一并删除"`，右侧横排：`TextBlock`（`TraceSizeText`，13px `CgSubBrush`）和 `CgSmallButtonStyle` 按钮“打开文件夹”（先 `Directory.CreateDirectory`，再 `explorer.exe "<dir>"`）。进入 AI 翻译组时刷新大小文字。
+- [x] **步骤 3：运行** `dotnet build source/CineGloss.slnx -c Debug`，预期 0 警告。界面在 T09 截图检查。提交，填“结果”行。
 
 ## T08：详情浮层和播放页接线
 

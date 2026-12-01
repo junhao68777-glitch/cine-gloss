@@ -6,6 +6,7 @@ using CineGloss.App.Windows.Themes;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Player.Translation.Trace;
 using CineGloss.Presentation.Settings;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -50,6 +51,7 @@ public sealed partial class TranslationPanel : UserControl
     public event EventHandler? GoToSettingsRequested;
     public event EventHandler? RetranslateRequested;
     public event Action<string>? ToastRequested;
+    public event Action<TraceTarget, UIElement>? TraceRequested;
 
     private readonly KeyedRows<QueueRowItem, QueueRowView> queueRows;
 
@@ -384,21 +386,88 @@ public sealed partial class TranslationPanel : UserControl
             });
         }
         body.Children.Add(steps);
+
+        if (row.Details.Count > 0)
+        {
+            var grid = new Grid { ColumnSpacing = 12, RowSpacing = 4 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < row.Details.Count; i++)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var labelBlock = new TextBlock
+                {
+                    Text = row.Details[i].Label,
+                    FontSize = 12,
+                    Foreground = SubtleBrush
+                };
+                Grid.SetRow(labelBlock, i);
+                Grid.SetColumn(labelBlock, 0);
+                grid.Children.Add(labelBlock);
+
+                var valueBlock = new TextBlock
+                {
+                    Text = row.Details[i].Value,
+                    FontSize = 12,
+                    Foreground = MutedBrush,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                Grid.SetRow(valueBlock, i);
+                Grid.SetColumn(valueBlock, 1);
+                grid.Children.Add(valueBlock);
+            }
+            body.Children.Add(grid);
+        }
+
         foreach (var f in row.FailureLines)
             body.Children.Add(new TextBlock { Text = f, FontSize = 12, LineHeight = 19, Foreground = BadBrush, TextWrapping = TextWrapping.Wrap });
-        if (row.CanRetry)
+
+        var isCachedList = row.StateText == "缓存" || row.TraceLinks.Count > 1;
+        if (isCachedList)
         {
-            var rawLabel = row.Label.TrimStart('#');
-            var retryBtn = new Button
+            if (row.TraceLinks.Count > 0)
             {
-                Style = (Style)Application.Current.Resources["CgSmallButtonStyle"],
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Content = "重试此批"
-            };
-            retryBtn.Click += (_, _) => viewModel?.RetryBatch(rawLabel);
-            body.Children.Add(retryBtn);
+                var linksPanel = new StackPanel { Spacing = 4 };
+                foreach (var link in row.TraceLinks)
+                    linksPanel.Children.Add(BuildTraceButton(link));
+                body.Children.Add(linksPanel);
+            }
+        }
+        else if (row.TraceLinks.Count > 0 || row.CanRetry)
+        {
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            if (row.TraceLinks.Count == 1)
+                buttons.Children.Add(BuildTraceButton(row.TraceLinks[0]));
+            if (row.CanRetry)
+            {
+                var rawLabel = row.Label.TrimStart('#');
+                var retryBtn = new Button
+                {
+                    Style = (Style)Application.Current.Resources["CgSmallButtonStyle"],
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Content = "重试此批"
+                };
+                retryBtn.Click += (_, _) => viewModel?.RetryBatch(rawLabel);
+                buttons.Children.Add(retryBtn);
+            }
+            body.Children.Add(buttons);
         }
         return body;
+    }
+
+    private Button BuildTraceButton(TraceLink link)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        content.Children.Add(new IconView { Kind = "code", Size = 14 });
+        content.Children.Add(new TextBlock { Text = link.Text, VerticalAlignment = VerticalAlignment.Center });
+        var btn = new Button
+        {
+            Style = (Style)Application.Current.Resources["CgSmallButtonStyle"],
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = content
+        };
+        btn.Click += (_, _) => TraceRequested?.Invoke(new TraceTarget(link.AttemptIds), btn);
+        return btn;
     }
 
     private static (Brush Fg, Brush Bg) StateBrushes(string style) => style switch
@@ -478,6 +547,7 @@ public sealed partial class TranslationPanel : UserControl
         ContextChip.Background = bg;
         ContextSources.Text = vm.ContextSourcesText ?? "";
         ContextContent.Visibility = contextExpanded && vm.ContextRecord is not null ? Visibility.Visible : Visibility.Collapsed;
+        ContextTraceButton.Visibility = vm.ContextTraceId.HasValue ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(renderedContext, vm.ContextRecord))
             return;
 
@@ -505,7 +575,17 @@ public sealed partial class TranslationPanel : UserControl
     {
         SetContextExpanded(!contextExpanded);
         if (viewModel is not null)
+        {
+            if (contextExpanded)
+                viewModel.RefreshContextTrace();
             RenderContext(viewModel);
+        }
+    }
+
+    private void OnContextTraceClick(object sender, RoutedEventArgs e)
+    {
+        if (viewModel?.ContextTraceId is { } id)
+            TraceRequested?.Invoke(new TraceTarget([id]), (UIElement)sender);
     }
 
     private void SetContextExpanded(bool expanded)

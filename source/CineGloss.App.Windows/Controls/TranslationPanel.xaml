@@ -144,6 +144,13 @@
                             AutomationProperties.Name="剧情背景（可能剧透，点击显示）">
                         <TextBlock x:Name="BackgroundText" FontSize="12" FontWeight="Normal" LineHeight="19" Foreground="{StaticResource CgSubBrush}" TextWrapping="Wrap" />
                     </Button>
+                    <Button x:Name="ContextTraceButton" Style="{StaticResource CgSmallButtonStyle}" HorizontalAlignment="Left"
+                            Visibility="Collapsed" Click="OnContextTraceClick">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <controls:IconView Kind="code" Size="14" />
+                            <TextBlock Text="查看请求与回复" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </StackPanel>
 

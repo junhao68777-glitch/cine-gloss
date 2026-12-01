@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
@@ -116,6 +117,7 @@ public sealed partial class SettingsPage : Page
             ProviderPicker.SelectedItem = translation.ProviderOptions.FirstOrDefault(o => o.Value == translation.Provider);
             WebSearchToggle.IsEnabled = translation.Provider == ChatProvider.DeepSeek;
             WebSearchToggle.IsOn = WebSearchToggle.IsEnabled && translation.WebSearch;
+            TraceSizeText.Text = translation.TraceSizeText;
             BaseUrlBox.Text = translation.BaseUrl;
             UpdateBaseUrlError();
             UpdateKeyStatus();
@@ -175,7 +177,21 @@ public sealed partial class SettingsPage : Page
         for (var i = 0; i < groupButtons.Count; i++)
             groupButtons[i].Foreground = Palette.Brush(i == index ? "CgTextBrush" : "CgSubBrush");
         groupIndicator.MoveTo(groupButtons[index], animate);
+        TraceSizeText.Text = translation.TraceSizeText;
         BodyScroll.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private void OnOpenTraceFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(translation.TraceDirectory);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{translation.TraceDirectory}\"") { UseShellExecute = false });
+        }
+        catch
+        {
+            // Ignore shell launch failures.
+        }
     }
 
     /// <summary>Every group fills the column up to 760px (plus the right gutter), however short its rows are.</summary>
