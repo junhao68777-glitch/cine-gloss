@@ -14,11 +14,8 @@ public enum OriginalModeTranslation { Blur, OnDemand }
 
 public enum CueStripPlacement { WithControls, Always }
 
-public enum AppTheme { System, Light, Dark }
-
 public sealed record AppearanceSettings
 {
-    public AppTheme Theme { get; init; } = AppTheme.System;
     public bool ReduceMotion { get; init; }
 }
 

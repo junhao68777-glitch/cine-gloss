@@ -115,6 +115,12 @@ public sealed class MetadataService(
             if (disposed || !provider.IsConfigured)
                 return;
 
+            if (target.TmdbId is { } knownId)
+            {
+                await RefreshAsync(target, knownId);
+                return;
+            }
+
             var candidates = await provider.SearchAsync(target.Kind, target.Title, target.Year, lifetime.Token);
             if (candidates.Count == 0 && target.Kind == MediaKind.Movie && target.Year is not null)
                 candidates = await provider.SearchAsync(target.Kind, target.Title, null, lifetime.Token);
@@ -161,6 +167,21 @@ public sealed class MetadataService(
         }
     }
 
+    /// <summary>Fetches a matched title again by its TMDB ID after <see cref="MetadataVersion.Current"/> changed.
+    /// A failure keeps the saved metadata and state; the title is tried again on the next start.</summary>
+    private async Task RefreshAsync(MetadataTarget target, int tmdbId)
+    {
+        try
+        {
+            await FetchAndSaveAsync(target.TitleId, target.Kind, tmdbId, target.Seasons, target.IsManual, lifetime.Token);
+            NotifySafely();
+        }
+        catch (MetadataException ex)
+        {
+            log.Write("tmdb", "refresh " + ex.Kind);
+        }
+    }
+
     private async Task FetchAndSaveAsync(long titleId, MediaKind kind, int tmdbId, IReadOnlyList<int> seasons,
         bool isManual, CancellationToken ct)
     {
@@ -182,23 +203,52 @@ public sealed class MetadataService(
         }
 
         var kindSegment = kind == MediaKind.Tv ? "tv" : "movie";
-        string? posterFile = null;
-        if (!string.IsNullOrWhiteSpace(metadata.PosterPath))
+        var posterFile = await DownloadAsync(metadata.PosterPath, "w342",
+            string.Create(CultureInfo.InvariantCulture, $"tmdb-{kindSegment}-{tmdbId}-poster.jpg"), ct);
+        var backdropFile = await DownloadAsync(metadata.BackdropPath, "w1280",
+            string.Create(CultureInfo.InvariantCulture, $"tmdb-{kindSegment}-{tmdbId}-backdrop.jpg"), ct);
+        var logoFile = await DownloadAsync(metadata.LogoPath, "original",
+            string.Create(CultureInfo.InvariantCulture, $"tmdb-{kindSegment}-{tmdbId}-logo.png"), ct);
+
+        // Profile photos are keyed by person, so a person in several titles is downloaded once.
+        var cast = new List<CastMember>(metadata.Cast.Count);
+        foreach (var member in metadata.Cast)
         {
-            var fileName = string.Create(CultureInfo.InvariantCulture, $"tmdb-{kindSegment}-{tmdbId}-poster.jpg");
-            await provider.DownloadImageAsync(metadata.PosterPath, "w342", Path.Combine(paths.PostersDirectory, fileName), ct);
-            posterFile = fileName;
+            var fileName = string.Create(CultureInfo.InvariantCulture, $"tmdb-person-{member.PersonId}.jpg");
+            string? profileFile;
+            try
+            {
+                profileFile = File.Exists(Path.Combine(paths.PostersDirectory, fileName))
+                    ? fileName
+                    : await DownloadAsync(member.ProfilePath, "w185", fileName, ct);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MetadataException)
+            {
+                // A photo is optional: another title may be writing the same person's file, or the request failed.
+                profileFile = null;
+            }
+            cast.Add(member with { ProfileFile = profileFile });
         }
 
-        string? backdropFile = null;
-        if (!string.IsNullOrWhiteSpace(metadata.BackdropPath))
-        {
-            var fileName = string.Create(CultureInfo.InvariantCulture, $"tmdb-{kindSegment}-{tmdbId}-backdrop.jpg");
-            await provider.DownloadImageAsync(metadata.BackdropPath, "w780", Path.Combine(paths.PostersDirectory, fileName), ct);
-            backdropFile = fileName;
-        }
+        repository.SaveMetadata(titleId, metadata with { Cast = cast }, episodeNames,
+            new MetadataImages(posterFile, backdropFile, logoFile), isManual, clock.UtcNow);
+    }
 
-        repository.SaveMetadata(titleId, metadata, episodeNames, posterFile, backdropFile, isManual, clock.UtcNow);
+    /// <summary>Downloads one TMDB image into the posters folder; returns the file name, or null when there is no image.
+    /// A missing image (404) is not an error for the title.</summary>
+    private async Task<string?> DownloadAsync(string? imagePath, string size, string fileName, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath))
+            return null;
+        try
+        {
+            await provider.DownloadImageAsync(imagePath, size, Path.Combine(paths.PostersDirectory, fileName), ct);
+            return fileName;
+        }
+        catch (MetadataException ex) when (ex.Kind == MetadataErrorKind.NotFound)
+        {
+            return null;
+        }
     }
 
     private void NotifySafely()

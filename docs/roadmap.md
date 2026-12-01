@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：开发阶段怎么拆：里程碑、每个里程碑的任务、验收标准、先后依赖，以及每个任务的开发流程；不写需求理由（见 [requirements.md](requirements.md)）、界面（见 [product-design/](product-design/product-design.md)）和技术方案（见 [architecture/](architecture/architecture.md)），不记录进度（见 [status.md](status.md)）。
-更新：2026-11-30，v1.12（2.1、2.3 改为一份计划一个 PR、截图检查统一做一轮、只为规则逻辑写测试；v1.11 M5 输入规则的链接改指 architecture-input.md；v1.10 写 M7 计划时把 M7 改为 6 个任务；v1.9 为把 M6 拆成 6 个任务；更早的版本见 git 历史）。
+更新：2026-11-30，v1.13（INP-05、TRN-22 移出“不做”；v1.12 2.1、2.3 改为一份计划一个 PR、截图检查统一做一轮、只为规则逻辑写测试；v1.11 M5 输入规则的链接改指 architecture-input.md；v1.10 写 M7 计划时把 M7 改为 6 个任务；v1.9 为把 M6 拆成 6 个任务；更早的版本见 git 历史）。
 
 ## 1. 里程碑
 
@@ -185,7 +185,7 @@ M6 收尾时，用户用真实片源、自己的 TMDB Key 和真手柄检查。
 | TRN-15、NFR-05、NFR-06、C-01、C-02、C-04～C-06 | M7（NFR-06 每个界面任务都遵守） |
 | NFR-01、NFR-04、NFR-07、SUB-05 | 全程：由第 2 节的项目结构、依赖方向测试和接口保证 |
 
-不做：TRN-12、DIC-06、SUB-06、INP-04、INP-05（可选，V1 只能查看按键表）、SRC-01、SYN-01。
+不做：TRN-12、DIC-06、SUB-06、INP-04、SRC-01、SYN-01。INP-05、TRN-22 在换肤后单独做。
 
 ## 5. 主要风险与预案
 

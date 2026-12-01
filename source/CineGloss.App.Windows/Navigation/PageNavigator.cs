@@ -34,7 +34,6 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
             return;
         stack.Navigate(new PageRequest(PageKey.Player), false);
         window.SetTitleBar(((PlayerPage)root.Content).TitleBarElement);
-        window.RefreshTitleBarTheme();
     }
 
     public void GoBack()
@@ -51,6 +50,5 @@ internal sealed class PageNavigator(MainWindow window, Frame root)
     {
         Shell.ShowContent(page);
         window.SetTitleBar(Shell.TitleBarElement);
-        window.RefreshTitleBarTheme();
     }
 }

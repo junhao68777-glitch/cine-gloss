@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using CineGloss.App.Windows.Themes;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -37,57 +36,20 @@ public sealed partial class LibrarySettingsPanel : UserControl
     private void Render()
     {
         FoldersList.Children.Clear();
-        var cardBrush = BrowseBrushes.Get(this, "BrowseCardBrush");
-        var dividerBrush = BrowseBrushes.Get(this, "BrowseDividerBrush");
-        var textBrush = BrowseBrushes.Get(this, "BrowseTextBrush");
-        var secondaryBrush = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
-
+        var smallButton = (Style)Application.Current.Resources["CgSmallButtonStyle"];
         foreach (var folder in viewModel.Folders)
         {
-            var row = new Grid
-            {
-                Background = cardBrush,
-                BorderBrush = dividerBrush,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16, 12, 16, 12),
-                ColumnSpacing = 16
-            };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock
-            {
-                Text = folder.Path,
-                Foreground = textBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = folder.Detail,
-                Foreground = secondaryBrush,
-                FontSize = 12
-            });
-
-            var removeButton = new Button
-            {
-                Content = "移除",
-                Tag = folder.Id,
-                VerticalAlignment = VerticalAlignment.Center
-            };
+            var removeButton = new Button { Content = "移除", Tag = folder.Id, Style = smallButton };
             removeButton.Click += OnRemoveClick;
-            Grid.SetColumn(removeButton, 1);
-
-            row.Children.Add(info);
-            row.Children.Add(removeButton);
-            FoldersList.Children.Add(row);
+            FoldersList.Children.Add(new SettingsRow { Label = folder.Path, Hint = folder.Detail, Control = removeButton });
         }
 
-        EmptyHint.Visibility = viewModel.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var empty = viewModel.Folders.Count == 0;
+        FoldersBox.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         ScanStatusText.Text = viewModel.ScanText;
         RescanButton.IsEnabled = viewModel.Folders.Count > 0 && !viewModel.IsScanning;
-        TmdbKeyStatusText.Text = viewModel.KeyStatusText;
+        TmdbKeyRow.Hint = viewModel.KeyStatusText;
         ClearTmdbKeyButton.IsEnabled = viewModel.HasKey;
         TestTmdbButton.IsEnabled = viewModel.HasKey;
     }
@@ -108,13 +70,13 @@ public sealed partial class LibrarySettingsPanel : UserControl
     {
         viewModel.SaveKey(TmdbKeyBox.Password);
         TmdbKeyBox.Password = string.Empty;
-        TmdbTestResultText.Visibility = Visibility.Collapsed;
+        TmdbTestRow.Hint = "用这个 Key 请求一次 TMDB，检查是否可用";
     }
 
     private void OnClearTmdbKeyClick(object sender, RoutedEventArgs e)
     {
         viewModel.ClearKey();
-        TmdbTestResultText.Visibility = Visibility.Collapsed;
+        TmdbTestRow.Hint = "用这个 Key 请求一次 TMDB，检查是否可用";
     }
 
     private async void OnTestTmdbClick(object sender, RoutedEventArgs e)
@@ -123,12 +85,11 @@ public sealed partial class LibrarySettingsPanel : UserControl
         testCts?.Dispose();
         testCts = new CancellationTokenSource();
         TestTmdbButton.IsEnabled = false;
-        TmdbTestResultText.Text = "正在测试连接…";
-        TmdbTestResultText.Visibility = Visibility.Visible;
+        TmdbTestRow.Hint = "正在测试连接…";
         try
         {
             var result = await viewModel.TestConnectionAsync(testCts.Token);
-            TmdbTestResultText.Text = result;
+            TmdbTestRow.Hint = result;
         }
         catch (OperationCanceledException)
         {

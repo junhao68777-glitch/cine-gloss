@@ -12,13 +12,14 @@ namespace CineGloss.App.Windows.Controls;
 
 public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
 {
-    private static readonly SolidColorBrush HighlightBrush = new(Color.FromArgb(0x2E, 0x4C, 0x7D, 0xFF));
+    private static Brush HighlightBrush => Themes.Palette.Brush("CgAccentSoftBrush");
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
-    private static readonly SolidColorBrush TimeBrush = new(Color.FromArgb(0xFF, 0x7C, 0x7C, 0x86));
+    private static Brush TimeBrush => Themes.Palette.Brush("CgFaintBrush");
+    private static Brush TextBrush => Themes.Palette.Brush("CgSubBrush");
     private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
-    private static readonly SolidColorBrush TranslationBrush = new(Color.FromArgb(0xFF, 0xFF, 0xE9, 0xA8));
-    private static readonly SolidColorBrush StatusBrush = new(Color.FromArgb(0xFF, 0xB4, 0xB4, 0xBC));
-    private static readonly SolidColorBrush FallbackBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
+    private static Brush TranslationBrush => Themes.Palette.Brush("CgTranslationTextBrush");
+    private static Brush StatusBrush => Themes.Palette.Brush("CgFaintBrush");
+    private static Brush FallbackBrush => Themes.Palette.Brush("CgWarningBrush");
 
     private IReadOnlyList<SubtitleListItem> currentItems = [];
     private int? currentIndex;
@@ -29,9 +30,15 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
 
     public event Action<int>? CueClicked;
 
+    /// <summary>The close button in the sheet header was pressed.</summary>
+    public event EventHandler? CloseRequested;
+
     public SubtitleListPanel()
     {
         InitializeComponent();
+        Tabs.Items = ["字幕", "翻译"];
+        Tabs.SelectedIndex = 0;
+        Tabs.SelectionChanged += (_, _) => UpdateTabContent();
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
             if (Visibility == Visibility.Visible && currentIndex is { } index && !SuspendAutoScroll && CueList.Visibility == Visibility.Visible)
@@ -62,19 +69,27 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
 
     public TranslationPanel TranslationPanel => TranslationView;
 
-    public void ShowTranslationTab() => Tabs.SelectedItem = TranslationTab;
+    private bool TranslationSelected => Tabs.SelectedIndex == 1;
+
+    public void ShowTranslationTab()
+    {
+        Tabs.SelectedIndex = 1;
+        UpdateTabContent();
+    }
 
     public void SwitchTab(int delta)
     {
-        if (delta != 0)
-            Tabs.SelectedItem = delta < 0 ? ListTab : TranslationTab;
+        if (delta == 0)
+            return;
+        Tabs.SelectedIndex = delta < 0 ? 0 : 1;
+        UpdateTabContent();
     }
 
     public void FocusCurrentTab()
     {
         if (Visibility != Visibility.Visible)
             return;
-        if (Tabs.SelectedItem == TranslationTab)
+        if (TranslationSelected)
         {
             UpdateLayout();
             TranslationView.FocusMainAction();
@@ -82,7 +97,7 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
         }
         if (currentItems.Count == 0)
         {
-            ListTab.Focus(FocusState.Keyboard);
+            Tabs.Focus(0);
             return;
         }
 
@@ -128,18 +143,11 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
         return false;
     }
 
-    private void OnTabsLoaded(object sender, RoutedEventArgs e)
-    {
-        Tabs.SelectedItem ??= ListTab;
-        UpdateTabContent(Tabs.SelectedItem);
-    }
+    private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
-        UpdateTabContent(sender.SelectedItem);
-
-    private void UpdateTabContent(SelectorBarItem? selectedItem)
+    private void UpdateTabContent()
     {
-        var showTranslation = selectedItem == TranslationTab;
+        var showTranslation = TranslationSelected;
         CueList.Visibility = showTranslation ? Visibility.Collapsed : Visibility.Visible;
         TranslationView.Visibility = showTranslation ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -161,15 +169,16 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
             args.ItemContainer is not ListViewItem { ContentTemplateRoot: Border root })
             return;
 
-        root.Background = item.CueIndex == currentIndex ? HighlightBrush : TransparentBrush;
-        root.Child = BuildRow(item);
+        var current = item.CueIndex == currentIndex;
+        root.Background = current ? HighlightBrush : TransparentBrush;
+        root.Child = BuildRow(item, current);
         args.Handled = true;
     }
 
-    private static Grid BuildRow(SubtitleListItem item)
+    private static Grid BuildRow(SubtitleListItem item, bool current)
     {
         var grid = new Grid { ColumnSpacing = 10 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var time = new TextBlock
@@ -192,7 +201,8 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
             {
                 Text = item.OriginalText,
                 FontSize = 14,
-                Foreground = WhiteBrush,
+                LineHeight = 21,
+                Foreground = current ? WhiteBrush : TextBrush,
                 TextWrapping = TextWrapping.Wrap
             });
         }
@@ -211,6 +221,7 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
             {
                 Text = item.Line.Translation,
                 FontSize = 13,
+                Opacity = 0.85,
                 Foreground = TranslationBrush,
                 TextWrapping = TextWrapping.Wrap
             });
@@ -233,11 +244,25 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
     {
         if (previous is { } prev && prev >= 0 && prev < currentItems.Count &&
             CueList.ContainerFromIndex(prev) is ListViewItem { ContentTemplateRoot: Border oldRoot })
+        {
             oldRoot.Background = TransparentBrush;
+            SetRowText(oldRoot, TextBrush);
+        }
 
         if (next is { } curr && curr >= 0 && curr < currentItems.Count &&
             CueList.ContainerFromIndex(curr) is ListViewItem { ContentTemplateRoot: Border newRoot })
+        {
             newRoot.Background = HighlightBrush;
+            SetRowText(newRoot, WhiteBrush);
+        }
+    }
+
+    /// <summary>The current row's original text is white; the others use the secondary color (UX-SUB-12).</summary>
+    private static void SetRowText(Border root, Brush brush)
+    {
+        if (root.Child is Grid { Children.Count: > 1 } grid && grid.Children[1] is StackPanel { Children.Count: > 0 } text &&
+            text.Children[0] is TextBlock { FontSize: 14 } original)
+            original.Foreground = brush;
     }
 
     /// <summary>

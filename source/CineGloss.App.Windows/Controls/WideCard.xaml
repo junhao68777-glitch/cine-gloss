@@ -1,32 +1,54 @@
 <UserControl x:Class="CineGloss.App.Windows.Controls.WideCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Button x:Name="CardButton" Click="OnClick" Padding="0" BorderThickness="0" Background="Transparent"
-            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8"
-            PointerEntered="OnPointerEntered" PointerExited="OnPointerExited"
-            GotFocus="OnGotFocus" LostFocus="OnLostFocus">
-        <Button.RenderTransform>
-            <TranslateTransform x:Name="LiftTransform" Y="0" />
-        </Button.RenderTransform>
-        <StackPanel MinWidth="220" Spacing="6">
-            <Grid x:Name="ThumbFrame" Height="144" CornerRadius="8" Background="{ThemeResource BrowseHoverBrush}">
-                <FontIcon x:Name="PlaceholderIcon" Glyph="&#xE8B2;" FontSize="28"
-                          Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
-                <Image x:Name="ThumbImage" Stretch="UniformToFill" />
-                <Border x:Name="StatusBadge" HorizontalAlignment="Left" VerticalAlignment="Top"
-                        Margin="6" Padding="6,2" CornerRadius="4" Visibility="Collapsed">
-                    <TextBlock x:Name="StatusText" FontSize="11" FontWeight="SemiBold" Foreground="White" />
-                </Border>
-                <ProgressBar x:Name="WatchProgress" Maximum="1" Height="3" MinHeight="3"
-                             VerticalAlignment="Bottom" Foreground="{ThemeResource BrowseAccentBrush}"
-                             Background="#66000000" Visibility="Collapsed" />
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls">
+    <!--
+        UX-VIS-04/05/06: 16:9 picture with 12px corners, the lower half darkened, a 3px white progress bar 10px in.
+        Overlay layout ("继续观看"): title and episode on the picture, the time left underneath.
+        Episode layout: "n. 集名", details and a two-line overview underneath.
+    -->
+    <Button x:Name="CardButton" Style="{StaticResource CgCardButtonStyle}" Click="OnClick">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="ArtHost">
+                <Grid x:Name="Art" CornerRadius="12" Background="{StaticResource CgArtBrush}">
+                    <controls:IconView x:Name="PlaceholderIcon" Kind="film" Size="28"
+                                       Foreground="{StaticResource CgFaintBrush}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                    <Image x:Name="ThumbImage" Stretch="UniformToFill" />
+                    <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgCardShadeBrush}" />
+                    <StackPanel x:Name="OverlayText" VerticalAlignment="Bottom" Margin="14,0,14,22" Spacing="2"
+                                Visibility="Collapsed">
+                        <TextBlock x:Name="OverlayTitle" FontSize="16" FontWeight="Bold" Foreground="White"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock x:Name="OverlayDetail" FontSize="12" FontWeight="Medium" Foreground="{StaticResource CgOnPictureSubBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    </StackPanel>
+                    <Grid x:Name="ProgressTrack" VerticalAlignment="Bottom" Margin="10" Height="3" CornerRadius="1.5"
+                          Background="{StaticResource CgTrackBrush}" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ProgressDone" Width="0*" />
+                            <ColumnDefinition x:Name="ProgressRest" Width="1*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="White" />
+                    </Grid>
+                    <Rectangle x:Name="Sheen" Fill="{StaticResource CgSheenBrush}" />
+                    <controls:StatusChip x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
+                </Grid>
+                <Border x:Name="FocusRing" Margin="-4" CornerRadius="16" BorderThickness="2" BorderBrush="White" />
             </Grid>
-            <StackPanel Spacing="2">
-                <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{ThemeResource BrowseTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                <TextBlock x:Name="DetailText" FontSize="12"
-                           Foreground="{ThemeResource BrowseTextWeakBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-            </StackPanel>
-        </StackPanel>
+            <TextBlock x:Name="TitleText" Grid.Row="1" Margin="0,12,0,0" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{StaticResource CgTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <TextBlock x:Name="DetailText" Grid.Row="2" Margin="0,3,0,0" FontSize="12"
+                       Foreground="{StaticResource CgFaintBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <TextBlock x:Name="OverviewText" Grid.Row="3" Margin="0,6,0,0" FontSize="12" LineHeight="18.6"
+                       Foreground="{StaticResource CgSubBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                       MaxLines="2" Visibility="Collapsed" />
+        </Grid>
     </Button>
 </UserControl>

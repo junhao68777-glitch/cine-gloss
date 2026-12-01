@@ -29,6 +29,8 @@ public sealed partial class RecentPage : Page, IGamepadTarget
     {
         Rows.ItemsSource = viewModel.Items.Select(item => new RecentRow(item)).ToArray();
         ClearButton.IsEnabled = !viewModel.IsEmpty;
+        CountText.Text = $"{viewModel.Items.Count} 条";
+        CountChip.Visibility = viewModel.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         EmptyMessage.Visibility = viewModel.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         Rows.Visibility = viewModel.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -113,6 +115,7 @@ public sealed partial class RecentPage : Page, IGamepadTarget
     public sealed record RecentRow(RecentItem Item)
     {
         public string MissingText => Item.IsSourceMissing ? "  源文件已移动或删除" : "";
+        public Visibility ProgressVisibility => Item.Progress > 0 ? Visibility.Visible : Visibility.Collapsed;
         public ImageSource? Thumbnail => string.IsNullOrWhiteSpace(Item.ImagePath)
             ? null
             : new BitmapImage { DecodePixelWidth = 256, UriSource = new Uri(Item.ImagePath) };

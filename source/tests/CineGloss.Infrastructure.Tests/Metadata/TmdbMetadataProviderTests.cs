@@ -100,6 +100,77 @@ public sealed class TmdbMetadataProviderTests
     }
 
     [Fact]
+    public async Task Detail_requests_images_ratings_and_translations()
+    {
+        var handler = new FakeHandler(_ => JsonResponse("{}"));
+        var secrets = new MemorySecretStore();
+        secrets.Write(MetadataSecrets.TmdbKey, V4Token);
+        using var provider = new TmdbMetadataProvider(handler, secrets, new RecordingDelay(), new RecordingLog());
+
+        await provider.GetAsync(MediaKind.Movie, 303, Token);
+        await provider.GetAsync(MediaKind.Tv, 404, Token);
+
+        Assert.Contains("append_to_response=credits,images,release_dates,translations", handler.Requests[0].Uri, StringComparison.Ordinal);
+        Assert.Contains("append_to_response=aggregate_credits,images,content_ratings,translations", handler.Requests[1].Uri, StringComparison.Ordinal);
+        Assert.All(handler.Requests, r => Assert.Contains("include_image_language=en,zh,null", r.Uri, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Parses_movie_logo_tagline_certification_crew_and_cast()
+    {
+        var handler = new FakeHandler(_ => JsonResponse(Fixture("tmdb-movie-full.json")));
+        var secrets = new MemorySecretStore();
+        secrets.Write(MetadataSecrets.TmdbKey, V4Token);
+        using var provider = new TmdbMetadataProvider(handler, secrets, new RecordingDelay(), new RecordingLog());
+
+        var meta = await provider.GetAsync(MediaKind.Movie, 303, Token);
+
+        Assert.Equal("/logo-en-best.png", meta.LogoPath);
+        Assert.Null(meta.Tagline);
+        Assert.Equal("To fight monsters, we created monsters.", meta.TaglineEn);
+        Assert.Equal("PG-13", meta.Certification);
+        Assert.Equal("US", meta.CertificationRegion);
+        Assert.Equal(14063, meta.VoteCount);
+        Assert.Equal(["US"], meta.Countries);
+        Assert.Equal(["导演甲"], meta.Directors);
+        Assert.Equal(["编剧甲", "导演甲"], meta.Writers);
+        Assert.Equal(["作曲甲"], meta.Composers);
+        Assert.Empty(meta.Creators);
+        Assert.Equal(10, meta.Cast.Count);
+        Assert.Equal(new CastMember(1, "演员甲", "Raleigh Becket", "/p1.jpg"), meta.Cast[0]);
+        Assert.Equal(new CastMember(2, "演员乙", "Mako Mori", null), meta.Cast[1]);
+        Assert.Equal("A4", meta.Cast[2].Name);
+    }
+
+    [Fact]
+    public async Task Parses_tv_creators_ratings_and_episode_overviews()
+    {
+        var handler = new FakeHandler(req => req.RequestUri!.AbsolutePath.Contains("season/5")
+            ? JsonResponse(Fixture("tmdb-season-full.json"))
+            : JsonResponse(Fixture("tmdb-tv-full.json")));
+        var secrets = new MemorySecretStore();
+        secrets.Write(MetadataSecrets.TmdbKey, V4Token);
+        using var provider = new TmdbMetadataProvider(handler, secrets, new RecordingDelay(), new RecordingLog());
+
+        var meta = await provider.GetAsync(MediaKind.Tv, 404, Token);
+        Assert.Equal("/tv-logo-null.png", meta.LogoPath);
+        Assert.Equal("凛冬将至", meta.Tagline);
+        Assert.Equal("Winter is coming", meta.TaglineEn);
+        Assert.Equal("TV-MA", meta.Certification);
+        Assert.Equal("US", meta.CertificationRegion);
+        Assert.Equal(["US"], meta.Countries);
+        Assert.Equal(["主创甲", "主创乙"], meta.Creators);
+        Assert.Equal(["作曲乙"], meta.Composers);
+        Assert.Equal(new CastMember(21, "演员丙", "Jon Snow", "/p21.jpg"), Assert.Single(meta.Cast));
+
+        var eps = await provider.GetSeasonAsync(404, 5, Token);
+        Assert.Equal("第一集简介。", eps[0].Overview);
+        Assert.Equal(53, eps[0].RuntimeMinutes);
+        Assert.Null(eps[1].Overview);
+        Assert.Null(eps[1].RuntimeMinutes);
+    }
+
+    [Fact]
     public async Task Retries_after_429_up_to_three_times()
     {
         var attempts = 0;

@@ -21,6 +21,9 @@ public sealed record LibraryTitleSummary(long Id, MediaKind Kind, string Title, 
     public string? PosterFile { get; init; }
     public string? FrameFile { get; init; }
     public bool IsMatched { get; init; }
+    public int? RuntimeMinutes { get; init; }
+    /// <summary>TMDB season count; null when not matched (callers fall back to the local seasons).</summary>
+    public int? SeasonCount { get; init; }
 }
 
 public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, int? Episode, DateTimeOffset AddedUtc)
@@ -28,6 +31,8 @@ public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, 
     public string? FrameFile { get; init; }
     public MediaTechInfo? Tech { get; init; }
     public string? EpisodeName { get; init; }
+    public string? EpisodeOverview { get; init; }
+    public int? EpisodeRuntimeMinutes { get; init; }
 }
 
 public sealed record LibraryTitleDetail(LibraryTitleSummary Summary, IReadOnlyList<LibraryFileEntry> Files)
@@ -37,5 +42,17 @@ public sealed record LibraryTitleDetail(LibraryTitleSummary Summary, IReadOnlyLi
     public int? RuntimeMinutes { get; init; }
     public int? SeasonCount { get; init; }
     public string? BackdropFile { get; init; }
+    public string? LogoFile { get; init; }
     public int? TmdbId { get; init; }
+    public string? Tagline { get; init; }
+    public string? TaglineEn { get; init; }
+    public string? Certification { get; init; }
+    public string? CertificationRegion { get; init; }
+    public int? VoteCount { get; init; }
+    public IReadOnlyList<string> Countries { get; init; } = [];
+    public IReadOnlyList<string> Directors { get; init; } = [];
+    public IReadOnlyList<string> Writers { get; init; } = [];
+    public IReadOnlyList<string> Composers { get; init; } = [];
+    public IReadOnlyList<string> Creators { get; init; } = [];
+    public IReadOnlyList<CastMember> Cast { get; init; } = [];
 }

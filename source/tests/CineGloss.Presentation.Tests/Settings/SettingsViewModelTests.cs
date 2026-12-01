@@ -95,14 +95,10 @@ public sealed class SettingsViewModelTests
         var store = new MemorySettings();
         var vm = new SettingsViewModel(store, new TestAudioCatalog());
 
-        Assert.Equal(["跟随系统", "浅色", "深色"], vm.ThemeOptions.Select(o => o.Label).ToArray());
-        Assert.Equal(AppTheme.System, vm.Theme);
         Assert.False(vm.ReduceMotion);
 
-        vm.Theme = AppTheme.Dark;
         vm.ReduceMotion = true;
 
-        Assert.Equal(AppTheme.Dark, store.Current.Appearance.Theme);
         Assert.True(store.Current.Appearance.ReduceMotion);
     }
 

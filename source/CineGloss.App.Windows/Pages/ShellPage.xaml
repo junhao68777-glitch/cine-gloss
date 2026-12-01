@@ -4,102 +4,123 @@
     xmlns:controls="using:CineGloss.App.Windows.Controls"
     NavigationCacheMode="Required" PreviewKeyDown="OnKeyDown">
     <Page.Resources>
-        <Style x:Key="NavigationButtonStyle" TargetType="Button">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Height" Value="40" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
+        <!-- UX-NAV-03: 15px 600 text tabs; the selected pill is a separate sliding layer. -->
+        <Style x:Key="NavTabStyle" TargetType="Button" BasedOn="{StaticResource CgSegmentItemStyle}">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="15,0" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="TopPillStyle" TargetType="Button" BasedOn="{StaticResource CgButtonStyle}">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="Background" Value="{StaticResource CgFill1Brush}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="SearchPresenterStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+            <Setter Property="Background" Value="{StaticResource CgGlassStrongBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CgGlassBorderBrush}" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="MaxWidth" Value="640" />
+            <Setter Property="MaxHeight" Value="520" />
+        </Style>
+        <Style x:Key="TasksPresenterStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+            <Setter Property="Background" Value="{StaticResource CgGlassBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CgGlassBorderBrush}" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="MaxWidth" Value="360" />
         </Style>
     </Page.Resources>
-    <Grid x:Name="ShellRoot" Background="{ThemeResource BrowseWindowBrush}" XYFocusKeyboardNavigation="Enabled">
-        <Grid.RowDefinitions><RowDefinition Height="44" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="56" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="145" />
-            </Grid.ColumnDefinitions>
-            <Button HorizontalAlignment="Center" Click="OnToggleNavigation" AutomationProperties.Name="收起或展开导航">
-                <FontIcon Glyph="&#xE700;" FontSize="16" />
-            </Button>
-            <Grid x:Name="ShellTitleBar" Grid.Column="1" Background="Transparent">
-                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                    <Image Source="ms-appx:///Assets/AppIcon.png" Width="16" Height="16" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Text="CineGloss" FontWeight="SemiBold" />
+    <Grid x:Name="ShellRoot" Background="{ThemeResource CgBgBrush}" XYFocusKeyboardNavigation="Enabled">
+        <!-- UX-NAV-01: content starts at the window's top edge; the top bar floats over it. -->
+        <Frame x:Name="ContentFrame" IsNavigationStackEnabled="False" />
+
+        <Grid x:Name="TopBar" Height="56" VerticalAlignment="Top">
+            <!-- At the top of a page with a backdrop: only a soft dark gradient, reaching 30px below the bar. -->
+            <Border x:Name="TopShade" Height="86" VerticalAlignment="Top" Margin="0,0,0,-30" IsHitTestVisible="False" Background="{StaticResource CgTopShadeBrush}" />
+            <!-- After scrolling ~40px, or on pages without a backdrop: frosted glass plus a bottom line (UX-VIS-15). -->
+            <Border x:Name="TopGlass" Background="{StaticResource CgTopBarGlassBrush}" BorderBrush="{StaticResource CgLineBrush}"
+                    BorderThickness="0,0,0,1" Opacity="0" IsHitTestVisible="False" />
+            <Grid Padding="24,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="145" />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="Brand" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,30,0">
+                    <Image Source="ms-appx:///Assets/AppIcon.png" Width="24" Height="24" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="CineGloss" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
                 </StackPanel>
-            </Grid>
-            <Button x:Name="SearchButton" Grid.Column="2" Width="320" Height="30" VerticalAlignment="Center"
-                    Margin="0,0,12,0" Padding="10,0" HorizontalContentAlignment="Left" CornerRadius="6"
-                    Background="{ThemeResource BrowseCardBrush}" BorderBrush="{ThemeResource BrowseDividerBrush}"
-                    Click="OnSearchClick" AutomationProperties.Name="搜索片名或文件名">
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE721;" FontSize="13" Foreground="{ThemeResource BrowseTextWeakBrush}" />
-                    <TextBlock Text="搜索片名或文件名" FontSize="13" Foreground="{ThemeResource BrowseTextWeakBrush}" />
-                </StackPanel>
-                <Button.Flyout>
-                    <Flyout x:Name="SearchFlyoutHost" Placement="Bottom" Opened="OnSearchFlyoutOpened">
-                        <controls:SearchFlyout x:Name="SearchPanel" />
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-            <Button x:Name="TasksButton" Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0"
-                    Padding="10,4" FontSize="12" Visibility="Collapsed" AutomationProperties.Name="后台翻译任务">
-                <TextBlock x:Name="TasksBadgeText" Foreground="{ThemeResource BrowseAccentBrush}" FontWeight="SemiBold" />
-                <Button.Flyout>
-                    <Flyout x:Name="TasksFlyout" Placement="BottomEdgeAlignedRight">
-                        <StackPanel x:Name="TasksListHost" Width="280" Spacing="10" />
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-        </Grid>
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationWidth" Width="208" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Grid Padding="8,12,8,12">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="GroupName" Text="媒体库" Foreground="{ThemeResource BrowseTextSecondaryBrush}" Margin="9,3,0,5" />
-                    <Button x:Name="HomeButton" Click="OnHome" AutomationProperties.Name="首页" Style="{StaticResource NavigationButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
-                            <FontIcon Glyph="&#xE80F;" FontSize="16" /><TextBlock x:Name="HomeLabel" Text="首页" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="RecentButton" Click="OnRecent" AutomationProperties.Name="最近观看" Style="{StaticResource NavigationButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
-                            <FontIcon Glyph="&#xE81C;" FontSize="16" /><TextBlock x:Name="RecentLabel" Text="最近观看" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="MoviesButton" Click="OnMovies" AutomationProperties.Name="电影" Style="{StaticResource NavigationButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
-                            <FontIcon Glyph="&#xE8B2;" FontSize="16" /><TextBlock x:Name="MoviesLabel" Text="电影" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="TvButton" Click="OnTv" AutomationProperties.Name="电视剧" Style="{StaticResource NavigationButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
-                            <FontIcon Glyph="&#xE7F4;" FontSize="16" /><TextBlock x:Name="TvLabel" Text="电视剧" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <Button x:Name="SettingsButton" VerticalAlignment="Bottom" Click="OnSettings" AutomationProperties.Name="设置" Style="{StaticResource NavigationButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
-                        <FontIcon Glyph="&#xE713;" FontSize="16" /><TextBlock x:Name="SettingsLabel" Text="设置" />
+                <Grid x:Name="NavHost" Grid.Column="1" VerticalAlignment="Center">
+                    <Canvas x:Name="NavLayer" IsHitTestVisible="False">
+                        <Border x:Name="NavPill" Background="{StaticResource CgFill2Brush}" CornerRadius="17" />
+                    </Canvas>
+                    <StackPanel x:Name="NavItems" Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="HomeButton" Content="首页" Style="{StaticResource NavTabStyle}" Click="OnHome" />
+                        <Button x:Name="MoviesButton" Content="电影" Style="{StaticResource NavTabStyle}" Click="OnMovies" />
+                        <Button x:Name="TvButton" Content="电视剧" Style="{StaticResource NavTabStyle}" Click="OnTv" />
+                        <Button x:Name="RecentButton" Content="最近观看" Style="{StaticResource NavTabStyle}" Click="OnRecent" />
                     </StackPanel>
-                </Button>
-            </Grid>
-            <Border Grid.Column="1" CornerRadius="14,0,0,0" Background="{ThemeResource BrowseContentBrush}">
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <InfoBar x:Name="UpdateBanner" IsOpen="False" IsClosable="True" Severity="Informational"
-                             Margin="16,12,16,0" CloseButtonClick="OnUpdateBannerClosed">
-                        <InfoBar.ActionButton>
-                            <Button x:Name="UpdateBannerAction" Click="OnUpdateBannerActionClick" Visibility="Collapsed" />
-                        </InfoBar.ActionButton>
-                    </InfoBar>
-                    <Frame x:Name="ContentFrame" Grid.Row="1" IsNavigationStackEnabled="False" />
                 </Grid>
-            </Border>
+                <!-- The free space between the tabs and the right-hand buttons drags the window. -->
+                <Grid x:Name="ShellTitleBar" Grid.Column="2" Background="Transparent" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="SearchButton" Style="{StaticResource TopPillStyle}" Width="220" Padding="14,0"
+                            HorizontalContentAlignment="Stretch" Foreground="{StaticResource CgFaintBrush}"
+                            Click="OnSearchClick" AutomationProperties.Name="搜索片名或文件名">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <controls:IconView Kind="search" Size="16" />
+                            <TextBlock Grid.Column="1" Text="搜索片名或文件名" FontWeight="Normal" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="Ctrl F" FontWeight="Normal" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="TasksButton" Style="{StaticResource TopPillStyle}" Padding="13,0" Visibility="Collapsed"
+                            AutomationProperties.Name="后台翻译任务">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse x:Name="TasksDot" Width="7" Height="7" Fill="{StaticResource CgAccentBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TasksBadgeText" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout x:Name="TasksFlyout" Placement="BottomEdgeAlignedRight" FlyoutPresenterStyle="{StaticResource TasksPresenterStyle}">
+                                <StackPanel Width="328">
+                                    <TextBlock Text="后台翻译任务" FontSize="15" FontWeight="Bold" Margin="0,0,0,4" />
+                                    <StackPanel x:Name="TasksListHost" />
+                                    <TextBlock Text="退出播放页后继续翻译；关闭软件时停止，下次启动不自动继续。" Style="{StaticResource CgHintTextStyle}"
+                                               TextWrapping="Wrap" Margin="0,12,0,0" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="SettingsButton" Style="{StaticResource CgSmallIconButtonStyle}" Width="34" Height="34" CornerRadius="17"
+                            Background="{StaticResource CgFill1Brush}" Click="OnSettings"
+                            AutomationProperties.Name="设置" ToolTipService.ToolTip="设置">
+                        <controls:IconView x:Name="SettingsIcon" Kind="sliders" Size="18" />
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Grid>
+
+        <!-- Search (UX-BRW-10): a frosted panel centred near the top, the window dimmed behind it. -->
+        <Border x:Name="SearchAnchor" Width="1" Height="1" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,76,0,0"
+                IsHitTestVisible="False">
+            <FlyoutBase.AttachedFlyout>
+                <Flyout x:Name="SearchFlyoutHost" Placement="Bottom" LightDismissOverlayMode="On" Opened="OnSearchFlyoutOpened"
+                        FlyoutPresenterStyle="{StaticResource SearchPresenterStyle}" ShouldConstrainToRootBounds="True">
+                    <controls:SearchFlyout x:Name="SearchPanel" />
+                </Flyout>
+            </FlyoutBase.AttachedFlyout>
+        </Border>
+
+        <InfoBar x:Name="UpdateBanner" IsOpen="False" IsClosable="True" Severity="Informational" VerticalAlignment="Top"
+                 Margin="56,64,56,0" CloseButtonClick="OnUpdateBannerClosed">
+            <InfoBar.ActionButton>
+                <Button x:Name="UpdateBannerAction" Click="OnUpdateBannerActionClick" Visibility="Collapsed" />
+            </InfoBar.ActionButton>
+        </InfoBar>
     </Grid>
 </Page>

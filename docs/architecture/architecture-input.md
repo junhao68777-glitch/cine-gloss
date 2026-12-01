@@ -6,10 +6,10 @@
 ## 1. 统一动作与上下文（INP 系列）
 
 - 输入由 `InputCommand(Action, Amount, Direction, Phase)` 携带：跳转的数值为秒数，音量为步长，`SwitchSection` 为 ±1；`Navigate` 带方向；`Phase` 区分按下和松开，只有按住类动作（RT 的 `TemporarySpeedUp`）发出松开。`InputAction` 包含 `Point`、`Confirm`、`Back`、`TogglePlay`、`ShowLineTranslation`、`CycleSubtitleMode`、`PreviousCue`、`NextCue`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ReplayCue`、`TemporarySpeedUp`、`PointFirstWord`、`ToggleControls`、`ToggleSidePanel`、`Navigate`、`ToggleFullScreen`、`OpenFile`、`ToggleCueLoop`、`SwitchSection`、`More`、`OpenSettings`。
-- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`。每个绑定标明是否连发、是否按住。默认表按 [product-design-player.md](../product-design/product-design-player.md) 第 5 节写在代码里。设置里的只读按键表按这张表和产品按键说明展示。INP-05 以后改绑时替换这张表。
+- 键盘映射 `KeyboardBindings` 不分上下文。手柄映射 `GamepadBindings` 按“上下文 × 按键 → 动作”组织，上下文有 `PlayerWatch`、`PlayerMenu`、`PlayerPanel`、`Browse`。每个绑定标明是否连发、是否按住。默认表按 [product-design-keys.md](../product-design/product-design-keys.md) 第 1～3 节写在代码里。设置里的只读按键表按这张表和产品按键说明展示。INP-05 以后改绑时替换这张表。
 - 播放页的手柄上下文由 `PlayerFocus` 区域决定：视频（观看）、控制栏（菜单）、右侧面板（面板）。按 ≡ 在视频或面板与控制栏之间切换。面板打开时进入面板，关闭时回到视频。控制栏获得手柄焦点时暂停自动隐藏，字幕列表获得焦点时暂停自动滚动。
 
-### 1.1 控制栏唤出（UX-PLY-03、第 5.1 节“唤出控制栏”）
+### 1.1 控制栏唤出（UX-PLY-03、product-design-keys.md 第 1 节“唤出控制栏”）
 
 - Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余返回 `false`。键盘和手柄共用这一张表。
 - `PlayerViewModel.Handle` 只在 `ShowsControls` 为真时调用 `ReportActivity()`；`PlayerPage.OnGamepad` 不再无条件报告活动。观看状态以外（控制栏或面板有焦点）控制栏本来就因焦点保持显示，不受影响。

@@ -12,6 +12,36 @@
       "license": "LGPL-3.0-or-later"
     },
     {
+      "name": "inter",
+      "version": "4.1",
+      "purpose": "runtime",
+      "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+      "size": 33707794,
+      "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+      "archive": "zip",
+      "license": "OFL-1.1"
+    },
+    {
+      "name": "noto-sans-sc",
+      "version": "a85815a42757630ce188fdad368c2dfc444d4773",
+      "purpose": "runtime",
+      "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "size": 17772300,
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "archive": "none",
+      "license": "OFL-1.1"
+    },
+    {
+      "name": "noto-sans-sc-license",
+      "version": "a85815a42757630ce188fdad368c2dfc444d4773",
+      "purpose": "runtime",
+      "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/OFL.txt",
+      "size": 4388,
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "archive": "none",
+      "license": "OFL-1.1"
+    },
+    {
       "name": "ecdict",
       "version": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
       "purpose": "data",

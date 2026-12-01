@@ -2,6 +2,7 @@ using System.Globalization;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,10 +20,22 @@ public sealed class TitleDetailViewModel(
     private bool exists;
     private MediaKind kind = MediaKind.Movie;
     private string title = string.Empty;
-    private string infoLine = string.Empty;
+    private string? originalTitle;
+    private IReadOnlyList<string> meta = [];
+    private IReadOnlyList<SpecTag> specTags = [];
+    private IReadOnlyList<FactItem> fileCells = [];
+    private string translationLabel = string.Empty;
+    private StatusTone translationTone;
     private string? overview;
     private string? posterPath;
     private string? backdropPath;
+    private string? logoPath;
+    private string? tagline;
+    private string? taglineEn;
+    private string? certification;
+    private IReadOnlyList<CastItem> cast = [];
+    private IReadOnlyList<FactItem> facts = [];
+    private bool usesTmdb;
     private IReadOnlyList<string> techTags = [];
     private IReadOnlyList<int> seasons = [];
     private int? selectedSeason;
@@ -37,10 +50,30 @@ public sealed class TitleDetailViewModel(
     public bool Exists { get => exists; private set => SetProperty(ref exists, value); }
     public MediaKind Kind { get => kind; private set => SetProperty(ref kind, value); }
     public string Title { get => title; private set => SetProperty(ref title, value); }
-    public string InfoLine { get => infoLine; private set => SetProperty(ref infoLine, value); }
+    /// <summary>The original name when it differs from <see cref="Title"/>; it is the large title (UX-BRW-05).</summary>
+    public string? OriginalTitle { get => originalTitle; private set => SetProperty(ref originalTitle, value); }
+    /// <summary>Year, "电影 · 时长" or "剧集 · n 季", genres and rating, joined by dots in the view.</summary>
+    public IReadOnlyList<string> Meta { get => meta; private set => SetProperty(ref meta, value); }
+    public IReadOnlyList<SpecTag> SpecTags { get => specTags; private set => SetProperty(ref specTags, value); }
+    /// <summary>"文件" cells for the play target: 视频, 音频, 字幕 (UX-BRW-13).</summary>
+    public IReadOnlyList<FactItem> FileCells { get => fileCells; private set => SetProperty(ref fileCells, value); }
+    /// <summary>The translation button (UX-BRW-06): the movie's status, or "本季 x / y 集已翻译".</summary>
+    public string TranslationLabel { get => translationLabel; private set => SetProperty(ref translationLabel, value); }
+    public StatusTone TranslationTone { get => translationTone; private set => SetProperty(ref translationTone, value); }
     public string? Overview { get => overview; private set => SetProperty(ref overview, value); }
     public string? PosterPath { get => posterPath; private set => SetProperty(ref posterPath, value); }
     public string? BackdropPath { get => backdropPath; private set => SetProperty(ref backdropPath, value); }
+    /// <summary>Cached TMDB title logo; null shows the title as text.</summary>
+    public string? LogoPath { get => logoPath; private set => SetProperty(ref logoPath, value); }
+    /// <summary>Chinese tagline, shown under the English one.</summary>
+    public string? Tagline { get => tagline; private set => SetProperty(ref tagline, value); }
+    public string? TaglineEn { get => taglineEn; private set => SetProperty(ref taglineEn, value); }
+    /// <summary>Certification for the spec tags, e.g. "PG-13".</summary>
+    public string? Certification { get => certification; private set => SetProperty(ref certification, value); }
+    public IReadOnlyList<CastItem> Cast { get => cast; private set => SetProperty(ref cast, value); }
+    public IReadOnlyList<FactItem> Facts { get => facts; private set => SetProperty(ref facts, value); }
+    /// <summary>True when the page shows TMDB data, so the source note is needed (UX-BRW-13).</summary>
+    public bool UsesTmdb { get => usesTmdb; private set => SetProperty(ref usesTmdb, value); }
     public IReadOnlyList<string> TechTags { get => techTags; private set => SetProperty(ref techTags, value); }
     public IReadOnlyList<int> Seasons { get => seasons; private set => SetProperty(ref seasons, value); }
     public int? SelectedSeason { get => selectedSeason; private set => SetProperty(ref selectedSeason, value); }
@@ -59,10 +92,22 @@ public sealed class TitleDetailViewModel(
         {
             Exists = false;
             Title = string.Empty;
-            InfoLine = string.Empty;
+            OriginalTitle = null;
+            Meta = [];
+            SpecTags = [];
+            FileCells = [];
+            TranslationLabel = string.Empty;
+            TranslationTone = StatusTone.None;
             Overview = null;
             PosterPath = null;
             BackdropPath = null;
+            LogoPath = null;
+            Tagline = null;
+            TaglineEn = null;
+            Certification = null;
+            Cast = [];
+            Facts = [];
+            UsesTmdb = false;
             TechTags = [];
             Seasons = [];
             SelectedSeason = null;
@@ -78,15 +123,29 @@ public sealed class TitleDetailViewModel(
         Exists = true;
         Kind = detail.Summary.Kind;
         Title = detail.Summary.Title;
+        OriginalTitle = string.IsNullOrWhiteSpace(detail.Summary.OriginalTitle) ||
+                        string.Equals(detail.Summary.OriginalTitle, detail.Summary.Title, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : detail.Summary.OriginalTitle;
         Overview = detail.Overview;
         PosterPath = images.Poster(detail.Summary);
         BackdropPath = images.Backdrop(detail.BackdropFile) ?? PosterPath;
         RematchLabel = detail.Summary.IsMatched ? "重新匹配" : "手动匹配资料";
+        UsesTmdb = detail.Summary.IsMatched;
+        LogoPath = images.Cached(detail.LogoFile);
+        Tagline = detail.Tagline;
+        TaglineEn = detail.TaglineEn;
+        Certification = detail.Certification;
+        Cast = [.. detail.Cast.Select(c => new CastItem(c.Name, c.Character, images.Cached(c.ProfileFile)))];
+        Facts = TitleFacts.Build(detail);
 
         var (target, watch) = SelectPlayTarget(detail);
         BuildPlayActions(detail.Summary.Kind, target, watch);
-        InfoLine = BuildInfoLine(detail, target);
+        Meta = BuildMeta(detail);
         TechTags = MediaTechText.Tags(target.Tech);
+        SpecTags = MediaTechText.SpecTags(target.Tech, detail.Certification);
+        FileCells = MediaTechText.FileCells(target.Tech);
+        playTarget = target;
 
         if (detail.Summary.Kind == MediaKind.Tv)
         {
@@ -103,6 +162,33 @@ public sealed class TitleDetailViewModel(
             Episodes = [];
             Files = detail.Files.Count > 1 ? BuildMovieFiles(detail.Files) : [];
         }
+        UpdateTranslationLabel(detail);
+    }
+
+    private LibraryFileEntry? playTarget;
+
+    /// <summary>Movies show the play target's status; shows count the translated episodes of the selected season.</summary>
+    private void UpdateTranslationLabel(LibraryTitleDetail detail)
+    {
+        if (detail.Summary.Kind != MediaKind.Tv)
+        {
+            var tag = playTarget is null ? null : TitleStatus.ForFile(statusOf(playTarget.MediaId));
+            TranslationLabel = tag?.Text ?? "未翻译";
+            TranslationTone = tag?.Tone ?? StatusTone.None;
+            return;
+        }
+        var total = 0;
+        var translated = 0;
+        foreach (var file in detail.Files)
+        {
+            if (file.Season != SelectedSeason)
+                continue;
+            total++;
+            if (statusOf(file.MediaId).State == VideoTranslationState.Translated)
+                translated++;
+        }
+        TranslationLabel = FormattableString.Invariant($"本季 {translated} / {total} 集已翻译");
+        TranslationTone = translated == 0 ? StatusTone.None : translated == total ? StatusTone.Success : StatusTone.Warning;
     }
 
     public bool SelectSeason(int season)
@@ -134,6 +220,7 @@ public sealed class TitleDetailViewModel(
             return false;
         SelectedSeason = Seasons[next];
         RebuildEpisodes(currentDetail);
+        UpdateTranslationLabel(currentDetail);
         return true;
     }
 
@@ -153,13 +240,18 @@ public sealed class TitleDetailViewModel(
             var epNum = file.Episode ?? 0;
             var cardTitle = string.IsNullOrWhiteSpace(file.EpisodeName)
                 ? string.Create(CultureInfo.InvariantCulture, $"第 {epNum} 集")
-                : string.Create(CultureInfo.InvariantCulture, $"第 {epNum} 集 · {file.EpisodeName}");
+                : string.Create(CultureInfo.InvariantCulture, $"{epNum}. {file.EpisodeName}");
             var watch = history.Find(file.MediaId);
             var progress = ComputeProgress(watch);
-            var cardDetail = BuildEpisodeDetail(file.Tech?.Duration, watch);
+            var translation = statusOf(file.MediaId);
+            var cardDetail = BuildEpisodeDetail(file.Tech?.Duration, watch,
+                translation is { IsActive: false, State: VideoTranslationState.NotTranslated });
             var imagePath = images.Frame(file.FrameFile);
-            var status = TitleStatus.ForFile(statusOf(file.MediaId));
-            list.Add(new WideCardItem(file.MediaId, file.Path, cardTitle, cardDetail, progress, imagePath, status));
+            var status = TitleStatus.ForFile(translation);
+            list.Add(new WideCardItem(file.MediaId, file.Path, cardTitle, cardDetail, progress, imagePath, status)
+            {
+                Overview = file.EpisodeOverview
+            });
         }
         Episodes = list;
     }
@@ -172,7 +264,7 @@ public sealed class TitleDetailViewModel(
             var fileName = Path.GetFileName(file.Path);
             var watch = history.Find(file.MediaId);
             var progress = ComputeProgress(watch);
-            var cardDetail = BuildEpisodeDetail(file.Tech?.Duration, watch);
+            var cardDetail = BuildEpisodeDetail(file.Tech?.Duration, watch, untranslated: false);
             var imagePath = images.Frame(file.FrameFile);
             var status = TitleStatus.ForFile(statusOf(file.MediaId));
             list.Add(new WideCardItem(file.MediaId, file.Path, fileName, cardDetail, progress, imagePath, status));
@@ -180,16 +272,19 @@ public sealed class TitleDetailViewModel(
         return list;
     }
 
-    private static string BuildEpisodeDetail(TimeSpan? duration, WatchRecord? watch)
+    /// <summary>"时长 · 剩 xx 分钟" (or "已看完"), plus "· 未翻译" for untranslated episodes (UX-BRW-07).</summary>
+    private static string BuildEpisodeDetail(TimeSpan? duration, WatchRecord? watch, bool untranslated)
     {
-        var parts = new List<string>(2);
+        var parts = new List<string>(3);
         if (duration is { TotalMinutes: >= 1 })
             parts.Add(FormatDuration((int)Math.Round(duration.Value.TotalMinutes)));
 
         if (watch is { IsCompleted: true })
             parts.Add("已看完");
         else if (watch is { Position.Ticks: > 0 })
-            parts.Add($"看到 {TimeText.Format(watch.Position)}");
+            parts.Add(HomeViewModel.RemainingText(watch) ?? $"看到 {TimeText.Format(watch.Position)}");
+        if (untranslated)
+            parts.Add("未翻译");
 
         return string.Join(" · ", parts);
     }
@@ -233,7 +328,8 @@ public sealed class TitleDetailViewModel(
 
         if (watch is { IsCompleted: false, Position.Ticks: > 0 })
         {
-            PrimaryLabel = $"继续播放{episodePrefix} {TimeText.Format(watch.Position)}";
+            var left = HomeViewModel.RemainingText(watch) ?? $"看到 {TimeText.Format(watch.Position)}";
+            PrimaryLabel = $"继续播放{episodePrefix} · {left}";
             Primary = new PlayAction(target.MediaId, target.Path, FromStart: false);
             FromStart = new PlayAction(target.MediaId, target.Path, FromStart: true);
         }
@@ -245,34 +341,25 @@ public sealed class TitleDetailViewModel(
         }
     }
 
-    private string BuildInfoLine(LibraryTitleDetail detail, LibraryFileEntry target)
+    private static IReadOnlyList<string> BuildMeta(LibraryTitleDetail detail)
     {
-        var parts = new List<string>();
-        if (detail.Summary.Rating is { } rating)
-            parts.Add(rating.ToString("0.0", CultureInfo.InvariantCulture));
-
-        var year = ResolveYear(detail.Summary);
-        if (year is not null)
-            parts.Add(year.Value.ToString(CultureInfo.InvariantCulture));
-
-        if (detail.Genres.Count > 0)
-            parts.Add(string.Join("／", detail.Genres));
-
+        var parts = new List<string>(4);
+        if (ResolveYear(detail.Summary) is { } year)
+            parts.Add(year.ToString(CultureInfo.InvariantCulture));
         if (detail.Summary.Kind == MediaKind.Tv)
         {
             var seasonCount = detail.SeasonCount ?? detail.Summary.Seasons.Count;
-            if (seasonCount > 0)
-                parts.Add(FormattableString.Invariant($"共 {seasonCount} 季"));
+            parts.Add(seasonCount > 0 ? FormattableString.Invariant($"剧集 · {seasonCount} 季") : "剧集");
         }
-        else if (detail.RuntimeMinutes is { } minutes && minutes > 0)
+        else
         {
-            parts.Add(FormatDuration(minutes));
+            parts.Add(detail.RuntimeMinutes is > 0 and var minutes ? $"电影 · {FormatDuration(minutes)}" : "电影");
         }
-
-        var statusText = TranslationText.VideoStatus(statusOf(target.MediaId));
-        parts.Add(statusText);
-
-        return string.Join(" · ", parts);
+        if (detail.Genres.Count > 0)
+            parts.Add(string.Join(" / ", detail.Genres.Take(3)));
+        if (detail.Summary.Rating is { } rating)
+            parts.Add("★ " + rating.ToString("0.0", CultureInfo.InvariantCulture));
+        return parts;
     }
 
     internal static string FormatDuration(int minutes)

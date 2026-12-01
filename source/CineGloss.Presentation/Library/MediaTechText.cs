@@ -3,8 +3,59 @@ using CineGloss.Core.Library;
 
 namespace CineGloss.Presentation.Library;
 
+/// <summary>A spec tag on the detail page (UX-VIS-19); the key one is drawn solid white.</summary>
+public sealed record SpecTag(string Text, bool IsKey);
+
 public static class MediaTechText
 {
+    /// <summary>
+    /// The technical tags plus the certification. The key tag is Dolby Vision, else HDR (HDR10, HLG), else 4K;
+    /// with none of them every tag is outlined.
+    /// </summary>
+    public static IReadOnlyList<SpecTag> SpecTags(MediaTechInfo? tech, string? certification)
+    {
+        var tags = Tags(tech);
+        var key = tech?.DynamicRange switch
+        {
+            VideoDynamicRange.DolbyVision => "杜比视界",
+            VideoDynamicRange.Hdr10 => "HDR10",
+            VideoDynamicRange.Hlg => "HLG",
+            _ => tags.Contains("4K") ? "4K" : null
+        };
+        var list = tags.Select(t => new SpecTag(t, t == key)).ToList();
+        if (!string.IsNullOrWhiteSpace(certification))
+            list.Add(new SpecTag(certification, false));
+        return list;
+    }
+
+    /// <summary>"文件" cells (UX-BRW-13) from what the probe stores; a missing part reads "未知".</summary>
+    public static IReadOnlyList<FactItem> FileCells(MediaTechInfo? tech)
+    {
+        if (tech is null)
+            return [];
+        var video = new List<string>(3);
+        if (FormatResolution(tech.Width, tech.Height) is { } res)
+            video.Add(res);
+        if (tech.Width is { } w && tech.Height is { } h)
+            video.Add(FormattableString.Invariant($"{w}×{h}"));
+        video.Add(tech.DynamicRange switch
+        {
+            VideoDynamicRange.Hdr10 => "HDR10",
+            VideoDynamicRange.Hlg => "HLG",
+            VideoDynamicRange.DolbyVision => "杜比视界",
+            _ => "SDR"
+        });
+        var subtitles = tech.EnglishSubtitleTracks > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"英文字幕 {tech.EnglishSubtitleTracks} 条")
+            : "没有英文字幕";
+        return
+        [
+            new FactItem("视频", string.Join(" · ", video)),
+            new FactItem("音频", FormatAudio(tech.AudioCodec, tech.AudioChannels) ?? "未知"),
+            new FactItem("字幕", subtitles)
+        ];
+    }
+
     public static IReadOnlyList<string> Tags(MediaTechInfo? tech)
     {
         if (tech is null)

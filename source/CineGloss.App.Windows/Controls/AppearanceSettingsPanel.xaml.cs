@@ -1,4 +1,3 @@
-using CineGloss.Core.Abstractions;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -19,22 +18,12 @@ public sealed partial class AppearanceSettingsPanel : UserControl
         syncing = true;
         try
         {
-            ThemePicker.ItemsSource = viewModel.ThemeOptions;
-            ThemePicker.SelectedItem = viewModel.ThemeOptions.FirstOrDefault(o => o.Value == viewModel.Theme) ?? viewModel.ThemeOptions[0];
             ReduceMotionToggle.IsOn = viewModel.ReduceMotion;
         }
         finally
         {
             syncing = false;
         }
-    }
-
-    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (syncing)
-            return;
-        if (ThemePicker.SelectedItem is SettingOption<AppTheme> option)
-            viewModel.Theme = option.Value;
     }
 
     private void OnReduceMotionToggled(object sender, RoutedEventArgs e)

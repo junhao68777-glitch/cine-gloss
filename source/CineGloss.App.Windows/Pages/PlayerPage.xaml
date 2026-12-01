@@ -5,6 +5,17 @@
     xmlns:controls="using:CineGloss.App.Windows.Controls"
     RequestedTheme="Dark"
     PreviewKeyDown="OnPreviewKeyDown">
+    <Page.Resources>
+        <x:Double x:Key="SliderTrackThemeHeight">4</x:Double>
+        <x:Double x:Key="SliderHorizontalThumbWidth">14</x:Double>
+        <x:Double x:Key="SliderHorizontalThumbHeight">14</x:Double>
+        <x:Double x:Key="SliderVerticalThumbWidth">14</x:Double>
+        <x:Double x:Key="SliderVerticalThumbHeight">14</x:Double>
+        <Style x:Key="PlayerIconButtonStyle" TargetType="Button" BasedOn="{StaticResource CgGhostButtonStyle}">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Page.Resources>
     <Grid x:Name="PlayerRoot" Background="Black" RequestedTheme="Dark"
         IsTabStop="True" Loaded="OnRootLoaded" LosingFocus="OnRootLosingFocus" PointerExited="OnRootPointerExited">
         <Grid.ColumnDefinitions>
@@ -15,96 +26,126 @@
             <SwapChainPanel x:Name="VideoPanel" Loaded="OnPanelLoaded" SizeChanged="OnPanelSizeChanged" />
             <Grid Background="Transparent" DoubleTapped="OnVideoDoubleTapped" />
             <controls:SubtitleOverlay x:Name="SubtitlesView" />
-            <controls:CueStripView x:Name="StageCueStrip" VerticalAlignment="Bottom" Margin="24,0,24,12" Visibility="Collapsed" />
-            <Grid x:Name="Header" VerticalAlignment="Top" Height="88">
+            <controls:CueStripView x:Name="StageCueStrip" VerticalAlignment="Bottom" Margin="74,0,74,12" Visibility="Collapsed" />
+            <!-- UX-PLY-01: round back button, title and episode line over a top fade. -->
+            <Grid x:Name="Header" VerticalAlignment="Top" Height="130">
                 <Grid.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#D9000000" Offset="0" />
+                        <GradientStop Color="#A6000000" Offset="0" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </LinearGradientBrush>
                 </Grid.Background>
-                <Grid x:Name="PlayerTitleBar" Height="44" VerticalAlignment="Top" Margin="190,0,145,0" Background="Transparent" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="24,16,145,0">
-                    <Button Content="返回" Click="OnBackClick" />
-                    <TextBlock x:Name="TitleText" Foreground="White" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Grid x:Name="PlayerTitleBar" Height="44" VerticalAlignment="Top" Margin="320,0,145,0" Background="Transparent" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="14" Margin="22,18,145,0">
+                    <Button x:Name="BackButton" Click="OnBackClick" Style="{StaticResource CgIconButtonStyle}"
+                            Background="{StaticResource CgOverlayBrush}" BorderBrush="{StaticResource CgGlassBorderBrush}" BorderThickness="1"
+                            AutomationProperties.Name="返回" ToolTipService.ToolTip="返回（Esc）">
+                        <controls:IconView Kind="chevL" Size="20" />
+                    </Button>
+                    <StackPanel VerticalAlignment="Center" Spacing="3">
+                        <TextBlock x:Name="TitleText" Foreground="White" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="TitleSubText" FontSize="13" Foreground="{StaticResource CgSubBrush}" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
-            <Border x:Name="ToastPanel" Background="#DC171717" CornerRadius="8" Padding="14,7"
-                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,66,0,0" Visibility="Collapsed" IsHitTestVisible="False">
-                <TextBlock x:Name="ToastText" Foreground="White" />
+            <!-- UX-PLY-07: toast pill at the top centre. -->
+            <Border x:Name="ToastPanel" Background="{StaticResource CgOverlayBrush}" BorderBrush="{StaticResource CgGlassBorderBrush}" BorderThickness="1"
+                CornerRadius="18" Padding="16,9" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,22,0,0"
+                Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="ToastText" Foreground="White" FontSize="13" FontWeight="SemiBold" />
             </Border>
-            <Grid x:Name="Controls" VerticalAlignment="Bottom" Padding="24,14,24,20"
+            <!-- UX-PLY-02: floating control card. The outer grid keeps the bottom gap so subtitle lift and gamepad hover see it. -->
+            <Grid x:Name="Controls" VerticalAlignment="Bottom" Padding="22,0,22,20"
                 PointerEntered="OnControlsEntered" PointerExited="OnControlsExited" SizeChanged="OnControlsSizeChanged">
-                <Grid.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#00000000" Offset="0" />
-                        <GradientStop Color="#F0000000" Offset="0.85" />
-                        <GradientStop Color="#FF000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Grid.Background>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Slider x:Name="Progress" IsTabStop="False" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度">
-                    <Slider.Resources>
-                        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#B4B4B4" />
-                        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#D1D1D1" />
-                        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#EEEEEE" />
-                    </Slider.Resources>
-                </Slider>
-                <controls:CueStripView x:Name="CueStrip" Grid.Row="1" Margin="0,-4,0,8" Visibility="Collapsed" />
-                <Grid Grid.Row="2" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="PlayButton" Content="暂停" Click="OnPlayClick" />
-                        <Button x:Name="PrevCueButton" Content="上一句" Click="OnPrevCueClick" IsEnabled="False" />
-                        <Button x:Name="NextCueButton" Content="下一句" Click="OnNextCueClick" IsEnabled="False" />
-                        <Button x:Name="VolumeButton" Content="音量" IsTabStop="False">
-                            <Button.Flyout>
-                                <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
-                                    <Slider x:Name="VolumeSlider" Orientation="Vertical" Height="140" Maximum="100"
-                                        AutomationProperties.Name="音量" ValueChanged="OnVolumeChanged" />
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                        <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" Foreground="White" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="ModeButton">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xED1E;" FontSize="14" />
-                                <TextBlock x:Name="ModeButtonText" Text="原文" />
+                <Grid.RenderTransform><TranslateTransform x:Name="ControlsShift" /></Grid.RenderTransform>
+                <Border Background="{StaticResource CgOverlayBrush}" BorderBrush="{StaticResource CgGlassBorderBrush}" BorderThickness="1"
+                        CornerRadius="22" Padding="18,12,18,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TimeLabel" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource CgSubBrush}"
+                                       Typography.NumeralAlignment="Tabular" MinWidth="38" />
+                            <Slider x:Name="Progress" Grid.Column="1" IsTabStop="False" Maximum="1" StepFrequency="0.01" AutomationProperties.Name="播放进度" />
+                            <TextBlock x:Name="RemainingLabel" Grid.Column="2" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource CgSubBrush}"
+                                       Typography.NumeralAlignment="Tabular" MinWidth="44" TextAlignment="Right" />
+                        </Grid>
+                        <controls:CueStripView x:Name="CueStrip" Grid.Row="1" Margin="52,0,58,4" Visibility="Collapsed" />
+                        <Grid Grid.Row="2" ColumnSpacing="4" Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button x:Name="PlayButton" Click="OnPlayClick" Style="{StaticResource PlayerIconButtonStyle}" Width="46" Height="46"
+                                        AutomationProperties.Name="播放或暂停" ToolTipService.ToolTip="播放 / 暂停（空格）">
+                                    <controls:IconView x:Name="PlayIcon" Kind="pause" Size="24" />
+                                </Button>
+                                <Button x:Name="PrevCueButton" Click="OnPrevCueClick" IsEnabled="False" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="上一句" ToolTipService.ToolTip="上一句（A）">
+                                    <controls:IconView Kind="skipB" />
+                                </Button>
+                                <Button x:Name="NextCueButton" Click="OnNextCueClick" IsEnabled="False" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="下一句" ToolTipService.ToolTip="下一句（D）">
+                                    <controls:IconView Kind="skipF" />
+                                </Button>
+                                <Button x:Name="VolumeButton" IsTabStop="False" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="音量" ToolTipService.ToolTip="音量">
+                                    <controls:IconView x:Name="VolumeIcon" Kind="vol" />
+                                    <Button.Flyout>
+                                        <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
+                                            <Slider x:Name="VolumeSlider" Orientation="Vertical" Height="140" Maximum="100"
+                                                AutomationProperties.Name="音量" ValueChanged="OnVolumeChanged" />
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Slider x:Name="InlineVolume" Width="84" Maximum="100" VerticalAlignment="Center" IsTabStop="False"
+                                        AutomationProperties.Name="音量" ValueChanged="OnVolumeChanged" Margin="2,0,8,0" />
                             </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="ModeMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                            </Button.Flyout>
-                        </Button>
-                        <Button x:Name="AudioButton" Content="音轨和字幕">
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                            </Button.Flyout>
-                        </Button>
-                        <Button Content="倍速">
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="SpeedMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
-                            </Button.Flyout>
-                        </Button>
-                        <Button x:Name="TranslateButton" Click="OnTranslateButtonClick" AutomationProperties.Name="翻译">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Ellipse x:Name="TranslateDot" Width="8" Height="8" Visibility="Collapsed" VerticalAlignment="Center" />
-                                <TextBlock x:Name="TranslateButtonText" Text="翻译 · 0%" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <controls:Segmented x:Name="ModeSwitch" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Button x:Name="AudioButton" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="音轨和字幕轨" ToolTipService.ToolTip="音轨和字幕轨">
+                                    <controls:IconView Kind="captions" />
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                                    </Button.Flyout>
+                                </Button>
+                                <Button x:Name="SpeedButton" Style="{StaticResource PlayerIconButtonStyle}" Width="NaN" Padding="10,0" CornerRadius="10"
+                                        AutomationProperties.Name="倍速" ToolTipService.ToolTip="倍速">
+                                    <TextBlock x:Name="SpeedText" Text="1.0×" FontSize="13" FontWeight="Bold" Typography.NumeralAlignment="Tabular" />
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="SpeedMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                                    </Button.Flyout>
+                                </Button>
+                                <Button x:Name="TranslateButton" Click="OnTranslateButtonClick" Style="{StaticResource CgChipButtonStyle}"
+                                        Margin="4,0" AutomationProperties.Name="翻译">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Ellipse x:Name="TranslateDot" Width="7" Height="7" Visibility="Collapsed" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="TranslateButtonText" Text="翻译 · 0%" Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="PanelButton" Click="OnPanelClick" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="右侧面板" ToolTipService.ToolTip="右侧面板（L）">
+                                    <controls:IconView x:Name="PanelIcon" Kind="panel" />
+                                </Button>
+                                <Button x:Name="FullscreenButton" Click="OnFullscreenClick" Style="{StaticResource PlayerIconButtonStyle}"
+                                        AutomationProperties.Name="全屏" ToolTipService.ToolTip="全屏（F）">
+                                    <controls:IconView x:Name="FullscreenIcon" Kind="full" Size="19" />
+                                </Button>
                             </StackPanel>
-                        </Button>
-                        <Button x:Name="PanelButton" Content="面板" Click="OnPanelClick" />
-                        <Button x:Name="FullscreenButton" Content="全屏" Click="OnFullscreenClick" />
-                    </StackPanel>
-                </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
             </Grid>
             <Canvas x:Name="CardLayer">
                 <Button x:Name="RevealLineButton" Content="译" FontSize="13" Padding="6,2" MinWidth="0" MinHeight="0"
-                        Background="#33FFFFFF" Foreground="White" BorderThickness="0" CornerRadius="4"
+                        Background="#33FFFFFF" Foreground="White" BorderThickness="0" CornerRadius="6"
                         Visibility="Collapsed" Click="OnRevealLineClick" AutomationProperties.Name="显示本句译文" />
                 <controls:LookupCardView x:Name="CardView" Visibility="Collapsed" />
                 <controls:GamepadCursorView x:Name="CursorView" />
@@ -115,6 +156,7 @@
                 </Canvas>
             </Popup>
         </Grid>
+        <!-- UX-PLY-05: floating side sheet; the column reserves 424px. -->
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
     </Grid>
 </Page>

@@ -34,9 +34,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private bool missingDictionaryNotified;
     private bool disposed;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PositionText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PositionText)), NotifyPropertyChangedFor(nameof(RemainingText))]
     public partial TimeSpan Position { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DurationText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DurationText)), NotifyPropertyChangedFor(nameof(RemainingText))]
     public partial TimeSpan Duration { get; private set; }
     [ObservableProperty] public partial bool IsPaused { get; private set; }
     [ObservableProperty] public partial double Volume { get; private set; }
@@ -79,6 +79,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public bool HasCues => subtitles?.HasCues == true;
     public string PositionText => TimeText.Format(Position);
     public string DurationText => TimeText.Format(Duration);
+    public string RemainingText => "-" + TimeText.Format(Duration - Position);
     public IReadOnlyList<double> Speeds { get; } = Array.AsReadOnly(new[] { 0.75, 1, 1.25, 1.5 });
 
     public Task OpenAsync(CancellationToken ct) => engine.OpenAsync(session.Source, session.StartAt, ct).AsTask();

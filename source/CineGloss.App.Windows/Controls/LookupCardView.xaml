@@ -6,12 +6,12 @@
     AllowFocusOnInteraction="False">
     <Border
         x:Name="CardBorder"
-        Width="350"
-        Background="#F71C1C20"
-        BorderBrush="#1FFFFFFF"
+        Width="340"
+        Background="{StaticResource CgOverlayBrush}"
+        BorderBrush="{StaticResource CgGlassBorderBrush}"
         BorderThickness="1"
-        CornerRadius="10"
-        Padding="16,14"
+        CornerRadius="18"
+        Padding="18,16"
         AllowFocusOnInteraction="False"
         PointerEntered="OnCardPointerEntered"
         PointerExited="OnCardPointerExited">

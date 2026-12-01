@@ -201,7 +201,11 @@ public sealed partial class PlayerPage : IGamepadHandler
         UpdateLookupHighlight();
     }
 
-    private void OnControlsSizeChanged(object sender, SizeChangedEventArgs e) => UpdateGamepadControlsHover();
+    private void OnControlsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SubtitlesView.ControlsReserve = Controls.ActualHeight;
+        UpdateGamepadControlsHover();
+    }
 
     private void UpdateGamepadControlsHover()
     {

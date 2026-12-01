@@ -47,7 +47,10 @@ public sealed class TmdbMetadataProvider : IMetadataProvider, IDisposable
         var path = kind == MediaKind.Tv
             ? string.Create(CultureInfo.InvariantCulture, $"tv/{tmdbId}")
             : string.Create(CultureInfo.InvariantCulture, $"movie/{tmdbId}");
-        var append = kind == MediaKind.Tv ? "append_to_response=aggregate_credits" : "append_to_response=credits";
+        // Logos: English, Chinese and no-language entries (TmdbJson picks); translations carry the English tagline.
+        var append = kind == MediaKind.Tv
+            ? "append_to_response=aggregate_credits,images,content_ratings,translations&include_image_language=en,zh,null"
+            : "append_to_response=credits,images,release_dates,translations&include_image_language=en,zh,null";
         var json = await SendApiAsync("detail", path, append, ct);
         return TmdbJson.ParseDetail(kind, json);
     }
@@ -66,13 +69,21 @@ public sealed class TmdbMetadataProvider : IMetadataProvider, IDisposable
         var url = $"{ImageBase}{size}{normalizedPath}";
         var fullDest = Path.GetFullPath(destinationFile);
         Directory.CreateDirectory(Path.GetDirectoryName(fullDest)!);
-        var tempFile = fullDest + ".tmp";
+        // Unique per download: two titles can fetch the same person's photo at once.
+        var tempFile = string.Create(CultureInfo.InvariantCulture, $"{fullDest}.{Guid.NewGuid():N}.tmp");
 
         var bytes = await SendWithRetryAsync("image", () => new HttpRequestMessage(HttpMethod.Get, url),
             response => response.Content.ReadAsByteArrayAsync(ct), ct);
 
-        await File.WriteAllBytesAsync(tempFile, bytes, ct);
-        File.Move(tempFile, fullDest, overwrite: true);
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, bytes, ct);
+            File.Move(tempFile, fullDest, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
     }
 
     public async Task TestAsync(CancellationToken ct)

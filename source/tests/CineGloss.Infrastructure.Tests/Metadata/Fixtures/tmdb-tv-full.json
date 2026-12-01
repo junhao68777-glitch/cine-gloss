@@ -1,0 +1,26 @@
+{
+  "id": 404,
+  "name": "冰火样本",
+  "original_name": "Ice Sample",
+  "overview": "一部虚构的剧。",
+  "tagline": "凛冬将至",
+  "vote_average": 8.5,
+  "vote_count": 25000,
+  "genres": [ { "id": 18, "name": "剧情" } ],
+  "first_air_date": "2011-04-17",
+  "number_of_seasons": 8,
+  "origin_country": [ "US" ],
+  "production_countries": [],
+  "created_by": [ { "name": "主创甲" }, { "name": "主创乙" } ],
+  "aggregate_credits": {
+    "cast": [
+      { "id": 21, "name": "演员丙", "profile_path": "/p21.jpg", "roles": [ { "character": "" }, { "character": "Jon Snow" } ] }
+    ],
+    "crew": [
+      { "name": "作曲乙", "jobs": [ { "job": "Main Title Theme Composer" }, { "job": "Original Music Composer" } ] }
+    ]
+  },
+  "images": { "logos": [ { "file_path": "/tv-logo-null.png", "iso_639_1": null, "vote_average": 5 } ] },
+  "content_ratings": { "results": [ { "iso_3166_1": "FR", "rating": "16" }, { "iso_3166_1": "US", "rating": "TV-MA" } ] },
+  "translations": { "translations": [ { "iso_3166_1": "US", "iso_639_1": "en", "data": { "tagline": "Winter is coming" } } ] }
+}

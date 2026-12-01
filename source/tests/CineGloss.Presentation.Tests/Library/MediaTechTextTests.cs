@@ -12,6 +12,32 @@ public sealed class MediaTechTextTests
         Assert.Equal(["4K", "HDR10", "E-AC-3 5.1", "英文字幕 2 条"], MediaTechText.Tags(tech));
     }
 
+    [Fact]
+    public void Spec_tags_mark_the_key_tag_and_add_the_certification()
+    {
+        var hdr = new MediaTechInfo(3840, 2160, VideoDynamicRange.Hdr10, "eac3", 6, 1, null);
+        Assert.Equal(
+            [new SpecTag("4K", false), new SpecTag("HDR10", true), new SpecTag("E-AC-3 5.1", false),
+             new SpecTag("英文字幕 1 条", false), new SpecTag("TV-MA", false)],
+            MediaTechText.SpecTags(hdr, "TV-MA"));
+
+        var sdr4k = new MediaTechInfo(3840, 2160, VideoDynamicRange.Sdr, null, null, 0, null);
+        Assert.Equal([new SpecTag("4K", true)], MediaTechText.SpecTags(sdr4k, null));
+
+        var hd = new MediaTechInfo(1920, 1080, VideoDynamicRange.Sdr, "aac", 2, 0, null);
+        Assert.All(MediaTechText.SpecTags(hd, "PG-13"), tag => Assert.False(tag.IsKey));
+    }
+
+    [Fact]
+    public void File_cells_describe_video_audio_and_subtitles()
+    {
+        var tech = new MediaTechInfo(3840, 2160, VideoDynamicRange.DolbyVision, "truehd", 8, 0, null);
+        Assert.Equal(
+            [new FactItem("视频", "4K · 3840×2160 · 杜比视界"), new FactItem("音频", "TrueHD 7.1"), new FactItem("字幕", "没有英文字幕")],
+            MediaTechText.FileCells(tech));
+        Assert.Empty(MediaTechText.FileCells(null));
+    }
+
     [Theory]
     [InlineData(3840, 2160, "4K")]
     [InlineData(3840, 1600, "4K")]

@@ -13,7 +13,7 @@
             <Button x:Name="SearchButton" Grid.Column="1" Content="搜索" Click="OnSearchClick" />
         </Grid>
         <StackPanel x:Name="StatusRow" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
-            <TextBlock x:Name="StatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}"
+            <TextBlock x:Name="StatusText" Foreground="{ThemeResource CgSubBrush}"
                        VerticalAlignment="Center" FontSize="13" />
             <Button x:Name="GoSettingsButton" Content="去设置" Click="OnGoSettingsClick" Visibility="Collapsed" />
         </StackPanel>
@@ -26,14 +26,14 @@
                             <ColumnDefinition Width="62" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Grid Width="62" Height="92" CornerRadius="4" Background="{ThemeResource BrowseHoverBrush}">
+                        <Grid Width="62" Height="92" CornerRadius="4" Background="{ThemeResource CgFill2Brush}">
                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                             <TextBlock Text="{Binding Item.Title}" FontWeight="SemiBold" TextWrapping="Wrap"
-                                       Foreground="{ThemeResource BrowseTextBrush}" />
+                                       Foreground="{ThemeResource CgTextBrush}" />
                             <TextBlock Text="{Binding Item.Detail}" FontSize="12"
-                                       Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+                                       Foreground="{ThemeResource CgSubBrush}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>

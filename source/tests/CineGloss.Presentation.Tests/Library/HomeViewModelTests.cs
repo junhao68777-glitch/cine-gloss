@@ -51,8 +51,53 @@ public sealed class HomeViewModelTests
 
         Assert.False(vm.IsLibraryEmpty);
         Assert.Equal(2, vm.ContinueWatching.Count);
-        Assert.Equal("第 5 季 第 2 集 · 看到 12:34", vm.ContinueWatching[0].Detail);
-        Assert.Equal("看到 12:34", vm.ContinueWatching[1].Detail);
+        Assert.Equal("第 5 季 第 2 集", vm.ContinueWatching[0].Detail);
+        Assert.Equal("剩 43 分钟", vm.ContinueWatching[0].Footer);
+        Assert.Equal("", vm.ContinueWatching[1].Detail);
+        Assert.Equal("剩 78 分钟", vm.ContinueWatching[1].Footer);
+
+        Assert.Equal(2, vm.Hero.Count);
+        var hero = vm.Hero[0];
+        Assert.Equal("继续观看", hero.Eyebrow);
+        Assert.Equal("Game of Thrones", hero.BigTitle);
+        Assert.True(hero.CanPlay);
+        Assert.Equal(["第 5 季 第 2 集"], hero.Meta);
+        Assert.Equal("剩 43 分钟", hero.Remaining);
+        Assert.Equal(@"E:\f\m1.jpg", hero.ImagePath);
+    }
+
+    [Fact]
+    public void Hero_falls_back_to_recently_added_titles()
+    {
+        var repo = new FakeLibraryRepository();
+        repo.Roots.Add(new LibraryRoot(1, @"D:\Media", 2, T0));
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "环太平洋", 2013, T0, 1, [])
+        {
+            OriginalTitle = "Pacific Rim",
+            Rating = 6.95,
+            IsMatched = true
+        };
+        repo.AddTitle(new LibraryTitleDetail(summary, [new LibraryFileEntry("m1", @"D:\Media\Pacific.Rim.mkv", null, null, T0)])
+        {
+            Genres = ["动作", "科幻", "冒险"],
+            BackdropFile = "b.jpg",
+            LogoFile = "l.png"
+        });
+        var history = new FakeMediaHistory();
+        var vm = new HomeViewModel(repo, history, history, new LibraryImages(@"E:\p", @"E:\f", _ => true),
+            _ => Untranslated, _ => true, TimeZoneInfo.Utc);
+
+        vm.Reload();
+
+        var hero = Assert.Single(vm.Hero);
+        Assert.Equal("最近添加", hero.Eyebrow);
+        Assert.Equal("Pacific Rim", hero.BigTitle);
+        Assert.Equal("环太平洋", hero.LocalTitle);
+        Assert.False(hero.CanPlay);
+        Assert.Equal(1, hero.TitleId);
+        Assert.Equal(@"E:\p\l.png", hero.LogoPath);
+        Assert.Equal(@"E:\p\b.jpg", hero.ImagePath);
+        Assert.Equal(["2013", "动作 / 科幻", "★ 7.0"], hero.Meta);
     }
 
     [Fact]

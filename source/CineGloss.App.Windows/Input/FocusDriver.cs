@@ -55,7 +55,11 @@ internal static class FocusDriver
             return false;
 
         var searchRoot = (DependencyObject?)OpenDialog(root) ?? Ancestors(focused).FirstOrDefault(e => e is MenuFlyoutPresenter or FlyoutPresenter) ?? scope;
-        if (!FocusManager.TryMoveFocus(focusDirection, new FindNextElementOptions { SearchRoot = searchRoot }))
+        var options = new FindNextElementOptions { SearchRoot = searchRoot };
+        if (direction is InputDirection.Up or InputDirection.Down &&
+            !LiesBeyond(focused, FocusManager.FindNextElement(focusDirection, options), direction == InputDirection.Down))
+            return false;
+        if (!FocusManager.TryMoveFocus(focusDirection, options))
             return false;
 
         if (FocusManager.GetFocusedElement(root) is Control { FocusState: not FocusState.Keyboard } control)
@@ -187,6 +191,44 @@ internal static class FocusDriver
     }
 
     private static bool IsWithin(DependencyObject? element, DependencyObject scope) => Ancestors(element).Contains(scope);
+
+    /// <summary>
+    /// A vertical move must land on a lower (or higher) row. XY search otherwise falls back to a card beside the
+    /// focused one when nothing focusable lies below, and the content under the row could never be reached.
+    /// </summary>
+    private static bool LiesBeyond(DependencyObject? focused, DependencyObject? next, bool down)
+    {
+        if (next is null)
+            return false;
+        if (focused is not UIElement from || next is not UIElement to || from.XamlRoot is null || to.XamlRoot is null)
+            return true;
+        var rootElement = from.XamlRoot.Content;
+        var a = from.TransformToVisual(rootElement).TransformBounds(new global::Windows.Foundation.Rect(0, 0, from.ActualSize.X, from.ActualSize.Y));
+        var b = to.TransformToVisual(rootElement).TransformBounds(new global::Windows.Foundation.Rect(0, 0, to.ActualSize.X, to.ActualSize.Y));
+        var fromCenter = a.Y + a.Height / 2;
+        var toCenter = b.Y + b.Height / 2;
+        return down ? toCenter > fromCenter + a.Height / 4 : toCenter < fromCenter - a.Height / 4;
+    }
+
+    /// <summary>
+    /// Gamepad up or down with nothing focusable that way scrolls the page by about half a screen, so text-only
+    /// sections (cast, facts, file details) can still be read (UX-NAV-09).
+    /// </summary>
+    public static bool ScrollFocusedPage(XamlRoot root, InputDirection direction)
+    {
+        if (direction is not (InputDirection.Up or InputDirection.Down))
+            return false;
+        var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
+        var viewer = Ancestors(focused).OfType<ScrollViewer>().FirstOrDefault(v => v.ScrollableHeight > 0);
+        if (viewer is null)
+            return false;
+        var step = viewer.ViewportHeight * 0.5 * (direction == InputDirection.Down ? 1 : -1);
+        var target = Math.Clamp(viewer.VerticalOffset + step, 0, viewer.ScrollableHeight);
+        if (Math.Abs(target - viewer.VerticalOffset) < 1)
+            return false;
+        viewer.ChangeView(null, target, null);
+        return true;
+    }
 
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject? element)
     {

@@ -83,7 +83,7 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
         var titleId = Assert.Single(library.ListTitles(CineGloss.Core.Library.MediaKind.Tv)).Id;
         library.SaveMetadata(titleId, new CineGloss.Core.Library.MediaMetadata(
             CineGloss.Core.Library.MediaKind.Tv, 202, "示例剧集", "Sample Show", "简介", 8.0,
-            ["剧情"], "2015-04-12", null, 5, null, null, ["Jon"]), [], null, null, false, now);
+            ["剧情"], "2015-04-12", null, 5, null, null, ["Jon"]), [], new CineGloss.Core.Library.MetadataImages(null, null, null), false, now);
 
         var found = items.Find(mediaId);
         Assert.NotNull(found?.Binding);

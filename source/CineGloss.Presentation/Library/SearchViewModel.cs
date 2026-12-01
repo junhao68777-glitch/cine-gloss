@@ -5,7 +5,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CineGloss.Presentation.Library;
 
-public sealed record SearchResultItem(long TitleId, string Title, string Detail, string? ImagePath);
+public sealed record SearchResultItem(long TitleId, string Title, string Detail, string? ImagePath)
+{
+    /// <summary>Original title shown faint after the Chinese one; null when it is the same.</summary>
+    public string? OriginalTitle { get; init; }
+}
 
 public sealed class SearchViewModel(ILibraryRepository library, LibraryImages images) : ObservableObject
 {
@@ -61,7 +65,11 @@ public sealed class SearchViewModel(ILibraryRepository library, LibraryImages im
         var detail = year is { } y
             ? string.Create(CultureInfo.InvariantCulture, $"{kindText} · {y}")
             : kindText;
-        return new SearchResultItem(summary.Id, summary.Title, detail, images.Poster(summary));
+        var original = string.IsNullOrWhiteSpace(summary.OriginalTitle) ||
+                       string.Equals(summary.OriginalTitle, summary.Title, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : summary.OriginalTitle;
+        return new SearchResultItem(summary.Id, summary.Title, detail, images.Poster(summary)) { OriginalTitle = original };
     }
 
     private static int? ResolveYear(LibraryTitleSummary summary)

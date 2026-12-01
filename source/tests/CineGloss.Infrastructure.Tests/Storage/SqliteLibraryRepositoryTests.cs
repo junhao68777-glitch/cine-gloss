@@ -225,9 +225,20 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         var titleId = Assert.Single(repository.ListTitles(MediaKind.Tv)).Id;
 
         var meta = new MediaMetadata(MediaKind.Tv, 202, "示例剧集", "Sample Show", "测试简介", 8.6,
-            ["剧情", "奇幻"], "2015-04-12", null, 5, "/p.jpg", "/b.jpg", ["Jon Sample"]);
-        repository.SaveMetadata(titleId, meta, [new EpisodeName(1, 2, "黑与白之屋")],
-            "tmdb-tv-202-poster.jpg", "tmdb-tv-202-backdrop.jpg", false, BaseTime.AddMinutes(5));
+            ["剧情", "奇幻"], "2015-04-12", null, 5, "/p.jpg", "/b.jpg", ["Jon Sample"])
+        {
+            Tagline = "凛冬将至",
+            TaglineEn = "Winter is coming",
+            Certification = "TV-MA",
+            CertificationRegion = "US",
+            VoteCount = 25000,
+            Countries = ["US", "GB"],
+            Creators = ["主创甲"],
+            Composers = ["作曲乙"],
+            Cast = [new CastMember(21, "演员丙", "Jon Snow", "/p21.jpg") { ProfileFile = "tmdb-person-21.jpg" }]
+        };
+        repository.SaveMetadata(titleId, meta, [new EpisodeName(1, 2, "黑与白之屋") { Overview = "第二集简介", RuntimeMinutes = 56 }],
+            new MetadataImages("tmdb-tv-202-poster.jpg", "tmdb-tv-202-backdrop.jpg", "tmdb-tv-202-logo.png"), false, BaseTime.AddMinutes(5));
 
         var summary = Assert.Single(repository.ListTitles(MediaKind.Tv));
         Assert.Equal("示例剧集", summary.Title);
@@ -240,7 +251,23 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         Assert.Equal("测试简介", detail.Overview);
         Assert.Equal(["剧情", "奇幻"], detail.Genres);
         Assert.Equal(202, detail.TmdbId);
-        Assert.Equal("黑与白之屋", Assert.Single(detail.Files).EpisodeName);
+        var file = Assert.Single(detail.Files);
+        Assert.Equal("黑与白之屋", file.EpisodeName);
+        Assert.Equal("第二集简介", file.EpisodeOverview);
+        Assert.Equal(56, file.EpisodeRuntimeMinutes);
+        Assert.Equal("tmdb-tv-202-backdrop.jpg", detail.BackdropFile);
+        Assert.Equal("tmdb-tv-202-logo.png", detail.LogoFile);
+        Assert.Equal("凛冬将至", detail.Tagline);
+        Assert.Equal("Winter is coming", detail.TaglineEn);
+        Assert.Equal("TV-MA", detail.Certification);
+        Assert.Equal("US", detail.CertificationRegion);
+        Assert.Equal(25000, detail.VoteCount);
+        Assert.Equal(["US", "GB"], detail.Countries);
+        Assert.Equal(["主创甲"], detail.Creators);
+        Assert.Equal(["作曲乙"], detail.Composers);
+        Assert.Empty(detail.Directors);
+        Assert.Equal(meta.Cast, detail.Cast);
+        Assert.Empty(repository.ListMetadataPending(includeFailed: true));
     }
 
     [Fact]
@@ -253,7 +280,7 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         ], []), _ => true, BaseTime);
         var tvId = Assert.Single(repository.ListTitles(MediaKind.Tv)).Id;
         repository.SaveMetadata(tvId, new MediaMetadata(MediaKind.Tv, 202, "权力的游戏", "Game of Thrones", null, 9.0,
-            [], "2011-04-17", null, 8, null, null, []), [], null, null, false, BaseTime);
+            [], "2011-04-17", null, 8, null, null, []), [], new MetadataImages(null, null, null), false, BaseTime);
 
         Assert.Single(repository.Search("权力的游戏", 20));
         Assert.Single(repository.Search("Thrones", 20));

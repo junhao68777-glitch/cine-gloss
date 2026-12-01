@@ -199,8 +199,8 @@ public sealed class LibraryServiceTests : IDisposable
             inner.SaveProbe(mediaId, tech, frameFile, version);
         public IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed) => inner.ListMetadataPending(includeFailed);
         public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
-            string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc) =>
-            inner.SaveMetadata(titleId, metadata, episodes, posterFile, backdropFile, isManual, utc);
+            MetadataImages images, bool isManual, DateTimeOffset utc) =>
+            inner.SaveMetadata(titleId, metadata, episodes, images, isManual, utc);
         public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc) =>
             inner.SetMetadataState(titleId, state, utc);
         public IReadOnlyList<LibraryTitleSummary> Search(string text, int limit) => inner.Search(text, limit);
