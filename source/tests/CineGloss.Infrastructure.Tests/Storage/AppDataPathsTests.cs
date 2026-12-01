@@ -16,6 +16,7 @@ public sealed class AppDataPathsTests
         Assert.Equal(@"E:\x\data\Logs", paths.LogsDirectory);
         Assert.Equal(@"E:\x\data\Cache\posters", paths.PostersDirectory);
         Assert.Equal(@"E:\x\data\Cache\frames", paths.FramesDirectory);
+        Assert.Equal(@"E:\x\data\Cache\request-traces", paths.RequestTracesDirectory);
     }
 
     [Fact]
@@ -28,6 +29,7 @@ public sealed class AppDataPathsTests
             paths.EnsureCreated();
             Assert.True(Directory.Exists(paths.PostersDirectory));
             Assert.True(Directory.Exists(paths.FramesDirectory));
+            Assert.True(Directory.Exists(paths.RequestTracesDirectory));
         }
         finally
         {

@@ -2,6 +2,8 @@ using CineGloss.Core.Playback;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 using Xunit;
@@ -181,6 +183,57 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         store.SaveResults(rev.Id, [new(0, "你好", [])]);
 
         Assert.Equal(new CacheTotals(1, 8), maintenance.Totals());
+    }
+
+    [Fact]
+    public void Delete_removes_trace_rows_and_folders()
+    {
+        var db = new SqliteDatabase(DbPath);
+        var media = new SqliteMediaItemRepository(db);
+        var store = new SqliteTranslationStore(db);
+        var contexts = new SqliteSeriesContextStore(db);
+        var traceRoot = Path.Combine(directory, "traces");
+        using var traces = new SqliteRequestTraceStore(db, traceRoot, new MemoryLog());
+        var maintenance = new SqliteTranslationCacheMaintenance(db, traces);
+
+        var m1 = media.GetOrAdd(new VideoIdentity(@"E:\videos\Show.S01E01.mkv", 100, T0));
+        store.LinkMedia(m1.Id, "mkv:0", "src-show");
+        var ctx = contexts.Save("tv:show", true, "bg", [], new(false, 0), T0);
+        var r1 = store.CreateBuilding("src-show", "fp1", "k1", new("tv:show", ctx.Revision), 5, T0);
+        var r2 = store.CreateBuilding("src-show", "fp2", "k2", new("tv:show", ctx.Revision), 5, T0.AddMinutes(1));
+
+        var cfg = new TraceConfig(ChatProvider.DeepSeek, "api.deepseek.com", "deepseek-chat", null, 1, 1, 1);
+        var ok = new TraceResult(TraceOutcome.Succeeded, null, null, true, 1, 0, []);
+        traces.Save(new TraceRecord
+        {
+            FormatVersion = 1, Kind = TraceKind.Batch, Video = new(m1.Id, "Show", 1, 1), RevisionId = r1.Id,
+            BatchKey = "b1", BatchLabel = "1", FirstCue = 0, LastCue = 4, Origin = BatchOrigin.Forward, SplitFrom = null,
+            Attempt = 1, IsRepair = false, SentUtc = T0, Config = cfg, Estimate = null, Composition = null,
+            Request = null, Response = null, Result = ok, Series = null
+        });
+        traces.Save(new TraceRecord
+        {
+            FormatVersion = 1, Kind = TraceKind.Batch, Video = new(m1.Id, "Show", 1, 1), RevisionId = r2.Id,
+            BatchKey = "b2", BatchLabel = "1", FirstCue = 0, LastCue = 4, Origin = BatchOrigin.Forward, SplitFrom = null,
+            Attempt = 1, IsRepair = false, SentUtc = T0, Config = cfg, Estimate = null, Composition = null,
+            Request = null, Response = null, Result = ok, Series = null
+        });
+        traces.Save(new TraceRecord
+        {
+            FormatVersion = 1, Kind = TraceKind.Series, Video = null, RevisionId = null,
+            BatchKey = null, BatchLabel = null, FirstCue = null, LastCue = null, Origin = null, SplitFrom = null,
+            Attempt = 1, IsRepair = false, SentUtc = T0, Config = cfg, Estimate = null, Composition = null,
+            Request = null, Response = null, Result = ok, Series = new("tv:show", "Show", ctx.Revision, false, [], "bg", [], null)
+        });
+        Assert.True(traces.Flush(TimeSpan.FromSeconds(5)));
+
+        maintenance.Delete(m1.Id, deleteUnusedGlossaries: true);
+
+        Assert.Equal(0, traces.TotalBytes());
+        Assert.Null(traces.LatestSeries("tv:show"));
+        Assert.False(Directory.Exists(Path.Combine(traceRoot, "batches", r1.Id.ToString())));
+        Assert.False(Directory.Exists(Path.Combine(traceRoot, "batches", r2.Id.ToString())));
+        Assert.False(Directory.Exists(Path.Combine(traceRoot, "series", SqliteRequestTraceStore.SeriesHash("tv:show"))));
     }
 
     public void Dispose()

@@ -283,7 +283,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`d4d6f53`，构建 0 警告，Core 362 项 + Presentation 定向 27 项测试通过）。
 
 ### 实施步骤
 
@@ -393,7 +393,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**（每个测试用 `TestPaths.NewTempDirectory()` 下的数据库和记录目录；需要修订时用 `SqliteTranslationStore.CreateBuilding` 建）
+- [x] **步骤 1：写测试**（每个测试用 `TestPaths.NewTempDirectory()` 下的数据库和记录目录；需要修订时用 `SqliteTranslationStore.CreateBuilding` 建）
   - `Save_writes_gzip_and_registers`：存一份批次记录后 `Flush(5s)`：`batches\<rev>\1.json.gz` 存在；`ReadAsync(1)` 读回的 `Attempt`、`Result.Outcome`、`Response.Events.Count`、`Composition.Parts[0].Name` 与存入相同；`TotalBytes()` 等于文件长度。
   - `Saved_record_has_no_api_key`：用 `HttpChatTransport`（`ReplayHandler` 返回一段 SSE）+ `TraceRecorder` 发一次请求，Key 为 `"sk-test-SECRET-123"`，地址 `https://api.example.com/v1?api_key=sk-test-SECRET-123`；组装记录存入后解压文件全文，断言不含 `SECRET`。
   - `RecordedBatches_groups_attempts_within_range`：修订 R：批次键 A（第 281–320 条，尝试 1 `RepairNext`、尝试 2 `Succeeded`）；B（321–360，只有 `Failed`）；C（361–400，`Succeeded`）。`RecordedBatches(R, 281, 400)` 返回 A（`AttemptIds` 两个，按尝试顺序）和 C；`RecordedBatches(R, 281, 320)` 只返回 A；别的修订不返回。
@@ -405,16 +405,16 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - `Dispose_waits_at_most_two_seconds`：连续 `Save` 200 份后立即 `Dispose`，用 `Stopwatch` 断言耗时 < 2.5 秒。
   - `SqliteTranslationCacheMaintenanceTests.Delete_removes_trace_rows_and_folders`：这一集两个修订各有记录、剧集背景有一份记录且对照表会被删除（`deleteUnusedGlossaries: true`）：删除后 `request_trace` 里这些行都没了，`batches\<rev>\` 两个文件夹和 `series\<hash>\` 都不存在。
   - `AppDataPathsTests`：`RequestTracesDirectory` 在 `Root\Cache\request-traces`，`EnsureCreated` 后存在。
-- [ ] **步骤 2：实现存储**
+- [x] **步骤 2：实现存储**
   - 写入队列：一个 `Channel`（无界）加一个长期运行的后台任务，按顺序处理“保存”“Promote 清理”“启动清理”三种工作；构造时先放入“启动清理”。
   - 保存：序列化 → `GZipStream(CompressionLevel.Optimal)` 写到目标文件夹里的 `<guid>.tmp` → 一个事务里 `INSERT` 拿到 ID → `File.Move(tmp, "<id>.json.gz")` → 提交；任何一步失败回滚并删临时文件，写日志，不调用 `onSaved`。剧集背景记录提交后删掉同一 `series_key` 更早的行和文件。
   - `RecordedBatches` 的 SQL：`kind='batch' AND revision_id=$r AND first_cue>=$f AND last_cue<=$l`，按 `batch_key` 分组，保留组内存在 `outcome='succeeded'` 的组。
   - `PruneAfterPromote`：放进写入队列；查 `revision_id` 的 `source_hash`，删同一 `source_hash` 下状态为 `ready` 或 `superseded`、ID 不等于它的修订的记录行，提交后删这些修订的文件夹。
   - 启动清理：删 `*.tmp`；删文件名不是已登记 ID 的 `*.json.gz`；删修订已不存在的 `batches\<id>\` 文件夹；删文件不存在的行。
   - `ReadAsync`：在线程池上解压、反序列化；文件不存在或损坏返回 null 并写日志。
-- [ ] **步骤 3：缓存管理**：`Delete` 在事务里先查出要删的修订 ID 和要删的对照表键，删对照表时一并 `DELETE FROM request_trace WHERE kind='series' AND series_key=$key`；提交后调 `traces?.DeleteRevisionFolders(ids)`、`DeleteSeriesFolder(key)`。
-- [ ] **步骤 4：接入应用**：`AppServices` 注册 `SqliteRequestTraceStore`（单例，`paths.RequestTracesDirectory`）和 `IRequestTraceStore` 指向它；`SqliteTranslationCacheMaintenance` 改为工厂注册并传入存储；`TranslationQueue`、`SeriesContextPreparer` 传入 `IRequestTraceStore`（`SeriesContextPreparer` 改为工厂注册，显式传参）。关闭：`ServiceProvider.Dispose` 会调用存储的 `Dispose`（最多 2 秒），不另加代码；在 `App.xaml.cs` 的 `Closed` 处理里确认 `Services.Dispose()` 仍在最后。
-- [ ] **步骤 5：运行**
+- [x] **步骤 3：缓存管理**：`Delete` 在事务里先查出要删的修订 ID 和要删的对照表键，删对照表时一并 `DELETE FROM request_trace WHERE kind='series' AND series_key=$key`；提交后调 `traces?.DeleteRevisionFolders(ids)`、`DeleteSeriesFolder(key)`。
+- [x] **步骤 4：接入应用**：`AppServices` 注册 `SqliteRequestTraceStore`（单例，`paths.RequestTracesDirectory`）和 `IRequestTraceStore` 指向它；`SqliteTranslationCacheMaintenance` 改为工厂注册并传入存储；`TranslationQueue`、`SeriesContextPreparer` 传入 `IRequestTraceStore`（`SeriesContextPreparer` 改为工厂注册，显式传参）。关闭：`ServiceProvider.Dispose` 会调用存储的 `Dispose`（最多 2 秒），不另加代码；在 `App.xaml.cs` 的 `Closed` 处理里确认 `Services.Dispose()` 仍在最后。
+- [x] **步骤 5：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

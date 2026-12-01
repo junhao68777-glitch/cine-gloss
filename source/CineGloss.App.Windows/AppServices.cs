@@ -21,6 +21,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Infrastructure.Metadata;
@@ -93,13 +94,28 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
-            .AddSingleton<ITranslationCacheMaintenance, SqliteTranslationCacheMaintenance>()
+            .AddSingleton(services => new SqliteRequestTraceStore(
+                services.GetRequiredService<SqliteDatabase>(),
+                paths.RequestTracesDirectory,
+                services.GetRequiredService<IAppLog>()))
+            .AddSingleton<IRequestTraceStore>(services => services.GetRequiredService<SqliteRequestTraceStore>())
+            .AddSingleton<ITranslationCacheMaintenance>(services => new SqliteTranslationCacheMaintenance(
+                services.GetRequiredService<SqliteDatabase>(),
+                services.GetRequiredService<SqliteRequestTraceStore>()))
             .AddSingleton<ISeriesContextStore, SqliteSeriesContextStore>()
             .AddSingleton<ISearchProvider>(services => new DeepSeekSearchProvider(
                 HttpChatTransport.CreateHandler(),
                 services.GetRequiredService<ISecretStore>(),
                 HttpChatTransportOptions.Default))
-            .AddSingleton<SeriesContextPreparer>()
+            .AddSingleton(services => new SeriesContextPreparer(
+                services.GetRequiredService<IChatTransport>(),
+                services.GetRequiredService<ISearchProvider>(),
+                services.GetRequiredService<ISeriesContextStore>(),
+                services.GetRequiredService<ISettingsStore>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IClock>(),
+                services.GetRequiredService<IAppLog>(),
+                services.GetRequiredService<IRequestTraceStore>()))
             .AddSingleton(services => new TranslationQueue(
                 services.GetRequiredService<IChatTransport>(),
                 services.GetRequiredService<ITranslationStore>(),
@@ -111,7 +127,8 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IAppLog>(),
                 () => Random.Shared.NextDouble(),
                 services.GetRequiredService<SeriesContextPreparer>(),
-                services.GetRequiredService<ISeriesContextStore>()))
+                services.GetRequiredService<ISeriesContextStore>(),
+                services.GetRequiredService<IRequestTraceStore>()))
             .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
             .AddSingleton<LexiconHandle>(services =>
             {
