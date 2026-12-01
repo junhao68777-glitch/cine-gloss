@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 using CoreKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 
@@ -29,9 +30,17 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private readonly TranslationTasksViewModel tasks;
     private KeyedRows<QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
-    private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Recent, PageKey.Movies, PageKey.Tv, PageKey.Settings];
+    private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
+    /// <summary>Scroll distance after which the top bar turns to glass (UX-NAV-01).</summary>
+    private const double GlassAfter = 40;
+    /// <summary>Below this window width the tabs and the search pill fold away (UX-NAV-03).</summary>
+    private const double NarrowWidth = 900;
+    private readonly SlidingIndicator navIndicator;
+    private IBackdropPage? backdropPage;
+    private Storyboard? glassFade;
+    private Storyboard? dotPulse;
+    private bool glassOn;
     private PageRequest? current;
-    private bool collapsed;
     private bool picking;
     private bool confirmingRestart;
 
@@ -44,7 +53,14 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         updates = Host.Services.Provider.GetRequiredService<UpdateViewModel>();
         updates.PropertyChanged += OnUpdatesChanged;
         RenderUpdateBanner();
-        ActualThemeChanged += OnActualThemeChanged;
+        navIndicator = new SlidingIndicator(NavPill, NavLayer);
+        ContentFrame.Navigated += OnContentNavigated;
+        ShellRoot.SizeChanged += (_, e) => ApplyWidth(e.NewSize.Width);
+        SettingsButton.PointerEntered += (_, _) => SettingsIcon.PlayEnter();
+        SettingsButton.GotFocus += (_, _) => SettingsIcon.PlayEnter();
+        SettingsButton.PointerExited += (_, _) => SettingsIcon.PlayLeave();
+        SettingsButton.LostFocus += (_, _) => SettingsIcon.PlayLeave();
+        SetGlass(true, animate: false);
         FocusDriver.Track(TasksFlyout);
         FocusDriver.Track(SearchFlyoutHost);
         SearchPanel.TitleSelected += OnSearchTitleSelected;
@@ -55,10 +71,57 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 
     internal UIElement TitleBarElement => ShellTitleBar;
 
-    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    private void ApplyWidth(double width)
     {
-        RenderTasks();
-        UpdateSelectedButtons();
+        var wide = width >= NarrowWidth ? Visibility.Visible : Visibility.Collapsed;
+        NavHost.Visibility = wide;
+        SearchButton.Visibility = wide;
+    }
+
+    /// <summary>Pages with a backdrop (home, detail) keep the bar clear until they scroll; others get glass at once.</summary>
+    private void OnContentNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if (backdropPage is not null)
+            backdropPage.ScrollOffsetChanged -= OnPageScrolled;
+        backdropPage = ContentFrame.Content as IBackdropPage;
+        if (backdropPage is not null)
+            backdropPage.ScrollOffsetChanged += OnPageScrolled;
+        SetGlass(backdropPage is null || backdropPage.ScrollOffset > GlassAfter, animate: false);
+    }
+
+    private void OnPageScrolled(object? sender, double offset) => SetGlass(offset > GlassAfter, animate: true);
+
+    private void SetGlass(bool on, bool animate)
+    {
+        if (on == glassOn && glassFade is null && TopGlass.Opacity == (on ? 1 : 0))
+            return;
+        glassOn = on;
+        glassFade?.Stop();
+        glassFade = null;
+        if (!animate || Motion.IsReduced)
+        {
+            TopGlass.Opacity = on ? 1 : 0;
+            TopShade.Opacity = on ? 0 : 1;
+            return;
+        }
+        var board = new Storyboard();
+        board.Children.Add(Fade(TopGlass, on ? 1 : 0));
+        board.Children.Add(Fade(TopShade, on ? 0 : 1));
+        board.Completed += (_, _) =>
+        {
+            if (ReferenceEquals(glassFade, board))
+                glassFade = null;
+        };
+        glassFade = board;
+        board.Begin();
+    }
+
+    private static DoubleAnimation Fade(UIElement element, double to)
+    {
+        var animation = new DoubleAnimation { To = to, Duration = Motion.Standard };
+        Storyboard.SetTarget(animation, element);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        return animation;
     }
 
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
@@ -131,48 +194,107 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     {
         TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         TasksBadgeText.Text = tasks.BadgeText;
+        PulseDot(tasks.IsVisible && tasks.IsRunning);
         taskRows ??= new KeyedRows<QueueRowItem, TaskRowView>(
             TasksListHost, item => item.MediaId, CreateTaskRow, UpdateTaskRow, row => row.Root);
         taskRows.Show(tasks.Items);
+        for (var i = 0; i < TasksListHost.Children.Count; i++)
+        {
+            if (TasksListHost.Children[i] is Border row)
+                row.BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0);
+        }
+    }
+
+    /// <summary>The blue dot blinks while a task is translating (UX-BRW-08); it stays lit with reduced motion.</summary>
+    private void PulseDot(bool on)
+    {
+        on &= !Motion.IsReduced;
+        if (on == dotPulse is not null)
+            return;
+        dotPulse?.Stop();
+        dotPulse = null;
+        TasksDot.Opacity = 1;
+        if (!on)
+            return;
+        var animation = new DoubleAnimation
+        {
+            From = 1,
+            To = 0.35,
+            Duration = TimeSpan.FromMilliseconds(600),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Storyboard.SetTarget(animation, TasksDot);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        dotPulse = new Storyboard();
+        dotPulse.Children.Add(animation);
+        dotPulse.Begin();
     }
 
     private TaskRowView CreateTaskRow(QueueRowItem item)
     {
-        var stack = new StackPanel { Spacing = 4 };
-        var title = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        var status = new TextBlock { FontSize = 12, Foreground = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush") };
-        var bar = new ProgressBar { Maximum = 1 };
-        stack.Children.Add(title);
-        stack.Children.Add(status);
-        stack.Children.Add(bar);
-        var btn = new Button
+        var grid = new Grid { RowSpacing = 8, ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var status = new TextBlock { FontSize = 13, Foreground = Palette.Brush("CgSubBrush") };
+        Grid.SetColumn(status, 1);
+        // 4px bar that only grows (UX-BRW-08): the filled column's star width is the progress.
+        var bar = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = Palette.Brush("CgFill2Brush") };
+        var done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
+        var rest = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+        bar.ColumnDefinitions.Add(done);
+        bar.ColumnDefinitions.Add(rest);
+        bar.Children.Add(new Border { Background = Palette.Brush("CgAccentBrush"), CornerRadius = new CornerRadius(2) });
+        Grid.SetRow(bar, 1);
+        Grid.SetColumnSpan(bar, 2);
+        grid.Children.Add(title);
+        grid.Children.Add(status);
+        grid.Children.Add(bar);
+
+        var button = new Button
         {
+            Style = (Style)Application.Current.Resources["CgGhostButtonStyle"],
+            Height = double.NaN,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = null,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(6),
-            Content = stack
+            Padding = new Thickness(8, 10, 8, 10),
+            Margin = new Thickness(-8, 0, -8, 0),
+            Content = grid
         };
         var mediaId = item.MediaId;
-        btn.Click += async (_, _) =>
+        button.Click += async (_, _) =>
         {
             TasksFlyout.Hide();
             var media = Host.Services.Provider.GetRequiredService<IMediaItemRepository>().Find(mediaId);
             if (media is not null)
                 await Host.OpenPathAsync(media.Path, XamlRoot, openTranslationPanel: true);
         };
-        return new TaskRowView(btn, title, status, bar);
+        var root = new Border { BorderBrush = Palette.Brush("CgLineBrush"), Child = button };
+        return new TaskRowView(root, title, status, done, rest);
     }
 
     private static void UpdateTaskRow(TaskRowView row, QueueRowItem item)
     {
         row.Title.Text = item.Title;
         row.Status.Text = item.StatusText;
-        row.Bar.Value = item.Progress;
+        row.Shown = Math.Max(row.Shown, Math.Clamp(item.Progress, 0, 1));
+        row.Done.Width = new GridLength(row.Shown, GridUnitType.Star);
+        row.Rest.Width = new GridLength(1 - row.Shown, GridUnitType.Star);
     }
 
-    private sealed record TaskRowView(Button Root, TextBlock Title, TextBlock Status, ProgressBar Bar);
+    private sealed class TaskRowView(Border root, TextBlock title, TextBlock status, ColumnDefinition done, ColumnDefinition rest)
+    {
+        public Border Root { get; } = root;
+        public TextBlock Title { get; } = title;
+        public TextBlock Status { get; } = status;
+        public ColumnDefinition Done { get; } = done;
+        public ColumnDefinition Rest { get; } = rest;
+        public double Shown { get; set; }
+    }
 
     internal void ShowContent(PageRequest request)
     {
@@ -210,29 +332,27 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         UpdateSelectedButtons();
     }
 
+    /// <summary>The sliding pill follows the current tab; on pages outside the tabs it fades out (UX-VIS-20).</summary>
     private void UpdateSelectedButtons()
     {
         var page = current?.Page;
-        SetSelected(HomeButton, page == PageKey.Home);
-        SetSelected(RecentButton, page == PageKey.Recent);
-        SetSelected(MoviesButton, page == PageKey.Movies);
-        SetSelected(TvButton, page == PageKey.Tv);
-        SetSelected(SettingsButton, page == PageKey.Settings);
-    }
-
-    private void SetSelected(Button button, bool selected)
-    {
-        button.Background = selected ? BrowseBrushes.Get(this, "BrowseSelectedBrush") : null;
-        button.BorderBrush = selected ? BrowseBrushes.Get(this, "BrowseAccentBrush") : null;
-        button.BorderThickness = new Thickness(selected ? 3 : 0, 0, 0, 0);
-    }
-
-    private void OnToggleNavigation(object sender, RoutedEventArgs e)
-    {
-        collapsed = !collapsed;
-        NavigationWidth.Width = new GridLength(collapsed ? 56 : 208);
-        HomeLabel.Visibility = RecentLabel.Visibility = MoviesLabel.Visibility = TvLabel.Visibility =
-            SettingsLabel.Visibility = GroupName.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        Button? tab = page switch
+        {
+            PageKey.Home => HomeButton,
+            PageKey.Movies => MoviesButton,
+            PageKey.Tv => TvButton,
+            PageKey.Recent => RecentButton,
+            _ => null
+        };
+        foreach (var button in new[] { HomeButton, MoviesButton, TvButton, RecentButton })
+        {
+            if (ReferenceEquals(button, tab))
+                button.Foreground = Palette.Brush("CgTextBrush");
+            else
+                button.ClearValue(ForegroundProperty);
+        }
+        navIndicator.MoveTo(tab);
+        SettingsButton.Background = Palette.Brush(page == PageKey.Settings ? "CgFill3Brush" : "CgFill1Brush");
     }
 
     private void OnHome(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Home), true);
@@ -245,6 +365,11 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     {
         Host.MainWindow.Gamepad.MarkOtherInput();
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreKeyStates.Down);
+        if (!control && MoveFromButton(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } key ||
             !KeyboardBindings.Default.TryGetValue(key, out var command) ||
             command.Action is not (InputAction.OpenFile or InputAction.Back or InputAction.Search))
@@ -261,6 +386,26 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         }
     }
 
+    /// <summary>
+    /// Arrow keys on a button move focus to the nearest element in that direction (UX-NAV-09). The pages'
+    /// ScrollViewers would otherwise take the key and scroll; they still do when nothing lies that way.
+    /// Text boxes, lists and sliders keep their own arrow keys.
+    /// </summary>
+    private bool MoveFromButton(VirtualKey key)
+    {
+        var direction = key switch
+        {
+            VirtualKey.Left => InputDirection.Left,
+            VirtualKey.Up => InputDirection.Up,
+            VirtualKey.Right => InputDirection.Right,
+            VirtualKey.Down => InputDirection.Down,
+            _ => (InputDirection?)null
+        };
+        if (direction is not { } move || FocusManager.GetFocusedElement(XamlRoot) is not Microsoft.UI.Xaml.Controls.Primitives.ButtonBase)
+            return false;
+        return FocusDriver.Move(XamlRoot, move, ShellRoot, FocusContent);
+    }
+
     private static void OnOtherPointerInput(object sender, PointerRoutedEventArgs e) =>
         Host.MainWindow.Gamepad.MarkOtherInput();
 
@@ -272,7 +417,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         switch (command.Action)
         {
             case InputAction.Navigate:
-                FocusDriver.Move(XamlRoot, command.Direction, ShellRoot, FocusContent);
+                if (!FocusDriver.Move(XamlRoot, command.Direction, ShellRoot, FocusContent))
+                    FocusDriver.ScrollFocusedPage(XamlRoot, command.Direction);
                 break;
             case InputAction.Confirm:
                 if (!FocusDriver.EnsureFocusIn(XamlRoot, ShellRoot, FocusContent))
@@ -303,7 +449,11 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 
     private void OnSearchClick(object sender, RoutedEventArgs e) => OpenSearch();
 
-    private void OpenSearch() => SearchFlyoutHost.ShowAt(SearchButton);
+    private void OpenSearch()
+    {
+        SearchPanel.Width = Math.Max(240, Math.Min(620, ShellRoot.ActualWidth - 52));
+        SearchFlyoutHost.ShowAt(SearchAnchor);
+    }
 
     private void OnSearchFlyoutOpened(object sender, object e) => SearchPanel.PrepareAndFocus();
 

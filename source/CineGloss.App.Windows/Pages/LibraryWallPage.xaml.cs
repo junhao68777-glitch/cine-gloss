@@ -17,6 +17,7 @@ public sealed partial class LibraryWallPage : Page
     private readonly TranslationQueue queue;
     private readonly ReloadThrottle throttle;
     private PosterWallViewModel? viewModel;
+    private static readonly PosterSort[] SortOrder = [PosterSort.AddedTime, PosterSort.Title, PosterSort.Year, PosterSort.Rating];
     private MediaKind kind = MediaKind.Movie;
     private bool syncingSort;
 
@@ -27,6 +28,8 @@ public sealed partial class LibraryWallPage : Page
         queue = services.GetRequiredService<TranslationQueue>();
         throttle = new ReloadThrottle(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
         InitializeComponent();
+        SortSwitch.Items = ["最近添加", "片名", "年份", "评分"];
+        SortSwitch.SelectionChanged += OnSortChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -44,7 +47,7 @@ public sealed partial class LibraryWallPage : Page
         PageTitle.Text = kind == MediaKind.Tv ? "电视剧" : "电影";
         EmptyMessage.Text = kind == MediaKind.Tv ? "还没有电视剧" : "还没有电影";
         syncingSort = true;
-        SortPicker.SelectedIndex = 0;
+        SortSwitch.SelectedIndex = 0;
         syncingSort = false;
         Refresh();
     }
@@ -81,18 +84,17 @@ public sealed partial class LibraryWallPage : Page
         PosterGrid.ItemsSource = viewModel.Items;
         var empty = viewModel.Items.Count == 0;
         EmptyMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        WallScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        PosterGrid.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        CountText.Text = $"{viewModel.Items.Count} 部";
+        CountChip.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void OnSortChanged(object sender, SelectionChangedEventArgs e)
+    private void OnSortChanged(object? sender, int index)
     {
-        if (syncingSort || viewModel is null || SortPicker.SelectedItem is not ComboBoxItem { Tag: string tag })
+        if (syncingSort || viewModel is null || index < 0 || index >= SortOrder.Length)
             return;
-        if (Enum.TryParse<PosterSort>(tag, out var next))
-        {
-            viewModel.Sort = next;
-            Render();
-        }
+        viewModel.Sort = SortOrder[index];
+        Render();
     }
 
     private void OnPosterActivated(object? sender, PosterCardItem item) =>

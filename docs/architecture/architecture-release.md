@@ -100,12 +100,13 @@ GitHub Actions，`windows-latest`：
 | ECDICT | MIT（数据来源按 T05 注明） | 合成进 `dict.db` |
 | Britfone | MIT | 合成进 `dict.db` |
 | CMUdict | BSD 式 | 合成进 `dict.db` |
+| Inter v4.1、Noto Sans SC（可变字体） | SIL OFL 1.1 | 字体文件随包放在 `Assets/Fonts/`，许可全文在 `licenses/fonts/` |
 | xUnit | Apache-2.0 | 只用于测试，不分发 |
 | ffmpeg、mkvtoolnix | GPL / LGPL | 只作开发工具，在本机和 CI 生成测试样片，不分发 |
 
 ## 9. 软件图标
 
-- 外观见 [product-design.md](../product-design/product-design.md) UX-VIS-12。`scripts/New-AppIcon.ps1` 用 System.Drawing 按 64×64 网格绘制，生成 `source/CineGloss.App.Windows/Assets/AppIcon.ico`（16、20、24、32、40、48、64、256 八个尺寸；256 存 PNG，其余存 32 位 DIB）和标题栏用的 48px `AppIcon.png`。两个文件入库；改图标时改脚本再重新生成，不手工编辑。
+- 外观见 [product-design-visual.md](../product-design/product-design-visual.md) UX-VIS-12。`scripts/New-AppIcon.ps1` 用 System.Drawing 按 64×64 网格绘制，生成 `source/CineGloss.App.Windows/Assets/AppIcon.ico`（16、20、24、32、40、48、64、256 八个尺寸；256 存 PNG，其余存 32 位 DIB）和标题栏用的 48px `AppIcon.png`。两个文件入库；改图标时改脚本再重新生成，不手工编辑。
 - 使用：csproj 的 `ApplicationIcon` 把图标写进 `CineGloss.exe`；两个文件作为 Content 复制到输出目录，`MainWindow` 用 `AppWindow.SetIcon` 设置窗口和任务栏图标，`ShellPage` 标题栏用 `ms-appx:///Assets/AppIcon.png`；`Build-Package.ps1` 把 `.ico` 传给 `vpk pack --icon`。
 
 ## 10. 安装程序

@@ -1,41 +1,43 @@
 <Page x:Class="CineGloss.App.Windows.Pages.LibraryWallPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:CineGloss.App.Windows.Controls">
-    <Grid Padding="28,24" RowSpacing="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="PageTitle" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"
-                       Foreground="{ThemeResource BrowseTextBrush}" />
-            <ComboBox x:Name="SortPicker" Grid.Column="1" Width="136" SelectionChanged="OnSortChanged"
-                      AutomationProperties.Name="排序方式">
-                <ComboBoxItem Tag="AddedTime" Content="添加时间" />
-                <ComboBoxItem Tag="Title" Content="片名" />
-                <ComboBoxItem Tag="Year" Content="年份" />
-                <ComboBoxItem Tag="Rating" Content="评分" />
-            </ComboBox>
-        </Grid>
-        <TextBlock x:Name="EmptyMessage" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="14" Visibility="Collapsed" />
-        <ScrollViewer x:Name="WallScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <ItemsRepeater x:Name="PosterGrid" Margin="0,4,0,20">
+    xmlns:controls="using:CineGloss.App.Windows.Controls"
+    Background="{StaticResource CgBgBrush}">
+    <!-- UX-BRW-03/04: title, count chip and sort on one line, then an auto-filled grid of posters (min 168px). -->
+    <ScrollViewer x:Name="WallScroll" VerticalScrollBarVisibility="Auto">
+        <Grid Padding="56,104,56,80" RowSpacing="26">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PageTitle" Style="{StaticResource CgPageTitleStyle}" VerticalAlignment="Center" />
+                <Border x:Name="CountChip" Grid.Column="1" Height="24" Padding="9,0" CornerRadius="12"
+                        Background="{StaticResource CgFill1Brush}" VerticalAlignment="Center">
+                    <TextBlock x:Name="CountText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource CgSubBrush}" />
+                </Border>
+                <controls:Segmented x:Name="SortSwitch" Grid.Column="2" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" AutomationProperties.Name="排序方式" />
+            </Grid>
+            <TextBlock x:Name="EmptyMessage" Grid.Row="1" Margin="0,80,0,0" HorizontalAlignment="Center"
+                       Foreground="{StaticResource CgSubBrush}" FontSize="14" Visibility="Collapsed" />
+            <ItemsRepeater x:Name="PosterGrid" Grid.Row="1">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout MinItemWidth="128" MinItemHeight="240" MinColumnSpacing="16" MinRowSpacing="22"
-                                       ItemsStretch="None" />
+                    <UniformGridLayout MinItemWidth="168" MinItemHeight="300" MinColumnSpacing="22" MinRowSpacing="30"
+                                       ItemsStretch="Uniform" ItemsJustification="Start" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate>
-                        <controls:PosterCard Item="{Binding}" Activated="OnPosterActivated" />
+                        <controls:PosterCard Item="{Binding}" Activated="OnPosterActivated" VerticalAlignment="Top" />
                     </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
-        </ScrollViewer>
-    </Grid>
+        </Grid>
+    </ScrollViewer>
 </Page>

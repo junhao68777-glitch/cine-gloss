@@ -79,9 +79,21 @@ public sealed class PosterWallViewModelTests
         vm.Reload();
 
         var card = Assert.Single(vm.Items);
-        Assert.Equal("2015-04-12", card.Subtitle);
+        Assert.Equal("2015", card.Subtitle);
         Assert.Equal("8.4", card.RatingText);
         Assert.Equal(@"E:\p\p1.jpg", card.ImagePath);
+    }
+
+    [Fact]
+    public void Subtitle_shows_year_with_runtime_or_season_count()
+    {
+        var movie = new LibraryTitleSummary(1, MediaKind.Movie, "环太平洋", 2013, T0, 1, []) { IsMatched = true, RuntimeMinutes = 131 };
+        var show = new LibraryTitleSummary(2, MediaKind.Tv, "权力的游戏", null, T0, 1, [5]) { IsMatched = true, ReleaseDate = "2011-04-17", SeasonCount = 8 };
+        var local = show with { SeasonCount = null };
+
+        Assert.Equal("2013 · 2 小时 11 分", PosterWallViewModel.FormatSubtitle(movie));
+        Assert.Equal("2011 · 8 季", PosterWallViewModel.FormatSubtitle(show));
+        Assert.Equal("2011 · 1 季", PosterWallViewModel.FormatSubtitle(local));
     }
 
     private static LibraryTitleDetail MakeMovie(long id, string title, int? year, DateTimeOffset added,

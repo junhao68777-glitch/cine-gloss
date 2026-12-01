@@ -38,7 +38,7 @@ public sealed class TitleDetailViewModelTests
 
         vm.Reload();
 
-        Assert.Equal("继续播放 第 1 季 第 2 集 12:34", vm.PrimaryLabel);
+        Assert.Equal("继续播放 第 1 季 第 2 集 · 剩 33 分钟", vm.PrimaryLabel);
         Assert.Equal(new PlayAction("e2", @"D:\TV\S01E02.mkv", false), vm.Primary);
         Assert.Equal(new PlayAction("e2", @"D:\TV\S01E02.mkv", true), vm.FromStart);
     }
@@ -71,12 +71,12 @@ public sealed class TitleDetailViewModelTests
 
         vm.Reload();
 
-        Assert.Equal("继续播放 45:00", vm.PrimaryLabel);
+        Assert.Equal("继续播放 · 剩 85 分钟", vm.PrimaryLabel);
         Assert.Equal(new PlayAction("m1", @"D:\Movies\Alpha.mkv", true), vm.FromStart);
     }
 
     [Fact]
-    public void Info_line_joins_rating_year_genres_runtime_status()
+    public void Meta_lists_year_kind_genres_rating_and_translation_label()
     {
         var repo = new FakeLibraryRepository();
         var summary = new LibraryTitleSummary(2, MediaKind.Movie, "Alpha", 2019, T0, 1, [])
@@ -94,13 +94,16 @@ public sealed class TitleDetailViewModelTests
 
         vm.Reload();
 
-        Assert.Equal("8.4 · 2019 · 剧情／科幻 · 2 小时 10 分 · 已翻译", vm.InfoLine);
+        Assert.Equal(["2019", "电影 · 2 小时 10 分", "剧情 / 科幻", "★ 8.4"], vm.Meta);
+        Assert.Equal("已翻译", vm.TranslationLabel);
+        Assert.Equal(StatusTone.Success, vm.TranslationTone);
 
         var showSummary = new LibraryTitleSummary(3, MediaKind.Tv, "Sample", 2015, T0, 2, [1, 2]) { Rating = 9.0 };
         repo.AddTitle(new LibraryTitleDetail(showSummary, [new LibraryFileEntry("s1", @"D:\TV\S01E01.mkv", 1, 1, T0)]) { SeasonCount = 5 });
         var showVm = new TitleDetailViewModel(3, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
         showVm.Reload();
-        Assert.Equal("9.0 · 2015 · 共 5 季 · 未翻译", showVm.InfoLine);
+        Assert.Equal(["2015", "剧集 · 5 季", "★ 9.0"], showVm.Meta);
+        Assert.Equal("本季 0 / 1 集已翻译", showVm.TranslationLabel);
     }
 
     [Fact]
@@ -160,11 +163,11 @@ public sealed class TitleDetailViewModelTests
         vm.Reload();
 
         Assert.Equal("第 1 集", vm.Episodes[0].Title);
-        Assert.Equal("45 分 · 已看完", vm.Episodes[0].Detail);
-        Assert.Equal("第 2 集 · 集名", vm.Episodes[1].Title);
-        Assert.Equal("45 分 · 看到 12:34", vm.Episodes[1].Detail);
-        Assert.Equal("第 3 集 · 第三集", vm.Episodes[2].Title);
-        Assert.Equal(string.Empty, vm.Episodes[2].Detail);
+        Assert.Equal("45 分 · 已看完 · 未翻译", vm.Episodes[0].Detail);
+        Assert.Equal("2. 集名", vm.Episodes[1].Title);
+        Assert.Equal("45 分 · 剩 33 分钟 · 未翻译", vm.Episodes[1].Detail);
+        Assert.Equal("3. 第三集", vm.Episodes[2].Title);
+        Assert.Equal("未翻译", vm.Episodes[2].Detail);
     }
 
     [Fact]
@@ -233,6 +236,88 @@ public sealed class TitleDetailViewModelTests
         var vm2 = new TitleDetailViewModel(2, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
         vm2.Reload();
         Assert.Equal("重新匹配", vm2.RematchLabel);
+    }
+
+    [Fact]
+    public void Movie_shows_logo_tagline_cast_and_facts()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "环太平洋", 2013, T0, 1, [])
+        {
+            IsMatched = true,
+            Rating = 6.95,
+            ReleaseDate = "2013-07-11"
+        };
+        repo.AddTitle(new LibraryTitleDetail(summary, [new LibraryFileEntry("m1", @"D:\Pacific.Rim.mkv", null, null, T0)])
+        {
+            LogoFile = "logo.png",
+            TaglineEn = "To fight monsters, we created monsters.",
+            Certification = "PG-13",
+            CertificationRegion = "US",
+            VoteCount = 14063,
+            RuntimeMinutes = 131,
+            Countries = ["US", "XX"],
+            Directors = ["吉尔莫·德尔·托罗"],
+            Writers = ["特拉维斯·比奇姆", "吉尔莫·德尔·托罗"],
+            Composers = ["拉明·贾瓦迪"],
+            Cast = [
+                new CastMember(1, "查理·汉纳姆", "Raleigh Becket", "/a.jpg") { ProfileFile = "tmdb-person-1.jpg" },
+                new CastMember(2, "菊地凛子", "Mako Mori", null)
+            ]
+        });
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(),
+            new LibraryImages(@"E:\p", @"E:\f", p => !p.EndsWith("missing.png")), _ => Untranslated);
+
+        vm.Reload();
+
+        Assert.True(vm.UsesTmdb);
+        Assert.Equal(@"E:\p\logo.png", vm.LogoPath);
+        Assert.Null(vm.Tagline);
+        Assert.Equal("To fight monsters, we created monsters.", vm.TaglineEn);
+        Assert.Equal("PG-13", vm.Certification);
+        Assert.Equal([
+            new CastItem("查理·汉纳姆", "Raleigh Becket", @"E:\p\tmdb-person-1.jpg"),
+            new CastItem("菊地凛子", "Mako Mori", null)
+        ], vm.Cast);
+        Assert.Equal([
+            new FactItem("导演", "吉尔莫·德尔·托罗"),
+            new FactItem("编剧", "特拉维斯·比奇姆\n吉尔莫·德尔·托罗"),
+            new FactItem("配乐", "拉明·贾瓦迪"),
+            new FactItem("上映", "2013 年 7 月 11 日"),
+            new FactItem("片长", "131 分钟"),
+            new FactItem("分级", "PG-13（美国）"),
+            new FactItem("出品", "美国、XX"),
+            new FactItem("TMDB 评分", "6.95 · 14,063 人评分")
+        ], vm.Facts);
+    }
+
+    [Fact]
+    public void Show_facts_use_creators_and_episode_cards_carry_overview()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Tv, "权力的游戏", 2011, T0, 1, [5]) { ReleaseDate = "2011-04-17" };
+        repo.AddTitle(new LibraryTitleDetail(summary, [
+            new LibraryFileEntry("e1", @"D:\TV\S05E01.mkv", 5, 1, T0) { EpisodeName = "风暴将至", EpisodeOverview = "简介" }
+        ])
+        {
+            SeasonCount = 8,
+            Creators = ["主创甲"],
+            Certification = "TV-MA",
+            CertificationRegion = "ZZ"
+        });
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true), _ => Untranslated);
+
+        vm.Reload();
+
+        Assert.False(vm.UsesTmdb);
+        Assert.Null(vm.LogoPath);
+        Assert.Equal([
+            new FactItem("主创", "主创甲"),
+            new FactItem("首播", "2011 年 4 月 17 日"),
+            new FactItem("季数", "8 季"),
+            new FactItem("分级", "TV-MA")
+        ], vm.Facts);
+        Assert.Equal("简介", Assert.Single(vm.Episodes).Overview);
     }
 
     private static LibraryTitleDetail MakeShow()

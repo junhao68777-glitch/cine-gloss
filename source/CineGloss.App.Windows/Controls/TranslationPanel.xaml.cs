@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Input;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
@@ -20,22 +21,21 @@ namespace CineGloss.App.Windows.Controls;
 
 public sealed partial class TranslationPanel : UserControl
 {
-    private static readonly SolidColorBrush OkBrush = new(Color.FromArgb(0xFF, 0x3C, 0xCF, 0x7F));
-    private static readonly SolidColorBrush OkBg = new(Color.FromArgb(0x2E, 0x3C, 0xCF, 0x7F));
-    private static readonly SolidColorBrush RunBrush = new(Color.FromArgb(0xFF, 0x4C, 0x7D, 0xFF));
-    private static readonly SolidColorBrush RunBg = new(Color.FromArgb(0x2E, 0x4C, 0x7D, 0xFF));
-    private static readonly SolidColorBrush BadBrush = new(Color.FromArgb(0xFF, 0xFF, 0x6B, 0x6B));
-    private static readonly SolidColorBrush BadBg = new(Color.FromArgb(0x2E, 0xFF, 0x6B, 0x6B));
-    private static readonly SolidColorBrush WarnBrush = new(Color.FromArgb(0xFF, 0xF2, 0xB0, 0x40));
-    private static readonly SolidColorBrush WarnBg = new(Color.FromArgb(0x2E, 0xF2, 0xB0, 0x40));
-    private static readonly SolidColorBrush WaitBrush = new(Color.FromArgb(0xFF, 0x9A, 0x9A, 0xA6));
-    private static readonly SolidColorBrush WaitBg = new(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
-    private static readonly SolidColorBrush RowBg = new(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
-    private static readonly SolidColorBrush CurrentBorderBrush = new(Color.FromArgb(0x99, 0x4C, 0x7D, 0xFF));
+    private static Brush OkBrush => Palette.Brush("CgSuccessBrush");
+    private static Brush OkBg => Palette.Brush("CgSuccessSoftBrush");
+    private static Brush RunBrush => Palette.Brush("CgAccentBrush");
+    private static Brush RunBg => Palette.Brush("CgAccentSoftBrush");
+    private static Brush BadBrush => Palette.Brush("CgDangerBrush");
+    private static Brush BadBg => Palette.Brush("CgDangerSoftBrush");
+    private static Brush WarnBrush => Palette.Brush("CgWarningBrush");
+    private static Brush WarnBg => Palette.Brush("CgWarningSoftBrush");
+    private static Brush WaitBrush => Palette.Brush("CgSubBrush");
+    private static Brush WaitBg => Palette.Brush("CgFill2Brush");
+    private static Brush RowBg => Palette.Brush("CgFill1Brush");
+    private static Brush TextBrush => Palette.Brush("CgTextBrush");
+    private static Brush MutedBrush => Palette.Brush("CgSubBrush");
+    private static Brush SubtleBrush => Palette.Brush("CgFaintBrush");
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
-    private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
-    private static readonly SolidColorBrush MutedBrush = new(Color.FromArgb(0xFF, 0x9A, 0x9A, 0xA6));
-    private static readonly SolidColorBrush SubtleBrush = new(Color.FromArgb(0xFF, 0x7C, 0x7C, 0x86));
 
     private readonly HashSet<string> expandedLabels = new(StringComparer.Ordinal);
     private TranslationPanelViewModel? viewModel;
@@ -43,6 +43,9 @@ public sealed partial class TranslationPanel : UserControl
     private bool syncingModel;
     private SeriesContextRecord? renderedContext;
     private bool askingSearchConsent;
+    private bool contextExpanded;
+    private bool spoilerRevealed;
+    private double? playhead;
 
     public event EventHandler? GoToSettingsRequested;
     public event EventHandler? RetranslateRequested;
@@ -56,6 +59,18 @@ public sealed partial class TranslationPanel : UserControl
         queueRows = new KeyedRows<QueueRowItem, QueueRowView>(
             QueueListHost, item => item.MediaId, CreateQueueRow, UpdateQueueRow, row => row.Root);
         FocusDriver.Track(MoreMenu);
+        FilterSwitch.Items = ["全部", "进行中", "失败", "已完成"];
+        FilterSwitch.SelectedIndex = 0;
+        FilterSwitch.SelectionChanged += OnFilterChanged;
+    }
+
+    /// <summary>Marks the playback position on the batch-colored bar (UX-TRN-06 ③); null hides it.</summary>
+    public void SetPlayhead(double? fraction)
+    {
+        if (playhead == fraction)
+            return;
+        playhead = fraction;
+        PlaceSegmentsPlayhead();
     }
 
     public void FocusMainAction()
@@ -70,7 +85,7 @@ public sealed partial class TranslationPanel : UserControl
         if (viewModel is not null)
             viewModel.PropertyChanged -= OnViewModelChanged;
         viewModel = vm;
-        ContextSection.IsExpanded = false;
+        SetContextExpanded(false);
         ResetSpoiler();
         if (viewModel is not null)
             viewModel.PropertyChanged += OnViewModelChanged;
@@ -126,6 +141,7 @@ public sealed partial class TranslationPanel : UserControl
         ModelPicker.IsEnabled = !choice.IsLocked;
         EffortPicker.IsEnabled = !choice.IsLocked;
         ModelHint.Text = choice.HintText;
+        ModelLockIcon.Visibility = choice.IsLocked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnModelDropDownOpened(object? sender, object e)
@@ -174,14 +190,32 @@ public sealed partial class TranslationPanel : UserControl
 
         TitleText.Text = vm.Title;
         DescriptionText.Text = vm.Description;
-        ProgressLabel.Text = vm.ProgressText;
+        StatusDot.Fill = vm.StatusStyle switch
+        {
+            "run" => RunBrush,
+            "ok" => OkBrush,
+            "bad" => BadBrush,
+            "warn" => WarnBrush,
+            _ => SubtleBrush
+        };
+        PercentText.Text = vm.Percent.ToString(CultureInfo.InvariantCulture);
+        CountText.Text = vm.CountText;
         MainActionButton.Content = vm.MainButtonText;
         MainActionButton.IsEnabled = vm.IsMainEnabled;
+        // UX-TRN-02: accent to start or continue, danger to stop, secondary once translated.
+        MainActionButton.Style = (Style)Application.Current.Resources[vm.MainAction switch
+        {
+            MainActionKind.Stop => "CgDangerButtonStyle",
+            MainActionKind.Translated => "CgButtonStyle",
+            _ => "CgAccentButtonStyle"
+        }];
+        MainActionButton.Height = 44;
+        MainActionButton.CornerRadius = new CornerRadius(12);
         RetranslateMenuItem.IsEnabled = vm.CanRetranslate;
         ExportMenuItem.IsEnabled = vm.CanExport;
 
         DrawSegments(vm.Segments);
-        RenderStats(vm.Stats);
+        RenderStats(vm.StatTiles);
         RenderContext(vm);
         RenderBatchRows(vm.Rows);
         RenderQueue(vm.Queue);
@@ -216,6 +250,7 @@ public sealed partial class TranslationPanel : UserControl
     {
         SummarySegmentsCanvas.Children.Clear();
         var width = SummarySegmentsCanvas.ActualWidth;
+        PlaceSegmentsPlayhead();
         if (width <= 0 || segments.Count == 0)
             return;
         foreach (var seg in segments)
@@ -223,7 +258,7 @@ public sealed partial class TranslationPanel : UserControl
             var rect = new Rectangle
             {
                 Width = Math.Max(2, seg.Width * width),
-                Height = 6,
+                Height = 8,
                 Fill = seg.Kind switch
                 {
                     SegmentKind.Done => OkBrush,
@@ -232,37 +267,32 @@ public sealed partial class TranslationPanel : UserControl
                 }
             };
             Canvas.SetLeft(rect, seg.Start * width);
-            Canvas.SetTop(rect, 0);
             SummarySegmentsCanvas.Children.Add(rect);
         }
     }
 
-    private void RenderStats(IReadOnlyList<string> stats)
+    private void PlaceSegmentsPlayhead()
+    {
+        var width = SummarySegmentsCanvas.ActualWidth;
+        if (playhead is not { } at || width <= 0)
+        {
+            Playhead.Visibility = Visibility.Collapsed;
+            return;
+        }
+        Playhead.Visibility = Visibility.Visible;
+        Canvas.SetLeft(Playhead, Math.Clamp(at, 0, 1) * width - 1);
+    }
+
+    private void RenderStats(IReadOnlyList<StatTile> stats)
     {
         StatsGrid.Children.Clear();
-        StatsGrid.ColumnDefinitions.Clear();
-        StatsGrid.RowDefinitions.Clear();
-        if (stats.Count == 0)
-            return;
-
-        StatsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        StatsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var rows = (stats.Count + 1) / 2;
-        for (var r = 0; r < rows; r++)
-            StatsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        for (var i = 0; i < stats.Count; i++)
+        for (var i = 0; i < stats.Count && i < 4; i++)
         {
-            var tb = new TextBlock
-            {
-                Text = stats[i],
-                FontSize = 11,
-                Foreground = MutedBrush,
-                TextWrapping = TextWrapping.Wrap
-            };
-            Grid.SetRow(tb, i / 2);
-            Grid.SetColumn(tb, i % 2);
-            StatsGrid.Children.Add(tb);
+            var tile = new StackPanel { Spacing = 2 };
+            tile.Children.Add(new TextBlock { Text = stats[i].Label, FontSize = 11, Foreground = SubtleBrush });
+            tile.Children.Add(new TextBlock { Text = stats[i].Value, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextBrush });
+            Grid.SetColumn(tile, i);
+            StatsGrid.Children.Add(tile);
         }
     }
 
@@ -274,88 +304,55 @@ public sealed partial class TranslationPanel : UserControl
         foreach (var row in rows)
         {
             var expanded = expandedLabels.Contains(row.Label);
-            var (fg, bg) = row.StateStyle switch
-            {
-                "ok" => (OkBrush, OkBg),
-                "run" => (RunBrush, RunBg),
-                "bad" => (BadBrush, BadBg),
-                "warn" => (WarnBrush, WarnBg),
-                _ => (WaitBrush, WaitBg)
-            };
+            var (fg, bg) = StateBrushes(row.StateStyle);
 
-            var stack = new StackPanel { Spacing = 6 };
-            var header = new Grid { ColumnSpacing = 8 };
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var header = new Grid { ColumnSpacing = 8, Padding = new Thickness(12, 10, 12, 10) };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var labelTb = new TextBlock { Text = row.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = WhiteBrush, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(labelTb, 0);
-            header.Children.Add(labelTb);
-
-            var badge = new Border
+            header.Children.Add(new TextBlock
             {
-                Background = bg,
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1, 6, 1),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = row.StateText, FontSize = 11, Foreground = fg }
-            };
-            Grid.SetColumn(badge, 1);
-            header.Children.Add(badge);
+                Text = row.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                FontFamily = (FontFamily)Application.Current.Resources["CgMonoFontFamily"], Foreground = SubtleBrush
+            });
+            var range = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            range.Children.Add(new TextBlock { Text = row.RangeText, FontSize = 13, FontWeight = FontWeights.SemiBold });
+            if (!string.IsNullOrEmpty(row.SubText))
+                range.Children.Add(new TextBlock { Text = row.SubText, FontSize = 11, Foreground = SubtleBrush });
+            Grid.SetColumn(range, 1);
+            header.Children.Add(range);
+            var chip = Chip(row.StateText, fg, bg);
+            Grid.SetColumn(chip, 2);
+            header.Children.Add(chip);
 
-            var rangePanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            rangePanel.Children.Add(new TextBlock { Text = row.RangeText, FontSize = 12, Foreground = MutedBrush });
-            if (row.IsCurrent)
-            {
-                rangePanel.Children.Add(new Border
-                {
-                    Background = RunBg,
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(5, 1, 5, 1),
-                    Child = new TextBlock { Text = "当前播放位置", FontSize = 10, Foreground = RunBrush }
-                });
-            }
-            Grid.SetColumn(rangePanel, 2);
-            header.Children.Add(rangePanel);
-
-            if (!string.IsNullOrEmpty(row.MetaText))
-            {
-                var metaTb = new TextBlock { Text = row.MetaText, FontSize = 11, Foreground = SubtleBrush, VerticalAlignment = VerticalAlignment.Center };
-                Grid.SetColumn(metaTb, 3);
-                header.Children.Add(metaTb);
-            }
-
+            var stack = new StackPanel();
             stack.Children.Add(header);
-
-            if (expanded)
+            if (row.Progress is { } progress)
             {
-                stack.Children.Add(new TextBlock { Text = row.DetailText, FontSize = 11, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap });
-                foreach (var p in row.Preview)
-                    stack.Children.Add(new TextBlock { Text = p, FontSize = 11, Foreground = WhiteBrush, TextTrimming = TextTrimming.CharacterEllipsis });
-                foreach (var f in row.FailureLines)
-                    stack.Children.Add(new TextBlock { Text = f, FontSize = 11, Foreground = BadBrush, TextWrapping = TextWrapping.Wrap });
-                if (row.CanRetry)
+                var track = new Grid { Height = 3, Margin = new Thickness(12, 0, 12, 10), CornerRadius = new CornerRadius(2), Background = WaitBg };
+                track.Children.Add(new Border { Background = RunBrush, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Tag = progress });
+                track.SizeChanged += (sender, _) =>
                 {
-                    var rawLabel = row.Label.TrimStart('#');
-                    var retryBtn = new Button { Content = "重试此批", FontSize = 11, Padding = new Thickness(10, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Left };
-                    retryBtn.Click += (_, _) => viewModel?.RetryBatch(rawLabel);
-                    stack.Children.Add(retryBtn);
-                }
+                    var host = (Grid)sender;
+                    if (host.Children[0] is Border fill && fill.Tag is double share)
+                        fill.Width = host.ActualWidth * share;
+                };
+                stack.Children.Add(track);
             }
+            if (expanded)
+                stack.Children.Add(BuildBatchBody(row));
 
             var card = new Border
             {
                 Background = RowBg,
-                BorderBrush = row.IsCurrent ? CurrentBorderBrush : TransparentBrush,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 8, 10, 8),
+                BorderBrush = row.IsCurrent ? RunBrush : TransparentBrush,
+                BorderThickness = new Thickness(row.IsCurrent ? 1.5 : 0),
+                CornerRadius = new CornerRadius(12),
                 Child = stack
             };
             var rowLabel = row.Label;
-            card.Tapped += (_, _) =>
+            header.Tapped += (_, _) =>
             {
                 if (!expandedLabels.Add(rowLabel))
                     expandedLabels.Remove(rowLabel);
@@ -365,12 +362,74 @@ public sealed partial class TranslationPanel : UserControl
         }
     }
 
+    private StackPanel BuildBatchBody(BatchRowItem row)
+    {
+        var body = new StackPanel { Spacing = 10, Padding = new Thickness(12, 0, 12, 12) };
+        var steps = new WrapPanel { HorizontalSpacing = 4, VerticalSpacing = 4 };
+        for (var i = 0; i < row.Steps.Count; i++)
+        {
+            if (i > 0)
+                steps.Children.Add(new TextBlock { Text = "›", FontSize = 11, Foreground = SubtleBrush, VerticalAlignment = VerticalAlignment.Center });
+            var step = row.Steps[i];
+            steps.Children.Add(new Border
+            {
+                Background = RowBg,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(7, 3, 7, 3),
+                Child = new TextBlock
+                {
+                    Text = step.Text, FontSize = 11,
+                    Foreground = step.Style switch { "ok" => OkBrush, "bad" => BadBrush, "warn" => WarnBrush, "run" => RunBrush, _ => MutedBrush }
+                }
+            });
+        }
+        body.Children.Add(steps);
+        if (row.Steps is not [{ Text: "还没有发出" }])
+            body.Children.Add(new TextBlock { Text = row.DetailText, FontSize = 12, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap });
+        foreach (var p in row.Preview)
+            body.Children.Add(new TextBlock { Text = p, FontSize = 12, Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+        foreach (var f in row.FailureLines)
+            body.Children.Add(new TextBlock { Text = f, FontSize = 12, LineHeight = 19, Foreground = BadBrush, TextWrapping = TextWrapping.Wrap });
+        if (row.CanRetry)
+        {
+            var rawLabel = row.Label.TrimStart('#');
+            var retryBtn = new Button
+            {
+                Style = (Style)Application.Current.Resources["CgSmallButtonStyle"],
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Content = "重试此批"
+            };
+            retryBtn.Click += (_, _) => viewModel?.RetryBatch(rawLabel);
+            body.Children.Add(retryBtn);
+        }
+        return body;
+    }
+
+    private static (Brush Fg, Brush Bg) StateBrushes(string style) => style switch
+    {
+        "ok" => (OkBrush, OkBg),
+        "run" => (RunBrush, RunBg),
+        "bad" => (BadBrush, BadBg),
+        "warn" => (WarnBrush, WarnBg),
+        _ => (WaitBrush, WaitBg)
+    };
+
+    private static Border Chip(string text, Brush fg, Brush bg) => new()
+    {
+        Background = bg,
+        CornerRadius = new CornerRadius(11),
+        Height = 22,
+        Padding = new Thickness(8, 0, 8, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = fg, VerticalAlignment = VerticalAlignment.Center }
+    };
+
     private void RenderQueue(IReadOnlyList<QueueRowItem> items)
     {
         if (items.Count == 0)
         {
             queueRows.Clear();
-            QueueListHost.Children.Add(new TextBlock { Text = "当前没有后台翻译任务", FontSize = 12, Foreground = SubtleBrush });
+            QueueListHost.Children.Add(new TextBlock { Text = "当前没有后台翻译任务", FontSize = 13, Foreground = SubtleBrush });
             return;
         }
         queueRows.Show(items);
@@ -378,87 +437,100 @@ public sealed partial class TranslationPanel : UserControl
 
     private static QueueRowView CreateQueueRow(QueueRowItem item)
     {
-        var stack = new StackPanel { Spacing = 4 };
-        var top = new Grid { ColumnSpacing = 8 };
+        var stack = new StackPanel { Spacing = 8 };
+        var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var name = new TextBlock { FontSize = 12, Foreground = WhiteBrush, TextTrimming = TextTrimming.CharacterEllipsis };
-        Grid.SetColumn(name, 0);
+        var name = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         top.Children.Add(name);
-        var status = new TextBlock { FontSize = 11, Foreground = MutedBrush };
+        var status = new TextBlock { FontSize = 13, Foreground = MutedBrush };
         Grid.SetColumn(status, 1);
         top.Children.Add(status);
         stack.Children.Add(top);
-        var bar = new ProgressBar { Maximum = 1, Height = 3 };
-        stack.Children.Add(bar);
-        return new QueueRowView(stack, name, status, bar);
+        var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = WaitBg };
+        var fill = new Border { Background = RunBrush, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, CornerRadius = new CornerRadius(2) };
+        track.Children.Add(fill);
+        var view = new QueueRowView(stack, name, status, track, fill);
+        track.SizeChanged += (_, _) => view.Layout();
+        stack.Children.Add(track);
+        return view;
     }
 
     private static void UpdateQueueRow(QueueRowView row, QueueRowItem item)
     {
         row.Name.Text = item.Title;
-        row.Status.Text = item.StatusText;
-        row.Bar.Value = item.Progress;
+        row.Status.Text = $"{item.StatusText} · {(int)Math.Round(item.Progress * 100)}%";
+        // Progress only grows (UX-TRN-10): a refresh never redraws the bar from zero.
+        row.Progress = Math.Max(row.Progress, item.Progress);
+        row.Layout();
     }
 
-    private sealed record QueueRowView(StackPanel Root, TextBlock Name, TextBlock Status, ProgressBar Bar);
+    private sealed record QueueRowView(StackPanel Root, TextBlock Name, TextBlock Status, Grid Track, Border Fill)
+    {
+        public double Progress { get; set; }
+
+        public void Layout() => Fill.Width = Track.ActualWidth * Math.Clamp(Progress, 0, 1);
+    }
 
     private void RenderContext(TranslationPanelViewModel vm)
     {
         ContextSection.Visibility = vm.ContextStatus is null ? Visibility.Collapsed : Visibility.Visible;
-        ContextStatus.Text = vm.ContextStatus ?? "";
+        var count = vm.ContextRecord?.Glossary.Count ?? 0;
+        ContextStatus.Text = vm.ContextStatus == "已生成" && count > 0 ? $"已生成 · {count} 项" : vm.ContextStatus ?? "";
+        var (fg, bg) = StateBrushes(vm.ContextStatus switch { "已生成" => "ok", "生成中" => "run", "失败，已跳过" => "bad", _ => "wait" });
+        ContextStatus.Foreground = fg;
+        ContextChip.Background = bg;
         ContextSources.Text = vm.ContextSourcesText ?? "";
-        ContextContent.Visibility = vm.ContextRecord is null ? Visibility.Collapsed : Visibility.Visible;
+        ContextContent.Visibility = contextExpanded && vm.ContextRecord is not null ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(renderedContext, vm.ContextRecord))
             return;
 
         renderedContext = vm.ContextRecord;
         ResetSpoiler();
-        GlossaryRows.Children.Clear();
-        BackgroundText.Text = renderedContext?.Background ?? "";
+        GlossaryChips.Children.Clear();
         if (renderedContext is not { Glossary.Count: > 0 } context)
             return;
 
-        AddGlossaryRow("原文", "译名", "备注", header: true);
-        foreach (var entry in context.Glossary)
-            AddGlossaryRow(entry.Source, entry.Target, entry.Note ?? "", header: false);
-    }
-
-    private void AddGlossaryRow(string source, string target, string note, bool header)
-    {
-        var row = new Grid { ColumnSpacing = 6 };
-        foreach (var (text, column) in new[] { source, target, note }.Select((text, column) => (text, column)))
+        foreach (var entry in context.Glossary.Take(6))
         {
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var cell = new TextBlock
-            {
-                Text = text,
-                FontSize = 12,
-                Foreground = header ? MutedBrush : WhiteBrush,
-                TextWrapping = TextWrapping.Wrap
-            };
-            Grid.SetColumn(cell, column);
-            row.Children.Add(cell);
+            var text = new TextBlock { FontSize = 12 };
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = entry.Source + " ", Foreground = SubtleBrush });
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = entry.Target });
+            GlossaryChips.Children.Add(new Border { Background = RowBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 4, 9, 4), Child = text });
         }
-        GlossaryRows.Children.Add(row);
+        if (context.Glossary.Count > 6)
+            GlossaryChips.Children.Add(new TextBlock
+            {
+                Text = $"还有 {context.Glossary.Count - 6} 项", FontSize = 12, Foreground = SubtleBrush, VerticalAlignment = VerticalAlignment.Center
+            });
     }
 
-    private void ResetSpoiler()
+    private void OnContextToggleClick(object sender, RoutedEventArgs e)
     {
-        BackgroundToggle.IsChecked = false;
-        RenderSpoiler(revealed: false);
+        SetContextExpanded(!contextExpanded);
+        if (viewModel is not null)
+            RenderContext(viewModel);
     }
 
-    private void OnBackgroundToggle(object sender, RoutedEventArgs e) =>
-        RenderSpoiler(BackgroundToggle.IsChecked == true);
+    private void SetContextExpanded(bool expanded)
+    {
+        contextExpanded = expanded;
+        ContextChevronRotate.Angle = expanded ? 90 : 0;
+    }
 
+    private void ResetSpoiler() => RenderSpoiler(revealed: false);
+
+    private void OnBackgroundToggle(object sender, RoutedEventArgs e) => RenderSpoiler(!spoilerRevealed);
+
+    /// <summary>The plot background may spoil the show, so it stays hidden until clicked (UX-TRN-07).</summary>
     private void RenderSpoiler(bool revealed)
     {
-        BackgroundToggle.Content = revealed ? "隐藏剧情背景" : "剧情背景（可能剧透，点击显示）";
-        BackgroundText.Opacity = revealed ? 1 : 0.15;
-        BackgroundCover.Visibility = revealed ? Visibility.Collapsed : Visibility.Visible;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(
-            BackgroundText, revealed ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        spoilerRevealed = revealed;
+        var background = renderedContext?.Background;
+        BackgroundToggle.Visibility = string.IsNullOrWhiteSpace(background) ? Visibility.Collapsed : Visibility.Visible;
+        BackgroundText.Text = revealed ? background ?? "" : "剧情背景（可能剧透，点击显示）";
+        BackgroundText.Foreground = revealed ? MutedBrush : SubtleBrush;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BackgroundToggle, revealed ? "隐藏剧情背景" : "剧情背景（可能剧透，点击显示）");
     }
 
     public async Task StartWithSearchConsentAsync(TranslationJobRequest request)
@@ -508,19 +580,15 @@ public sealed partial class TranslationPanel : UserControl
     private void OnGoToSettingsClick(object sender, RoutedEventArgs e) =>
         GoToSettingsRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnFilterClick(object sender, RoutedEventArgs e)
+    private void OnFilterChanged(object? sender, int index)
     {
-        if (sender is not ToggleButton btn || btn.Tag is not string tag || viewModel is null)
+        if (viewModel is null)
             return;
-        FilterAll.IsChecked = tag == "All";
-        FilterActive.IsChecked = tag == "Active";
-        FilterFailed.IsChecked = tag == "Failed";
-        FilterDone.IsChecked = tag == "Done";
-        viewModel.Filter = tag switch
+        viewModel.Filter = index switch
         {
-            "Active" => BatchFilter.Active,
-            "Failed" => BatchFilter.Failed,
-            "Done" => BatchFilter.Done,
+            1 => BatchFilter.Active,
+            2 => BatchFilter.Failed,
+            3 => BatchFilter.Done,
             _ => BatchFilter.All
         };
     }

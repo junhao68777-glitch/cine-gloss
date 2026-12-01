@@ -1,28 +1,53 @@
 <UserControl x:Class="CineGloss.App.Windows.Controls.SearchFlyout"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Width="420" Spacing="10">
-        <TextBox x:Name="QueryBox" PlaceholderText="搜索片名或文件名" TextChanged="OnQueryTextChanged"
-                 KeyDown="OnQueryKeyDown" AutomationProperties.Name="搜索片名或文件名" />
-        <TextBlock x:Name="StatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}"
-                   FontSize="13" Visibility="Collapsed" />
-        <ListView x:Name="ResultsList" MaxHeight="360" SelectionMode="None" IsItemClickEnabled="True"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls">
+    <UserControl.Resources>
+        <!-- The query box is bare text on the glass: no fill, no border, in every state. -->
+        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+    </UserControl.Resources>
+    <!-- UX-BRW-10: large input on top, then up to 7 results (small poster, title, kind and year). -->
+    <StackPanel>
+        <Grid Padding="10,4,10,10" ColumnSpacing="10" BorderBrush="{StaticResource CgLineBrush}" BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <controls:IconView Kind="search" Size="20" Foreground="{StaticResource CgSubBrush}" VerticalAlignment="Center" />
+            <TextBox x:Name="QueryBox" Grid.Column="1" PlaceholderText="搜索片名或文件名" FontSize="18" MinHeight="40"
+                     Padding="0,7,0,0" BorderThickness="0" TextChanged="OnQueryTextChanged" KeyDown="OnQueryKeyDown"
+                     AutomationProperties.Name="搜索片名或文件名" />
+        </Grid>
+        <TextBlock x:Name="StatusText" Foreground="{StaticResource CgSubBrush}" FontSize="13" Margin="10,14,10,8" Visibility="Collapsed" />
+        <ListView x:Name="ResultsList" MaxHeight="380" Padding="0,6,0,0" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="OnResultClick" KeyDown="OnResultsKeyDown">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="Padding" Value="10,8" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="CornerRadius" Value="12" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid Padding="4,6" ColumnSpacing="12">
+                    <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="48" />
+                            <ColumnDefinition Width="38" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Grid Width="48" Height="72" CornerRadius="4" Background="{ThemeResource BrowseHoverBrush}">
+                        <Grid Width="38" Height="57" CornerRadius="6" Background="{StaticResource CgFill2Brush}">
                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                         </Grid>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                            <TextBlock Text="{Binding Item.Title}" FontSize="13" FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" Foreground="{ThemeResource BrowseTextBrush}" />
-                            <TextBlock Text="{Binding Item.Detail}" FontSize="12"
-                                       Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{StaticResource CgTextBrush}">
+                                <Run Text="{Binding Item.Title}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Item.OriginalTitle}" Foreground="{StaticResource CgFaintBrush}" />
+                            </TextBlock>
+                            <TextBlock Text="{Binding Item.Detail}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource CgFaintBrush}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>

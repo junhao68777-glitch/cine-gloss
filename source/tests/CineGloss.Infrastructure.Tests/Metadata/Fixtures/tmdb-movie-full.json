@@ -1,0 +1,57 @@
+{
+  "id": 303,
+  "title": "钢铁样本",
+  "original_title": "Steel Sample",
+  "overview": "一部虚构的机甲电影。",
+  "tagline": "",
+  "vote_average": 6.95,
+  "vote_count": 14063,
+  "genres": [ { "id": 28, "name": "动作" } ],
+  "release_date": "2013-07-11",
+  "runtime": 131,
+  "poster_path": "/steel-poster.jpg",
+  "backdrop_path": "/steel-backdrop.jpg",
+  "production_countries": [ { "iso_3166_1": "US", "name": "United States of America" }, { "iso_3166_1": "US", "name": "dup" } ],
+  "credits": {
+    "cast": [
+      { "id": 1, "name": "演员甲", "character": "Raleigh Becket", "profile_path": "/p1.jpg" },
+      { "id": 2, "name": "演员乙", "character": "Mako Mori", "profile_path": null },
+      { "id": 1, "name": "演员甲", "character": "Duplicate", "profile_path": "/p1.jpg" },
+      { "id": 3, "name": "", "character": "No Name" },
+      { "id": 4, "name": "A4", "character": "C4" }, { "id": 5, "name": "A5", "character": "C5" },
+      { "id": 6, "name": "A6", "character": "C6" }, { "id": 7, "name": "A7", "character": "C7" },
+      { "id": 8, "name": "A8", "character": "C8" }, { "id": 9, "name": "A9", "character": "C9" },
+      { "id": 10, "name": "A10", "character": "C10" }, { "id": 11, "name": "A11", "character": "C11" },
+      { "id": 12, "name": "A12", "character": "C12" }
+    ],
+    "crew": [
+      { "name": "导演甲", "job": "Director" },
+      { "name": "编剧甲", "job": "Screenplay" },
+      { "name": "导演甲", "job": "Screenplay" },
+      { "name": "故事作者", "job": "Story" },
+      { "name": "作曲甲", "job": "Original Music Composer" },
+      { "name": "导演甲", "job": "Director" }
+    ]
+  },
+  "images": {
+    "logos": [
+      { "file_path": "/logo-zh.png", "iso_639_1": "zh", "vote_average": 9 },
+      { "file_path": "/logo-en.svg", "iso_639_1": "en", "vote_average": 10 },
+      { "file_path": "/logo-en-low.png", "iso_639_1": "en", "vote_average": 3 },
+      { "file_path": "/logo-en-best.png", "iso_639_1": "en", "vote_average": 5.3 }
+    ]
+  },
+  "release_dates": {
+    "results": [
+      { "iso_3166_1": "DE", "release_dates": [ { "certification": "12", "type": 3 } ] },
+      { "iso_3166_1": "US", "release_dates": [ { "certification": "", "type": 1 }, { "certification": "PG", "type": 4 }, { "certification": "PG-13", "type": 3 } ] }
+    ]
+  },
+  "translations": {
+    "translations": [
+      { "iso_3166_1": "GB", "iso_639_1": "en", "data": { "tagline": "British line" } },
+      { "iso_3166_1": "US", "iso_639_1": "en", "data": { "tagline": "To fight monsters, we created monsters." } },
+      { "iso_3166_1": "CN", "iso_639_1": "zh", "data": { "tagline": "" } }
+    ]
+  }
+}

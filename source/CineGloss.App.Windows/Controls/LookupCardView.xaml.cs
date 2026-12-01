@@ -18,9 +18,9 @@ public sealed partial class LookupCardView : UserControl
     private static readonly FontFamily BodyFont = new("Microsoft YaHei UI");
 
     private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
-    private static readonly SolidColorBrush MutedBrush = new(Color.FromArgb(0xFF, 0xB4, 0xB4, 0xBC));
+    private static readonly SolidColorBrush MutedBrush = new(Color.FromArgb(0xA8, 0xEB, 0xEB, 0xF5));
     private static readonly SolidColorBrush BodyBrush = new(Color.FromArgb(0xFF, 0xD6, 0xD6, 0xDC));
-    private static readonly SolidColorBrush NoteBrush = new(Color.FromArgb(0xFF, 0x7C, 0x7C, 0x86));
+    private static readonly SolidColorBrush NoteBrush = new(Color.FromArgb(0x66, 0xEB, 0xEB, 0xF5));
 
     private static readonly SolidColorBrush KyBg = new(Color.FromArgb(0x33, 0xFF, 0x9F, 0x43));
     private static readonly SolidColorBrush KyFg = new(Color.FromArgb(0xFF, 0xFF, 0xB6, 0x72));
@@ -33,8 +33,8 @@ public sealed partial class LookupCardView : UserControl
     private static readonly SolidColorBrush PhraseTitleFg = new(Color.FromArgb(0xFF, 0x8F, 0xE5, 0xB5));
 
     private static readonly SolidColorBrush PendingBg = new(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-    private static readonly SolidColorBrush ReadyBg = new(Color.FromArgb(0x29, 0x4C, 0x7D, 0xFF));
-    private static readonly SolidColorBrush ReadyAccent = new(Color.FromArgb(0xFF, 0x4C, 0x7D, 0xFF));
+    private static readonly SolidColorBrush ReadyBg = new(Color.FromArgb(0x33, 0x5B, 0x8C, 0xFF));
+    private static readonly SolidColorBrush ReadyAccent = new(Color.FromArgb(0xFF, 0x5B, 0x8C, 0xFF));
     private static readonly SolidColorBrush ReadyTitleFg = new(Color.FromArgb(0xFF, 0x9D, 0xB8, 0xFF));
 
     public LookupCardView()
@@ -113,7 +113,7 @@ public sealed partial class LookupCardView : UserControl
                 tagRow.Children.Add(new Border
                 {
                     Background = bg,
-                    CornerRadius = new CornerRadius(4),
+                    CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(7, 1, 7, 1),
                     AllowFocusOnInteraction = false,
                     Child = CreateText(text, 11, fg)

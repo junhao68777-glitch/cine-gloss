@@ -1,4 +1,3 @@
-using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Threading;
@@ -13,7 +12,10 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
     private bool disposed;
 
     [ObservableProperty] public partial bool IsVisible { get; private set; }
+    /// <summary>"翻译中 n" while any job runs, else "排队 n" (UX-BRW-08).</summary>
     [ObservableProperty] public partial string BadgeText { get; private set; } = "";
+    /// <summary>True while a job is translating or preparing; the badge dot blinks.</summary>
+    [ObservableProperty] public partial bool IsRunning { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<QueueRowItem> Items { get; private set; } = [];
 
     public TranslationTasksViewModel(TranslationQueue queue, IUiDispatcher dispatcher)
@@ -31,13 +33,15 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
 
         var active = queue.ActiveJobs;
         IsVisible = active.Count > 0;
-        BadgeText = active.Count > 0 ? $"● 翻译中 {active.Count}" : "";
+        var running = active.Count(job => job.State != JobState.Queued);
+        IsRunning = running > 0;
+        BadgeText = active.Count == 0 ? "" : running > 0 ? $"翻译中 {running}" : $"排队 {active.Count}";
         var rows = new QueueRowItem[active.Count];
         for (var i = 0; i < active.Count; i++)
         {
             var job = active[i];
             var progress = job.TotalCues > 0 ? Math.Clamp((double)job.DoneCues / job.TotalCues, 0, 1) : 0;
-            rows[i] = new QueueRowItem(job.MediaId, job.Title, FormatStatus(job), progress, false);
+            rows[i] = new QueueRowItem(job.MediaId, job.Title, FormatStatus(job, progress), progress, false);
         }
         Items = rows;
     }
@@ -56,26 +60,11 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
             dispatcher.Post(Refresh);
     }
 
-    private static string FormatStatus(JobSnapshot job)
+    /// <summary>"状态 · 百分比" for the tasks popover (UX-BRW-08).</summary>
+    private static string FormatStatus(JobSnapshot job, double progress) => job.State switch
     {
-        if (job.State == JobState.Queued)
-            return "排队中";
-        if (job.State == JobState.PreparingContext)
-            return "正在准备剧集背景";
-
-        var batchTotal = 0;
-        var batchDone = 0;
-        foreach (var row in job.Rows)
-        {
-            if (row.Kind != TranslationRowKind.Batch || row.State == BatchState.Split)
-                continue;
-            batchTotal++;
-            if (row.State == BatchState.Succeeded)
-                batchDone++;
-        }
-        if (batchTotal == 0)
-            return "翻译中";
-        var current = Math.Min(batchDone + 1, batchTotal);
-        return $"翻译中 第 {current} / {batchTotal} 批";
-    }
+        JobState.Queued => "排队中",
+        JobState.PreparingContext => "正在准备剧集背景",
+        _ => $"翻译中 · {(int)Math.Floor(progress * 100)}%"
+    };
 }

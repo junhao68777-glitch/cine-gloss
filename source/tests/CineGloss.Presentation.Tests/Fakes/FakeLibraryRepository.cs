@@ -26,7 +26,7 @@ internal sealed class FakeLibraryRepository : ILibraryRepository
     public void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version) { }
     public IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed) => [];
     public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
-        string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc) { }
+        MetadataImages images, bool isManual, DateTimeOffset utc) { }
     public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc) { }
 
     public IReadOnlyList<LibraryTitleSummary> Search(string text, int limit) =>

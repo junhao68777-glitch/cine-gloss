@@ -175,16 +175,14 @@ public sealed class JsonSettingsStoreTests : IDisposable
     {
         File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
         var appearance = new JsonSettingsStore(SettingsFile).Current.Appearance;
-        Assert.Equal(AppTheme.System, appearance.Theme);
         Assert.False(appearance.ReduceMotion);
     }
 
     [Fact]
-    public void Normalizes_unknown_theme_to_system()
+    public void Ignores_removed_theme_field()
     {
         File.WriteAllText(SettingsFile, """{"appearance":{"theme":"sepia","reduceMotion":true}}""");
         var appearance = new JsonSettingsStore(SettingsFile).Current.Appearance;
-        Assert.Equal(AppTheme.System, appearance.Theme);
         Assert.True(appearance.ReduceMotion);
     }
 

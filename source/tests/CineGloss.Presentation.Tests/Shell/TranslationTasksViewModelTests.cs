@@ -41,14 +41,16 @@ public sealed class TranslationTasksViewModelTests
         using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
 
         var two = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        vm.PropertyChanged += (_, _) => { if (vm.Items.Count == 2) two.TrySetResult(); };
+        // Items is assigned last, so the badge is current when it changes.
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Items) && vm.Items.Count == 2 && vm.IsRunning) two.TrySetResult(); };
 
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false));
         queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "h2", 0, false));
         await two.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.True(vm.IsVisible);
-        Assert.Equal("● 翻译中 2", vm.BadgeText);
+        Assert.Equal("翻译中 1", vm.BadgeText);
+        Assert.Equal(2, vm.Items.Count);
     }
 
     [Fact]
@@ -63,7 +65,7 @@ public sealed class TranslationTasksViewModelTests
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         vm.PropertyChanged += (_, _) =>
         {
-            if (vm.Items.Count == 2 && vm.Items[0].StatusText.StartsWith("翻译中 第 ", StringComparison.Ordinal))
+            if (vm.Items.Count == 2 && vm.Items[0].StatusText.StartsWith("翻译中 · ", StringComparison.Ordinal))
                 ready.TrySetResult();
         };
 
@@ -71,7 +73,7 @@ public sealed class TranslationTasksViewModelTests
         queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "h2", 0, false));
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal("翻译中 第 1 / 1 批", vm.Items[0].StatusText);
+        Assert.Equal("翻译中 · 0%", vm.Items[0].StatusText);
         Assert.Equal("排队中", vm.Items[1].StatusText);
     }
 }

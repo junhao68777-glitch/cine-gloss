@@ -79,18 +79,28 @@ public sealed class PosterWallViewModel(
         return new PosterCardItem(summary.Id, summary.Title, subtitle, images.Poster(summary), status, ratingText);
     }
 
-    internal static string FormatSubtitle(LibraryTitleSummary summary)
+    /// <summary>"年份 · n 季" for shows, "年份 · 时长" for movies (UX-BRW-02); parts without data are left out.</summary>
+    public static string FormatSubtitle(LibraryTitleSummary summary)
     {
         if (!summary.IsMatched)
             return "未匹配资料";
-        if (!string.IsNullOrWhiteSpace(summary.ReleaseDate))
-            return summary.ReleaseDate;
-        if (summary.Year is { } year)
-            return year.ToString(CultureInfo.InvariantCulture);
-        return string.Empty;
+        var parts = new List<string>(2);
+        if (EffectiveYear(summary) is { } year)
+            parts.Add(year.ToString(CultureInfo.InvariantCulture));
+        if (summary.Kind == MediaKind.Tv)
+        {
+            var seasons = summary.SeasonCount ?? summary.Seasons.Count;
+            if (seasons > 0)
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{seasons} 季"));
+        }
+        else if (summary.RuntimeMinutes is > 0 and var minutes)
+        {
+            parts.Add(TitleDetailViewModel.FormatDuration(minutes));
+        }
+        return string.Join(" · ", parts);
     }
 
-    private static int? EffectiveYear(LibraryTitleSummary summary)
+    internal static int? EffectiveYear(LibraryTitleSummary summary)
     {
         if (summary.ReleaseDate is { Length: >= 4 } date &&
             int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))

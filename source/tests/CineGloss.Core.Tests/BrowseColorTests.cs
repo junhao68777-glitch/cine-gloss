@@ -18,8 +18,7 @@ public sealed partial class BrowseColorTests
     private static readonly (string FileName, string AllowedToken)[] Allowlist =
     [
         ("WideCard.xaml", "#66000000"),
-        ("PosterCard.xaml", "#CC111113"),
-        ("TitleDetailPage.xaml.cs", "Color.FromArgb(")
+        ("PosterCard.xaml", "#CC111113")
     ];
 
     [GeneratedRegex(@"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b|Color\.FromArgb\(|Colors\.[A-Z]")]

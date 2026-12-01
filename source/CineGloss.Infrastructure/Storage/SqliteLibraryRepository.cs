@@ -199,11 +199,13 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         command.CommandText = """
             SELECT t.id, t.kind, COALESCE(t.display_title, t.title) AS display_name, t.year,
                    MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count,
-                   t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state
+                   t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
+                   t.runtime_minutes, t.season_count
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
             WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0
-            GROUP BY t.id, t.kind, display_name, t.year, t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state
+            GROUP BY t.id, t.kind, display_name, t.year, t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
+                     t.runtime_minutes, t.season_count
             ORDER BY added_utc DESC, t.id DESC;
             """;
         command.Parameters.AddWithValue("$kind", kindText);
@@ -227,7 +229,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 Rating = reader.IsDBNull(8) ? null : reader.GetDouble(8),
                 PosterFile = reader.IsDBNull(9) ? null : reader.GetString(9),
                 FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null,
-                IsMatched = reader.GetString(10) == "matched"
+                IsMatched = reader.GetString(10) == "matched",
+                RuntimeMinutes = reader.IsDBNull(11) ? null : reader.GetInt32(11),
+                SeasonCount = reader.IsDBNull(12) ? null : reader.GetInt32(12)
             });
         }
         return titles;
@@ -243,7 +247,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                    t.runtime_minutes, t.season_count, t.poster_file, t.backdrop_file,
                    t.tmdb_id, t.metadata_state,
                    m.id, m.path, m.season, m.episode, m.created_utc, m.frame_file, m.probe,
-                   e.name
+                   e.name, e.overview, e.runtime_minutes,
+                   t.logo_file, t.tagline, t.tagline_en, t.certification, t.certification_region, t.vote_count,
+                   t.countries, t.directors, t.writers, t.composers, t.creators, t.cast_members
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
             LEFT JOIN library_episode_name e ON e.title_id = t.id AND e.season = m.season AND e.episode = m.episode
@@ -271,6 +277,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         string? backdropFile = null;
         int? tmdbId = null;
         bool isMatched = false;
+        TitleCredits credits = TitleCredits.Empty;
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -291,6 +298,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 backdropFile = reader.IsDBNull(12) ? null : reader.GetString(12);
                 tmdbId = reader.IsDBNull(13) ? null : reader.GetInt32(13);
                 isMatched = reader.GetString(14) == "matched";
+                credits = ReadCredits(reader, 25);
             }
 
             var season = reader.IsDBNull(17) ? (int?)null : reader.GetInt32(17);
@@ -299,6 +307,8 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             var frameFile = reader.IsDBNull(20) ? null : reader.GetString(20);
             var probeJson = reader.IsDBNull(21) ? null : reader.GetString(21);
             var episodeName = reader.IsDBNull(22) ? null : reader.GetString(22);
+            var episodeOverview = reader.IsDBNull(23) ? null : reader.GetString(23);
+            int? episodeRuntime = reader.IsDBNull(24) ? null : reader.GetInt32(24);
 
             if (createdMs > maxCreated)
                 maxCreated = createdMs;
@@ -319,7 +329,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             {
                 FrameFile = frameFile,
                 Tech = DeserializeTech(probeJson),
-                EpisodeName = episodeName
+                EpisodeName = episodeName,
+                EpisodeOverview = episodeOverview,
+                EpisodeRuntimeMinutes = episodeRuntime
             });
         }
 
@@ -349,32 +361,60 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             RuntimeMinutes = runtimeMinutes,
             SeasonCount = seasonCount,
             BackdropFile = backdropFile,
-            TmdbId = tmdbId
+            TmdbId = tmdbId,
+            LogoFile = credits.LogoFile,
+            Tagline = credits.Tagline,
+            TaglineEn = credits.TaglineEn,
+            Certification = credits.Certification,
+            CertificationRegion = credits.CertificationRegion,
+            VoteCount = credits.VoteCount,
+            Countries = credits.Countries,
+            Directors = credits.Directors,
+            Writers = credits.Writers,
+            Composers = credits.Composers,
+            Creators = credits.Creators,
+            Cast = credits.Cast
         };
     }
+
+    /// <summary>The TMDB extras read with a title (logo, tagline, certification, crew, cast).</summary>
+    private sealed record TitleCredits(
+        string? LogoFile, string? Tagline, string? TaglineEn, string? Certification, string? CertificationRegion, int? VoteCount,
+        IReadOnlyList<string> Countries, IReadOnlyList<string> Directors, IReadOnlyList<string> Writers,
+        IReadOnlyList<string> Composers, IReadOnlyList<string> Creators, IReadOnlyList<CastMember> Cast)
+    {
+        public static readonly TitleCredits Empty = new(null, null, null, null, null, null, [], [], [], [], [], []);
+    }
+
+    private static TitleCredits ReadCredits(SqliteDataReader reader, int start)
+    {
+        string? Text(int offset) => reader.IsDBNull(start + offset) ? null : reader.GetString(start + offset);
+        return new TitleCredits(
+            Text(0), Text(1), Text(2), Text(3), Text(4),
+            reader.IsDBNull(start + 5) ? null : reader.GetInt32(start + 5),
+            DeserializeStringList(Text(6)), DeserializeStringList(Text(7)), DeserializeStringList(Text(8)),
+            DeserializeStringList(Text(9)), DeserializeStringList(Text(10)), DeserializeCast(Text(11)));
+    }
+
+    private static IReadOnlyList<CastMember> DeserializeCast(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<CastMember[]>(json, ProbeJsonOptions) ?? [];
 
     public IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed)
     {
         using var connection = database.OpenConnection();
         var seasonsByTitle = ReadAllSeasonsByTitle(connection);
         using var command = connection.CreateCommand();
-        command.CommandText = includeFailed
-            ? """
-              SELECT DISTINCT t.id, t.kind, t.title, t.year
-              FROM library_title t
-              JOIN media_item m ON m.title_id = t.id
-              WHERE m.root_id IS NOT NULL AND m.is_missing = 0
-                AND t.metadata_state IN ('pending', 'failed')
-              ORDER BY t.id ASC;
-              """
-            : """
-              SELECT DISTINCT t.id, t.kind, t.title, t.year
-              FROM library_title t
-              JOIN media_item m ON m.title_id = t.id
-              WHERE m.root_id IS NOT NULL AND m.is_missing = 0
-                AND t.metadata_state = 'pending'
-              ORDER BY t.id ASC;
-              """;
+        var states = includeFailed ? "'pending', 'failed'" : "'pending'";
+        command.CommandText = $"""
+            SELECT DISTINCT t.id, t.kind, t.title, t.year, t.metadata_state, t.tmdb_id, t.is_manual
+            FROM library_title t
+            JOIN media_item m ON m.title_id = t.id
+            WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+              AND (t.metadata_state IN ({states})
+                   OR (t.metadata_state = 'matched' AND t.tmdb_id IS NOT NULL AND t.metadata_version < $version))
+            ORDER BY t.id ASC;
+            """;
+        command.Parameters.AddWithValue("$version", MetadataVersion.Current);
 
         var targets = new List<MetadataTarget>();
         using var reader = command.ExecuteReader();
@@ -386,14 +426,20 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 reader.GetString(1) == "tv" ? MediaKind.Tv : MediaKind.Movie,
                 reader.GetString(2),
                 reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : []));
+                seasonsByTitle.TryGetValue(id, out var seasons) ? seasons : [])
+            {
+                TmdbId = reader.GetString(4) == "matched" && !reader.IsDBNull(5) ? reader.GetInt32(5) : null,
+                IsManual = reader.GetInt64(6) != 0
+            });
         }
         return targets;
     }
 
     public void SaveMetadata(long titleId, MediaMetadata metadata, IReadOnlyList<EpisodeName> episodes,
-        string? posterFile, string? backdropFile, bool isManual, DateTimeOffset utc)
+        MetadataImages images, bool isManual, DateTimeOffset utc)
     {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentNullException.ThrowIfNull(images);
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
 
@@ -416,7 +462,20 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                     season_count = $seasonCount,
                     poster_file = $posterFile,
                     backdrop_file = $backdropFile,
-                    characters = $characters
+                    characters = $characters,
+                    metadata_version = $version,
+                    logo_file = $logoFile,
+                    tagline = $tagline,
+                    tagline_en = $taglineEn,
+                    certification = $certification,
+                    certification_region = $certificationRegion,
+                    vote_count = $voteCount,
+                    countries = $countries,
+                    directors = $directors,
+                    writers = $writers,
+                    composers = $composers,
+                    creators = $creators,
+                    cast_members = $cast
                 WHERE id = $titleId;
                 """;
             update.Parameters.AddWithValue("$utc", utc.ToUnixTimeMilliseconds());
@@ -430,8 +489,21 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             update.Parameters.AddWithValue("$releaseDate", (object?)metadata.ReleaseDate ?? DBNull.Value);
             update.Parameters.AddWithValue("$runtimeMinutes", (object?)metadata.RuntimeMinutes ?? DBNull.Value);
             update.Parameters.AddWithValue("$seasonCount", (object?)metadata.SeasonCount ?? DBNull.Value);
-            update.Parameters.AddWithValue("$posterFile", (object?)posterFile ?? DBNull.Value);
-            update.Parameters.AddWithValue("$backdropFile", (object?)backdropFile ?? DBNull.Value);
+            update.Parameters.AddWithValue("$posterFile", (object?)images.Poster ?? DBNull.Value);
+            update.Parameters.AddWithValue("$backdropFile", (object?)images.Backdrop ?? DBNull.Value);
+            update.Parameters.AddWithValue("$version", MetadataVersion.Current);
+            update.Parameters.AddWithValue("$logoFile", (object?)images.Logo ?? DBNull.Value);
+            update.Parameters.AddWithValue("$tagline", (object?)metadata.Tagline ?? DBNull.Value);
+            update.Parameters.AddWithValue("$taglineEn", (object?)metadata.TaglineEn ?? DBNull.Value);
+            update.Parameters.AddWithValue("$certification", (object?)metadata.Certification ?? DBNull.Value);
+            update.Parameters.AddWithValue("$certificationRegion", (object?)metadata.CertificationRegion ?? DBNull.Value);
+            update.Parameters.AddWithValue("$voteCount", (object?)metadata.VoteCount ?? DBNull.Value);
+            update.Parameters.AddWithValue("$countries", JsonSerializer.Serialize(metadata.Countries, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$directors", JsonSerializer.Serialize(metadata.Directors, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$writers", JsonSerializer.Serialize(metadata.Writers, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$composers", JsonSerializer.Serialize(metadata.Composers, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$creators", JsonSerializer.Serialize(metadata.Creators, ProbeJsonOptions));
+            update.Parameters.AddWithValue("$cast", JsonSerializer.Serialize(metadata.Cast, ProbeJsonOptions));
             update.Parameters.AddWithValue("$characters", JsonSerializer.Serialize(metadata.Characters, ProbeJsonOptions));
             update.Parameters.AddWithValue("$titleId", titleId);
             update.ExecuteNonQuery();
@@ -450,13 +522,15 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             using var insertEp = connection.CreateCommand();
             insertEp.Transaction = transaction;
             insertEp.CommandText = """
-                INSERT OR REPLACE INTO library_episode_name (title_id, season, episode, name)
-                VALUES ($titleId, $season, $episode, $name);
+                INSERT OR REPLACE INTO library_episode_name (title_id, season, episode, name, overview, runtime_minutes)
+                VALUES ($titleId, $season, $episode, $name, $overview, $runtime);
                 """;
             var pTitle = insertEp.Parameters.Add("$titleId", SqliteType.Integer);
             var pSeason = insertEp.Parameters.Add("$season", SqliteType.Integer);
             var pEpisode = insertEp.Parameters.Add("$episode", SqliteType.Integer);
             var pName = insertEp.Parameters.Add("$name", SqliteType.Text);
+            var pOverview = insertEp.Parameters.Add("$overview", SqliteType.Text);
+            var pRuntime = insertEp.Parameters.Add("$runtime", SqliteType.Integer);
             pTitle.Value = titleId;
 
             foreach (var ep in episodes)
@@ -464,6 +538,8 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 pSeason.Value = ep.Season;
                 pEpisode.Value = ep.Episode;
                 pName.Value = ep.Name;
+                pOverview.Value = (object?)ep.Overview ?? DBNull.Value;
+                pRuntime.Value = (object?)ep.RuntimeMinutes ?? DBNull.Value;
                 insertEp.ExecuteNonQuery();
             }
         }

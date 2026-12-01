@@ -1,13 +1,13 @@
 # 架构：媒体库
 
 用途：媒体库的技术方案：数据模型、扫描、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
-更新：2026-11-29，v1.0（写 M6 计划时从 architecture-player 第 6 节拆出，补作品分组、移动后重新关联、截帧与技术信息、TMDB 匹配流程和 `series_key` 回退）。
+更新：2026-12-01（换肤时补全 TMDB 资料：标语、标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
 
 ## 1. 数据模型（LIB-01、LIB-03）
 
 - `library_root`：用户添加的文件夹（路径不区分大小写唯一、添加时间、上次扫描时间）。
-- `library_title`（作品）：电影一条、剧一条。`group_key` 唯一，取文件名识别出的 `series_key`；识别失败时为 `file:<媒体 ID>`，类型记为电影，片名用文件名。作品上存 TMDB 绑定和资料：TMDB ID、资料状态（`pending` / `matched` / `unmatched` / `failed`）、是否手动改选、显示片名、原名、简介、评分、类型、日期、时长、季数、海报和背景图文件名、角色名。
-- `library_episode_name`：作品 + 季 + 集 → TMDB 集名。
+- `library_title`（作品）：电影一条、剧一条。`group_key` 唯一，取文件名识别出的 `series_key`；识别失败时为 `file:<媒体 ID>`，类型记为电影，片名用文件名。作品上存 TMDB 绑定和资料：TMDB ID、资料状态（`pending` / `matched` / `unmatched` / `failed`）、是否手动改选、显示片名、原名、简介、评分、类型、日期、时长、季数、海报、背景图和标题 Logo 文件名、角色名、中英文标语、分级及其地区、评分人数、制片国家、导演、编剧、作曲、主创（剧）、演员表（JSON：人物 ID、姓名、角色、头像文件名），以及资料版本 `metadata_version`。列表字段都存 JSON（迁移 `0010_metadata_details`）。
+- `library_episode_name`：作品 + 季 + 集 → TMDB 集名、集简介、单集时长。
 - `media_item` 增加：`root_id`（为空表示单独打开的文件）、`title_id`、`is_missing`、截帧文件名、技术信息 JSON、探测版本。
 - 海报墙只列出至少有一个“`root_id` 非空且未缺失”的文件的作品。单独打开的文件只出现在观看历史和“继续观看”；它所在的文件夹之后被添加时，扫描按路径接管这个条目。
 - 作品的“添加时间”取其文件 `created_utc` 的最大值，查询时计算。
@@ -47,8 +47,14 @@
 ## 5. TMDB 资料（LIB-02、LIB-03）
 
 - **Key**：用户自己的 Key，存在凭据 `CineGloss/tmdb/default`。32 位十六进制按 v3 API Key 放查询参数 `api_key`，其他按 v4 读访问令牌放 `Authorization: Bearer`。日志不写请求 URL 和请求头。没有 Key 时不发任何 TMDB 请求，作品保持 `pending`，媒体库照常可用。
-- **接口**：基址 `https://api.themoviedb.org/3/`，请求都带 `language=zh-CN`，单次超时 20 秒，走系统代理。电影：`search/movie?query=&year=`，有年份且没有结果时去掉年份再搜一次；`movie/{id}?append_to_response=credits`。剧：`search/tv?query=`；`tv/{id}?append_to_response=aggregate_credits`；本地有的每一季 `tv/{id}/season/{n}` 取集名。“测试连接”请求 `authentication`。
-- **匹配**：取搜索结果第一条；资料取片名、原名、简介、评分（`vote_average` 为 0 视为没有）、类型名、日期、电影时长、季数、海报（`w342`）、背景图（`w780`）、演员表前 20 个不重复的角色名、集名。图片缓存到 `Cache\posters\tmdb-<movie|tv>-<id>-poster.jpg` / `-backdrop.jpg`。
+- **接口**：基址 `https://api.themoviedb.org/3/`，请求都带 `language=zh-CN`，单次超时 20 秒，走系统代理。电影：`search/movie?query=&year=`，有年份且没有结果时去掉年份再搜一次；`movie/{id}?append_to_response=credits,images,release_dates,translations`。剧：`search/tv?query=`；`tv/{id}?append_to_response=aggregate_credits,images,content_ratings,translations`；本地有的每一季 `tv/{id}/season/{n}` 取集名、集简介和单集时长。详情请求都带 `include_image_language=en,zh,null`，供挑选 Logo。“测试连接”请求 `authentication`。
+- **匹配**：取搜索结果第一条；资料取片名、原名、简介、评分（`vote_average` 为 0 视为没有）和评分人数、类型名、日期、电影时长、季数、制片国家、演员表前 20 个不重复的角色名（给剧集背景）、集名。另取：
+  - 标语：`tagline` 为中文标语；英文标语取 `translations` 里的英文条目，美国优先。
+  - 标题 Logo：只取 PNG（SVG 不能当位图显示），依次找英文、中文、无语言的，同语言取评分最高的一张。
+  - 分级：电影读 `release_dates`（院线上映优先），剧读 `content_ratings`；地区依次取 US、CN、GB，都没有时取第一个有分级的地区，地区代码一并保存。
+  - 人员：导演（`Director`）、编剧（`Screenplay`、`Writer`，都没有时才取故事署名）、作曲（`Original Music Composer`、`Music`）各取前 3 个不重复的名字；剧另取 `created_by` 前 3 个作主创。演员取前 10 位（详情页 UX-BRW-12），剧的角色取第一个角色名。
+- **图片**：海报 `w342`、背景图 `w1280`、Logo `original`，缓存为 `Cache\posters\tmdb-<movie|tv>-<id>-poster.jpg` / `-backdrop.jpg` / `-logo.png`。演员头像 `w185` 按人物缓存为 `tmdb-person-<人物 ID>.jpg`，多部作品共用一份，已存在就不再下载；头像下载失败只让该演员没有头像。任一图片 404 视为没有这张图，不算作品失败。下载先写到带随机后缀的临时文件再改名，两部作品同时取同一个人的头像也不会互相覆盖。
+- **资料版本**：TMDB 取的字段变化时提高 `MetadataVersion.Current`（现为 2）。启动时，已匹配、有 TMDB ID 且 `metadata_version` 低于当前版本的作品按 ID 直接重新获取，不再搜索，手动改选标记保留；失败时保留原有资料和状态，下次启动再试。
 - **队列**：后台最多 4 个请求同时进行，同一作品不重复排队。遇 429 按 `Retry-After`（秒，缺省 1 秒）等待，最多重试 3 次；其他错误不重试，作品标 `failed`；没有结果标 `unmatched`，不再自动处理。启动时处理 `pending` 和 `failed`，扫描出新作品后处理 `pending`，保存或更换 Key 后处理 `pending` 和 `failed`。
 - **手动改选**（LIB-03）：详情页“重新匹配”按作品类型搜索 TMDB（结果缩略图 `w92`），选中后重新取资料并标记为手动；只改作品行，媒体 ID 不变。
 - **剧集背景**：绑定 TMDB 的作品把显示片名、原名、简介、角色名作为 `tmdb` 字段交给剧集背景准备（architecture-translation 第 8 节）。

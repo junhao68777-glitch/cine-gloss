@@ -127,6 +127,10 @@ try {
     $libmpvLic = Join-Path $depsFull 'libmpv/extracted/LICENSE.LGPL'
     Copy-RequiredFile $libmpvLic (Join-Path $licensesOut 'libmpv/LICENSE.LGPL')
 
+    # 7. Bundled fonts (SIL OFL 1.1; each file carries its own copyright line)
+    Copy-RequiredFile (Join-Path $depsFull 'inter/extracted/LICENSE.txt') (Join-Path $licensesOut 'fonts/Inter-OFL.txt')
+    Copy-RequiredFile (Join-Path $depsFull 'noto-sans-sc-license/OFL.txt') (Join-Path $licensesOut 'fonts/NotoSansSC-OFL.txt')
+
     Write-Output "licenses: assembled in $licensesOut"
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

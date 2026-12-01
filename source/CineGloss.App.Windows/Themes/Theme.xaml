@@ -1,0 +1,225 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dark-only palette (product-design-visual.md UX-VIS-01/02). Keys are shared by XAML and Palette.cs. -->
+    <SolidColorBrush x:Key="CgBgBrush" Color="#0A0A0D" />
+    <SolidColorBrush x:Key="CgSurfaceBrush" Color="#111116" />
+    <SolidColorBrush x:Key="CgPanelBrush" Color="#15151A" />
+    <SolidColorBrush x:Key="CgTextBrush" Color="#F5F5F7" />
+    <SolidColorBrush x:Key="CgSubBrush" Color="#A8EBEBF5" />
+    <SolidColorBrush x:Key="CgFaintBrush" Color="#66EBEBF5" />
+    <SolidColorBrush x:Key="CgLineBrush" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="CgFill1Brush" Color="#12FFFFFF" />
+    <SolidColorBrush x:Key="CgFill2Brush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="CgFill3Brush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="CgAccentBrush" Color="#5B8CFF" />
+    <SolidColorBrush x:Key="CgAccentSoftBrush" Color="#335B8CFF" />
+    <SolidColorBrush x:Key="CgOnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CgPrimaryBrush" Color="#F5F5F7" />
+    <SolidColorBrush x:Key="CgPrimaryHoverBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CgOnPrimaryBrush" Color="#0A0A0D" />
+    <SolidColorBrush x:Key="CgSuccessBrush" Color="#3CCF7F" />
+    <SolidColorBrush x:Key="CgSuccessSoftBrush" Color="#243CCF7F" />
+    <SolidColorBrush x:Key="CgWarningBrush" Color="#F2B040" />
+    <SolidColorBrush x:Key="CgWarningSoftBrush" Color="#26F2B040" />
+    <SolidColorBrush x:Key="CgDangerBrush" Color="#FF6B6B" />
+    <SolidColorBrush x:Key="CgDangerSoftBrush" Color="#29FF6B6B" />
+    <SolidColorBrush x:Key="CgDangerSoftHoverBrush" Color="#42FF6B6B" />
+    <SolidColorBrush x:Key="CgDangerTextBrush" Color="#FF8A8A" />
+    <SolidColorBrush x:Key="CgTranslationTextBrush" Color="#FFE9A8" />
+    <SolidColorBrush x:Key="CgGlassBorderBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="CgBadgeBrush" Color="#8C0A0A0E" />
+    <SolidColorBrush x:Key="CgInputBrush" Color="#40000000" />
+
+    <!-- Frosted layers (UX-VIS-15). In-app acrylic cannot sample the video swap chain, so the player uses CgOverlayBrush. -->
+    <AcrylicBrush x:Key="CgGlassBrush" TintColor="#1E1E24" TintOpacity="0.56" TintLuminosityOpacity="0.5" FallbackColor="#E6141419" />
+    <AcrylicBrush x:Key="CgGlassStrongBrush" TintColor="#141419" TintOpacity="0.86" TintLuminosityOpacity="0.7" FallbackColor="#F2141419" />
+    <AcrylicBrush x:Key="CgTopBarGlassBrush" TintColor="#0C0C10" TintOpacity="0.72" TintLuminosityOpacity="0.6" FallbackColor="#F00C0C10" />
+    <SolidColorBrush x:Key="CgOverlayBrush" Color="#DB141419" />
+
+    <!-- Picture surfaces: art placeholder, progress tracks and text laid over pictures. -->
+    <SolidColorBrush x:Key="CgArtBrush" Color="#1A1A20" />
+    <SolidColorBrush x:Key="CgTrackBrush" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="CgTrackSoftBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="CgDotBrush" Color="#4DFFFFFF" />
+    <SolidColorBrush x:Key="CgOnPictureBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CgOnPictureSubBrush" Color="#BFFFFFFF" />
+    <SolidColorBrush x:Key="CgSpecTagLineBrush" Color="#61FFFFFF" />
+    <SolidColorBrush x:Key="CgSpecTagTextBrush" Color="#E0FFFFFF" />
+
+    <!-- Scrims and highlights (UX-VIS-15/16). Brushes are shared, so nothing animates their stops. -->
+    <LinearGradientBrush x:Key="CgTopShadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#8C000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgHeroScrimLeftBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#E00A0A0D" Offset="0" />
+        <GradientStop Color="#8C0A0A0D" Offset="0.38" />
+        <GradientStop Color="#000A0A0D" Offset="0.70" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgHeroScrimBottomBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#FF0A0A0D" Offset="0" />
+        <GradientStop Color="#660A0A0D" Offset="0.30" />
+        <GradientStop Color="#000A0A0D" Offset="0.60" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgBackdropScrimLeftBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#EB0A0A0D" Offset="0" />
+        <GradientStop Color="#9E0A0A0D" Offset="0.42" />
+        <GradientStop Color="#1A0A0A0D" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgBackdropScrimBottomBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#E60A0A0D" Offset="0" />
+        <GradientStop Color="#000A0A0D" Offset="0.55" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgFadeToBgBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,140">
+        <GradientStop Color="#000A0A0D" Offset="0" />
+        <GradientStop Color="#FF0A0A0D" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgCardShadeBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#8C000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="0.5" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CgSheenBrush" StartPoint="0,0.3" EndPoint="1,0.7">
+        <GradientStop Color="#00FFFFFF" Offset="0.30" />
+        <GradientStop Color="#29FFFFFF" Offset="0.47" />
+        <GradientStop Color="#00FFFFFF" Offset="0.62" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="CgCardGlowBrush" Center="0.5,0" GradientOrigin="0.5,0" RadiusX="1.2" RadiusY="0.9">
+        <GradientStop Color="#12FFFFFF" Offset="0" />
+        <GradientStop Color="#04FFFFFF" Offset="0.6" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Typography (UX-VIS-14). Fonts ship under Assets/Fonts; YaHei UI is the fallback when they are missing. -->
+    <FontFamily x:Key="CgFontFamily">ms-appx:///Assets/Fonts/InterVariable.ttf#Inter Variable, ms-appx:///Assets/Fonts/NotoSansSC-Variable.ttf#Noto Sans SC, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="CgMonoFontFamily">Cascadia Mono, Consolas</FontFamily>
+
+    <x:Double x:Key="CgPagePadding">56</x:Double>
+    <Thickness x:Key="CgPageMargin">56,0,56,0</Thickness>
+    <CornerRadius x:Key="CgCardRadius">12</CornerRadius>
+    <CornerRadius x:Key="CgListRadius">14</CornerRadius>
+    <CornerRadius x:Key="CgInputRadius">9</CornerRadius>
+    <CornerRadius x:Key="CgMenuRadius">14</CornerRadius>
+    <CornerRadius x:Key="CgOverlayRadius">18</CornerRadius>
+
+    <Style x:Key="CgPageTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="34" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+        <Setter Property="CharacterSpacing" Value="-20" />
+        <Setter Property="Foreground" Value="{StaticResource CgTextBrush}" />
+    </Style>
+    <Style x:Key="CgSectionTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="CharacterSpacing" Value="-10" />
+        <Setter Property="Foreground" Value="{StaticResource CgTextBrush}" />
+    </Style>
+    <Style x:Key="CgEyebrowStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="CharacterSpacing" Value="120" />
+        <Setter Property="Foreground" Value="{StaticResource CgFaintBrush}" />
+    </Style>
+    <Style x:Key="CgCardTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="Foreground" Value="{StaticResource CgTextBrush}" />
+    </Style>
+    <Style x:Key="CgCardSubStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="Foreground" Value="{StaticResource CgFaintBrush}" />
+    </Style>
+    <Style x:Key="CgSubTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource CgSubBrush}" />
+    </Style>
+    <Style x:Key="CgHintTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="18" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource CgFaintBrush}" />
+    </Style>
+
+    <CornerRadius x:Key="ControlCornerRadius">9</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
+
+    <!-- WinUI resources the stock controls read: accent, corners, font, flyout and dialog surfaces. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <Color x:Key="SystemAccentColor">#5B8CFF</Color>
+            <Color x:Key="SystemAccentColorLight1">#7AA2FF</Color>
+            <Color x:Key="SystemAccentColorLight2">#5B8CFF</Color>
+            <Color x:Key="SystemAccentColorLight3">#9AB8FF</Color>
+            <Color x:Key="SystemAccentColorDark1">#4A78E6</Color>
+            <Color x:Key="SystemAccentColorDark2">#3D66CC</Color>
+            <Color x:Key="SystemAccentColorDark3">#2F52AA</Color>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#5B8CFF" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E65B8CFF" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CC5B8CFF" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="#0A0A0D" />
+            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#F5F5F7" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#A8EBEBF5" />
+            <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="#66EBEBF5" />
+            <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorTertiaryBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ControlElevationBorderBrush" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#40000000" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#40000000" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#40000000" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#17FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#5B8CFF" />
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#40FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+            <AcrylicBrush x:Key="AcrylicInAppFillColorDefaultBrush" TintColor="#141419" TintOpacity="0.86" TintLuminosityOpacity="0.7" FallbackColor="#F2141419" />
+            <AcrylicBrush x:Key="FlyoutPresenterBackground" TintColor="#141419" TintOpacity="0.86" TintLuminosityOpacity="0.7" FallbackColor="#F2141419" />
+            <AcrylicBrush x:Key="MenuFlyoutPresenterBackground" TintColor="#141419" TintOpacity="0.86" TintLuminosityOpacity="0.7" FallbackColor="#F2141419" />
+            <!-- Search dims the window behind it (UX-BRW-10). -->
+            <SolidColorBrush x:Key="FlyoutLightDismissOverlayBackground" Color="#66000000" />
+            <SolidColorBrush x:Key="PopupLightDismissOverlayBackground" Color="#66000000" />
+            <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="ContentDialogBackground" Color="#15151A" />
+            <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#15151A" />
+            <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#99000000" />
+            <SolidColorBrush x:Key="ToolTipBackground" Color="#F2141419" />
+            <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackFill" Color="#38FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#38FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ScrollBarThumbFill" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#4DFFFFFF" />
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/InterVariable.ttf#Inter Variable, ms-appx:///Assets/Fonts/NotoSansSC-Variable.ttf#Noto Sans SC, Microsoft YaHei UI</FontFamily>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

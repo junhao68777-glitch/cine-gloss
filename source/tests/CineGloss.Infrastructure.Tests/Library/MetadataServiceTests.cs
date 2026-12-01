@@ -54,6 +54,58 @@ public sealed class MetadataServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Saves_logo_backdrop_and_cast_photos()
+    {
+        var root = repository.AddRoot(@"D:\Movies", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([Scanned(@"D:\Movies\Alpha.2020.mkv", 100)], []), _ => true, BaseTime);
+
+        var provider = new FakeProvider();
+        using var service = new MetadataService(repository, provider, new LibraryChanges(), paths, new FixedClock(BaseTime), new NullLog());
+        service.Start();
+        await service.WhenIdleAsync();
+
+        var summary = Assert.Single(repository.ListTitles(MediaKind.Movie));
+        var detail = repository.GetTitle(summary.Id)!;
+        var id = detail.TmdbId;
+        Assert.Contains($"w1280 tmdb-movie-{id}-backdrop.jpg", provider.Downloads);
+        Assert.Contains($"original tmdb-movie-{id}-logo.png", provider.Downloads);
+        Assert.Contains("w185 tmdb-person-7.jpg", provider.Downloads);
+        Assert.Equal($"tmdb-movie-{id}-logo.png", detail.LogoFile);
+        Assert.Equal("A line.", detail.TaglineEn);
+        Assert.Equal(["导演"], detail.Directors);
+        Assert.Equal("tmdb-person-7.jpg", detail.Cast[0].ProfileFile);
+        Assert.Null(detail.Cast[1].ProfileFile);
+    }
+
+    [Fact]
+    public async Task Refreshes_matched_titles_saved_by_an_older_version_by_id()
+    {
+        var root = repository.AddRoot(@"D:\Movies", BaseTime);
+        repository.ApplyScan(root.Id, new ScanChanges([Scanned(@"D:\Movies\Alpha.2020.mkv", 100)], []), _ => true, BaseTime);
+        var titleId = Assert.Single(repository.ListTitles(MediaKind.Movie)).Id;
+        repository.SaveMetadata(titleId, new MediaMetadata(MediaKind.Movie, 555, "旧资料", null, null, null, [], null, null, null,
+            null, null, []), [], new MetadataImages(null, null, null), isManual: true, BaseTime);
+        using (var connection = database.OpenConnection())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "UPDATE library_title SET metadata_version = 1";
+            command.ExecuteNonQuery();
+        }
+
+        var provider = new FakeProvider();
+        using var service = new MetadataService(repository, provider, new LibraryChanges(), paths, new FixedClock(BaseTime), new NullLog());
+        service.Start();
+        await service.WhenIdleAsync();
+
+        Assert.Equal(0, provider.SearchCalls);
+        Assert.Equal(1, provider.GetCalls);
+        var detail = repository.GetTitle(titleId)!;
+        Assert.Equal(555, detail.TmdbId);
+        Assert.Equal("TMDB-555", detail.Summary.Title);
+        Assert.Empty(repository.ListMetadataPending(includeFailed: true));
+    }
+
+    [Fact]
     public async Task Merges_requests_for_same_title()
     {
         var root = repository.AddRoot(@"D:\Movies", BaseTime);
@@ -211,11 +263,15 @@ public sealed class MetadataServiceTests : IDisposable
         private int searchCalls;
         private int nextId = 100;
         private readonly List<int> requestedSeasons = [];
+        private readonly List<string> downloads = [];
+        private int getCalls;
 
         public bool IsConfigured => configured;
         public int MaxConcurrency => Volatile.Read(ref maxConcurrency);
         public int SearchCalls => Volatile.Read(ref searchCalls);
         public IReadOnlyList<int> RequestedSeasons { get { lock (requestedSeasons) return [.. requestedSeasons]; } }
+        public IReadOnlyList<string> Downloads { get { lock (downloads) return [.. downloads]; } }
+        public int GetCalls => Volatile.Read(ref getCalls);
 
         public async Task<IReadOnlyList<MetadataCandidate>> SearchAsync(MediaKind kind, string query, int? year, CancellationToken ct)
         {
@@ -242,10 +298,19 @@ public sealed class MetadataServiceTests : IDisposable
             }
         }
 
-        public Task<MediaMetadata> GetAsync(MediaKind kind, int tmdbId, CancellationToken ct) =>
-            Task.FromResult(new MediaMetadata(kind, tmdbId, $"TMDB-{tmdbId}", $"Orig-{tmdbId}", "简介", 8.5,
+        public Task<MediaMetadata> GetAsync(MediaKind kind, int tmdbId, CancellationToken ct)
+        {
+            Interlocked.Increment(ref getCalls);
+            return Task.FromResult(new MediaMetadata(kind, tmdbId, $"TMDB-{tmdbId}", $"Orig-{tmdbId}", "简介", 8.5,
                 ["剧情"], "2020-01-01", kind == MediaKind.Movie ? 120 : null, kind == MediaKind.Tv ? 5 : null,
-                "/poster.jpg", "/backdrop.jpg", ["Char A"]));
+                "/poster.jpg", "/backdrop.jpg", ["Char A"])
+            {
+                LogoPath = "/logo.png",
+                TaglineEn = "A line.",
+                Directors = ["导演"],
+                Cast = [new CastMember(7, "演员", "Role", "/p7.jpg"), new CastMember(8, "无头像", null, null)]
+            });
+        }
 
         public Task<IReadOnlyList<EpisodeName>> GetSeasonAsync(int tvId, int season, CancellationToken ct)
         {
@@ -255,6 +320,7 @@ public sealed class MetadataServiceTests : IDisposable
 
         public Task DownloadImageAsync(string imagePath, string size, string destinationFile, CancellationToken ct)
         {
+            lock (downloads) downloads.Add($"{size} {Path.GetFileName(destinationFile)}");
             Directory.CreateDirectory(Path.GetDirectoryName(destinationFile)!);
             File.WriteAllBytes(destinationFile, [0xFF, 0xD8, 0xFF, 0xD9]);
             return Task.CompletedTask;

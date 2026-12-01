@@ -1,250 +1,340 @@
 <Page x:Class="CineGloss.App.Windows.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:CineGloss.App.Windows.Controls">
-    <Grid Padding="28,24" ColumnSpacing="24">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="142" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <StackPanel Spacing="8">
-            <TextBlock Text="设置" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,8" />
-            <Button x:Name="AppearanceNav" Content="外观" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnAppearanceNavClick" />
-            <Button x:Name="LibraryNav" Content="媒体库" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnLibraryNavClick" />
-            <Button x:Name="PlaybackNav" Content="播放" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnPlaybackNavClick" />
-            <Button x:Name="SubtitleNav" Content="字幕" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnSubtitleNavClick" />
-            <Button x:Name="LookupNav" Content="查词" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnLookupNavClick" />
-            <Button x:Name="TranslationNav" Content="AI 翻译" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnTranslationNavClick" />
-            <Button x:Name="GamepadNav" Content="手柄" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnGamepadNavClick" />
-            <Button x:Name="CacheNav" Content="缓存管理" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnCacheNavClick" />
-            <Button x:Name="AboutNav" Content="关于" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                    Click="OnAboutNavClick" />
+    xmlns:controls="using:CineGloss.App.Windows.Controls"
+    Background="{StaticResource CgBgBrush}">
+    <Page.Resources>
+        <Style x:Key="GroupButtonStyle" TargetType="Button" BasedOn="{StaticResource CgGhostButtonStyle}">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{StaticResource CgSubBrush}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <!-- Section names inside a group: uppercase-style eyebrow above a rounded list. -->
+        <Style x:Key="FirstSectionStyle" TargetType="TextBlock" BasedOn="{StaticResource CgEyebrowStyle}">
+            <Setter Property="Margin" Value="4,0,4,8" />
+        </Style>
+        <Style x:Key="SectionStyle" TargetType="TextBlock" BasedOn="{StaticResource CgEyebrowStyle}">
+            <Setter Property="Margin" Value="4,26,4,8" />
+        </Style>
+        <Style x:Key="KeysNoteStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="19" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="2,0,2,14" />
+            <Setter Property="Foreground" Value="{StaticResource CgFaintBrush}" />
+        </Style>
+        <Style x:Key="KeysCardStyle" TargetType="Grid">
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource CgLineBrush}" />
+            <Setter Property="Background" Value="{StaticResource CgSurfaceBrush}" />
+        </Style>
+        <Style x:Key="KeysStatusStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="16,12,16,14" />
+            <Setter Property="Foreground" Value="{StaticResource CgFaintBrush}" />
+        </Style>
+        <Style x:Key="DisclosureButtonStyle" TargetType="Button" BasedOn="{StaticResource CgGhostButtonStyle}">
+            <Setter Property="Height" Value="48" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+    </Page.Resources>
+
+    <!-- UX-SET layout: about 240px of title and groups on the left, the selected group (at most 760px) on the right. -->
+    <Grid Padding="56,0,0,0" ColumnSpacing="40">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="240" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,104,0,0">
+            <TextBlock Text="设置" Style="{StaticResource CgPageTitleStyle}" Margin="0,0,0,22" />
+            <Grid>
+                <Canvas x:Name="GroupLayer" IsHitTestVisible="False">
+                    <Border x:Name="GroupPill" Background="{StaticResource CgFill2Brush}" CornerRadius="10" />
+                </Canvas>
+                <StackPanel x:Name="Groups" Spacing="2">
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="通用">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="sliders" Size="18" /><TextBlock Text="通用" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="播放">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="film" Size="18" /><TextBlock Text="播放" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="字幕">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="cc" Size="18" /><TextBlock Text="字幕" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="查词">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="book" Size="18" /><TextBlock Text="查词" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="AI 翻译">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="sparkle" Size="18" /><TextBlock Text="AI 翻译" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="媒体库">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="folder" Size="18" /><TextBlock Text="媒体库" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="键位">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="gamepad" Size="18" /><TextBlock Text="键位" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="缓存">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="db" Size="18" /><TextBlock Text="缓存" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GroupButtonStyle}" Click="OnGroupClick" AutomationProperties.Name="关于">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><controls:IconView Kind="about" Size="18" /><TextBlock Text="关于" /></StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </StackPanel>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="24" MaxWidth="850" HorizontalAlignment="Left" Padding="0,0,12,24">
-                <controls:AppearanceSettingsPanel x:Name="AppearanceSection" />
-                <controls:LibrarySettingsPanel x:Name="LibrarySection" />
-                <StackPanel x:Name="PlaybackSection" Spacing="16">
-                    <TextBlock Text="播放" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="音频输出设备" VerticalAlignment="Center" />
-                        <ComboBox x:Name="DevicePicker" Grid.Column="1" MaxWidth="420" DisplayMemberPath="Description"
-                                  SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="音频直通" />
-                            <TextBlock Text="下次打开视频时生效" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
+
+        <ScrollViewer x:Name="BodyScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" SizeChanged="OnBodySizeChanged">
+            <Grid x:Name="Bodies" HorizontalAlignment="Left" Padding="0,166,56,80">
+                <!-- 通用 -->
+                <controls:AppearanceSettingsPanel />
+
+                <!-- 播放 -->
+                <StackPanel Visibility="Collapsed">
+                    <TextBlock Text="音频" Style="{StaticResource FirstSectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="音频输出设备">
+                                <ComboBox x:Name="DevicePicker" MaxWidth="320" DisplayMemberPath="Description"
+                                          SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="音频直通（HDMI）" Hint="下次打开视频时生效">
+                                <ToggleSwitch x:Name="Passthrough" Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <ToggleSwitch x:Name="Passthrough" Grid.Column="1" OffContent="关" OnContent="开"
-                                      Toggled="OnPassthroughChanged" AutomationProperties.Name="音频直通" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="播到多少算看完" VerticalAlignment="Center" />
-                        <ComboBox x:Name="Threshold" Grid.Column="1" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
-                    </Grid>
+                    </Border>
+                    <TextBlock Text="观看记录" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="播到多少算看完">
+                                <ComboBox x:Name="Threshold" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
+                            </controls:SettingsRow>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                <StackPanel x:Name="SubtitleSection" Spacing="16">
-                    <TextBlock Text="字幕" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="原文字号" VerticalAlignment="Center" />
-                        <ComboBox x:Name="OriginalSizePicker" Grid.Column="1" DisplayMemberPath="Label"
-                                  SelectionChanged="OnOriginalSizeChanged" AutomationProperties.Name="原文字号" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="译文字号" VerticalAlignment="Center" />
-                        <ComboBox x:Name="TranslationSizePicker" Grid.Column="1" DisplayMemberPath="Label"
-                                  SelectionChanged="OnTranslationSizeChanged" AutomationProperties.Name="译文字号" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="离底部的距离" VerticalAlignment="Center" />
-                        <ComboBox x:Name="BottomOffsetPicker" Grid.Column="1" DisplayMemberPath="Label"
-                                  SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="离底部的距离" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="原文模式下的译文" />
-                            <TextBlock Text="模糊遮挡：译文模糊显示在原文下方，指向它或按 T、手柄 A 时变清楚。按需显示：按 T、手柄 A 或点“译”才出现" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+
+                <!-- 字幕 -->
+                <StackPanel Visibility="Collapsed">
+                    <TextBlock Text="字号和位置" Style="{StaticResource FirstSectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="原文字号">
+                                <ComboBox x:Name="OriginalSizePicker" DisplayMemberPath="Label"
+                                          SelectionChanged="OnOriginalSizeChanged" AutomationProperties.Name="原文字号" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="译文字号">
+                                <ComboBox x:Name="TranslationSizePicker" DisplayMemberPath="Label"
+                                          SelectionChanged="OnTranslationSizeChanged" AutomationProperties.Name="译文字号" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="字幕离底部的距离">
+                                <ComboBox x:Name="BottomOffsetPicker" DisplayMemberPath="Label"
+                                          SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="字幕离底部的距离" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <ComboBox x:Name="OriginalModeTranslationPicker" Grid.Column="1" DisplayMemberPath="Label" VerticalAlignment="Center"
-                                  SelectionChanged="OnOriginalModeTranslationChanged" AutomationProperties.Name="原文模式下的译文" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="手动暂停时自动显示译文" />
-                            <TextBlock Text="只显示原文时，手动暂停后当前句译文自动显示或变清楚" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Text="译文" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="原文模式下的译文"
+                                                  Hint="模糊遮挡：译文模糊显示在原文下方，指向它或按 T、手柄 A 时变清楚。按需显示：按 T、手柄 A 或点“译”才出现">
+                                <ComboBox x:Name="OriginalModeTranslationPicker" DisplayMemberPath="Label"
+                                          SelectionChanged="OnOriginalModeTranslationChanged" AutomationProperties.Name="原文模式下的译文" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="手动暂停时自动显示译文" Hint="只显示原文时，手动暂停后当前句译文自动显示或变清楚">
+                                <ToggleSwitch x:Name="RevealOnPauseToggle" Toggled="OnRevealOnPauseChanged"
+                                              AutomationProperties.Name="手动暂停时自动显示译文" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <ToggleSwitch x:Name="RevealOnPauseToggle" Grid.Column="1" OffContent="关" OnContent="开" VerticalAlignment="Center"
-                                      Toggled="OnRevealOnPauseChanged" AutomationProperties.Name="手动暂停时自动显示译文" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="显示句子条" />
-                            <TextBlock Text="在进度条下方按句显示前后约 1 分钟的字幕，点击跳到该句" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Text="句子条" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="显示句子条" Hint="在进度条下方按句显示前后约 1 分钟的字幕，点击跳到该句">
+                                <ToggleSwitch x:Name="ShowCueStripToggle" Toggled="OnShowCueStripChanged" AutomationProperties.Name="显示句子条" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="句子条位置" Hint="常驻：控制栏隐藏后仍显示在画面底部">
+                                <ComboBox x:Name="CueStripPlacementPicker" DisplayMemberPath="Label"
+                                          SelectionChanged="OnCueStripPlacementChanged" AutomationProperties.Name="句子条位置" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <ToggleSwitch x:Name="ShowCueStripToggle" Grid.Column="1" OffContent="关" OnContent="开" VerticalAlignment="Center"
-                                      Toggled="OnShowCueStripChanged" AutomationProperties.Name="显示句子条" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="句子条位置" />
-                            <TextBlock Text="常驻：控制栏隐藏后仍显示在画面底部" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ComboBox x:Name="CueStripPlacementPicker" Grid.Column="1" DisplayMemberPath="Label" VerticalAlignment="Center"
-                                  SelectionChanged="OnCueStripPlacementChanged" AutomationProperties.Name="句子条位置" />
-                    </Grid>
+                    </Border>
                 </StackPanel>
-                <StackPanel x:Name="LookupSection" Spacing="16">
-                    <TextBlock Text="查词" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="标出考研词汇（橙色下划线）" VerticalAlignment="Center" />
-                        <ToggleSwitch x:Name="MarkKaoyanToggle" Grid.Column="1" OffContent="关" OnContent="开"
-                                      Toggled="OnMarkKaoyanChanged" AutomationProperties.Name="标出考研词汇（橙色下划线）" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="标出六级词汇（蓝色下划线）" VerticalAlignment="Center" />
-                        <ToggleSwitch x:Name="MarkCet6Toggle" Grid.Column="1" OffContent="关" OnContent="开"
-                                      Toggled="OnMarkCet6Changed" AutomationProperties.Name="标出六级词汇（蓝色下划线）" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="查词时自动暂停" VerticalAlignment="Center" />
-                        <ToggleSwitch x:Name="AutoPauseToggle" Grid.Column="1" OffContent="关" OnContent="开"
-                                      Toggled="OnAutoPauseChanged" AutomationProperties.Name="查词时自动暂停" />
-                    </Grid>
+
+                <!-- 查词 -->
+                <StackPanel Visibility="Collapsed">
+                    <TextBlock Text="单词标记" Style="{StaticResource FirstSectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="标出考研词汇（橙色下划线）">
+                                <ToggleSwitch x:Name="MarkKaoyanToggle" Toggled="OnMarkKaoyanChanged" AutomationProperties.Name="标出考研词汇（橙色下划线）" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="标出六级词汇（蓝色下划线）">
+                                <ToggleSwitch x:Name="MarkCet6Toggle" Toggled="OnMarkCet6Changed" AutomationProperties.Name="标出六级词汇（蓝色下划线）" />
+                            </controls:SettingsRow>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="查词" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="查词时自动暂停">
+                                <ToggleSwitch x:Name="AutoPauseToggle" Toggled="OnAutoPauseChanged" AutomationProperties.Name="查词时自动暂停" />
+                            </controls:SettingsRow>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                <StackPanel x:Name="TranslationSection" Spacing="16">
-                    <TextBlock Text="AI 翻译" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="服务" VerticalAlignment="Center" />
-                        <ComboBox x:Name="ProviderPicker" Grid.Column="1" Width="260" DisplayMemberPath="Label"
-                                  SelectionChanged="OnProviderChanged" AutomationProperties.Name="服务" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="接口地址" />
-                            <TextBlock x:Name="BaseUrlErrorText" Foreground="{ThemeResource BrowseDangerBrush}" FontSize="12" Visibility="Collapsed" />
+
+                <!-- AI 翻译 -->
+                <StackPanel Visibility="Collapsed">
+                    <TextBlock Text="接口" Style="{StaticResource FirstSectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="服务">
+                                <ComboBox x:Name="ProviderPicker" Width="240" DisplayMemberPath="Label"
+                                          SelectionChanged="OnProviderChanged" AutomationProperties.Name="服务" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow x:Name="BaseUrlRow" Label="接口地址">
+                                <TextBox x:Name="BaseUrlBox" Width="300" LostFocus="OnBaseUrlLostFocus" AutomationProperties.Name="接口地址" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow x:Name="ApiKeyRow" Label="API Key">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PasswordBox x:Name="ApiKeyBox" Width="200" PlaceholderText="输入 API Key" AutomationProperties.Name="API Key" />
+                                    <Button x:Name="SaveKeyButton" Content="保存" Style="{StaticResource CgSmallButtonStyle}" Click="OnSaveKeyClick" />
+                                    <Button x:Name="ClearKeyButton" Content="清除" Style="{StaticResource CgSmallButtonStyle}" Click="OnClearKeyClick" />
+                                </StackPanel>
+                            </controls:SettingsRow>
+                            <controls:SettingsRow x:Name="ConnectionRow" Label="测试连接">
+                                <Button x:Name="TestConnectionButton" Content="测试连接" Style="{StaticResource CgSmallButtonStyle}"
+                                        Click="OnTestConnectionClick" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <TextBox x:Name="BaseUrlBox" Grid.Column="1" Width="360" LostFocus="OnBaseUrlLostFocus"
-                                 AutomationProperties.Name="接口地址" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="API Key" />
-                            <TextBlock x:Name="KeyStatusText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
+                    </Border>
+                    <TextBlock Text="模型" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="模型名" Hint="与翻译页的“模型”是同一份设置；deepseek-flash 即 DeepSeek V4.1 Flash">
+                                <ComboBox x:Name="ModelBox" Width="240" IsEditable="True"
+                                          SelectionChanged="OnModelSelectionChanged" LostFocus="OnModelLostFocus"
+                                          TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="思考强度" Hint="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考">
+                                <controls:Segmented x:Name="EffortSwitch" AutomationProperties.Name="思考强度" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="上下文长度（tokens）">
+                                <NumberBox x:Name="ContextTokensBox" Width="180" Minimum="4096" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="OnContextTokensChanged" AutomationProperties.Name="上下文长度（tokens）" />
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="最大输出（tokens）">
+                                <NumberBox x:Name="MaxOutputTokensBox" Width="180" Minimum="256" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="OnMaxOutputTokensChanged" AutomationProperties.Name="最大输出（tokens）" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <PasswordBox x:Name="ApiKeyBox" Width="240" PlaceholderText="输入 API Key"
-                                         AutomationProperties.Name="API Key" />
-                            <Button x:Name="SaveKeyButton" Content="保存" Click="OnSaveKeyClick" />
-                            <Button x:Name="ClearKeyButton" Content="清除" Click="OnClearKeyClick" />
+                    </Border>
+                    <!-- 批次 is folded (UX-SET AI 翻译); the chevron turns down when open. -->
+                    <Button x:Name="BatchHeader" Style="{StaticResource DisclosureButtonStyle}" Margin="0,16,0,0" Padding="4,0,8,0"
+                            Height="32" CornerRadius="10" HorizontalAlignment="Left" Click="OnBatchHeaderClick" AutomationProperties.Name="批次">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="批次" Style="{StaticResource CgEyebrowStyle}" VerticalAlignment="Center" />
+                            <FontIcon x:Name="BatchChevron" Glyph="&#xE76C;" FontSize="10" Foreground="{StaticResource CgFaintBrush}"
+                                      RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center">
+                                <FontIcon.RenderTransform><RotateTransform /></FontIcon.RenderTransform>
+                            </FontIcon>
                         </StackPanel>
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="模型名" />
-                            <TextBlock Text="deepseek-flash 即 DeepSeek V4.1 Flash" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
-                        </StackPanel>
-                        <ComboBox x:Name="ModelBox" Grid.Column="1" Width="260" IsEditable="True"
-                                  SelectionChanged="OnModelSelectionChanged" LostFocus="OnModelLostFocus"
-                                  TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="上下文长度（tokens）" VerticalAlignment="Center" />
-                        <NumberBox x:Name="ContextTokensBox" Grid.Column="1" Width="200" Minimum="4096" SpinButtonPlacementMode="Compact"
-                                   ValueChanged="OnContextTokensChanged" AutomationProperties.Name="上下文长度（tokens）" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="最大输出（tokens）" VerticalAlignment="Center" />
-                        <NumberBox x:Name="MaxOutputTokensBox" Grid.Column="1" Width="200" Minimum="256" SpinButtonPlacementMode="Compact"
-                                   ValueChanged="OnMaxOutputTokensChanged" AutomationProperties.Name="最大输出（tokens）" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="思考强度" />
-                            <TextBlock Text="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
-                        </StackPanel>
-                        <ComboBox x:Name="EffortPicker" Grid.Column="1" Width="200" DisplayMemberPath="Label"
-                                  SelectionChanged="OnEffortChanged" AutomationProperties.Name="思考强度" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock x:Name="ConnectionResultText" Foreground="{ThemeResource BrowseTextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <Button x:Name="TestConnectionButton" Grid.Column="1" Content="测试连接" Click="OnTestConnectionClick" />
-                    </Grid>
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="联网搜索剧集资料" />
-                            <TextBlock Text="仅 DeepSeek。只发送剧名、年份和季号，用于查找官方中文译名。" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="WebSearchToggle" Grid.Column="1" Toggled="OnWebSearchToggled"
-                                      AutomationProperties.Name="联网搜索剧集资料" />
-                    </Grid>
-                    <Expander Header="高级" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                        <StackPanel Spacing="12" Padding="0,8,0,0">
-                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="第一批条数" VerticalAlignment="Center" />
-                                <NumberBox x:Name="FirstBatchSizeBox" Grid.Column="1" Width="160" Minimum="10" Maximum="150" SpinButtonPlacementMode="Compact"
+                    </Button>
+                    <Border x:Name="BatchList" Style="{StaticResource CgListStyle}" Margin="0,4,0,0" Visibility="Collapsed">
+                        <StackPanel>
+                            <controls:SettingsRow Label="第一批条数">
+                                <NumberBox x:Name="FirstBatchSizeBox" Width="150" Minimum="10" Maximum="150" SpinButtonPlacementMode="Compact"
                                            ValueChanged="OnFirstBatchSizeChanged" AutomationProperties.Name="第一批条数" />
-                            </Grid>
-                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="之后每批最多条数" VerticalAlignment="Center" />
-                                <NumberBox x:Name="BatchSizeBox" Grid.Column="1" Width="160" Minimum="20" Maximum="400" SpinButtonPlacementMode="Compact"
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="之后每批最多条数">
+                                <NumberBox x:Name="BatchSizeBox" Width="150" Minimum="20" Maximum="400" SpinButtonPlacementMode="Compact"
                                            ValueChanged="OnBatchSizeChanged" AutomationProperties.Name="之后每批最多条数" />
-                            </Grid>
-                            <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="每批前后各带上下文条数" VerticalAlignment="Center" />
-                                <NumberBox x:Name="ContextCuesBox" Grid.Column="1" Width="160" Minimum="0" Maximum="30" SpinButtonPlacementMode="Compact"
+                            </controls:SettingsRow>
+                            <controls:SettingsRow Label="每批前后各带上下文条数">
+                                <NumberBox x:Name="ContextCuesBox" Width="150" Minimum="0" Maximum="30" SpinButtonPlacementMode="Compact"
                                            ValueChanged="OnContextCuesChanged" AutomationProperties.Name="每批前后各带上下文条数" />
-                            </Grid>
+                            </controls:SettingsRow>
                         </StackPanel>
-                    </Expander>
-                </StackPanel>
-                <StackPanel x:Name="GamepadSection" Spacing="16">
-                    <TextBlock Text="手柄" FontSize="22" FontWeight="SemiBold" />
-                    <Grid Background="{ThemeResource BrowseCardBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="虚拟光标速度" />
-                            <TextBlock Text="推满右摇杆时光标移动的快慢" Foreground="{ThemeResource BrowseTextSecondaryBrush}" FontSize="12" />
+                    </Border>
+                    <TextBlock Text="剧集背景" Style="{StaticResource SectionStyle}" />
+                    <Border Style="{StaticResource CgListStyle}">
+                        <StackPanel>
+                            <controls:SettingsRow Label="联网搜索剧集资料" Hint="仅 DeepSeek。只发送剧名、年份和季号，用于查找官方中文译名。">
+                                <ToggleSwitch x:Name="WebSearchToggle" Toggled="OnWebSearchToggled" AutomationProperties.Name="联网搜索剧集资料" />
+                            </controls:SettingsRow>
                         </StackPanel>
-                        <ComboBox x:Name="CursorSpeedPicker" Grid.Column="1" DisplayMemberPath="Label"
-                                  SelectionChanged="OnCursorSpeedChanged" AutomationProperties.Name="虚拟光标速度" />
-                    </Grid>
-                    <TextBlock Text="按键暂时只能查看，修改放到以后的版本。" Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
-                    <StackPanel x:Name="GamepadKeySections" Spacing="16" />
+                    </Border>
                 </StackPanel>
-                <controls:CacheSettingsPanel x:Name="CacheSection" />
-                <controls:AboutSettingsPanel x:Name="AboutSection" />
-            </StackPanel>
+
+                <!-- 媒体库 -->
+                <controls:LibrarySettingsPanel Visibility="Collapsed" />
+
+                <!-- 键位 (UX-KEY-07..11, read-only for now) -->
+                <StackPanel Visibility="Collapsed">
+                    <controls:Segmented x:Name="KeysTabs" Margin="0,0,0,14" AutomationProperties.Name="键位分页" />
+                    <StackPanel x:Name="GamepadTab">
+                        <TextBlock Style="{StaticResource KeysNoteStyle}"
+                                   Text="这里是播放页观看状态（控制栏收起时）的按键。推动右摇杆移动查词光标。" />
+                        <Grid Style="{StaticResource KeysCardStyle}">
+                            <Rectangle Fill="{StaticResource CgCardGlowBrush}" IsHitTestVisible="False" />
+                            <StackPanel Padding="0,10,0,0">
+                                <controls:GamepadDiagram />
+                                <TextBlock Style="{StaticResource KeysStatusStyle}" Text="按键暂时只能查看，修改放到以后的版本。" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Style="{StaticResource CgListStyle}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <controls:SettingsRow Label="虚拟光标速度" Hint="推满右摇杆时光标移动的快慢">
+                                    <ComboBox x:Name="CursorSpeedPicker" DisplayMemberPath="Label"
+                                              SelectionChanged="OnCursorSpeedChanged" AutomationProperties.Name="虚拟光标速度" />
+                                </controls:SettingsRow>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CgListStyle}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <Button x:Name="OtherKeysHeader" Style="{StaticResource DisclosureButtonStyle}" Click="OnOtherKeysClick"
+                                        AutomationProperties.Name="其他场景的按键（固定）">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon x:Name="OtherKeysChevron" Glyph="&#xE76C;" FontSize="12" Foreground="{StaticResource CgFaintBrush}"
+                                                  RenderTransformOrigin="0.5,0.5">
+                                            <FontIcon.RenderTransform><RotateTransform /></FontIcon.RenderTransform>
+                                        </FontIcon>
+                                        <TextBlock Text="其他场景的按键（固定）" Foreground="{StaticResource CgTextBrush}" />
+                                    </StackPanel>
+                                </Button>
+                                <Grid x:Name="OtherKeysGrid" Padding="18,0,18,16" ColumnSpacing="22" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="KeyboardTab" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource KeysNoteStyle}"
+                                   Text="播放页的快捷键。浏览页用方向键、Enter、Esc 移动和确认。" />
+                        <Grid Style="{StaticResource KeysCardStyle}">
+                            <Rectangle Fill="{StaticResource CgCardGlowBrush}" IsHitTestVisible="False" />
+                            <StackPanel Padding="14,16,14,0">
+                                <controls:KeyboardDiagram />
+                                <TextBlock Style="{StaticResource KeysStatusStyle}" Text="按键暂时只能查看，修改放到以后的版本。" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid x:Name="KeyboardList" Margin="0,14,0,0" ColumnSpacing="18" RowSpacing="2">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 缓存 -->
+                <controls:CacheSettingsPanel Visibility="Collapsed" />
+
+                <!-- 关于 -->
+                <controls:AboutSettingsPanel Visibility="Collapsed" />
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

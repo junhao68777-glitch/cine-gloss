@@ -15,23 +15,16 @@ namespace CineGloss.App.Windows;
 public sealed partial class MainWindow : Window
 {
     private bool closing;
-    private readonly ThemeController themeController;
     internal Frame ContentRoot => RootFrame;
     internal PageNavigator Navigator { get; }
     internal GamepadInput Gamepad { get; }
-    internal void RefreshTitleBarTheme() => themeController.UpdateTitleBarButtons();
 
     public MainWindow()
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        var services = ((App)Application.Current).Services.Provider;
-        themeController = new ThemeController(
-            this,
-            services.GetRequiredService<ISettingsStore>(),
-            services.GetRequiredService<IUiDispatcher>());
-        themeController.Apply();
+        ThemeController.Apply(this);
         Navigator = new PageNavigator(this, RootFrame);
         var emulation = Environment.GetEnvironmentVariable("CINEGLOSS_GAMEPAD_EMULATION") == "1";
         Gamepad = new GamepadInput(this, DispatcherQueue, () => RootFrame.Content as IGamepadHandler, emulation);
@@ -61,7 +54,6 @@ public sealed partial class MainWindow : Window
     private async void OnClosed(object sender, WindowEventArgs args)
     {
         RootFrame.Navigated -= OnRootNavigated;
-        themeController.Dispose();
         Gamepad.Dispose();
         if (RootFrame.Content is PlayerPage player)
             await player.CloseAsync();

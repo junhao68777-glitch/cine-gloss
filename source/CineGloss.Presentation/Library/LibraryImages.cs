@@ -11,6 +11,9 @@ public sealed class LibraryImages(string postersDirectory, string framesDirector
 
     public string? Backdrop(string? backdropFile) => Resolve(postersDirectory, backdropFile);
 
+    /// <summary>Title logos and cast photos are cached beside the posters.</summary>
+    public string? Cached(string? fileName) => Resolve(postersDirectory, fileName);
+
     private string? Resolve(string directory, string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))

@@ -80,8 +80,11 @@ public sealed partial class PlayerPage : Page
         InitializeComponent();
         shiftLock.Changed += OnShiftLockChanged;
         CueStrip.CueClicked += OnCueStripClicked;
+        ModeSwitch.Items = ["原文", "双语", "译文"];
+        ModeSwitch.SelectionChanged += OnModeSwitchChanged;
+        SidePanel.CloseRequested += (_, _) => viewModel?.ToggleSidePanel();
         StageCueStrip.CueClicked += OnCueStripClicked;
-        foreach (var flyout in new FlyoutBase[] { ModeMenu, AudioMenu, SpeedMenu, VolumeFlyout })
+        foreach (var flyout in new FlyoutBase[] { AudioMenu, SpeedMenu, VolumeFlyout })
         {
             flyout.ShouldConstrainToRootBounds = true;
             FocusDriver.Track(flyout);
@@ -275,29 +278,39 @@ public sealed partial class PlayerPage : Page
         if (viewModel is not { } vm)
             return;
         TitleText.Text = vm.Title;
-        PlayButton.Content = vm.IsPaused ? "播放" : "暂停";
+        PlayIcon.Kind = vm.IsPaused ? "play" : "pause";
         PrevCueButton.IsEnabled = vm.HasCues;
         NextCueButton.IsEnabled = vm.HasCues;
-        TimeLabel.Text = $"{vm.PositionText} / {vm.DurationText}";
+        TimeLabel.Text = vm.PositionText;
+        RemainingLabel.Text = vm.RemainingText;
+        SpeedText.Text = $"{(vm.Speed > 0 ? vm.Speed : 1).ToString("0.0#", CultureInfo.InvariantCulture)}×";
         AudioButton.IsEnabled = vm.AudioTracks.Count > 0 || vm.Subtitles is not null;
         Progress.IsEnabled = vm.Duration > TimeSpan.Zero;
         Progress.Maximum = Math.Max(1, vm.Duration.TotalSeconds);
         playerTranslations?.SetDuration(vm.Duration);
+        SidePanel.TranslationPanel.SetPlayhead(vm.Duration > TimeSpan.Zero ? vm.Position / vm.Duration : null);
         if (!seeking)
             Progress.Value = vm.Position.TotalSeconds;
         syncingVolume = true;
         VolumeSlider.Value = vm.Volume;
+        InlineVolume.Value = vm.Volume;
+        VolumeIcon.Kind = vm.Volume <= 0 ? "volOff" : "vol";
         syncingVolume = false;
         ToastText.Text = vm.Toast ?? "";
         ToastPanel.Visibility = vm.Toast is null ? Visibility.Collapsed : Visibility.Visible;
         SidePanel.Visibility = vm.IsSidePanelOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (vm.IsSidePanelOpen)
+            PanelIcon.Foreground = Themes.Palette.Brush("CgAccentBrush");
+        else
+            PanelIcon.ClearValue(ForegroundProperty);
+        ModeSwitch.IsEnabled = vm.Subtitles is { IsOriginalAssStyle: false };
         if (vm.Subtitles is { } subs)
         {
-            ModeButtonText.Text = subs.Mode switch
+            ModeSwitch.SelectedIndex = subs.Mode switch
             {
-                SubtitleDisplayMode.Bilingual => "双语",
-                SubtitleDisplayMode.Translation => "译文",
-                _ => "原文"
+                SubtitleDisplayMode.Bilingual => 1,
+                SubtitleDisplayMode.Translation => 2,
+                _ => 0
             };
             SubtitlesView.SetStyle(subs.Style);
             SubtitlesView.SetLines(subs.CurrentLines);
@@ -426,6 +439,7 @@ public sealed partial class PlayerPage : Page
                 element.Opacity = visible ? 1 : 0;
                 element.IsHitTestVisible = visible;
             }
+            ControlsShift.Y = 0;
         }
         else
         {
@@ -443,6 +457,17 @@ public sealed partial class PlayerPage : Page
                 next.Children.Add(fade);
                 element.IsHitTestVisible = visible;
             }
+            // UX-VIS-10: the control card rises 10px as it fades in.
+            var rise = new DoubleAnimation
+            {
+                From = visible ? 10 : ControlsShift.Y,
+                To = visible ? 0 : 10,
+                Duration = new Duration(TimeSpan.FromMilliseconds(200)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            Storyboard.SetTarget(rise, ControlsShift);
+            Storyboard.SetTargetProperty(rise, "Y");
+            next.Children.Add(rise);
             controlsAnimation = next;
             next.Begin();
         }
@@ -748,6 +773,18 @@ public sealed partial class PlayerPage : Page
         viewModel?.SeekTo(TimeSpan.FromSeconds(Progress.Value));
     }
 
+    private void OnModeSwitchChanged(object? sender, int index)
+    {
+        if (viewModel is not { } vm || vm.Subtitles is null)
+            return;
+        vm.SetSubtitleMode(index switch
+        {
+            1 => SubtitleDisplayMode.Bilingual,
+            2 => SubtitleDisplayMode.Translation,
+            _ => SubtitleDisplayMode.Original
+        });
+    }
+
     private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (!syncingVolume)
@@ -815,27 +852,6 @@ public sealed partial class PlayerPage : Page
                         AudioMenu.Items.Add(toggle);
                     }
                 }
-            }
-        }
-        else if (flyout == ModeMenu && vm.Subtitles is { } modeSubs)
-        {
-            ModeMenu.Items.Clear();
-            foreach (var (mode, label) in new[]
-            {
-                (SubtitleDisplayMode.Original, "只显示原文"),
-                (SubtitleDisplayMode.Bilingual, "双语"),
-                (SubtitleDisplayMode.Translation, "只显示译文")
-            })
-            {
-                var item = new RadioMenuFlyoutItem
-                {
-                    Text = label,
-                    GroupName = "SubtitleMode",
-                    IsChecked = modeSubs.Mode == mode,
-                    IsEnabled = !modeSubs.IsOriginalAssStyle
-                };
-                item.Click += (_, _) => vm.SetSubtitleMode(mode);
-                ModeMenu.Items.Add(item);
             }
         }
         else if (flyout == SpeedMenu)
@@ -921,7 +937,7 @@ public sealed partial class PlayerPage : Page
         var window = HostWindow.AppWindow;
         var full = window.Presenter.Kind != AppWindowPresenterKind.FullScreen;
         window.SetPresenter(full ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
-        FullscreenButton.Content = full ? "退出全屏" : "全屏";
+        FullscreenIcon.Kind = full ? "fullExit" : "full";
     }
 
     private void ApplyHdrState(DisplayHdrState state)

@@ -173,12 +173,22 @@ public sealed partial class SubtitleOverlay : UserControl
         }
     }
 
+    /// <summary>Height the control card covers at the bottom of the video, including its gap (UX-PLY-02/03).</summary>
+    public double ControlsReserve { get; set; }
+
+    /// <summary>How far the subtitles rise so their bottom clears the control card.</summary>
+    private double RaisedShift()
+    {
+        var resting = Root.Margin.Bottom;
+        return ControlsReserve > 0 ? Math.Max(0, ControlsReserve + 18 - resting) : 56;
+    }
+
     public void SetControlsVisible(bool visible)
     {
         if (visible == controlsVisible)
             return;
         controlsVisible = visible;
-        var targetY = visible ? -56.0 : 0.0;
+        var targetY = visible ? -RaisedShift() : 0.0;
         shiftAnimation?.Stop();
         shiftAnimation = null;
         if (Themes.Motion.IsReduced)

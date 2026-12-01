@@ -1,7 +1,7 @@
 # 第三方组件许可说明（Third-Party Notices）
 
 用途：随安装包、更新包和便携 ZIP 分发的第三方组件许可声明；组件清单与 [architecture.md](docs/architecture/architecture.md) 第 8 节一致。
-更新：2026-11-29。
+更新：2026-12-01。
 
 CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 ZIP 中还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。
 
@@ -16,6 +16,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 | `licenses/WebView2-LICENSE.txt` | Microsoft.Web.WebView2 NuGet 包附带的许可条款 |
 | `licenses/dotnet-THIRD-PARTY-NOTICES.txt` | .NET 运行时自带的第三方声明 |
 | `licenses/libmpv/` | 官方 libmpv 压缩包内的原始许可文件 |
+| `licenses/fonts/` | 随包字体的 SIL Open Font License 1.1 全文（含各自的版权声明） |
 
 ## 1. 运行时与框架
 
@@ -23,7 +24,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 - 来源：<https://github.com/dotnet/runtime>
 - 版权：Copyright (c) .NET Foundation and Contributors
-- 许可证：MIT（全文见第 5 节）。运行时内含组件的声明见 `licenses/dotnet-THIRD-PARTY-NOTICES.txt`。
+- 许可证：MIT（全文见第 6 节）。运行时内含组件的声明见 `licenses/dotnet-THIRD-PARTY-NOTICES.txt`。
 
 ### Windows App SDK（WinUI 3）
 
@@ -35,7 +36,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 - 来源：<https://github.com/dotnet/wpf>、<https://github.com/dotnet/windowsdesktop>
 - 版权：Copyright (c) .NET Foundation and Contributors
-- 许可证：MIT（全文见第 5 节）。只打包在安装程序 `CineGloss.App-win-Setup.exe` 里，不装进安装目录；安装程序同时内含的 .NET 运行时见上一项。
+- 许可证：MIT（全文见第 6 节）。只打包在安装程序 `CineGloss.App-win-Setup.exe` 里，不装进安装目录；安装程序同时内含的 .NET 运行时见上一项。
 
 ## 2. 播放内核
 
@@ -58,7 +59,7 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 | SQLite | <https://www.sqlite.org/copyright.html> | 作者已将代码贡献到公有领域 | 公有领域 |
 | Velopack | <https://github.com/velopack/velopack> | Copyright © 2021 Caelan Sayler；Copyright © 2024 Velopack Ltd. | MIT |
 
-标为 MIT 的组件，许可证全文见第 5 节。
+标为 MIT 的组件，许可证全文见第 6 节。
 
 ## 4. 词典与音标数据
 
@@ -68,14 +69,14 @@ CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 Z
 
 - 来源：<https://github.com/skywind3000/ECDICT>，提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a`
 - 版权：Copyright (c) 2025 Linwei
-- 许可证：MIT（全文见第 5 节）
+- 许可证：MIT（全文见第 6 节）
 - 数据来源：据 ECDICT 的 README 和 Wiki，其内容整理自 EDictAZ、多份考试词表、网上采集的音标、cdict、WordNet、Wiktionary、diaosi 等。
 
 ### Britfone 3.0.1
 
 - 来源：<https://github.com/JoseLlarena/Britfone>
 - 版权：Copyright (c) by 2017 Jose Llarena
-- 许可证：MIT（全文见第 5 节）
+- 许可证：MIT（全文见第 6 节）
 
 ### CMUdict
 
@@ -118,7 +119,23 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 5. MIT 许可证全文
+## 5. 字体
+
+界面文字使用下列两款字体，字体文件放在安装目录的 `Assets/Fonts/`，未作修改。
+
+### Inter
+
+- 来源：<https://github.com/rsms/inter>，发布 v4.1（`Inter-4.1.zip` 中的 `InterVariable.ttf`）
+- 版权：Copyright (c) 2016 The Inter Project Authors
+- 许可证：SIL Open Font License 1.1，全文见 `licenses/fonts/Inter-OFL.txt`
+
+### Noto Sans SC
+
+- 来源：<https://github.com/google/fonts>，提交 `a85815a42757630ce188fdad368c2dfc444d4773` 的 `ofl/notosanssc/NotoSansSC[wght].ttf`（随包改名为 `NotoSansSC-Variable.ttf`，内容未改）
+- 版权：Copyright 2014-2021 Adobe，保留字体名 'Source'
+- 许可证：SIL Open Font License 1.1，全文见 `licenses/fonts/NotoSansSC-OFL.txt`
+
+## 6. MIT 许可证全文
 
 本文标为 MIT 的组件都按下面的条款授权，适用的版权声明见各组件条目。
 

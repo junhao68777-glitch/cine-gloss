@@ -1,4 +1,3 @@
-using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Settings;
@@ -62,51 +61,14 @@ public sealed partial class CacheSettingsPanel : UserControl
     {
         SummaryText.Text = viewModel.SummaryText;
         VideosList.Children.Clear();
-
-        var cardBrush = BrowseBrushes.Get(this, "BrowseCardBrush");
-        var textBrush = BrowseBrushes.Get(this, "BrowseTextBrush");
-        var secondaryBrush = BrowseBrushes.Get(this, "BrowseTextSecondaryBrush");
-
+        var smallButton = (Style)Application.Current.Resources["CgSmallButtonStyle"];
         foreach (var item in viewModel.Items)
         {
-            var row = new Grid
-            {
-                Background = cardBrush,
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16, 12, 16, 12),
-                ColumnSpacing = 16
-            };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock
-            {
-                Text = item.Title,
-                Foreground = textBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = item.StatusText,
-                Foreground = secondaryBrush,
-                FontSize = 12
-            });
-
-            var deleteButton = new Button
-            {
-                Content = "删除缓存",
-                Tag = item.MediaId,
-                VerticalAlignment = VerticalAlignment.Center,
-                IsEnabled = !deleting
-            };
+            var deleteButton = new Button { Content = "删除缓存", Tag = item.MediaId, Style = smallButton, IsEnabled = !deleting };
             deleteButton.Click += OnDeleteClick;
-            Grid.SetColumn(deleteButton, 1);
-
-            row.Children.Add(info);
-            row.Children.Add(deleteButton);
-            VideosList.Children.Add(row);
+            VideosList.Children.Add(new SettingsRow { Label = item.Title, Hint = item.StatusText, Control = deleteButton });
         }
+        VideosBox.Visibility = viewModel.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void OnDeleteClick(object sender, RoutedEventArgs e)

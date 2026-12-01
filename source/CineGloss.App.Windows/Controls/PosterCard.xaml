@@ -1,34 +1,34 @@
 <UserControl x:Class="CineGloss.App.Windows.Controls.PosterCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Button x:Name="CardButton" Click="OnClick" Padding="0" BorderThickness="0" Background="Transparent"
-            CornerRadius="8" PointerEntered="OnPointerEntered" PointerExited="OnPointerExited"
-            GotFocus="OnGotFocus" LostFocus="OnLostFocus">
-        <Button.RenderTransform>
-            <TranslateTransform x:Name="LiftTransform" Y="0" />
-        </Button.RenderTransform>
-        <StackPanel Width="128" Spacing="6">
-            <Grid x:Name="PosterFrame" Width="128" Height="192" CornerRadius="8"
-                  Background="{ThemeResource BrowseHoverBrush}">
-                <TextBlock x:Name="PlaceholderText" FontSize="42" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{ThemeResource BrowseTextSecondaryBrush}" />
-                <Image x:Name="PosterImage" Stretch="UniformToFill" />
-                <Border x:Name="StatusBadge" HorizontalAlignment="Left" VerticalAlignment="Top"
-                        Margin="6" Padding="6,2" CornerRadius="4" Visibility="Collapsed">
-                    <TextBlock x:Name="StatusText" FontSize="11" FontWeight="SemiBold" Foreground="White" />
-                </Border>
-                <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                        Margin="6" Padding="5,2" CornerRadius="4" Background="#CC111113" Visibility="Collapsed">
-                    <TextBlock x:Name="RatingText" FontSize="11" FontWeight="SemiBold" Foreground="White" />
-                </Border>
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls">
+    <!-- UX-VIS-04/05/06: 2:3 picture with 12px corners, glass status chip top left, rating bottom right. -->
+    <Button x:Name="CardButton" Style="{StaticResource CgCardButtonStyle}" Click="OnClick">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="ArtHost">
+                <Grid x:Name="Art" CornerRadius="12" Background="{StaticResource CgArtBrush}">
+                    <TextBlock x:Name="PlaceholderText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
+                               TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                               Margin="12,0,12,18" CharacterSpacing="80" Foreground="{StaticResource CgSubBrush}" />
+                    <Image x:Name="PosterImage" Stretch="UniformToFill" />
+                    <Rectangle x:Name="Sheen" Fill="{StaticResource CgSheenBrush}" />
+                    <controls:StatusChip x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
+                    <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
+                            Padding="6,2" CornerRadius="6" Background="{StaticResource CgBadgeBrush}" Visibility="Collapsed">
+                        <TextBlock x:Name="RatingText" FontSize="11" FontWeight="Bold" Foreground="White" />
+                    </Border>
+                </Grid>
+                <Border x:Name="FocusRing" Margin="-4" CornerRadius="16" BorderThickness="2" BorderBrush="White" />
             </Grid>
-            <StackPanel Spacing="2">
-                <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{ThemeResource BrowseTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                <TextBlock x:Name="SubtitleText" FontSize="12"
-                           Foreground="{ThemeResource BrowseTextWeakBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-            </StackPanel>
-        </StackPanel>
+            <TextBlock x:Name="TitleText" Grid.Row="1" Margin="0,12,0,0" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{StaticResource CgTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <TextBlock x:Name="SubtitleText" Grid.Row="2" Margin="0,3,0,0" FontSize="12"
+                       Foreground="{StaticResource CgFaintBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+        </Grid>
     </Button>
 </UserControl>

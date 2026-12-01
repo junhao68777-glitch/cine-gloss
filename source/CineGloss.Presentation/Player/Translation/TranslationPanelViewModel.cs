@@ -32,7 +32,20 @@ public sealed record BatchRowItem(
     string DetailText,
     IReadOnlyList<string> Preview,
     IReadOnlyList<string> FailureLines,
-    bool CanRetry);
+    bool CanRetry)
+{
+    /// <summary>Small line under the range (UX-TRN-08).</summary>
+    public string SubText { get; init; } = "";
+
+    /// <summary>Received share while a request is in flight; null otherwise.</summary>
+    public double? Progress { get; init; }
+
+    /// <summary>The step chips shown when the row is expanded (UX-TRN-09).</summary>
+    public IReadOnlyList<BatchStep> Steps { get; init; } = [];
+}
+
+/// <summary>One of the four numbers on the summary card (UX-TRN-06 ④).</summary>
+public sealed record StatTile(string Label, string Value);
 
 public sealed record QueueRowItem(
     string MediaId,
@@ -61,6 +74,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     [ObservableProperty] public partial string Description { get; private set; } = "点“开始翻译”后，从当前播放位置开始翻译";
     [ObservableProperty] public partial string ProgressText { get; private set; } = "0 / 0 条 · 0%";
     [ObservableProperty] public partial IReadOnlyList<string> Stats { get; private set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<StatTile> StatTiles { get; private set; } = [];
+    [ObservableProperty] public partial int Percent { get; private set; }
+    [ObservableProperty] public partial string CountText { get; private set; } = "0 / 0 条";
+
+    /// <summary>Dot color on the status line: run, ok, bad, warn or idle.</summary>
+    [ObservableProperty] public partial string StatusStyle { get; private set; } = "idle";
     [ObservableProperty] public partial IReadOnlyList<ProgressSegment> Segments { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<BatchRowItem> Rows { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<QueueRowItem> Queue { get; private set; } = [];
@@ -282,6 +301,14 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         }
 
         ProgressText = $"{doneCues} / {totalCues} 条 · {pct}%";
+        Percent = pct;
+        CountText = $"{doneCues} / {totalCues} 条";
+        StatusStyle = isActive ? "run"
+            : snap is not null && failedBatches > 0 ? "bad"
+            : isReady ? "ok"
+            : display.Source == DisplaySource.Partial || snap?.State == JobState.Stopped ? "warn"
+            : "idle";
+        StatTiles = BuildStatTiles(snap);
         Segments = translations.Segments;
         Stats = BuildStats(snap);
         Rows = BuildRows(snap);
@@ -376,6 +403,22 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         return [batchStat, elapsedText, inText, outText, reasoningText, cacheText];
     }
 
+    private static IReadOnlyList<StatTile> BuildStatTiles(JobSnapshot? snap)
+    {
+        if (snap is null)
+            return [new("批次", "—"), new("用时", "—"), new("输入", "—"), new("输出", "—")];
+        var batchRows = snap.Rows.Where(r => r.Kind == TranslationRowKind.Batch && r.State != BatchState.Split).ToArray();
+        var done = batchRows.Count(r => r.State == BatchState.Succeeded);
+        var elapsed = snap.Elapsed;
+        return
+        [
+            new("批次", $"{done} / {batchRows.Length}"),
+            new("用时", FormattableString.Invariant($"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}")),
+            new("输入", FormatK(snap.InputTokens)),
+            new("输出", FormatK(snap.OutputTokens))
+        ];
+    }
+
     private void RefreshContext(JobSnapshot? snap)
     {
         var series = translations.Series;
@@ -419,7 +462,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 BatchState.Split => "warn",
                 _ => "wait"
             };
-            var rangeText = $"条目 {row.FirstCue + 1}–{row.LastCue + 1}";
+            var rangeText = $"第 {row.FirstCue + 1}–{row.LastCue + 1} 条";
             var isCurrent = currentCue is { } c && c >= row.FirstCue && c <= row.LastCue;
 
             string metaText;
@@ -461,7 +504,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 detailText,
                 row.Preview,
                 failureLines,
-                canRetry));
+                canRetry)
+            {
+                SubText = BatchSteps.SubText(row),
+                Progress = row.State == BatchState.Requesting && row.Total > 0 ? Math.Clamp((double)row.Received / row.Total, 0, 1) : null,
+                Steps = BatchSteps.For(row)
+            });
         }
         return list;
     }

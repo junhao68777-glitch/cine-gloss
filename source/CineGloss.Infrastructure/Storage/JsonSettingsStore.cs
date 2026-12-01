@@ -12,7 +12,7 @@ public sealed class JsonSettingsStore : ISettingsStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        Converters = { new LenientAppThemeConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
     private readonly object gate = new();
@@ -68,8 +68,6 @@ public sealed class JsonSettingsStore : ISettingsStore
     private static AppSettings Normalize(AppSettings settings)
     {
         var appearance = settings.Appearance ?? new AppearanceSettings();
-        if (!Enum.IsDefined(appearance.Theme))
-            appearance = appearance with { Theme = AppTheme.System };
 
         var playback = settings.Playback ?? new PlaybackSettings();
         if (playback.WatchedThresholdPercent is not (3 or 5 or 10))
@@ -118,29 +116,4 @@ public sealed class JsonSettingsStore : ISettingsStore
         return settings with { Appearance = appearance, Playback = playback, Subtitle = subtitle, Lookup = lookup, Gamepad = gamepad, Translation = translation };
     }
 
-    private sealed class LenientAppThemeConverter : JsonConverter<AppTheme>
-    {
-        public override AppTheme Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        {
-            if (reader.TokenType == JsonTokenType.String)
-            {
-                var raw = reader.GetString();
-                if (Enum.TryParse<AppTheme>(raw, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
-                    return parsed;
-                return AppTheme.System;
-            }
-            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var num) && Enum.IsDefined((AppTheme)num))
-                return (AppTheme)num;
-            reader.Skip();
-            return AppTheme.System;
-        }
-
-        public override void Write(Utf8JsonWriter writer, AppTheme value, JsonSerializerOptions options) =>
-            writer.WriteStringValue(value switch
-            {
-                AppTheme.Light => "light",
-                AppTheme.Dark => "dark",
-                _ => "system"
-            });
-    }
 }
