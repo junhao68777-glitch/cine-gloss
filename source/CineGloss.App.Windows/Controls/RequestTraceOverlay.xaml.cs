@@ -260,7 +260,7 @@ public sealed partial class RequestTraceOverlay : UserControl
                 Style = (Style)Application.Current.Resources["CgButtonStyle"],
                 Height = 30,
                 Padding = new Thickness(14, 0, 14, 0),
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(15),
                 Background = selected ? Palette.Brush("CgFill3Brush") : TransparentBrush,
                 Content = row
             };
@@ -374,7 +374,7 @@ public sealed partial class RequestTraceOverlay : UserControl
                 Style = (Style)Application.Current.Resources["CgButtonStyle"],
                 Height = 30,
                 Padding = new Thickness(14, 0, 14, 0),
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(15),
                 Background = selected ? Palette.Brush("CgFill3Brush") : TransparentBrush,
                 Content = content
             };

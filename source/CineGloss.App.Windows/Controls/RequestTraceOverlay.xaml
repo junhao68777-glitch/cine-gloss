@@ -59,7 +59,7 @@
                     <StackPanel x:Name="HeaderRight" Grid.Row="0" Grid.Column="1"
                                 Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
                         <Border x:Name="AttemptBarBorder" Background="{StaticResource CgFill1Brush}"
-                                CornerRadius="999" Padding="3" VerticalAlignment="Center">
+                                CornerRadius="18" Padding="3" VerticalAlignment="Center">
                             <StackPanel x:Name="AttemptBarHost" Orientation="Horizontal" Spacing="2" />
                         </Border>
                         <Button x:Name="CloseButton" Width="34" Height="34" Padding="0" CornerRadius="17"
@@ -86,7 +86,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CgFill1Brush}" CornerRadius="999" Padding="3">
+                        <Border Background="{StaticResource CgFill1Brush}" CornerRadius="18" Padding="3">
                             <StackPanel x:Name="TabButtonsHost" Orientation="Horizontal" Spacing="2" />
                         </Border>
 
@@ -361,7 +361,7 @@
                 <!-- Copy toast -->
                 <Border x:Name="CopyToast" Grid.RowSpan="5" Visibility="Collapsed"
                         HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,58"
-                        Height="36" CornerRadius="999" Padding="16,0" Background="#E61E1E24"
+                        Height="36" CornerRadius="18" Padding="16,0" Background="#E61E1E24"
                         IsHitTestVisible="False">
                     <TextBlock Text="已复制" FontSize="13" FontWeight="SemiBold"
                                Foreground="{StaticResource CgTextBrush}" VerticalAlignment="Center" />
