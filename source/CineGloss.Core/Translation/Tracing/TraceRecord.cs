@@ -1,6 +1,28 @@
+using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Validation;
 
 namespace CineGloss.Core.Translation.Tracing;
+
+public sealed record TraceHeader(string Name, string Value);
+
+public sealed record TraceHttpRequest(
+    string Method,
+    string Url,
+    IReadOnlyList<TraceHeader> Headers,
+    string Body);
+
+public sealed record TraceEvent(long Ms, string Data);
+
+public sealed record TraceHttpResponse(
+    int? Status,
+    IReadOnlyList<TraceHeader> ErrorHeaders,
+    string? ErrorBodyPrefix,
+    IReadOnlyList<TraceEvent> Events,
+    long? FirstDataMs,
+    string Content,
+    string? FinishReason,
+    ChatUsage? Usage,
+    long TotalMs);
 
 public enum TracePartName
 {

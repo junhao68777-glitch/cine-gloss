@@ -157,7 +157,7 @@
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`bd7f25f`，构建 0 警告，41 项定向测试通过）。
 
 ### 实施步骤
 
@@ -213,15 +213,15 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `TraceRedactionTests.Masks_secret_query_values`：`Url("https://user:pw@api.x.com/v1/chat/completions?api_key=abc&Token=t&model=m")` 等于 `"https://api.x.com/v1/chat/completions?api_key=••••&Token=••••&model=m"`；没有查询串的地址原样返回。
   - `TraceRedactionTests.Keeps_only_allowed_headers`：输入 Authorization、Content-Type、X-Api-Key、User-Agent、Accept，输出按输入顺序为 Content-Type、User-Agent、Accept。
   - `TraceRecorderTests.Records_events_with_first_data_time`：`RequestSent`（含 Authorization 头和 `?key=s` 地址）→ `ResponseStarted(200, [])` → 三个 `StreamEvent`；`BuildResponse("{}", completed: stop 带用量)`。断言 `Request.Headers` 没有 Authorization、`Request.Url` 含 `key=••••`；`Events.Count == 3` 且 `Ms` 不递减；`FirstDataMs == Events[0].Ms`；`Status == 200`；`FinishReason == "stop"`；`Usage` 与传入相同。
   - `TraceRecorderTests.Error_keeps_status_headers_and_prefix`：`ResponseStarted(429, [Retry-After: 3])`、`ErrorBody("{\"error\":1}")`、`BuildResponse("", null)`：`Status == 429`、`ErrorHeaders` 一项、`ErrorBodyPrefix` 原样、`Events` 空、`FirstDataMs` 为 null、`FinishReason` 为 null。
   - `HttpChatTransportTests.Trace_sink_gets_request_and_events_without_key`：`MemorySecretStore` 里的 Key 为 `"sk-test-SECRET-123"`；替身返回两段内容、一个带 `finish_reason` 的事件和一个用量事件，再 `[DONE]`；请求带 `TraceRecorder`。断言 `Request.Url` 以 `/chat/completions` 结尾、请求头名集合为 {Content-Type, Accept, User-Agent}、`Body` 含 `"model"`；`Events.Count == 4`；`JsonSerializer.Serialize(recorder.Request) + JsonSerializer.Serialize(recorder.BuildResponse(...))` 不含 `"SECRET"`；流的结果（`ChatStreamUpdate` 序列）与不带接收器时相同。
   - `HttpChatTransportTests.Trace_sink_gets_error_status_and_prefix`：替身返回 429、`Retry-After: 3`、正文 `{"error":{"message":"slow down"}}`；断言抛出的异常不变，`ResponseStarted` 收到 429 且请求头含 Retry-After，错误前缀含 `slow down`。
-- [ ] **步骤 2：实现**：传输层在 `SendAsync` 之前调 `RequestSent`（正文是 `payload` 的 UTF-8 文本，请求头只传 Content-Type、Accept、User-Agent 三个，不把 Authorization 交出去）；拿到响应后调 `ResponseStarted`（非成功时带 `Content-Type`、`Retry-After`、`retry-after-ms` 中存在的几个，成功时传空列表）；非成功读到前缀后调 `ErrorBody`；每个 SSE 事件在 `ParseEvent` 之前调 `StreamEvent`。`TraceRecorder.RequestSent` 自己再用 `TraceRedaction` 过一遍（双重保险）。`BuildResponse` 的 `FinishReason` 取 `completed?.RawFinishReason`，`Usage` 取 `completed?.Usage`，`TotalMs` 取此刻毫秒。
-- [ ] **步骤 3：运行**
+- [x] **步骤 2：实现**：传输层在 `SendAsync` 之前调 `RequestSent`（正文是 `payload` 的 UTF-8 文本，请求头只传 Content-Type、Accept、User-Agent 三个，不把 Authorization 交出去）；拿到响应后调 `ResponseStarted`（非成功时带 `Content-Type`、`Retry-After`、`retry-after-ms` 中存在的几个，成功时传空列表）；非成功读到前缀后调 `ErrorBody`；每个 SSE 事件在 `ParseEvent` 之前调 `StreamEvent`。`TraceRecorder.RequestSent` 自己再用 `TraceRedaction` 过一遍（双重保险）。`BuildResponse` 的 `FinishReason` 取 `completed?.RawFinishReason`，`Usage` 取 `completed?.Usage`，`TotalMs` 取此刻毫秒。
+- [x] **步骤 3：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

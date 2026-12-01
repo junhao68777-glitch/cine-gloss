@@ -5,6 +5,7 @@ using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Translation;
 using Xunit;
 
@@ -469,6 +470,68 @@ public sealed class HttpChatTransportTests
     {
         var error = Assert.Throws<ChatTransportException>(() => HttpChatTransport.ParseModelIds("<html>"u8));
         Assert.Equal(ChatErrorKind.InvalidStream, error.Kind);
+    }
+
+    [Fact]
+    public async Task Trace_sink_gets_request_and_events_without_key()
+    {
+        const string sse =
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"{\\\"items\\\":[\"}}]}\n\n" +
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"]}\"}}]}\n\n" +
+            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" +
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5}}\n\n" +
+            "data: [DONE]\n\n";
+        var bytes = Encoding.UTF8.GetBytes(sse);
+
+        using var plainTransport = CreateTransport(ReplayHandler.FromBytes(bytes), apiKey: "sk-test-SECRET-123");
+        var plainResult = await ReadAllAsync(plainTransport, SampleRequest());
+
+        var recorder = new TraceRecorder(DateTimeOffset.UtcNow);
+        using var tracedTransport = CreateTransport(ReplayHandler.FromBytes(bytes), apiKey: "sk-test-SECRET-123");
+        var tracedResult = await ReadAllAsync(tracedTransport, SampleRequest() with { Trace = recorder });
+
+        Assert.Equal(plainResult.Content, tracedResult.Content);
+        Assert.Equal(plainResult.Completed, tracedResult.Completed);
+
+        Assert.NotNull(recorder.Request);
+        Assert.EndsWith("/chat/completions", recorder.Request.Url);
+        Assert.Equal(
+            new HashSet<string>(["Content-Type", "Accept", "User-Agent"]),
+            recorder.Request.Headers.Select(h => h.Name).ToHashSet());
+        Assert.Contains("\"model\"", recorder.Request.Body);
+
+        var response = recorder.BuildResponse(tracedResult.Content, tracedResult.Completed);
+        Assert.Equal(4, response.Events.Count);
+        var serialized = JsonSerializer.Serialize(recorder.Request) + JsonSerializer.Serialize(response);
+        Assert.DoesNotContain("SECRET", serialized);
+    }
+
+    [Fact]
+    public async Task Trace_sink_gets_error_status_and_prefix()
+    {
+        var recorder = new TraceRecorder(DateTimeOffset.UtcNow);
+        var handler = new ReplayHandler((_, _) =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent("""{"error":{"message":"slow down"}}""", Encoding.UTF8, "application/json")
+            };
+            resp.Headers.TryAddWithoutValidation("Retry-After", "3");
+            return Task.FromResult(resp);
+        });
+        using var transport = CreateTransport(handler);
+
+        var ex = await Assert.ThrowsAsync<ChatTransportException>(
+            () => ReadAllAsync(transport, SampleRequest() with { Trace = recorder }));
+
+        Assert.Equal(ChatErrorKind.RateLimited, ex.Kind);
+        Assert.Equal(429, ex.StatusCode);
+
+        var response = recorder.BuildResponse("", null);
+        Assert.Equal(429, response.Status);
+        Assert.Contains(response.ErrorHeaders, h => h.Name == "Retry-After" && h.Value == "3");
+        Assert.NotNull(response.ErrorBodyPrefix);
+        Assert.Contains("slow down", response.ErrorBodyPrefix);
     }
 
     private sealed class ReplayHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
