@@ -20,7 +20,7 @@
                    Foreground="{StaticResource CgSubBrush}" FontSize="15" Visibility="Collapsed" />
         <Grid x:Name="DetailRoot">
             <!-- UX-BRW-05: the backdrop fills the window and stays put while the page scrolls. -->
-            <Image x:Name="BackdropImage" Stretch="UniformToFill" />
+            <Image x:Name="BackdropImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgBackdropScrimLeftBrush}" />
             <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgBackdropScrimBottomBrush}" />
 

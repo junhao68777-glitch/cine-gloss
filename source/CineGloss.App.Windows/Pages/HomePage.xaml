@@ -51,8 +51,8 @@
                 <!-- UX-BRW-01: the large image, 68% of the window high (460–720px). -->
                 <Grid x:Name="Hero" Height="560" Visibility="Collapsed">
                     <Grid>
-                        <Image x:Name="HeroArtA" Stretch="UniformToFill" />
-                        <Image x:Name="HeroArtB" Stretch="UniformToFill" Opacity="0" />
+                        <Image x:Name="HeroArtA" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image x:Name="HeroArtB" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" />
                     </Grid>
                     <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgHeroScrimLeftBrush}" />
                     <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgHeroScrimBottomBrush}" />

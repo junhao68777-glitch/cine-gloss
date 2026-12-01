@@ -82,6 +82,39 @@
         </Grid>
     </ControlTemplate>
 
+    <!-- Text-only hover buttons (nav tabs, segmented items, text links): brighten text without a pill background. -->
+    <ControlTemplate x:Key="CgTextButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              ContentTransitions="{TemplateBinding ContentTransitions}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Foreground="{TemplateBinding Foreground}"
+                              FontWeight="{TemplateBinding FontWeight}" FontSize="{TemplateBinding FontSize}"
+                              AutomationProperties.AccessibilityView="Raw" />
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="ContentPresenter.Foreground" Value="{StaticResource CgTextBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="ContentPresenter.Foreground" Value="{StaticResource CgTextBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters><Setter Target="Root.Opacity" Value="0.4" /></VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Grid>
+    </ControlTemplate>
+
     <Style x:Key="CgButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource CgPillButtonTemplate}" />
         <Setter Property="Background" Value="{StaticResource CgFill2Brush}" />
@@ -135,6 +168,7 @@
         <Setter Property="CornerRadius" Value="12" />
     </Style>
     <Style x:Key="CgLinkButtonStyle" TargetType="Button" BasedOn="{StaticResource CgButtonStyle}">
+        <Setter Property="Template" Value="{StaticResource CgTextButtonTemplate}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource CgSubBrush}" />
         <Setter Property="Height" Value="28" />
@@ -152,8 +186,9 @@
         <Setter Property="CornerRadius" Value="17" />
         <Setter Property="FontSize" Value="13" />
     </Style>
-    <!-- Selector-style pill used inside Segmented and the top navigation; the sliding indicator draws the selection. -->
+    <!-- Selector-style tab used inside Segmented and the top navigation; the sliding indicator draws the selection. -->
     <Style x:Key="CgSegmentItemStyle" TargetType="Button" BasedOn="{StaticResource CgButtonStyle}">
+        <Setter Property="Template" Value="{StaticResource CgTextButtonTemplate}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource CgSubBrush}" />
         <Setter Property="Height" Value="30" />

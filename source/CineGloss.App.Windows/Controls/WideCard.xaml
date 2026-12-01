@@ -20,7 +20,7 @@
                     <controls:IconView x:Name="PlaceholderIcon" Kind="film" Size="28"
                                        Foreground="{StaticResource CgFaintBrush}" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
-                    <Image x:Name="ThumbImage" Stretch="UniformToFill" />
+                    <Image x:Name="ThumbImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Rectangle IsHitTestVisible="False" Fill="{StaticResource CgCardShadeBrush}" />
                     <StackPanel x:Name="OverlayText" VerticalAlignment="Bottom" Margin="14,0,14,22" Spacing="2"
                                 Visibility="Collapsed">
