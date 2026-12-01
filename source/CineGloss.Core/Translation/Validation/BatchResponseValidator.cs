@@ -183,7 +183,8 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                 var repaired = LineBreakRepair.Repair(expected.Text, rawTranslation);
                 var expectedBreaks = CountLineBreaks(normSource);
                 var actualBreaks = CountLineBreaks(repaired);
-                if (expectedBreaks != actualBreaks)
+                if (expectedBreaks != actualBreaks &&
+                    !LineBreakRepair.HasMatchingSpeakerTurns(normSource, repaired))
                 {
                     failed.Add(new CueFailure(expected.Id, CueFailureReason.LineBreakMismatch));
                     reports.Add(new TraceCue(

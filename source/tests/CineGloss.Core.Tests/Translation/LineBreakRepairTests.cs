@@ -35,4 +35,45 @@ public sealed class LineBreakRepairTests
     [Fact]
     public void Leaves_music_symbols_unchanged() =>
         Assert.Equal("♪ 唱吧 ♪", LineBreakRepair.Repair("♪ Sing\nnow ♪", "♪ 唱吧 ♪"));
+
+    [Fact]
+    public void Matches_wrapped_speaker_turns_with_fewer_lines() =>
+        Assert.True(LineBreakRepair.HasMatchingSpeakerTurns(
+            "- And no one listened\nto my advice.\n- ( door opens )",
+            "- 可没人听我的劝告。\n- （门开了）"));
+
+    [Fact]
+    public void Matches_speaker_turns_with_chinese_em_dash() =>
+        Assert.True(LineBreakRepair.HasMatchingSpeakerTurns(
+            "- I want to see\nwhere he's going.\n- Time to go.",
+            "——我想看他去哪。\n——该走了。"));
+
+    [Fact]
+    public void Matches_single_wrapped_speaker_turn() =>
+        Assert.True(LineBreakRepair.HasMatchingSpeakerTurns(
+            "- And no one listened\nto my advice.",
+            "- 可没人听我的劝告。"));
+
+    [Fact]
+    public void Matches_speaker_turns_when_first_turn_has_no_dash() =>
+        Assert.True(LineBreakRepair.HasMatchingSpeakerTurns(
+            "Some things\nyou can't rush.\n- You found out?",
+            "有些事急不得。\n- 你查到了？"));
+
+    [Fact]
+    public void Matches_speaker_turns_with_inline_markup() =>
+        Assert.True(LineBreakRepair.HasMatchingSpeakerTurns(
+            "<i>- And no one listened\nto my advice.</i>\n- ( door opens )",
+            "<i>- 可没人听我的劝告。</i>\n- （门开了）"));
+
+    [Theory]
+    [InlineData("- Hello\n- Goodbye", "- 你好 - 再见")]
+    [InlineData("- A1\nA2\n- B", "甲\n乙")]
+    [InlineData("- Short.\n- Go.", "- 很短\n的一句。\n- 走。")]
+    [InlineData("- A1\nA2\n- B", "- \n- 乙")]
+    [InlineData("- A1\nA2\n- B", "- 甲\n\n- 乙")]
+    [InlineData("- A1\nA2\n- B", "- 甲\n- 乙\n- 丙")]
+    [InlineData("Hello\nWorld", "你好世界")]
+    public void Rejects_mismatched_or_malformed_speaker_turns(string source, string translation) =>
+        Assert.False(LineBreakRepair.HasMatchingSpeakerTurns(source, translation));
 }

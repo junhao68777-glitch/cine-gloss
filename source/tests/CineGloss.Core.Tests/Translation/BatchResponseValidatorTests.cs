@@ -105,6 +105,42 @@ public sealed class BatchResponseValidatorTests
     }
 
     [Fact]
+    public void Wrapped_speaker_turn_translated_as_single_line_per_speaker_is_accepted()
+    {
+        var items = new TranslationItem[]
+        {
+            new(375, "- And no one listened\nto my advice.\n- ( door opens )", []),
+            new(289, "- Some things\nyou can't rush.\n- You found out?", []),
+            new(151, "- I want to see\nwhere he's going.\n- Time to go.", [])
+        };
+        var json = """
+            {"items":[
+                {"id":375,"translation":"- 可没人听我的劝告。\n- （门开了）","glosses":[]},
+                {"id":289,"translation":"- 有些事急不得。\n- 你查到了？","glosses":[]},
+                {"id":151,"translation":"——我想看他去哪。\n——该走了。","glosses":[]}
+            ]}
+            """;
+
+        var result = validator.Validate(json, items);
+
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Failed);
+        Assert.Equal([375, 289, 151], result.Accepted.Select(a => a.CueIndex));
+        Assert.Equal("- 可没人听我的劝告。\n- （门开了）", result.Accepted[0].Translation);
+        Assert.All(result.Reports, r => Assert.Equal(CueOutcome.Accepted, r.Outcome));
+    }
+
+    [Fact]
+    public void Speaker_turn_missing_dash_in_translation_fails()
+    {
+        var items = new TranslationItem[] { new(0, "- And no one listened\nto my advice.\n- ( door opens )", []) };
+        var result = validator.Validate("""{"items":[{"id":0,"translation":"可没人听我的劝告。\n（门开了）","glosses":[]}]}""", items);
+        Assert.True(result.Parsed);
+        Assert.Empty(result.Accepted);
+        Assert.Equal([new CueFailure(0, CueFailureReason.LineBreakMismatch)], result.Failed);
+    }
+
+    [Fact]
     public void Glosses_not_array_fails()
     {
         var items = new TranslationItem[] { new(0, "Hello", []) };
