@@ -82,9 +82,34 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Grid>
                                 <ComboBox x:Name="ModelPicker" Style="{StaticResource PickerStyle}" IsEditable="True"
+                                          VerticalContentAlignment="Stretch"
                                           DropDownOpened="OnModelDropDownOpened" SelectionChanged="OnModelSelectionChanged"
                                           TextSubmitted="OnModelTextSubmitted" LostFocus="OnModelLostFocus"
-                                          AutomationProperties.Name="模型" />
+                                          AutomationProperties.Name="模型">
+                                    <ComboBox.Resources>
+                                        <ResourceDictionary>
+                                            <Thickness x:Key="ComboBoxEditableTextPadding">12,18,32,6</Thickness>
+                                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="#F5F5F7" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F5F5F7" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </ComboBox.Resources>
+                                </ComboBox>
                                 <TextBlock Text="模型" Style="{StaticResource PickerLabelStyle}" />
                             </Grid>
                             <Grid Grid.Column="1">
