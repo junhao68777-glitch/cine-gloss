@@ -9,12 +9,12 @@ public sealed class GamepadBindingsTests
     [InlineData(GamepadControl.B, InputAction.Back, 0)]
     [InlineData(GamepadControl.X, InputAction.TogglePlay, 0)]
     [InlineData(GamepadControl.Y, InputAction.CycleSubtitleMode, 0)]
-    [InlineData(GamepadControl.DPadLeft, InputAction.PreviousCue, 0)]
-    [InlineData(GamepadControl.DPadRight, InputAction.NextCue, 0)]
+    [InlineData(GamepadControl.DPadLeft, InputAction.SeekBack, 10)]
+    [InlineData(GamepadControl.DPadRight, InputAction.SeekForward, 10)]
     [InlineData(GamepadControl.DPadUp, InputAction.RaiseVolume, 5)]
     [InlineData(GamepadControl.DPadDown, InputAction.LowerVolume, 5)]
-    [InlineData(GamepadControl.LeftShoulder, InputAction.SeekBack, 10)]
-    [InlineData(GamepadControl.RightShoulder, InputAction.SeekForward, 10)]
+    [InlineData(GamepadControl.LeftShoulder, InputAction.PreviousCue, 0)]
+    [InlineData(GamepadControl.RightShoulder, InputAction.NextCue, 0)]
     [InlineData(GamepadControl.LeftTrigger, InputAction.ReplayCue, 0)]
     [InlineData(GamepadControl.RightTrigger, InputAction.TemporarySpeedUp, 0)]
     [InlineData(GamepadControl.RightThumb, InputAction.PointFirstWord, 0)]
@@ -33,12 +33,13 @@ public sealed class GamepadBindingsTests
     }
 
     [Fact]
-    public void Volume_repeats_but_cue_jump_does_not()
+    public void Volume_repeats_but_seek_and_cue_jump_do_not()
     {
         Assert.Equal(
             new InputCommand(InputAction.RaiseVolume, 5),
             GamepadBindings.Resolve(InputContext.PlayerWatch, new(GamepadControl.DPadUp, GamepadEdge.Repeated)));
         Assert.Null(GamepadBindings.Resolve(InputContext.PlayerWatch, new(GamepadControl.DPadLeft, GamepadEdge.Repeated)));
+        Assert.Null(GamepadBindings.Resolve(InputContext.PlayerWatch, new(GamepadControl.LeftShoulder, GamepadEdge.Repeated)));
     }
 
     [Fact]
@@ -82,8 +83,11 @@ public sealed class GamepadBindingsTests
             Assert.Equal(expected, GamepadBindings.Resolve(InputContext.PlayerPanel, new(control, GamepadEdge.Pressed)));
         }
         Assert.Equal(
-            new InputCommand(InputAction.SeekBack, 10),
+            new InputCommand(InputAction.PreviousCue),
             GamepadBindings.Resolve(InputContext.PlayerMenu, new(GamepadControl.LeftShoulder, GamepadEdge.Pressed)));
+        Assert.Equal(
+            new InputCommand(InputAction.NextCue),
+            GamepadBindings.Resolve(InputContext.PlayerMenu, new(GamepadControl.RightShoulder, GamepadEdge.Pressed)));
     }
 
     [Fact]

@@ -140,12 +140,28 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public async Task Controls_stay_visible_while_paused()
+    public async Task Controls_auto_hide_while_paused()
     {
         await using var vm = Create();
         engine.Push(Loaded with { IsPaused = true });
-        timers.Advance(TimeSpan.FromSeconds(10));
-        Assert.True(vm.AreControlsVisible);
+        timers.Advance(TimeSpan.FromSeconds(3));
+        Assert.False(vm.AreControlsVisible);
+    }
+
+    [Fact]
+    public async Task Toggle_play_while_hidden_keeps_controls_hidden()
+    {
+        await using var vm = Create();
+        timers.Advance(TimeSpan.FromSeconds(3));
+        Assert.False(vm.AreControlsVisible);
+
+        vm.Handle(new(InputAction.TogglePlay));
+        engine.Push(Loaded with { IsPaused = true });
+        Assert.False(vm.AreControlsVisible);
+
+        vm.Handle(new(InputAction.TogglePlay));
+        engine.Push(Loaded with { IsPaused = false });
+        Assert.False(vm.AreControlsVisible);
     }
 
     [Fact]

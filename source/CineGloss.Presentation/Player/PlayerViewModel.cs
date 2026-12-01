@@ -285,7 +285,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         IsPaused = state.IsPaused;
         Speed = state.Speed;
         Volume = state.Volume;
-        controls.SetPaused(state.IsPaused, reveal: Lookup?.IsPausedByLookup != true);
         lookup?.OnPausedChanged(state.IsPaused);
         AudioOutputText = Text.AudioOutputText.Format(state.AudioOutput);
         var passthrough = state.AudioOutput?.IsPassthrough == true;

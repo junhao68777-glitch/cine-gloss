@@ -12,7 +12,10 @@ public sealed class KeyMapTextTests
         Assert.Equal(16, callouts.Count);
         Assert.Equal("显示 / 模糊译文", callouts["a"].Action);
         Assert.Equal("播放 / 暂停", callouts["x"].Action);
-        Assert.Equal("快退 10 秒", callouts["lb"].Action);
+        Assert.Equal("上一句", callouts["lb"].Action);
+        Assert.Equal("下一句", callouts["rb"].Action);
+        Assert.Equal("快退 10 秒", callouts["dl"].Action);
+        Assert.Equal("快进 10 秒", callouts["dr"].Action);
         Assert.Equal("按住 2 倍速", callouts["rt"].Action);
         Assert.Equal("查词单击", callouts["r3"].Action);
         Assert.Null(callouts["l3"].Action);

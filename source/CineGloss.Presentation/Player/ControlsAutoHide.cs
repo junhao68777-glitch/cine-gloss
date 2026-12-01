@@ -6,7 +6,6 @@ namespace CineGloss.Presentation.Player;
 public sealed class ControlsAutoHide : IDisposable
 {
     private readonly ITimer timer;
-    private bool paused;
     private bool menuOpen;
     private bool pointerOverControls;
     private bool gamepadCursorOverControls;
@@ -22,7 +21,7 @@ public sealed class ControlsAutoHide : IDisposable
 
     public bool IsVisible { get; private set; } = true;
     public event EventHandler? Changed;
-    private bool IsInhibited => paused || menuOpen || pointerOverControls || gamepadCursorOverControls || cardOpen || controlsFocused;
+    private bool IsInhibited => menuOpen || pointerOverControls || gamepadCursorOverControls || cardOpen || controlsFocused;
 
     public void ReportActivity()
     {
@@ -32,10 +31,6 @@ public sealed class ControlsAutoHide : IDisposable
             timer.Start();
     }
 
-    public void SetPaused(bool value) => SetPaused(value, reveal: true);
-
-    /// <param name="reveal">False when the pause is not the user's doing (lookup auto-pause): it then only keeps visible controls from fading.</param>
-    public void SetPaused(bool value, bool reveal) => SetInhibitor(ref paused, value, reveal);
     public void SetMenuOpen(bool value) => SetInhibitor(ref menuOpen, value);
     public void SetPointerOverControls(bool value) => SetInhibitor(ref pointerOverControls, value);
     public void SetGamepadCursorOverControls(bool value) => SetInhibitor(ref gamepadCursorOverControls, value);

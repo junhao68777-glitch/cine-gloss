@@ -49,7 +49,6 @@ public sealed class ControlsAutoHideTests
     }
 
     [Theory]
-    [InlineData("paused")]
     [InlineData("menu")]
     [InlineData("pointer")]
     [InlineData("card")]
@@ -58,7 +57,6 @@ public sealed class ControlsAutoHideTests
         using var controls = new ControlsAutoHide(timers);
         Action<bool> change = inhibitor switch
         {
-            "paused" => controls.SetPaused,
             "menu" => controls.SetMenuOpen,
             "card" => controls.SetCardOpen,
             _ => controls.SetPointerOverControls,
@@ -72,11 +70,20 @@ public sealed class ControlsAutoHideTests
     }
 
     [Fact]
-    public void Pausing_while_hidden_shows_controls()
+    public void Menu_opening_while_hidden_shows_controls()
     {
         using var controls = new ControlsAutoHide(timers);
         Advance(3);
-        controls.SetPaused(true);
+        controls.SetMenuOpen(true);
+        Assert.True(controls.IsVisible);
+    }
+
+    [Fact]
+    public void Controls_focused_while_hidden_shows_controls()
+    {
+        using var controls = new ControlsAutoHide(timers);
+        Advance(3);
+        controls.SetControlsFocused(true);
         Assert.True(controls.IsVisible);
     }
 
@@ -88,17 +95,6 @@ public sealed class ControlsAutoHideTests
         controls.SetCardOpen(true);
         Assert.False(controls.IsVisible);
         controls.SetCardOpen(false);
-        Assert.False(controls.IsVisible);
-    }
-
-    [Fact]
-    public void Lookup_pause_while_hidden_keeps_controls_hidden()
-    {
-        using var controls = new ControlsAutoHide(timers);
-        Advance(3);
-        controls.SetPaused(true, reveal: false);
-        Assert.False(controls.IsVisible);
-        controls.SetPaused(false);
         Assert.False(controls.IsVisible);
     }
 

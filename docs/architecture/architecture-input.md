@@ -1,7 +1,7 @@
 # 架构：输入
 
 用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
-更新：2026-11-30，v1.1（控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
+更新：2026-12-01，v1.2（`TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
 
 ## 1. 统一动作与上下文（INP 系列）
 
@@ -11,7 +11,7 @@
 
 ### 1.1 控制栏唤出（UX-PLY-03、product-design-keys.md 第 1 节“唤出控制栏”）
 
-- Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`TogglePlay`、`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余返回 `false`。键盘和手柄共用这一张表。
+- Core 的 `InputActionTraits.ShowsControls(InputAction action)` 决定一个动作是否唤出控制栏：`RaiseVolume`、`LowerVolume`、`SeekBack`、`SeekForward`、`ToggleControls`、`ToggleFullScreen` 返回 `true`，其余（包括 `TogglePlay`）返回 `false`。键盘和手柄共用这一张表。暂停状态本身也不唤出或锁定控制栏。
 - `PlayerViewModel.Handle` 只在 `ShowsControls` 为真时调用 `ReportActivity()`；`PlayerPage.OnGamepad` 不再无条件报告活动。观看状态以外（控制栏或面板有焦点）控制栏本来就因焦点保持显示，不受影响。
 - 鼠标：点击总是报告活动。移动是否报告由 Presentation 的 `ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, y, bands)` 决定：在字幕区域内（[architecture-player.md](architecture-player.md) 3.5）不报告，只更新查词和模糊行的指向；控制栏可见时区域外移动都报告；控制栏淡出后只有落在唤出范围里才报告。`RevealBands(HeaderBottom, BottomTop)` 由 `ControlsRevealBands.ForStage(stageTop, stageBottom)` 给出：`VideoStage` 在 `PlayerRoot` 坐标里的上边和下边各向内 16 px（`EdgeHeight`）。低位字幕的字幕区域下边离底约 40 px，与底部那一条之间留有空隙，移向字幕或稍微滑过头都不会唤出控制栏。
 - 虚拟光标在视频区移动不报告活动；进入控制栏区域的规则见第 4 节。

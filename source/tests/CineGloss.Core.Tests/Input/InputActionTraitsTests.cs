@@ -5,7 +5,6 @@ namespace CineGloss.Core.Tests.Input;
 public sealed class InputActionTraitsTests
 {
     [Theory]
-    [InlineData(InputAction.TogglePlay)]
     [InlineData(InputAction.RaiseVolume)]
     [InlineData(InputAction.LowerVolume)]
     [InlineData(InputAction.SeekBack)]
@@ -15,6 +14,7 @@ public sealed class InputActionTraitsTests
     public void Shows_controls(InputAction action) => Assert.True(InputActionTraits.ShowsControls(action));
 
     [Theory]
+    [InlineData(InputAction.TogglePlay)]
     [InlineData(InputAction.Confirm)]
     [InlineData(InputAction.ShowLineTranslation)]
     [InlineData(InputAction.CycleSubtitleMode)]
