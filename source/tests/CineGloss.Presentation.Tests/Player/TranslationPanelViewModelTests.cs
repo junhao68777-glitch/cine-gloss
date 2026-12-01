@@ -7,6 +7,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Tests.Fakes;
 
@@ -27,7 +28,8 @@ public sealed class TranslationPanelViewModelTests
         bool configured = true,
         int cueCount = 2,
         ISeriesContextStore? contexts = null,
-        ISearchProvider? search = null)
+        ISearchProvider? search = null,
+        IRequestTraceStore? traces = null)
     {
         var settings = new MemorySettings();
         var secrets = new MemorySecretStore();
@@ -40,14 +42,14 @@ public sealed class TranslationPanelViewModelTests
             delay.HoldNext();
         var clock = new FixedClock();
         var log = new RecordingLog();
-        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, search ?? new ExampleSearch(), contexts, settings, delay, clock, log);
-        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts);
+        var preparer = contexts is null ? null : new SeriesContextPreparer(transport, search ?? new ExampleSearch(), contexts, settings, delay, clock, log, traces);
+        var queue = new TranslationQueue(transport, store, () => null, settings, secrets, delay, clock, log, () => 0.5, preparer, contexts, traces);
         var dispatcher = new ImmediateDispatcher();
         var translations = new PlayerTranslations("m1", queue, dispatcher, contexts is null ? null : new ExampleMedia());
         var track = MakeTrack(cueCount);
         translations.SetTrack(track);
         var vm = new TranslationPanelViewModel(
-            "m1", queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher);
+            "m1", queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher, traces);
         return (vm, queue, transport, store, settings, secrets, translations);
     }
 
@@ -437,7 +439,9 @@ public sealed class TranslationPanelViewModelTests
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Contains("思考 未提供", vm.Stats);
-        Assert.Contains("思考 未提供", Assert.Single(vm.Rows).DetailText);
+        var tokensDetail = Assert.Single(vm.Rows).Details[1];
+        Assert.Equal("tokens", tokensDetail.Label);
+        Assert.StartsWith("输入 ", tokensDetail.Value);
     }
 
     [Fact]
@@ -510,5 +514,105 @@ public sealed class TranslationPanelViewModelTests
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal("已翻译", vm.ControlButtonText);
         Assert.Equal(ControlDot.Done, vm.Dot);
+    }
+
+    [Fact]
+    public async Task Run_row_links_its_traces()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (vm, queue, transport, _, _, _, pt) = Create(traces: traces);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]}]}""");
+        transport.EnqueueContent("""{"items":[{"id":1,"translation":"二","glosses":[]}]}""");
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var link = Assert.Single(Assert.Single(vm.Rows).TraceLinks);
+        Assert.Equal("查看请求与回复", link.Text);
+        Assert.Equal([1L, 2L], link.AttemptIds);
+
+        var (vmNoTrace, queue2, transport2, _, _, _, pt2) = Create();
+        using var _4 = vmNoTrace;
+        using var _5 = pt2;
+        using var _6 = queue2;
+        transport2.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
+        var done2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vmNoTrace.PropertyChanged += (_, _) => { if (vmNoTrace.MainAction == MainActionKind.Translated) done2.TrySetResult(); };
+        vmNoTrace.ExecuteMain();
+        await done2.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Empty(Assert.Single(vmNoTrace.Rows).TraceLinks);
+    }
+
+    [Fact]
+    public void Cached_row_lists_recorded_batches()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var (vm, queue, _, store, _, _, pt) = Create(cueCount: 80, traces: traces);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var key = queue.CurrentCacheKey("h1")!;
+        var rev = store.CreateBuilding("h1", "fp", key, null, 80, DateTimeOffset.UtcNow);
+        store.SaveResults(rev.Id, Enumerable.Range(0, 80).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
+        store.Promote(rev.Id);
+        traces.Groups.Add((rev.Id, new TraceBatchGroup("1", 0, 39, [1L, 2L])));
+        traces.Groups.Add((rev.Id, new TraceBatchGroup("2", 40, 79, [3L])));
+
+        pt.Reload();
+        var callsAfterFirst = traces.RecordedBatchesCalls;
+        pt.Reload();
+
+        var row = Assert.Single(vm.Rows);
+        Assert.Equal(["#1 第 1–40 条 · 查看请求与回复", "#2 第 41–80 条 · 查看请求与回复"], row.TraceLinks.Select(l => l.Text));
+        Assert.Equal([1L, 2L], row.TraceLinks[0].AttemptIds);
+        Assert.Equal([3L], row.TraceLinks[1].AttemptIds);
+        Assert.Equal(1, callsAfterFirst);
+        Assert.Equal(1, traces.RecordedBatchesCalls);
+    }
+
+    [Fact]
+    public void Ready_episode_without_job_shows_cached_row()
+    {
+        var (vm, queue, _, store, _, _, pt) = Create(cueCount: 120);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        Assert.Empty(vm.Rows);
+
+        var key = queue.CurrentCacheKey("h1")!;
+        var rev = store.CreateBuilding("h1", "fp", key, null, 120, DateTimeOffset.UtcNow);
+        store.SaveResults(rev.Id, Enumerable.Range(0, 120).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
+        store.Promote(rev.Id);
+        pt.Reload();
+
+        var row = Assert.Single(vm.Rows);
+        Assert.Equal("缓存", row.StateText);
+        Assert.Equal("第 1–120 条", row.RangeText);
+        Assert.Empty(row.TraceLinks);
+    }
+
+    [Fact]
+    public void Context_trace_id_follows_latest_series_record()
+    {
+        var traces = new MemoryRequestTraceStore();
+        var contexts = new ExampleContexts();
+        contexts.Save("tv:sample", true, "bg", [new("a", "b", null)], new(false, 0), DateTimeOffset.UtcNow);
+        traces.SeriesLatest["tv:sample"] = 9;
+
+        var (vm, queue, _, _, _, _, pt) = Create(contexts: contexts, traces: traces);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        vm.RefreshContextTrace();
+        Assert.Equal(9L, vm.ContextTraceId);
     }
 }

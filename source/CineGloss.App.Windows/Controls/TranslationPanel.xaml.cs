@@ -384,10 +384,6 @@ public sealed partial class TranslationPanel : UserControl
             });
         }
         body.Children.Add(steps);
-        if (row.Steps is not [{ Text: "还没有发出" }])
-            body.Children.Add(new TextBlock { Text = row.DetailText, FontSize = 12, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap });
-        foreach (var p in row.Preview)
-            body.Children.Add(new TextBlock { Text = p, FontSize = 12, Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis });
         foreach (var f in row.FailureLines)
             body.Children.Add(new TextBlock { Text = f, FontSize = 12, LineHeight = 19, Foreground = BadBrush, TextWrapping = TextWrapping.Wrap });
         if (row.CanRetry)

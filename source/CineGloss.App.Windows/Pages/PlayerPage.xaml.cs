@@ -209,7 +209,8 @@ public sealed partial class PlayerPage : Page
             translationQueue,
             translations,
             retranslate => translations.CreateRequest(opening.Title, subtitles.CurrentListIndex ?? 0, retranslate),
-            uiDispatcher);
+            uiDispatcher,
+            services.GetRequiredService<CineGloss.Core.Translation.Tracing.IRequestTraceStore>());
         translationPanel = panelVm;
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);

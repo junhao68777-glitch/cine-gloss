@@ -6,6 +6,7 @@ using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Export;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -29,8 +30,6 @@ public sealed record BatchRowItem(
     string RangeText,
     string MetaText,
     bool IsCurrent,
-    string DetailText,
-    IReadOnlyList<string> Preview,
     IReadOnlyList<string> FailureLines,
     bool CanRetry)
 {
@@ -42,6 +41,12 @@ public sealed record BatchRowItem(
 
     /// <summary>The step chips shown when the row is expanded (UX-TRN-09).</summary>
     public IReadOnlyList<BatchStep> Steps { get; init; } = [];
+
+    /// <summary>Three label+value rows shown when expanded (UX-TRN-09).</summary>
+    public IReadOnlyList<BatchDetail> Details { get; init; } = [];
+
+    /// <summary>Entries to open the request/response overlay.</summary>
+    public IReadOnlyList<TraceLink> TraceLinks { get; init; } = [];
 }
 
 /// <summary>One of the four numbers on the summary card (UX-TRN-06 ④).</summary>
@@ -61,6 +66,9 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     private readonly PlayerTranslations translations;
     private readonly Func<bool, TranslationJobRequest?> createRequest;
     private readonly IUiDispatcher dispatcher;
+    private readonly IRequestTraceStore? traces;
+    private readonly Dictionary<(long RevisionId, int FirstCue, int LastCue), IReadOnlyList<TraceBatchGroup>> recordedCache = [];
+    private long? cachedRevisionId;
     private BatchFilter filter = BatchFilter.All;
     private int? currentCue;
     private bool disposed;
@@ -90,22 +98,30 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     [ObservableProperty] public partial string? ContextStatus { get; private set; }
     [ObservableProperty] public partial SeriesContextRecord? ContextRecord { get; private set; }
     [ObservableProperty] public partial string? ContextSourcesText { get; private set; }
+    [ObservableProperty] public partial long? ContextTraceId { get; private set; }
 
     public TranslationPanelViewModel(
         string mediaId,
         TranslationQueue queue,
         PlayerTranslations translations,
         Func<bool, TranslationJobRequest?> createRequest,
-        IUiDispatcher dispatcher)
+        IUiDispatcher dispatcher,
+        IRequestTraceStore? traces = null)
     {
         this.mediaId = mediaId;
         this.queue = queue;
         this.translations = translations;
         this.createRequest = createRequest;
         this.dispatcher = dispatcher;
+        this.traces = traces;
         queue.Changed += OnQueueChanged;
         translations.Changed += OnTranslationsChanged;
         Refresh();
+    }
+
+    public void RefreshContextTrace()
+    {
+        ContextTraceId = ContextRecord is { } rec ? traces?.LatestSeries(rec.SeriesKey) : null;
     }
 
     public BatchFilter Filter
@@ -427,7 +443,10 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         if (record is null && series is not null && state is ContextState.NotNeeded or ContextState.NotGenerated)
             record = queue.PreparedContext(series);
 
+        var prevContext = ContextRecord;
         ContextRecord = state == ContextState.Generating ? null : record;
+        if (!ReferenceEquals(prevContext, ContextRecord))
+            RefreshContextTrace();
         ContextStatus = state switch
         {
             ContextState.Generating => "生成中",
@@ -444,11 +463,33 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
 
     private IReadOnlyList<BatchRowItem> BuildRows(JobSnapshot? snap)
     {
-        if (snap is null || snap.Rows.Count == 0)
+        IReadOnlyList<BatchSnapshot> sourceRows;
+        long? revisionId;
+        if (snap is { Rows.Count: > 0 })
+        {
+            sourceRows = snap.Rows;
+            revisionId = snap.RevisionId ?? translations.Display.Revision?.Id;
+        }
+        else if (translations.Display.Revision is { } rev &&
+                 translations.Display.Results.Count > 0 &&
+                 translations.Track is { Cues.Count: > 0 } track)
+        {
+            sourceRows = SynthesizeCachedRows(track.Cues, translations.Display.Results);
+            revisionId = rev.Id;
+        }
+        else
+        {
             return [];
+        }
 
-        var list = new List<BatchRowItem>(snap.Rows.Count);
-        foreach (var row in snap.Rows)
+        if (cachedRevisionId != revisionId)
+        {
+            recordedCache.Clear();
+            cachedRevisionId = revisionId;
+        }
+
+        var list = new List<BatchRowItem>(sourceRows.Count);
+        foreach (var row in sourceRows)
         {
             if (!MatchesFilter(row.State))
                 continue;
@@ -466,11 +507,9 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             var isCurrent = currentCue is { } c && c >= row.FirstCue && c <= row.LastCue;
 
             string metaText;
-            string detailText;
             if (row.Kind == TranslationRowKind.Cached)
             {
                 metaText = "缓存";
-                detailText = "以前翻译过，直接使用缓存，不发请求。";
             }
             else
             {
@@ -478,17 +517,35 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 metaText = row.State == BatchState.Succeeded && row.Attempt > 1
                     ? $"重试过 · {sec} 秒"
                     : (row.Elapsed > TimeSpan.Zero ? $"{sec} 秒" : "");
+            }
 
-                var inTok = row.Usage.Sum(u => u.Usage?.PromptTokens ?? 0);
-                var outTok = row.Usage.Sum(u => u.Usage?.CompletionTokens ?? 0);
-                int? rTok = null;
-                foreach (var u in row.Usage)
+            IReadOnlyList<TraceLink> traceLinks;
+            if (row.Kind == TranslationRowKind.Cached)
+            {
+                if (traces is not null && revisionId.HasValue)
                 {
-                    if (u.Usage?.ReasoningTokens is { } r)
-                        rTok = (rTok ?? 0) + r;
+                    var key = (revisionId.Value, row.FirstCue, row.LastCue);
+                    if (!recordedCache.TryGetValue(key, out var groups))
+                    {
+                        groups = traces.RecordedBatches(revisionId.Value, row.FirstCue, row.LastCue);
+                        recordedCache[key] = groups;
+                    }
+                    traceLinks = groups.Count == 0
+                        ? []
+                        : groups.Select(g => new TraceLink(
+                            $"#{g.BatchLabel} 第 {g.FirstCue + 1}–{g.LastCue + 1} 条 · 查看请求与回复",
+                            g.AttemptIds)).ToArray();
                 }
-                var rText = rTok.HasValue ? rTok.Value.ToString(CultureInfo.InvariantCulture) : "未提供";
-                detailText = $"已收到 {row.Received} / {row.Total} 条 · token 输入 {inTok} / 输出 {outTok} · 思考 {rText} · 耗时 {sec} 秒";
+                else
+                {
+                    traceLinks = [];
+                }
+            }
+            else
+            {
+                traceLinks = row.TraceIds.Count > 0
+                    ? [new TraceLink("查看请求与回复", row.TraceIds)]
+                    : [];
             }
 
             var failureLines = row.Failures.Select(TranslationText.BatchFailureLine).ToArray();
@@ -501,17 +558,54 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 rangeText,
                 metaText,
                 isCurrent,
-                detailText,
-                [],
                 failureLines,
                 canRetry)
             {
                 SubText = BatchSteps.SubText(row),
                 Progress = row.State == BatchState.Requesting && row.Total > 0 ? Math.Clamp((double)row.Received / row.Total, 0, 1) : null,
-                Steps = BatchSteps.For(row)
+                Steps = BatchSteps.For(row),
+                Details = BatchRowDetails.For(row),
+                TraceLinks = traceLinks
             });
         }
         return list;
+    }
+
+    private static IReadOnlyList<BatchSnapshot> SynthesizeCachedRows(
+        IReadOnlyList<Cue> cues,
+        IReadOnlyDictionary<int, Core.Translation.CueResult> results)
+    {
+        var rows = new List<BatchSnapshot>();
+        var i = 0;
+        var label = 1;
+        while (i < cues.Count)
+        {
+            if (!results.ContainsKey(cues[i].Index))
+            {
+                i++;
+                continue;
+            }
+            var first = i;
+            while (i + 1 < cues.Count && results.ContainsKey(cues[i + 1].Index))
+                i++;
+            var count = i - first + 1;
+            rows.Add(new BatchSnapshot(
+                label.ToString(CultureInfo.InvariantCulture),
+                cues[first].Index,
+                cues[i].Index,
+                TranslationRowKind.Cached,
+                BatchState.Cached,
+                0,
+                count,
+                count,
+                [],
+                TimeSpan.Zero,
+                [],
+                0));
+            label++;
+            i++;
+        }
+        return rows;
     }
 
     private bool MatchesFilter(BatchState state) => filter switch

@@ -1,6 +1,7 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Presentation.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -9,8 +10,11 @@ namespace CineGloss.Presentation.Settings;
 public sealed partial class TranslationSettingsViewModel(
     ISettingsStore settings,
     ISecretStore secrets,
-    ConnectionTester tester) : ObservableObject
+    ConnectionTester tester,
+    IRequestTraceStore traces) : ObservableObject
 {
+    public string TraceSizeText => TranslationText.TraceSize(traces.TotalBytes());
+    public string TraceDirectory => traces.RootDirectory;
     private string? baseUrlError;
     private bool isTesting;
     private string? connectionResultText;

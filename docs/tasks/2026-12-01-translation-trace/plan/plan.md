@@ -389,7 +389,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。若 `SqliteMigratorTests` 或其他测试写死了版本号 10：不改断言的含义，只把写死的数改为从嵌入资源数出的总数，并在 PR 里列出。
 
-**结果：** 未完成
+**结果：** 已完成（`1d94a22`，构建 0 警告，96 项 Storage 测试通过；`SqliteMigratorTests` 改为从嵌入资源计数）。
 
 ### 实施步骤
 
@@ -455,7 +455,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - 改写第 440 行附近那条：断言 `Assert.Single(vm.Rows).Details` 的第二项 `Label == "tokens"`、`Value` 以“输入 ”开头（原断言的“思考 未提供”随规格去掉，PR 里写明）。
   - `BatchRowDetailsTests.Three_rows`（新建在 `Player/` 下）：两次尝试（第 2 次是修补），用量输入 3,912（命中 2,880）+ 2,504（命中 2,048），输出 1,640 + 38，耗时 8.38 + 1.90 秒：`[("耗时","10.3 秒（重试过，含 2 次尝试）"), ("tokens","输入 6,416（缓存命中 77%）· 输出 1,678"), ("尝试次数","2 次，其中修补 1 次")]`。只有一次、无缓存命中数时：`("耗时","8.4 秒")`、`("tokens","输入 3,912 · 输出 1,640")`、`("尝试次数","1 次")`。没有用量的批次：tokens 行为“服务没有返回用量”。等待中和缓存行返回空列表。
   - `TranslationPanelViewModelTests.Run_row_links_its_traces`：快照行 `TraceIds [5, 6]` → `TraceLinks` 一项，文字“查看请求与回复”，`AttemptIds [5, 6]`；`TraceIds` 为空时没有链接。
@@ -463,14 +463,14 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - `TranslationPanelViewModelTests.Ready_episode_without_job_shows_cached_row`：没有任务、显示修订为 ready 且 120 条全有译文 → `Rows` 一行，`StateText` 为“缓存”、`RangeText` 为“第 1–120 条”；该修订没有记录时 `TraceLinks` 为空；从没翻译过时 `Rows` 为空。
   - `TranslationPanelViewModelTests.Context_trace_id_follows_latest_series_record`：快照 `ContextRecord.SeriesKey = "s1"`、假存储 `SeriesLatest["s1"] = 9` → `RefreshContextTrace()` 后 `ContextTraceId == 9`。
   - `TranslationSettingsViewModelTests.Trace_size_text`：0 →“暂无记录”；524,288 →“共 512 KB”；13,002,342 →“共 12.4 MB”。
-- [ ] **步骤 2：实现**
+- [x] **步骤 2：实现**
   - `BatchRowDetails.For`：耗时 = 各次 `Elapsed` 之和，`0.0` 秒；多于一次时加“（重试过，含 n 次尝试）”。tokens：输入、输出为各次之和，千分位；有任一次 `CacheHitTokens` 时括号里写命中合计 ÷ 输入合计取整百分比。尝试次数 = `Usage.Count`，有修补时加“，其中修补 n 次”。
   - `BuildRows`：去掉 `DetailText`、`Preview`；`Details = BatchRowDetails.For(row)`；批次行 `TraceLinks` 来自 `row.TraceIds`；缓存行用 `RevisionId` 调 `RecordedBatches`，结果按 `(revisionId, first, last)` 缓存在字典里，修订变化时清空。
   - 无任务快照（或快照没有行）且 `display.Revision` 不为 null 时，按 `translations.Track.Cues` 顺序把 `display.Results` 里有的连续条目合成缓存行（`BatchState.Cached`，标签从 "1" 起，`Kind = Cached`），走同一套 `BuildRows` 逻辑；筛选“已完成”时显示它们。
   - `RefreshContextTrace`：`ContextRecord` 为 null 时置 null，否则 `traces?.LatestSeries(ContextRecord.SeriesKey)`；`Refresh` 里只在 `ContextRecord` 引用变化时调用。
   - `TraceSize`：0 →“暂无记录”；小于 1 MiB →“共 {KB:0} KB”；否则“共 {MB:0.0} MB”（1 MB = 1,048,576 字节）。
   - `Origin`：`FirstFromPosition`“从播放位置开始的第一批”、`Forward`“向后的批次”、`Backfill`“回头补的批次”、`SplitFrom`“从 #{splitFrom} 拆出”、`UserRetry`“点“重试此批”重发”、`RetryFailed`“重试失败的批次”。
-- [ ] **步骤 3：运行**
+- [x] **步骤 3：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
