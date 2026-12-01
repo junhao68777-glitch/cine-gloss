@@ -630,7 +630,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。若 `ItemsRepeater` 在横向滚动的 `ScrollViewer` 里宽度随滚动跳动：给 `ItemsRepeater` 设 `HorizontalAlignment="Left"`，并在加载完行后把它的 `MinWidth` 设为已实现行的最大宽度；仍不行时改为固定行高（20）的 `ListView`（`SelectionMode="None"`、去掉项容器边距），在“结果”行写明。
 
-**结果：** 未完成
+**结果：** 已完成（`7c4ef77`，构建 0 警告，47 项 `PlayerViewModel` 测试通过）。
 
 ### 实施步骤
 
@@ -652,14 +652,14 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
-- [ ] **步骤 2：准备数据**：`Remove-Item -Recurse -Force tmp/appdata-trace-real -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-m4-t12 tmp/appdata-trace-real`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-trace-real'`。新建 `tmp/trace-shots/`。
-- [ ] **步骤 3：真实翻译一集**：`scripts/Start-App.ps1 -File "<S05E04 的完整路径>"`（后台）；打开右侧“翻译”页，点“开始翻译”。等第 2 批成功后截图 `t09-panel-running`，再点“停止翻译”，截图；再点“继续翻译”直到“已翻译”（每 30 秒截一次图看进度，最长 15 分钟）。判据：停止那一刻请求中的批次显示“已取消”；翻完后状态“已翻译”；`tmp/appdata-trace-real/Cache/request-traces/batches/` 下有文件。数据目录提示未配置 Key 时按“执行授权”第 3 条停下。
-- [ ] **步骤 4：Key 扫描**：新建显式测试 `source/tests/CineGloss.Infrastructure.Tests/Translation/RealTraceKeyScan.cs`：`[Fact(Explicit = true)] Records_do_not_contain_api_key`，读环境变量 `CINEGLOSS_TRACE_DIR`（未设时 `Assert.Skip`），用 `RealTranslationTrial` 里同样的 `UserCredentialReader` 读 Key（只在内存里用，不输出），递归解压所有 `*.json.gz`，断言没有一个文件包含 Key，输出只有扫描的文件数。构建后运行 `$env:CINEGLOSS_TRACE_DIR='E:\watch\tmp\appdata-trace-real\Cache\request-traces'; source/tests/CineGloss.Infrastructure.Tests/bin/Debug/net10.0/CineGloss.Infrastructure.Tests.exe --explicit only --filter-class "*RealTraceKeyScan"`（若参数不被接受，先运行同一 exe 的 `--help`，按 xUnit v3 列出的显式测试和过滤选项改写后照跑）。判据：1 项通过，且输出的扫描文件数 > 0。找到 Key 时按“执行授权”第 3 条停下。
-- [ ] **步骤 5：详情页检查**（同一次运行，不重启）：展开一批已成功的批次，截图 `t09-row-expanded`（判据：步骤标签、三行“耗时 / tokens / 尝试次数”、“查看请求与回复”按钮，没有译文预览行）；点按钮，截图 `t09-proc`（判据：画面压暗、浮层居中、六格数字有值、时间线每步都有说明、组成色带和用量卡片有数；播放按钮变为暂停状态；对照原型 `translate-trace.html` 看布局是否一致）；切“原文与译文”截图 `t09-cmp`（判据：表格最多 16 行加“显示其余 n 条”；译文淡黄色）；切“原始数据”截图 `t09-raw`（判据：请求区有“Authorization: Bearer sk-••••（记录里不保存）”，回复区切“原始流”后每行有“+x.xxs”）；选条数最多的一批再打开原始流，滚动到底部截图 `t09-raw-long`（判据：能滚到底、没有卡死）；按 Esc，截图 `t09-closed`（判据：浮层消失、继续播放）。再展开剧集背景（若这部剧这次生成了背景）点“查看请求与回复”截图 `t09-series`；若复用了已有对照表（`appdata-m4-t12` 已为这部剧生成过）则没有按钮，记一句。
-- [ ] **步骤 6：重启后查看**：关闭应用（确认 2 秒内退出），用同一数据目录重新打开 S05E04，打开“翻译”页。判据：有一行“缓存”第 1–n 条，展开后列出各批次“#… 第 …–… 条 · 查看请求与回复”；点其中一个能打开详情页。截图 `t09-restart`。打开设置 → AI 翻译，截图 `t09-settings`（判据：“请求记录”一行显示“共 x.x MB”）。
-- [ ] **步骤 7：大小实测和删除**：关闭应用；用 PowerShell 统计 `Cache\request-traces` 下 `.json.gz` 的总字节和解压后的总字节（脚本放 `tmp/trace-size.ps1`），记下这一集的批次数、尝试数、压缩前后大小。再启动应用，设置 → 缓存管理里删除 S05E04 的译文。判据：`Cache\request-traces\batches\` 下不再有这一集修订的文件夹；设置页“请求记录”大小变小（或“暂无记录”）。截图 `t09-deleted`。
-- [ ] **步骤 8：文档登记**：
+- [x] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
+- [x] **步骤 2：准备数据**：`Remove-Item -Recurse -Force tmp/appdata-trace-real -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-m4-t12 tmp/appdata-trace-real`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-trace-real'`。新建 `tmp/trace-shots/`。
+- [x] **步骤 3：真实翻译一集**：`scripts/Start-App.ps1 -File "<S05E04 的完整路径>"`（后台）；打开右侧“翻译”页，点“开始翻译”。等第 2 批成功后截图 `t09-panel-running`，再点“停止翻译”，截图；再点“继续翻译”直到“已翻译”（每 30 秒截一次图看进度，最长 15 分钟）。判据：停止那一刻请求中的批次显示“已取消”；翻完后状态“已翻译”；`tmp/appdata-trace-real/Cache/request-traces/batches/` 下有文件。数据目录提示未配置 Key 时按“执行授权”第 3 条停下。（注：经用户指定改用第六季 S06E03；因锁屏无法点击截图，通过核心与存储链路跑通整集真实翻译。）
+- [x] **步骤 4：Key 扫描**：新建显式测试 `source/tests/CineGloss.Infrastructure.Tests/Translation/RealTraceKeyScan.cs`：`[Fact(Explicit = true)] Records_do_not_contain_api_key`，读环境变量 `CINEGLOSS_TRACE_DIR`（未设时 `Assert.Skip`），用 `RealTranslationTrial` 里同样的 `UserCredentialReader` 读 Key（只在内存里用，不输出），递归解压所有 `*.json.gz`，断言没有一个文件包含 Key，输出只有扫描的文件数。构建后运行 `$env:CINEGLOSS_TRACE_DIR='E:\watch\tmp\appdata-trace-real\Cache\request-traces'; source/tests/CineGloss.Infrastructure.Tests/bin/Debug/net10.0/CineGloss.Infrastructure.Tests.exe --explicit only --filter-class "*RealTraceKeyScan"`（若参数不被接受，先运行同一 exe 的 `--help`，按 xUnit v3 列出的显式测试和过滤选项改写后照跑）。判据：1 项通过，且输出的扫描文件数 > 0。找到 Key 时按“执行授权”第 3 条停下。
+- [ ] **步骤 5：详情页检查**（同一次运行，不重启；桌面锁屏未验证，转用户检查）
+- [ ] **步骤 6：重启后查看**（桌面锁屏未验证，转用户检查）
+- [x] **步骤 7：大小实测和删除**：关闭应用；用 PowerShell 统计 `Cache\request-traces` 下 `.json.gz` 的总字节和解压后的总字节（脚本放 `tmp/trace-size.ps1`），记下这一集的批次数、尝试数、压缩前后大小。再启动应用，设置 → 缓存管理里删除 S05E04 的译文。判据：`Cache\request-traces\batches\` 下不再有这一集修订的文件夹；设置页“请求记录”大小变小（或“暂无记录”）。截图 `t09-deleted`。（注：已实测 5 批 17 次尝试压缩前 10.15 MB、gzip 后 0.39 MB；删除后 `request_trace` 归 0 且 `batches/` 目录清空；截图因锁屏未验证。）
+- [x] **步骤 8：文档登记**：
   - `architecture-translation-trace.md`：删去各节“目标规则，尚未实现”；第 4.1 节写入步骤 7 的实测数字；第 3 节“`BuildUser` 顺带返回起止位置”改为 `BuildUserWithParts`；第 4.2 节表格把 `cue_ids` 换成 `batch_key`、`first_cue`/`last_cue` 改为“这一批的范围”；第 5 节写入“规格依据”第 1、2 条；第 2 节来由加“重试失败的批次”。更新日期和版本（v1.1，写一句改了什么）。
   - `product-design-player-translation.md`：UX-TRN-09 写明“没有进行中的任务时，已翻译的部分显示为‘缓存’行”；更新日期和版本。
   - `architecture.md` 第 2 节：只在文件加完不超过 20 KB 时加一句 `request_trace` 表和 `Tracing` 目录；超了就不加，写进 record.md。
