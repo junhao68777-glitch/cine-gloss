@@ -167,9 +167,9 @@ public static class CueComparison
 
         var nums = notSent.Select(n => (n.CueIndex + 1).ToString(CultureInfo.InvariantCulture)).ToArray();
         var numPart = nums.Length <= 5
-            ? string.Join("、", nums)
-            : string.Create(CultureInfo.InvariantCulture, $"{string.Join("、", nums.Take(5))} 等 {nums.Length} 条");
-        return string.Create(CultureInfo.InvariantCulture, $"本批 · {sentCount} 条要翻译（第 {numPart} 条未发送）");
+            ? $"第 {string.Join("、", nums)} 条"
+            : string.Create(CultureInfo.InvariantCulture, $"第 {string.Join("、", nums.Take(5))} 等 {nums.Length} 条");
+        return string.Create(CultureInfo.InvariantCulture, $"本批 · {sentCount} 条要翻译（{numPart}未发送）");
     }
 
     private static (List<(int Id, string Text)> Before, List<(int Id, string Text, IReadOnlyList<string> Unlisted)> Items, List<(int Id, string Text)> After)

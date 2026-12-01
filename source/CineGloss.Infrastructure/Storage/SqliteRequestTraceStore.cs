@@ -103,8 +103,12 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
                 groups[batchKey] = builder;
             }
             builder.Attempts.Add((attempt, id));
-            if (string.Equals(outcome, "succeeded", StringComparison.Ordinal) ||
-                string.Equals(outcome, "repair_next", StringComparison.Ordinal))
+            if (string.Equals(outcome, "succeeded", StringComparison.Ordinal))
+            {
+                builder.HasSucceeded = true;
+                builder.HasAcceptedCues = true;
+            }
+            else if (string.Equals(outcome, "repair_next", StringComparison.Ordinal))
             {
                 builder.HasAcceptedCues = true;
             }
@@ -112,10 +116,15 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
 
         return groups.Values
             .Where(g => g.HasAcceptedCues)
-            .Select(g =>
+            .GroupBy(g => (g.FirstCue, g.LastCue))
+            .Select(range =>
             {
-                var ids = g.Attempts.OrderBy(a => a.Attempt).ThenBy(a => a.Id).Select(a => a.Id).ToArray();
-                return new TraceBatchGroup(g.Label, g.FirstCue, g.LastCue, ids);
+                var succeeded = range.Where(g => g.HasSucceeded).ToArray();
+                var chosen = succeeded.Length > 0
+                    ? succeeded.OrderByDescending(g => g.Attempts.Max(a => a.Id)).First()
+                    : range.OrderBy(g => g.Attempts.Min(a => a.Id)).First();
+                var ids = chosen.Attempts.OrderBy(a => a.Attempt).ThenBy(a => a.Id).Select(a => a.Id).ToArray();
+                return new TraceBatchGroup(chosen.Label, chosen.FirstCue, chosen.LastCue, ids);
             })
             .OrderBy(g => g.FirstCue)
             .ThenBy(g => g.AttemptIds.Count > 0 ? g.AttemptIds[0] : long.MaxValue)
@@ -647,6 +656,7 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
         public int FirstCue { get; } = firstCue;
         public int LastCue { get; } = lastCue;
         public List<(int Attempt, long Id)> Attempts { get; } = [];
+        public bool HasSucceeded { get; set; }
         public bool HasAcceptedCues { get; set; }
     }
 }

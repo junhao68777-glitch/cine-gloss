@@ -39,6 +39,23 @@ public sealed class CueComparisonTests
     }
 
     [Fact]
+    public void Group_label_does_not_duplicate_unit_when_more_than_five_not_sent()
+    {
+        var (first, _) = TraceSamples.RepairFirst();
+        var notSent = Enumerable.Range(0, 6)
+            .Select(i => new TraceNotSent(i, $"Line {i}", NotSentReason.AlreadyAccepted))
+            .ToArray();
+        var record = first with
+        {
+            Composition = first.Composition! with { NotSent = notSent }
+        };
+
+        var (_, _, _, groupLabel) = CueComparison.Build(record);
+        Assert.Equal("本批 · 3 条要翻译（第 1、2、3、4、5 等 6 条未发送）", groupLabel);
+        Assert.DoesNotContain("条 条", groupLabel);
+    }
+
+    [Fact]
     public async Task Shows_first_16_rows_then_rest()
     {
         var items = Enumerable.Range(0, 40).Select(i => new TranslationItem(i, $"Line {i}", [])).ToArray();

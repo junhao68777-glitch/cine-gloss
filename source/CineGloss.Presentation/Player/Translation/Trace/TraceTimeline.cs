@@ -243,8 +243,6 @@ public static class TraceTimeline
             var repairNums = FormatCueNumbers(record.Result.Cues.Select(c => c.CueIndex));
             if (string.IsNullOrEmpty(repairNums) && record.Estimate is { } est)
                 repairNums = string.Create(CultureInfo.InvariantCulture, $"{est.CueCount} 条");
-            else
-                repairNums = $"第 {repairNums} 条";
             return $"只翻{repairNums}；前文、后文只供理解。系统规则、剧集背景、对照表和第 1 次相同。";
         }
 
@@ -283,7 +281,7 @@ public static class TraceTimeline
             .ToArray() ?? [];
         if (noLetters.Length > 0)
         {
-            sb.Append($"第 {FormatCueNumbers(noLetters)} 条不含字母，不发给模型，直接用原文。");
+            sb.Append($"{FormatCueNumbers(noLetters)}不含字母，不发给模型，直接用原文。");
         }
 
         return sb.ToString();
@@ -389,7 +387,7 @@ public static class TraceTimeline
 
         if (missing.Length > 0)
         {
-            parts.Add($"**第 {FormatCueNumbers(missing.Select(m => m.CueIndex))} 条缺失**");
+            parts.Add($"**{FormatCueNumbers(missing.Select(m => m.CueIndex))}缺失**");
             if (missing.Length > InlineDetailLimit)
             {
                 details.Add(new TraceStepDetail(
@@ -435,7 +433,7 @@ public static class TraceTimeline
             .Select(n => n.CueIndex)
             .ToArray() ?? [];
         var noLettersPart = noLetters.Length > 0
-            ? $"和第 {FormatCueNumbers(noLetters)} 条（不含字母）"
+            ? $"和{FormatCueNumbers(noLetters)}（不含字母）"
             : "";
 
         var sb = new StringBuilder();
@@ -448,7 +446,7 @@ public static class TraceTimeline
                 var failedNums = FormatCueNumbers(res.Cues
                     .Where(c => c.Outcome is CueOutcome.Missing or CueOutcome.Invalid)
                     .Select(c => c.CueIndex));
-                sb.Append(string.Create(CultureInfo.InvariantCulture, $"第 {failedNums} 条马上发修补请求（第 {record.Attempt + 1} 次尝试）。"));
+                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{failedNums}马上发修补请求（第 {record.Attempt + 1} 次尝试）。"));
                 style = "warn";
                 break;
             case TraceOutcome.Succeeded:
@@ -488,8 +486,8 @@ public static class TraceTimeline
         if (list.Length == 0)
             return "";
         if (list.Length <= 5)
-            return string.Join("、", list);
-        return string.Create(CultureInfo.InvariantCulture, $"{string.Join("、", list.Take(5))} 等 {list.Length} 条");
+            return $"第 {string.Join("、", list)} 条";
+        return string.Create(CultureInfo.InvariantCulture, $"第 {string.Join("、", list.Take(5))} 等 {list.Length} 条");
     }
 
     private static string FormatSec(long ms) =>

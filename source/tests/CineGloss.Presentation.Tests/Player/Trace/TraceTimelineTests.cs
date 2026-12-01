@@ -99,4 +99,34 @@ public sealed class TraceTimelineTests
         Assert.Contains("第 11 条换行不一致，已自动修复后合格", validate.Text);
         Assert.Contains("第 15 条换行不一致，已自动修复后合格", validate.Text);
     }
+
+    [Fact]
+    public void Missing_more_than_five_cues_does_not_duplicate_unit()
+    {
+        var sample = TraceSamples.Success();
+        var missingCues = Enumerable.Range(10, 6)
+            .Select(i => new CineGloss.Core.Translation.Tracing.TraceCue(
+                i,
+                CineGloss.Core.Translation.Tracing.CueOutcome.Missing,
+                CineGloss.Core.Translation.Validation.CueFailureReason.Missing,
+                null,
+                null,
+                1,
+                null,
+                [],
+                []))
+            .ToArray();
+        var record = sample with
+        {
+            Result = sample.Result with { Cues = missingCues }
+        };
+
+        var steps = TraceTimeline.For(record);
+        var validate = Assert.Single(steps, s => s.Title == "逐条校验");
+        Assert.Equal("**第 11、12、13、14、15 等 6 条缺失**。", validate.Text);
+        Assert.DoesNotContain("条 条", validate.Text);
+        var detail = Assert.Single(validate.Details!);
+        Assert.Equal("缺失条目明细（6 条）", detail.Summary);
+        Assert.Equal(6, detail.Items.Count);
+    }
 }

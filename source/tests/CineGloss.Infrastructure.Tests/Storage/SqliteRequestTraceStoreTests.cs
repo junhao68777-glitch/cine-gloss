@@ -209,6 +209,37 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     }
 
     [Fact]
+    public void RecordedBatches_deduplicates_same_range_preferring_succeeded_or_initial_partial()
+    {
+        var db = new SqliteDatabase(DbPath);
+        var translations = new SqliteTranslationStore(db);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0);
+        var log = new MemoryLog();
+
+        using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
+        // First run of range 190..339 wrote 149 cues (repair_next) then failed.
+        store.Save(SampleBatch(rev.Id, "B3-first", "3", 190, 339, attempt: 1, outcome: TraceOutcome.RepairNext));
+        store.Save(SampleBatch(rev.Id, "B3-first", "3", 190, 339, attempt: 2, isRepair: true, outcome: TraceOutcome.Failed));
+        // Retry run of the same range also failed without succeeding.
+        store.Save(SampleBatch(rev.Id, "B3-retry", "3", 190, 339, attempt: 1, outcome: TraceOutcome.RepairNext));
+        store.Save(SampleBatch(rev.Id, "B3-retry", "3", 190, 339, attempt: 2, isRepair: true, outcome: TraceOutcome.Failed));
+        Assert.True(store.Flush(TimeSpan.FromSeconds(5)));
+
+        // Deduplicated to one entry (the initial partial run that wrote the cached cues).
+        var beforeSuccess = store.RecordedBatches(rev.Id, 0, 288);
+        var initial = Assert.Single(beforeSuccess);
+        Assert.Equal([1L, 2L], initial.AttemptIds);
+
+        // Once a later retry of the same range succeeds, it wins over earlier failed runs.
+        store.Save(SampleBatch(rev.Id, "B3-ok", "3", 190, 339, attempt: 1, outcome: TraceOutcome.Succeeded));
+        Assert.True(store.Flush(TimeSpan.FromSeconds(5)));
+
+        var afterSuccess = store.RecordedBatches(rev.Id, 0, 288);
+        var winner = Assert.Single(afterSuccess);
+        Assert.Equal([5L], winner.AttemptIds);
+    }
+
+    [Fact]
     public void Series_save_keeps_latest_only()
     {
         var db = new SqliteDatabase(DbPath);
