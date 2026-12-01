@@ -158,5 +158,6 @@
         </Grid>
         <!-- UX-PLY-05: floating side sheet; the column reserves 424px. -->
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
+        <controls:RequestTraceOverlay x:Name="TraceOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" />
     </Grid>
 </Page>

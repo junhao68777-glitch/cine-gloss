@@ -150,6 +150,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         return PlayerViewAction.None;
     }
 
+    public bool PauseForOverlay()
+    {
+        if (IsPaused)
+            return false;
+        engine.SetPaused(true);
+        return true;
+    }
+
+    public void ResumeAfterOverlay(bool pausedByOverlay)
+    {
+        if (pausedByOverlay)
+            engine.SetPaused(false);
+    }
+
     public PlayerViewAction Back()
     {
         if (lookup?.CloseCard() == true)

@@ -599,7 +599,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`d982cc0`，构建 0 警告；界面在 T09 截图检查）。
 
 ### 实施步骤
 
@@ -634,10 +634,10 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试** `PlayerViewModelOverlayTests.Resumes_only_if_it_paused`：播放中 `PauseForOverlay()` 返回 true 且引擎收到暂停，`ResumeAfterOverlay(true)` 后收到继续；已暂停时返回 false，`ResumeAfterOverlay(false)` 不发继续。（用 `PlayerViewModel` 现有测试的引擎替身。）
-- [ ] **步骤 2：浮层**：结构和样式按附录；三页的内容按 `Tab` 显示其一；逐条对照的表和原始数据的代码行都只为可见数据建元素（原始数据用 `ItemsRepeater`，逐条对照默认 16 行）；分段按钮可复用 `Controls/Segmented.cs`（尝试切换需要圆点和小结时自己用按钮拼）；`TraceStep.Text` 里的 `` `…` `` 和 `**…**` 拆成 Run；复制用 `DataPackage` + `Clipboard.SetContent`，然后显示“已复制”；“打开所在文件夹”`Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false })`；`LoadError` 不为 null 时内容区只显示这句话和关闭按钮。根元素 `TabFocusNavigation="Cycle"`，打开后焦点放在关闭按钮。
-- [ ] **步骤 3：接线**：`PlayerPage.xaml` 在 `PlayerRoot` 最后加 `<controls:RequestTraceOverlay x:Name="TraceOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" />`。`TranslationPanel.TraceRequested` → `paused = vm.PauseForOverlay()` → `new RequestTraceViewModel(services.GetRequiredService<IRequestTraceStore>())` → `OpenAsync`；`Closed` → `vm.ResumeAfterOverlay(paused)`、焦点回 `returnFocus`。`OnPreviewKeyDown` 开头：浮层打开时 Esc → `Close()` 并 `Handled`，其他键一律 `return`（不走播放页快捷键）。`OnGamepad` 开头：浮层打开时 `Back` → `Close()`；`Navigate` → `FocusDriver.Move(XamlRoot, dir, TraceOverlay.FocusScope, …)`；`Confirm` → `FocusDriver.Confirm(XamlRoot)`；其他动作忽略。离开播放页时浮层若开着先关闭（不恢复播放）。
-- [ ] **步骤 4：运行**
+- [x] **步骤 1：写测试** `PlayerViewModelOverlayTests.Resumes_only_if_it_paused`：播放中 `PauseForOverlay()` 返回 true 且引擎收到暂停，`ResumeAfterOverlay(true)` 后收到继续；已暂停时返回 false，`ResumeAfterOverlay(false)` 不发继续。（用 `PlayerViewModel` 现有测试的引擎替身。）
+- [x] **步骤 2：浮层**：结构和样式按附录；三页的内容按 `Tab` 显示其一；逐条对照的表和原始数据的代码行都只为可见数据建元素（原始数据用 `ItemsRepeater`，逐条对照默认 16 行）；分段按钮可复用 `Controls/Segmented.cs`（尝试切换需要圆点和小结时自己用按钮拼）；`TraceStep.Text` 里的 `` `…` `` 和 `**…**` 拆成 Run；复制用 `DataPackage` + `Clipboard.SetContent`，然后显示“已复制”；“打开所在文件夹”`Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false })`；`LoadError` 不为 null 时内容区只显示这句话和关闭按钮。根元素 `TabFocusNavigation="Cycle"`，打开后焦点放在关闭按钮。
+- [x] **步骤 3：接线**：`PlayerPage.xaml` 在 `PlayerRoot` 最后加 `<controls:RequestTraceOverlay x:Name="TraceOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" />`。`TranslationPanel.TraceRequested` → `paused = vm.PauseForOverlay()` → `new RequestTraceViewModel(services.GetRequiredService<IRequestTraceStore>())` → `OpenAsync`；`Closed` → `vm.ResumeAfterOverlay(paused)`、焦点回 `returnFocus`。`OnPreviewKeyDown` 开头：浮层打开时 Esc → `Close()` 并 `Handled`，其他键一律 `return`（不走播放页快捷键）。`OnGamepad` 开头：浮层打开时 `Back` → `Close()`；`Navigate` → `FocusDriver.Move(XamlRoot, dir, TraceOverlay.FocusScope, …)`；`Confirm` → `FocusDriver.Confirm(XamlRoot)`；其他动作忽略。离开播放页时浮层若开着先关闭（不恢复播放）。
+- [x] **步骤 4：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
