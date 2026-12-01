@@ -95,15 +95,22 @@
                                             <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
                                             <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
                                             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
                                             <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
                                             <SolidColorBrush x:Key="TextControlForeground" Color="#F5F5F7" />
                                             <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F5F5F7" />
                                             <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
                                             <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Default">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
+                                                </ResourceDictionary>
                                                 <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
                                                     <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
                                                 </ResourceDictionary>
                                                 <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
                                                     <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F5F5F7" />
                                                 </ResourceDictionary>
                                             </ResourceDictionary.ThemeDictionaries>
