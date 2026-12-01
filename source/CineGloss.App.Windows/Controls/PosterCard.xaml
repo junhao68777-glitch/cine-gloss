@@ -15,7 +15,7 @@
                     <TextBlock x:Name="PlaceholderText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
                                TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                Margin="12,0,12,18" CharacterSpacing="80" Foreground="{StaticResource CgSubBrush}" />
-                    <Image x:Name="PosterImage" Stretch="UniformToFill" />
+                    <Image x:Name="PosterImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Rectangle x:Name="Sheen" Fill="{StaticResource CgSheenBrush}" />
                     <controls:StatusChip x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
                     <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"

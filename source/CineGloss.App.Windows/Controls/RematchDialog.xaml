@@ -27,7 +27,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid Width="62" Height="92" CornerRadius="4" Background="{ThemeResource CgFill2Brush}">
-                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                             <TextBlock Text="{Binding Item.Title}" FontWeight="SemiBold" TextWrapping="Wrap"

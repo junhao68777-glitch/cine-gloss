@@ -40,7 +40,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid Width="38" Height="57" CornerRadius="6" Background="{StaticResource CgFill2Brush}">
-                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                             <TextBlock FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{StaticResource CgTextBrush}">
