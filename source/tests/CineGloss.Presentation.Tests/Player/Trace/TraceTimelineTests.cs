@@ -40,4 +40,63 @@ public sealed class TraceTimelineTests
         Assert.Contains("马上发修补请求（第 2 次尝试）", writeStep.Text);
         Assert.Equal("warn", writeStep.Style);
     }
+
+    [Fact]
+    public void Validation_folds_details_when_more_than_five_items()
+    {
+        var sample = TraceSamples.Success();
+        var repairedCues = Enumerable.Range(10, 7)
+            .Select(i => new CineGloss.Core.Translation.Tracing.TraceCue(
+                i,
+                CineGloss.Core.Translation.Tracing.CueOutcome.Repaired,
+                null,
+                "译文",
+                "译\n文",
+                2,
+                1,
+                [],
+                []))
+            .ToArray();
+        var record = sample with
+        {
+            Result = sample.Result with { Cues = repairedCues }
+        };
+
+        var steps = TraceTimeline.For(record);
+        var validate = Assert.Single(steps, s => s.Title == "逐条校验");
+        Assert.Equal("7 条换行不一致，已自动修复后合格。", validate.Text);
+        var detail = Assert.Single(validate.Details!);
+        Assert.Equal("已自动修复明细（7 条）", detail.Summary);
+        Assert.Equal(7, detail.Items.Count);
+        Assert.Equal("第 11 条换行不一致，已自动修复后合格", detail.Items[0]);
+        Assert.Equal("第 17 条换行不一致，已自动修复后合格", detail.Items[^1]);
+    }
+
+    [Fact]
+    public void Validation_inlines_details_when_five_or_fewer_items()
+    {
+        var sample = TraceSamples.Success();
+        var repairedCues = Enumerable.Range(10, 5)
+            .Select(i => new CineGloss.Core.Translation.Tracing.TraceCue(
+                i,
+                CineGloss.Core.Translation.Tracing.CueOutcome.Repaired,
+                null,
+                "译文",
+                "译\n文",
+                2,
+                1,
+                [],
+                []))
+            .ToArray();
+        var record = sample with
+        {
+            Result = sample.Result with { Cues = repairedCues }
+        };
+
+        var steps = TraceTimeline.For(record);
+        var validate = Assert.Single(steps, s => s.Title == "逐条校验");
+        Assert.Null(validate.Details);
+        Assert.Contains("第 11 条换行不一致，已自动修复后合格", validate.Text);
+        Assert.Contains("第 15 条换行不一致，已自动修复后合格", validate.Text);
+    }
 }

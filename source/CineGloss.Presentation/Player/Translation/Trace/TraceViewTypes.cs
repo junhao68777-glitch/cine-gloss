@@ -18,7 +18,15 @@ public sealed record AttemptItem(string Label, string DotStyle, string Summary);
 
 public sealed record TraceStat(string Label, string Value, string Note);
 
-public sealed record TraceStep(string Style, string Title, string Time, string Text, bool ShowArrivals);
+public sealed record TraceStepDetail(string Summary, IReadOnlyList<string> Items);
+
+public sealed record TraceStep(
+    string Style,
+    string Title,
+    string Time,
+    string Text,
+    bool ShowArrivals,
+    IReadOnlyList<TraceStepDetail>? Details = null);
 
 public sealed record ArrivalChart(IReadOnlyList<int> Buckets, string StartLabel, string MiddleLabel, string EndLabel);
 

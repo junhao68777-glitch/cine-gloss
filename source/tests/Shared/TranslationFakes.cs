@@ -329,7 +329,7 @@ public sealed class MemoryRequestTraceStore : IRequestTraceStore
         {
             RecordedBatchesCalls++;
             return Groups
-                .Where(g => g.RevisionId == revisionId && g.Group.FirstCue >= firstCue && g.Group.LastCue <= lastCue)
+                .Where(g => g.RevisionId == revisionId && g.Group.LastCue >= firstCue && g.Group.FirstCue <= lastCue)
                 .OrderBy(g => g.Group.FirstCue)
                 .ThenBy(g => g.Group.AttemptIds.Count > 0 ? g.Group.AttemptIds[0] : long.MaxValue)
                 .Select(g => g.Group)

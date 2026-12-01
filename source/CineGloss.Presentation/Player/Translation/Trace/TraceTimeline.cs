@@ -327,6 +327,8 @@ public static class TraceTimeline
         return status.HasValue ? string.Create(CultureInfo.InvariantCulture, $"HTTP {status.Value}：{msg}") : msg;
     }
 
+    private const int InlineDetailLimit = 5;
+
     private static TraceStep BuildValidationStep(TraceResult res, long totalMs)
     {
         var cues = res.Cues;
@@ -347,21 +349,81 @@ public static class TraceTimeline
         }
 
         var parts = new List<string>();
+        var details = new List<TraceStepDetail>();
+
         if (direct > 0)
             parts.Add(string.Create(CultureInfo.InvariantCulture, $"{direct} 条直接合格"));
-        foreach (var r in repaired)
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {r.CueIndex + 1} 条换行不一致，已自动修复后合格"));
-        foreach (var d in droppedCues)
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {d.CueIndex + 1} 条的释义丢弃 {d.Dropped.Count} 项"));
+
+        if (repaired.Length > 0)
+        {
+            if (repaired.Length <= InlineDetailLimit)
+            {
+                foreach (var r in repaired)
+                    parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {r.CueIndex + 1} 条换行不一致，已自动修复后合格"));
+            }
+            else
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{repaired.Length} 条换行不一致，已自动修复后合格"));
+                details.Add(new TraceStepDetail(
+                    string.Create(CultureInfo.InvariantCulture, $"已自动修复明细（{repaired.Length} 条）"),
+                    repaired.Select(r => string.Create(CultureInfo.InvariantCulture, $"第 {r.CueIndex + 1} 条换行不一致，已自动修复后合格")).ToArray()));
+            }
+        }
+
+        if (droppedCues.Length > 0)
+        {
+            if (droppedCues.Length <= InlineDetailLimit)
+            {
+                foreach (var d in droppedCues)
+                    parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {d.CueIndex + 1} 条的释义丢弃 {d.Dropped.Count} 项"));
+            }
+            else
+            {
+                var totalDropped = droppedCues.Sum(d => d.Dropped.Count);
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{droppedCues.Length} 条的释义共丢弃 {totalDropped} 项"));
+                details.Add(new TraceStepDetail(
+                    string.Create(CultureInfo.InvariantCulture, $"释义丢弃明细（{droppedCues.Length} 条）"),
+                    droppedCues.Select(d => string.Create(CultureInfo.InvariantCulture, $"第 {d.CueIndex + 1} 条的释义丢弃 {d.Dropped.Count} 项")).ToArray()));
+            }
+        }
+
         if (missing.Length > 0)
+        {
             parts.Add($"**第 {FormatCueNumbers(missing.Select(m => m.CueIndex))} 条缺失**");
-        foreach (var inv in invalid)
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {inv.CueIndex + 1} 条{InvalidReasonText(inv.FailureReason)}"));
+            if (missing.Length > InlineDetailLimit)
+            {
+                details.Add(new TraceStepDetail(
+                    string.Create(CultureInfo.InvariantCulture, $"缺失条目明细（{missing.Length} 条）"),
+                    missing.Select(m => string.Create(CultureInfo.InvariantCulture, $"第 {m.CueIndex + 1} 条缺失")).ToArray()));
+            }
+        }
+
+        if (invalid.Length > 0)
+        {
+            if (invalid.Length <= InlineDetailLimit)
+            {
+                foreach (var inv in invalid)
+                    parts.Add(string.Create(CultureInfo.InvariantCulture, $"第 {inv.CueIndex + 1} 条{InvalidReasonText(inv.FailureReason)}"));
+            }
+            else
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"**{invalid.Length} 条校验未通过**"));
+                details.Add(new TraceStepDetail(
+                    string.Create(CultureInfo.InvariantCulture, $"未通过条目明细（{invalid.Length} 条）"),
+                    invalid.Select(inv => string.Create(CultureInfo.InvariantCulture, $"第 {inv.CueIndex + 1} 条{InvalidReasonText(inv.FailureReason)}")).ToArray()));
+            }
+        }
 
         var style = missing.Length > 0 || invalid.Length > 0 || repaired.Length > 0 || droppedCues.Length > 0
             ? "warn"
             : "ok";
-        return new TraceStep(style, "逐条校验", FormatSec(totalMs), string.Join("；", parts) + "。", false);
+        return new TraceStep(
+            style,
+            "逐条校验",
+            FormatSec(totalMs),
+            string.Join("；", parts) + "。",
+            false,
+            details.Count > 0 ? details : null);
     }
 
     private static TraceStep BuildWriteStep(TraceRecord record, long totalMs)

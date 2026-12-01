@@ -703,12 +703,93 @@ public sealed partial class RequestTraceOverlay : UserControl
         AppendFormattedInlines(desc.Inlines, step.Text);
         body.Children.Add(desc);
 
+        if (step.Details is { Count: > 0 })
+        {
+            foreach (var detail in step.Details)
+                body.Children.Add(BuildStepDetailFold(detail));
+        }
+
         if (step.ShowArrivals && arrivals is { Buckets.Count: > 0 })
             body.Children.Add(BuildArrivalChart(arrivals));
 
         Grid.SetColumn(body, 1);
         grid.Children.Add(body);
         return grid;
+    }
+
+    private static UIElement BuildStepDetailFold(TraceStepDetail detail)
+    {
+        var container = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Spacing = 4 };
+        var chevron = new IconView
+        {
+            Kind = "chevR",
+            Size = 13,
+            Foreground = Palette.Brush("CgFaintBrush")
+        };
+        var label = new TextBlock
+        {
+            Text = detail.Summary,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Palette.Brush("CgFaintBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var toggleContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        toggleContent.Children.Add(chevron);
+        toggleContent.Children.Add(label);
+
+        var toggle = new Button
+        {
+            Style = (Style)Application.Current.Resources["CgButtonStyle"],
+            Background = Palette.Brush("CgFill1Brush"),
+            Height = double.NaN,
+            Padding = new Thickness(10, 6, 12, 6),
+            CornerRadius = new CornerRadius(10),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = toggleContent
+        };
+
+        var listStack = new StackPanel { Spacing = 3 };
+        foreach (var item in detail.Items)
+        {
+            listStack.Children.Add(new TextBlock
+            {
+                Text = item,
+                FontSize = 12,
+                LineHeight = 19,
+                Foreground = Palette.Brush("CgSubBrush"),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        var listBox = new Border
+        {
+            Visibility = Visibility.Collapsed,
+            CornerRadius = new CornerRadius(10),
+            Background = Palette.Brush("CgFill1Brush"),
+            BorderBrush = Palette.Brush("CgLineBrush"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 8, 12, 8),
+            Child = new ScrollViewer
+            {
+                MaxHeight = 220,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = listStack
+            }
+        };
+
+        var expanded = false;
+        toggle.Click += (_, _) =>
+        {
+            expanded = !expanded;
+            chevron.Kind = expanded ? "chevD" : "chevR";
+            listBox.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        };
+
+        container.Children.Add(toggle);
+        container.Children.Add(listBox);
+        return container;
     }
 
     private static UIElement BuildArrivalChart(ArrivalChart chart)

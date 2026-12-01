@@ -77,8 +77,8 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
             FROM request_trace
             WHERE kind = 'batch'
               AND revision_id = $rev
-              AND first_cue >= $first
-              AND last_cue <= $last
+              AND last_cue >= $first
+              AND first_cue <= $last
             ORDER BY first_cue ASC, attempt ASC, id ASC;
             """;
         cmd.Parameters.AddWithValue("$rev", revisionId);
@@ -103,12 +103,15 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
                 groups[batchKey] = builder;
             }
             builder.Attempts.Add((attempt, id));
-            if (string.Equals(outcome, "succeeded", StringComparison.Ordinal))
-                builder.HasSucceeded = true;
+            if (string.Equals(outcome, "succeeded", StringComparison.Ordinal) ||
+                string.Equals(outcome, "repair_next", StringComparison.Ordinal))
+            {
+                builder.HasAcceptedCues = true;
+            }
         }
 
         return groups.Values
-            .Where(g => g.HasSucceeded)
+            .Where(g => g.HasAcceptedCues)
             .Select(g =>
             {
                 var ids = g.Attempts.OrderBy(a => a.Attempt).ThenBy(a => a.Id).Select(a => a.Id).ToArray();
@@ -644,6 +647,6 @@ public sealed class SqliteRequestTraceStore : IRequestTraceStore, IDisposable
         public int FirstCue { get; } = firstCue;
         public int LastCue { get; } = lastCue;
         public List<(int Attempt, long Id)> Attempts { get; } = [];
-        public bool HasSucceeded { get; set; }
+        public bool HasAcceptedCues { get; set; }
     }
 }

@@ -182,6 +182,33 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     }
 
     [Fact]
+    public void RecordedBatches_includes_overlapping_partial_batches_with_repair_next()
+    {
+        var db = new SqliteDatabase(DbPath);
+        var translations = new SqliteTranslationStore(db);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0);
+        var log = new MemoryLog();
+
+        using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
+        // Batch 3 spans 190..339; attempt 1 accepted 149 cues (repair_next), attempt 2 failed on the last cue.
+        store.Save(SampleBatch(rev.Id, "B3", "3", 190, 339, attempt: 1, outcome: TraceOutcome.RepairNext));
+        store.Save(SampleBatch(rev.Id, "B3", "3", 190, 339, attempt: 2, isRepair: true, outcome: TraceOutcome.Failed));
+        // Batch 4 failed immediately without writing any accepted cues.
+        store.Save(SampleBatch(rev.Id, "B4", "4", 190, 339, attempt: 1, outcome: TraceOutcome.Failed));
+        Assert.True(store.Flush(TimeSpan.FromSeconds(5)));
+
+        // Cached range 0..288 stops before missing cue 289, yet overlaps batch 3 (190..339).
+        var beforeGap = store.RecordedBatches(rev.Id, 0, 288);
+        var group = Assert.Single(beforeGap);
+        Assert.Equal("3", group.BatchLabel);
+        Assert.Equal([1L, 2L], group.AttemptIds);
+
+        // Cached range 290..374 starts after missing cue 289, also overlaps batch 3.
+        var afterGap = store.RecordedBatches(rev.Id, 290, 374);
+        Assert.Equal("3", Assert.Single(afterGap).BatchLabel);
+    }
+
+    [Fact]
     public void Series_save_keeps_latest_only()
     {
         var db = new SqliteDatabase(DbPath);
