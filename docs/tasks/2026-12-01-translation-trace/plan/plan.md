@@ -451,7 +451,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`c725c84`，构建 0 警告，37 项 Presentation 定向测试通过；改写了 `Reasoning_not_provided_text` 断言 `Details`）。
 
 ### 实施步骤
 
@@ -533,7 +533,7 @@ public sealed record SeriesResultView(string? Background, IReadOnlyList<Glossary
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**（`TraceSamples` 提供：一份成功批次记录 `Success()`——前文 2 条、本批 3 条、后文 1 条、一条未发送、用量输入 3,912 命中 2,880 输出 1,640 思考 null、思考强度 "none"、4 个流事件；`RepairFirst()`；`Http429()`；`Cancelled()`；`Truncated()`；`Series()`）
+- [x] **步骤 1：写测试**（`TraceSamples` 提供：一份成功批次记录 `Success()`——前文 2 条、本批 3 条、后文 1 条、一条未发送、用量输入 3,912 命中 2,880 输出 1,640 思考 null、思考强度 "none"、4 个流事件；`RepairFirst()`；`Http429()`；`Cancelled()`；`Truncated()`；`Series()`）
   - `TraceStatsTests.Six_tiles`：`Success()` → 六项标签依次“模型”“思考强度”“用时”“输入”“输出”“思考”；输入值“3,912 tokens”注“缓存命中 2,880（74%）”；输出注“上限 {max:N0}”；思考强度值“none”注“reasoning_effort = "none"”；思考值“未提供”注“服务没有返回思考用量”。`ReasoningEffort` 为 null 时思考强度值“跟随服务默认”注“不发送”。用量为 null 时输入、输出、思考值都为“未提供”。
   - `TraceTimelineTests.Success_steps`：标题依次为“组装请求”“发出请求”“收到第一段数据”“接收译文”“结束”“解析”“逐条校验”“写入缓存”；只有“接收译文”`ShowArrivals` 为真；“组装请求”文案含“**本批 3 条**”和“不含字母，不发给模型”。
   - `TraceTimelineTests.Failure_and_cancel`：`Http429()` → 最后一步标题“请求失败”、`Style == "bad"`、文案含“HTTP 429”；`Cancelled()` → 最后一步“已取消”、`Style == "plain"`；`Truncated()` → 含 `Style == "warn"` 的“结束”和最后一步“截断并拆分”。`RepairFirst()` 第一次的“写入缓存”含“马上发修补请求（第 2 次尝试）”、`Style == "warn"`。
@@ -547,7 +547,7 @@ public sealed record SeriesResultView(string? Background, IReadOnlyList<Glossary
   - `PathTextTests.Ellipsize_middle`：长度不超过时原样；超过时保留开头和结尾、中间“…”，总长等于 `maxChars`。
   - `RequestTraceViewModelTests.Loads_attempts_and_switches`：假存储放 `RepairFirst()` 两次尝试 → `Attempts` 标签 ["第 1 次","第 2 次 · 修补"]、圆点 ["warn","ok"]、小结 ["2 / 3 合格","1 / 1 合格"]；默认 `SelectedAttempt == 1`；改为 0 后 `Stats` 第一项注释变化且 `Filter == All`；`HeaderTitle == "第 1 批 · 第 11–14 条"`（`RepairFirst()` 的批次范围是条目 10～13）；`HeaderLine` 含“第 5 季第 4 集”和 `TranslationText.Origin` 的文字。
   - `RequestTraceViewModelTests.Missing_file_sets_load_error` 和 `Series_record_uses_result_tab`：`Series()` → `IsSeries`、`CompareTabLabel == "生成结果"`、`HeaderTitle == "剧集背景 · <剧名>"`、`Attempts` 一项小结为空、`SeriesResult.SearchLines.Count` 等于搜索数。
-- [ ] **步骤 2：实现**，文案规则：
+- [x] **步骤 2：实现**，文案规则：
   - 头部：批次“第 {label} 批 · 第 {first+1}–{last+1} 条”；第二行“{片名} 第 {季} 季第 {集} 集 · {来由} · {发出时间本地 yyyy-MM-dd HH:mm:ss}”（没有季、集时省略那段）；状态胶囊取最后一次尝试：`Succeeded` 且多于一次“成功 · 重试过”（ok），一次“成功”（ok）；`Failed`“失败”（bad）；`Split`“已拆分”（warn）；`Cancelled`“已取消”（wait）；`RetryNext`/`RepairNext`（正在进行，最后一次还没写入）“进行中”（run）。剧集背景按附录第 9 节。
   - 尝试圆点：结论 `Succeeded` 且所有 `Cues` 为 `Accepted` → ok；`Succeeded` 但有 `Repaired`/丢弃，或 `RepairNext`/`RetryNext`/`Split` → warn；`Failed`/`Cancelled` → bad。小结“{合格+已修复数} / {本次条数} 合格”。
   - 时间线（每步的 `Time` 为“0.00 秒”格式；区间写“1.21 – 8.30 秒”）：
@@ -570,7 +570,7 @@ public sealed record SeriesResultView(string? Background, IReadOnlyList<Glossary
   - 着色扫描器：逐字符扫描，字符串（处理 `\"` 转义）后紧跟可选空白和 `:` 的为 `Key`，否则 `String`；`-`/数字开头的数字串为 `Number`；`true`/`false`/`null` 为 `Literal`；`{}[]:,` 为 `Punct`；其余 `Plain`。
   - 原始数据：请求区第一行“POST {url}”、各请求头、固定的“Authorization: Bearer ”+`Redacted`“sk-••••（记录里不保存）”，空一行，再是请求 JSON 缩进 2 格逐行着色；系统消息正文按上面的测试截断；`RequestSize` 为正文 UTF-8 字节“{KB:0.0} KB”。回复区 `ResponseLabel`“{输出:N0} tokens · {秒:0.0} 秒”（无用量时只写秒）。复制：请求复制原样正文；回复 JSON 模式复制缩进后的合并正文，原始流模式复制每个事件“data: {data}”用空行隔开。
   - 逐条对照的数据从请求正文解析 user 消息得到（原文、`unlisted`、前文、后文），和 `Result.Cues`、`Composition.NotSent` 按条目序号合并排序；`unlisted` 词出现在某个释义的 `Term` 里（不分大小写）时该小标签 `Unlisted` 为真。
-- [ ] **步骤 3：运行**
+- [x] **步骤 3：运行**
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
