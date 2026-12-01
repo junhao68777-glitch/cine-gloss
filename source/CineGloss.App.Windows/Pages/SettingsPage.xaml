@@ -4,7 +4,45 @@
     xmlns:controls="using:CineGloss.App.Windows.Controls"
     Background="{StaticResource CgBgBrush}">
     <Page.Resources>
+        <ControlTemplate x:Key="GroupButtonTemplate" TargetType="Button">
+            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                <Border x:Name="Hover" Background="{StaticResource CgFill1Brush}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}" />
+                <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Foreground="{TemplateBinding Foreground}"
+                                  FontWeight="{TemplateBinding FontWeight}" FontSize="{TemplateBinding FontSize}"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualStateGroup.Transitions>
+                            <VisualTransition GeneratedDuration="0:0:0.15" />
+                        </VisualStateGroup.Transitions>
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Target="Hover.Opacity" Value="1" />
+                                <Setter Target="ContentPresenter.Foreground" Value="{StaticResource CgTextBrush}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter Target="Hover.Opacity" Value="1" />
+                                <Setter Target="ContentPresenter.Foreground" Value="{StaticResource CgTextBrush}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters><Setter Target="Root.Opacity" Value="0.4" /></VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+            </Grid>
+        </ControlTemplate>
         <Style x:Key="GroupButtonStyle" TargetType="Button" BasedOn="{StaticResource CgGhostButtonStyle}">
+            <Setter Property="Template" Value="{StaticResource GroupButtonTemplate}" />
             <Setter Property="Height" Value="40" />
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="14,0" />
