@@ -77,11 +77,11 @@ public sealed class PlayerViewModelLookupTests
         advance(TimeSpan.FromMilliseconds(200));
         Assert.NotNull(lookup.Card);
 
-        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: false));
         Assert.Null(lookup.Card);
-        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back());
+        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back(isFullScreen: false));
         vm.SetMenuOpen(false);
-        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: false));
         Assert.False(vm.IsSidePanelOpen);
     }
 

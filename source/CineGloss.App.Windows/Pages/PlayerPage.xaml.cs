@@ -81,6 +81,7 @@ public sealed partial class PlayerPage : Page
     private bool closingForExit;
 
     private static MainWindow HostWindow => ((App)Application.Current).MainWindow;
+    private static bool IsFullScreen => HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
     public PlayerPage()
     {
@@ -936,23 +937,19 @@ public sealed partial class PlayerPage : Page
         }
         if (viewModel is not { } vm)
             return;
-        if (openFlyout is not null)
+        if (e.Key == VirtualKey.Escape)
         {
-            if (e.Key == VirtualKey.Escape)
-            {
-                e.Handled = true;
-                ApplyAction(vm.Back());
-            }
+            e.Handled = true;
+            BackFromInput(vm);
             return;
         }
-        // Typing into a text field (e.g. the editable model box on the translation panel) must not trigger shortcuts.
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+        if (openFlyout is not null || FocusManager.GetFocusedElement(XamlRoot) is TextBox)
             return;
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
             return;
         e.Handled = true;
-        ApplyAction(vm.Handle(command));
+        ApplyAction(vm.Handle(command, IsFullScreen));
     }
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));
@@ -960,9 +957,16 @@ public sealed partial class PlayerPage : Page
     private void OnNextCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.NextCue));
     private void OnPanelClick(object sender, RoutedEventArgs e) => viewModel?.ToggleSidePanel();
     private void OnSidePanelCueClicked(int cueIndex) => viewModel?.JumpToCue(cueIndex);
-    private void OnBackClick(object sender, RoutedEventArgs e) => ApplyAction(viewModel?.Back() ?? PlayerViewAction.ExitPlayer);
+    private void OnBackClick(object sender, RoutedEventArgs e) =>
+        ApplyAction(viewModel?.Back(isFullScreen: false) ?? PlayerViewAction.ExitPlayer);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
     private void OnVideoDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ToggleFullscreen();
+
+    private void BackFromInput(PlayerViewModel vm)
+    {
+        if (vm.Lookup?.Card is not null || !FocusDriver.ClosePopup(XamlRoot))
+            ApplyAction(vm.Back(IsFullScreen));
+    }
 
     private void ApplyAction(PlayerViewAction action)
     {
@@ -971,11 +975,15 @@ public sealed partial class PlayerPage : Page
             case PlayerViewAction.ToggleFullScreen:
                 ToggleFullscreen();
                 break;
+            case PlayerViewAction.ExitFullScreen:
+                if (IsFullScreen)
+                    ToggleFullscreen();
+                break;
             case PlayerViewAction.CloseMenu:
                 openFlyout?.Hide();
                 break;
             case PlayerViewAction.ExitPlayer:
-                if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+                if (IsFullScreen)
                     ToggleFullscreen();
                 HostWindow.Navigator.GoBack();
                 break;

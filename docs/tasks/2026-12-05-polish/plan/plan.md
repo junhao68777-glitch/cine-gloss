@@ -272,7 +272,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑构建。
 
-**结果：**
+**结果：** 044d4ef。Debug 构建 0 警告，模型目录的定向测试通过。
 
 ### 实施步骤
 
@@ -303,9 +303,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试** `PlayerViewModelNavigationTests.Back_exits_full_screen_before_player`：面板打开、全屏；连续调用 `Back(true)` 依次得到 `None`（关面板）、`ExitFullScreen`；`Back(false)` 得到 `ExitPlayer`。`Back_skips_full_screen_when_windowed`：没有面板时 `Back(false)` 直接 `ExitPlayer`。其余旧调用改为 `Back(isFullScreen: false)`。
-- [ ] **步骤 2：实现**：`PlayerPage` 用 `HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen` 作为参数；`ApplyAction` 处理 `ExitFullScreen`（只切回窗口）；`OnBackClick` 传 `false`。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）
+- [x] **步骤 1：写测试** `PlayerViewModelNavigationTests.Back_exits_full_screen_before_player`：面板打开、全屏；连续调用 `Back(true)` 依次得到 `None`（关面板）、`ExitFullScreen`；`Back(false)` 得到 `ExitPlayer`。`Back_skips_full_screen_when_windowed`：没有面板时 `Back(false)` 直接 `ExitPlayer`。其余旧调用改为 `Back(isFullScreen: false)`。
+- [x] **步骤 2：实现**：`PlayerPage` 用 `HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen` 作为参数；`ApplyAction` 处理 `ExitFullScreen`（只切回窗口）；`OnBackClick` 传 `false`。
+- [x] **步骤 3：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
