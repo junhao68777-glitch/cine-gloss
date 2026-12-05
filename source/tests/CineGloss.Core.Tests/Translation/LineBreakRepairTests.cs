@@ -25,6 +25,25 @@ public sealed class LineBreakRepairTests
         Assert.Equal("你好世界", LineBreakRepair.Repair("Hello world", "你好\n世界"));
 
     [Fact]
+    public void Rebalances_fewer_lines_to_source_line_count()
+    {
+        var repaired = LineBreakRepair.Repair(
+            "because it was\nnothing but water as far\nas the eye could see?",
+            "因为放眼望去\n四周全是水");
+        Assert.Equal(2, repaired.Count(c => c == '\n'));
+        Assert.Equal("因为放眼望去四周全是水", repaired.Replace("\n", ""));
+        Assert.All(repaired.Split('\n'), line => Assert.False(string.IsNullOrWhiteSpace(line)));
+    }
+
+    [Fact]
+    public void Rebalances_extra_lines_to_source_line_count()
+    {
+        var repaired = LineBreakRepair.Repair("You brought\nan army of wildlings", "你把\n野人军队\n带进来了");
+        Assert.Equal(1, repaired.Count(c => c == '\n'));
+        Assert.Equal("你把野人军队带进来了", repaired.Replace("\n", ""));
+    }
+
+    [Fact]
     public void Leaves_dash_lines_unchanged() =>
         Assert.Equal("- 你好 - 再见", LineBreakRepair.Repair("- Hello\n- Goodbye", "- 你好 - 再见"));
 
