@@ -7,5 +7,6 @@ public sealed record SubtitleTrack(string Id, string? Language, string? Title, b
     public bool IsExternal { get; init; }
     public int? ContainerTrackNumber { get; init; }
     public string? ExternalPath { get; init; }
+    public string ExternalSuffix { get; init; } = "";
     public string ExtractorVersion { get; init; } = "";
 }

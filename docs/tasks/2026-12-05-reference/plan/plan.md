@@ -233,9 +233,9 @@ public sealed class ReferenceWindow
 ### 实施步骤
 
 - [x] **步骤 1：开分支并提交计划**（目录 `E:\watch`）：按“全局约束”第 1 条确定起点，`git switch -c feat/reference <起点>`；暂存 `docs/tasks/2026-12-05-reference/plan/plan.md`，提交 `docs(reference): add TRN-24 implementation plan`。
-- [ ] **步骤 2：写测试**：新建上列测试文件，按测试名写关键断言。
-- [ ] **步骤 3：实现**：按“接口”和“规则要点”新建和修改 Core 文件。
-- [ ] **步骤 4：运行**（目录 `E:\watch`）：
+- [x] **步骤 2：写测试**：新建上列测试文件，按测试名写关键断言。
+- [x] **步骤 3：实现**：按“接口”和“规则要点”新建和修改 Core 文件。
+- [x] **步骤 4：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

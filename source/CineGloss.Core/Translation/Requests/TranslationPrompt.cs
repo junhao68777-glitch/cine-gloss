@@ -5,6 +5,7 @@ public static class TranslationPrompt
     public const int PromptVersion = 1;
     public const int OutputFormatVersion = 1;
     public const int GlossRuleVersion = 1;
+    public const int ReferencePromptVersion = 1;
 
     public static string System { get; } = """
 You translate English subtitle cues into Simplified Chinese for Chinese learners of English, and explain words as they are used in each cue.
