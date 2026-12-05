@@ -63,7 +63,7 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
         Assert.Equal(created.Id, result?.Id);
         Assert.Equal(created.Identification, result?.Identification);
         command.CommandText = "SELECT identify_version FROM media_item";
-        Assert.Equal(1L, command.ExecuteScalar());
+        Assert.Equal((long)CineGloss.Core.Library.FileNameIdentifier.Version, command.ExecuteScalar());
     }
 
     [Fact]
