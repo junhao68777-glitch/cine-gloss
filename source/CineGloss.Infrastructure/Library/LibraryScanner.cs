@@ -14,9 +14,9 @@ public sealed class LibraryScanner(ILibraryRepository repository, IMediaIdentifi
         AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System
     };
 
-    public async Task<ScanResult> ScanAsync(LibraryRoot root, CancellationToken ct)
+    public async Task<ScanResult> ScanAsync(LibraryRoot root, IProgress<int>? checkedFiles, CancellationToken ct)
     {
-        var files = await Task.Run(() => TryEnumerate(root.Path, ct), ct);
+        var files = await Task.Run(() => TryEnumerate(root.Path, checkedFiles, ct), ct);
         if (files is null)
             return new ScanResult(root.Id, true, new ScanApplyResult(0, 0, 0, 0));
 
@@ -53,7 +53,7 @@ public sealed class LibraryScanner(ILibraryRepository repository, IMediaIdentifi
         return new ScanResult(root.Id, false, applied);
     }
 
-    private static List<MediaFileInfo>? TryEnumerate(string rootPath, CancellationToken ct)
+    private static List<MediaFileInfo>? TryEnumerate(string rootPath, IProgress<int>? checkedFiles, CancellationToken ct)
     {
         if (!Directory.Exists(rootPath))
             return null;
@@ -62,13 +62,18 @@ public sealed class LibraryScanner(ILibraryRepository repository, IMediaIdentifi
         {
             var results = new List<MediaFileInfo>();
             var rootInfo = new DirectoryInfo(rootPath);
+            var count = 0;
             foreach (var info in rootInfo.EnumerateFiles("*", EnumOptions))
             {
                 ct.ThrowIfCancellationRequested();
+                if (++count % 100 == 0)
+                    checkedFiles?.Report(count);
                 if (!IsSupportedVideo(info.Extension))
                     continue;
                 results.Add(new MediaFileInfo(info.FullName, info.Length, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)));
             }
+            if (count == 0 || count % 100 != 0)
+                checkedFiles?.Report(count);
             return results;
         }
         catch (IOException)

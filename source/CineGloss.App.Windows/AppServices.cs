@@ -139,6 +139,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<TranslationTasksViewModel>()
+            .AddSingleton<ScanIndicatorViewModel>()
             .AddSingleton<VideoFilePicker>()
             .AddSingleton<LibraryFolderPicker>()
             .AddSingleton<IAppUpdater, VelopackAppUpdater>()

@@ -16,7 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -30,6 +32,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
+    private readonly ScanIndicatorViewModel scan;
     private KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
@@ -41,6 +44,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private IBackdropPage? backdropPage;
     private Storyboard? glassFade;
     private Storyboard? dotPulse;
+    private Storyboard? scanFade;
     private bool glassOn;
     private PageRequest? current;
     private bool picking;
@@ -52,6 +56,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
+        scan = Host.Services.Provider.GetRequiredService<ScanIndicatorViewModel>();
+        scan.PropertyChanged += OnScanChanged;
+        RenderScan();
         updates = Host.Services.Provider.GetRequiredService<UpdateViewModel>();
         updates.PropertyChanged += OnUpdatesChanged;
         RenderUpdateBanner();
@@ -64,6 +71,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         SettingsButton.LostFocus += (_, _) => SettingsIcon.PlayLeave();
         SetGlass(true, animate: false);
         FocusDriver.Track(TasksFlyout);
+        FocusDriver.Track(ScanFlyout);
         FocusDriver.Track(SearchFlyoutHost);
         SearchPanel.TitleSelected += OnSearchTitleSelected;
         SearchPanel.CloseRequested += (_, _) => SearchFlyoutHost.Hide();
@@ -127,6 +135,59 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     }
 
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
+
+    private void OnScanChanged(object? sender, PropertyChangedEventArgs e) => RenderScan();
+
+    private void OnScanPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (scan.IsVisible && !ScanFlyout.IsOpen && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            ScanFlyout.ShowAt(ScanButton, new FlyoutShowOptions { ShowMode = FlyoutShowMode.TransientWithDismissOnPointerMoveAway });
+    }
+
+    private void RenderScan()
+    {
+        if (scan.IsVisible)
+        {
+            scanFade?.Stop();
+            scanFade = null;
+            ScanButton.Visibility = Visibility.Visible;
+            ScanButton.Opacity = 1;
+            ScanBadgeText.Text = scan.Text;
+            AutomationProperties.SetName(ScanButton, scan.Text);
+            ScanRing.IsActive = scan.IsScanning;
+            ScanRing.Visibility = scan.IsScanning ? Visibility.Visible : Visibility.Collapsed;
+            ScanCheck.Visibility = scan.IsScanning ? Visibility.Collapsed : Visibility.Visible;
+            ScanListHost.Children.Clear();
+            foreach (var folder in scan.Folders)
+            {
+                var row = new StackPanel { Spacing = 3 };
+                row.Children.Add(new TextBlock { Text = folder.Path, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(new TextBlock { Text = folder.Status, FontSize = 12, Foreground = Palette.Brush("CgSubBrush") });
+                ScanListHost.Children.Add(row);
+            }
+        }
+        else if (ScanButton.Visibility == Visibility.Visible && scanFade is null)
+        {
+            ScanFlyout.Hide();
+            if (Motion.IsReduced)
+            {
+                ScanButton.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var storyboard = new Storyboard();
+            storyboard.Children.Add(Fade(ScanButton, 0));
+            storyboard.Completed += (_, _) =>
+            {
+                if (ReferenceEquals(scanFade, storyboard))
+                {
+                    ScanButton.Visibility = Visibility.Collapsed;
+                    scanFade = null;
+                }
+            };
+            scanFade = storyboard;
+            storyboard.Begin();
+        }
+    }
 
     private void OnUpdatesChanged(object? sender, PropertyChangedEventArgs e) => RenderUpdateBanner();
 

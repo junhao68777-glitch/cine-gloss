@@ -34,7 +34,7 @@ public sealed class LibraryScannerTests : IDisposable
 
         var root = repository.AddRoot(mediaDir, BaseTime);
         var scanner = new LibraryScanner(repository, identifier, clock);
-        var result = await scanner.ScanAsync(root, CancellationToken.None);
+        var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Assert.False(result.WasOffline);
         Assert.Equal(2, result.Applied.Added);
@@ -42,6 +42,27 @@ public sealed class LibraryScannerTests : IDisposable
         Assert.Equal(2, files.Count);
         Assert.Contains(files, f => f.Path.EndsWith("a.MKV", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(files, f => f.Path.EndsWith("b.mp4", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Reports_checked_files()
+    {
+        var mediaDir = Path.Combine(directory, "progress");
+        for (var index = 0; index < 250; index++)
+            WriteFile(Path.Combine(mediaDir, $"{index}{(index < 3 ? ".mkv" : ".txt")}"), BaseTime);
+        var root = repository.AddRoot(mediaDir, BaseTime);
+        var scanner = new LibraryScanner(repository, identifier, clock);
+        var progress = new List<int>();
+
+        var result = await scanner.ScanAsync(root, new RecordingProgress(progress), TestContext.Current.CancellationToken);
+
+        Assert.Equal([100, 200, 250], progress);
+        Assert.Equal(3, result.Applied.Added);
+    }
+
+    private sealed class RecordingProgress(List<int> values) : IProgress<int>
+    {
+        public void Report(int value) => values.Add(value);
     }
 
     [Fact]
@@ -56,14 +77,14 @@ public sealed class LibraryScannerTests : IDisposable
         var root = repository.AddRoot(mediaDir, BaseTime);
         var scanner = new LibraryScanner(repository, identifier, clock);
 
-        await scanner.ScanAsync(root, CancellationToken.None);
+        await scanner.ScanAsync(root, null, CancellationToken.None);
         Assert.Equal(2, identifier.CallCount);
 
-        await scanner.ScanAsync(root, CancellationToken.None);
+        await scanner.ScanAsync(root, null, CancellationToken.None);
         Assert.Equal(2, identifier.CallCount);
 
         File.SetLastWriteTimeUtc(fileA, BaseTime.AddMinutes(5).UtcDateTime);
-        await scanner.ScanAsync(root, CancellationToken.None);
+        await scanner.ScanAsync(root, null, CancellationToken.None);
         Assert.Equal(3, identifier.CallCount);
     }
 
@@ -76,10 +97,10 @@ public sealed class LibraryScannerTests : IDisposable
 
         var root = repository.AddRoot(mediaDir, BaseTime);
         var scanner = new LibraryScanner(repository, identifier, clock);
-        await scanner.ScanAsync(root, CancellationToken.None);
+        await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Directory.Move(mediaDir, renamedDir);
-        var result = await scanner.ScanAsync(root, CancellationToken.None);
+        var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Assert.True(result.WasOffline);
         var file = Assert.Single(repository.ListFiles(root.Id));
@@ -97,10 +118,10 @@ public sealed class LibraryScannerTests : IDisposable
 
         var root = repository.AddRoot(mediaDir, BaseTime);
         var scanner = new LibraryScanner(repository, identifier, clock);
-        await scanner.ScanAsync(root, CancellationToken.None);
+        await scanner.ScanAsync(root, null, CancellationToken.None);
 
         File.Delete(fileA);
-        var result = await scanner.ScanAsync(root, CancellationToken.None);
+        var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Assert.False(result.WasOffline);
         Assert.Equal(1, result.Applied.Missing);
@@ -117,13 +138,13 @@ public sealed class LibraryScannerTests : IDisposable
 
         var rootA = repository.AddRoot(dirA, BaseTime);
         var scanner = new LibraryScanner(repository, identifier, clock);
-        await scanner.ScanAsync(rootA, CancellationToken.None);
+        await scanner.ScanAsync(rootA, null, CancellationToken.None);
         var originalIds = repository.ListFiles(rootA.Id)
             .ToDictionary(f => Path.GetFileName(f.Path), f => f.MediaId, StringComparer.OrdinalIgnoreCase);
 
         Directory.Move(dirA, dirB);
         var rootB = repository.AddRoot(dirB, BaseTime.AddMinutes(10));
-        var result = await scanner.ScanAsync(rootB, CancellationToken.None);
+        var result = await scanner.ScanAsync(rootB, null, CancellationToken.None);
 
         Assert.Equal(2, result.Applied.Relinked);
         var relinkedIds = repository.ListFiles(rootB.Id)
@@ -146,7 +167,7 @@ public sealed class LibraryScannerTests : IDisposable
         {
             var root = repository.AddRoot(mediaDir, BaseTime);
             var scanner = new LibraryScanner(repository, identifier, clock);
-            var result = await scanner.ScanAsync(root, CancellationToken.None);
+            var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
             Assert.Equal(1, result.Applied.Added);
             var file = Assert.Single(repository.ListFiles(root.Id));

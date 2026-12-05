@@ -335,7 +335,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。
 
-**结果：**
+**结果：** 9a10bda。Debug 构建 0 警告，4 项翻页测试通过；滚轮预案取决于 T09 实测。
 
 ### 实施步骤
 
@@ -378,13 +378,13 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `LibraryScannerTests.Reports_checked_files`：根目录放 250 个文件（其中 3 个 `.mkv`），传一个同步记录数值的 `IProgress<int>` 替身（不用 `Progress<T>`，它异步回调）；断言依次报告 100、200、250。
   - `LibraryServiceTests.Scan_status_tracks_a_round`：两个根目录，一个离线；`Start()` 后在扫描中读 `ScanStatus`：`IsScanning`、第二个为 `Waiting`；`WhenIdleAsync` 后：`IsScanning` 为假、在线根目录 `Done`、离线根目录 `Offline`、`Added` 为在线根目录新增数；`ScanStatusChanged` 至少触发一次；扫描进度不调用 `LibraryChanges.Notify()`（只有现有的写入和结束通知）。
   - `ScanIndicatorViewModelTests`：`Shows_up_to_date_when_nothing_changed`（“媒体库已是最新”）；`Joins_added_and_removed`（`Added` 3、`Missing` 1 →“新增 3 个视频 · 移除 1 个视频”）；`Hides_after_four_seconds`（触发计时器后 `IsVisible` 为假）；`New_round_cancels_hide`；`Folder_rows_use_phase_text`（四种阶段的文字）。
   - `LibrarySettingsViewModelTests.Folder_row_shows_scan_progress`。
-- [ ] **步骤 2：实现**：`LibraryService` 在 `ProcessQueueAsync` 开始时建新一轮状态（已排队的根目录为 `Waiting`），入队时把新根目录加到本轮，扫描前置为 `Scanning`，结束后按结果置 `Done` / `Offline` 并累加；外壳在 `TasksButton` 左边放胶囊和浮层（同 `TasksFlyout` 的磨砂样式），播放页不显示。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）
+- [x] **步骤 2：实现**：`LibraryService` 在 `ProcessQueueAsync` 开始时建新一轮状态（已排队的根目录为 `Waiting`），入队时把新根目录加到本轮，扫描前置为 `Scanning`，结束后按结果置 `Done` / `Offline` 并累加；外壳在 `TasksButton` 左边放胶囊和浮层（同 `TasksFlyout` 的磨砂样式），播放页不显示。
+- [x] **步骤 3：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

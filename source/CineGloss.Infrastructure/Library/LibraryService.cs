@@ -21,26 +21,27 @@ public sealed class LibraryService(
     private readonly Dictionary<long, CancellationTokenSource> debounces = [];
     private readonly CancellationTokenSource lifetime = new();
 
-    private bool isProcessing;
-    private bool isScanning;
+    private LibraryScanStatus scanStatus = LibraryScanStatus.Idle;
     private bool disposed;
     private TaskCompletionSource idle = CreateCompletedIdle();
 
     public IReadOnlyList<LibraryRoot> Roots => repository.ListRoots();
 
-    public bool IsScanning
+    public bool IsScanning => ScanStatus.IsScanning;
+
+    public LibraryScanStatus ScanStatus
     {
-        get { lock (gate) return isScanning; }
+        get { lock (gate) return scanStatus; }
     }
+
+    public event EventHandler? ScanStatusChanged;
 
     public void Start()
     {
         var roots = repository.ListRoots();
         foreach (var root in roots)
-        {
             EnsureWatcher(root);
-            Enqueue(root.Id);
-        }
+        Enqueue(roots);
     }
 
     public LibraryRoot AddFolder(string path)
@@ -49,7 +50,7 @@ public sealed class LibraryService(
         var root = repository.AddRoot(fullPath, DateTimeOffset.UtcNow);
         EnsureWatcher(root);
         changes.Notify();
-        Enqueue(root.Id);
+        Enqueue([root]);
         return root;
     }
 
@@ -60,11 +61,7 @@ public sealed class LibraryService(
         changes.Notify();
     }
 
-    public void RescanAll()
-    {
-        foreach (var root in repository.ListRoots())
-            Enqueue(root.Id);
-    }
+    public void RescanAll() => Enqueue(repository.ListRoots());
 
     public Task WhenIdleAsync()
     {
@@ -80,43 +77,44 @@ public sealed class LibraryService(
                 return;
 
             var watcher = createWatcher(root.Path);
-            watcher.Changed += (_, _) => ScheduleDebouncedScan(root.Id);
+            watcher.Changed += (_, _) => ScheduleDebouncedScan(root);
             watcher.Overflowed += (_, _) =>
             {
                 CancelDebounce(root.Id);
-                Enqueue(root.Id);
+                Enqueue([root]);
             };
             watchers[root.Id] = watcher;
         }
     }
 
-    private void ScheduleDebouncedScan(long rootId)
+    private void ScheduleDebouncedScan(LibraryRoot root)
     {
         CancellationTokenSource cts;
         lock (gate)
         {
-            if (disposed || !watchers.ContainsKey(rootId))
+            if (disposed || !watchers.ContainsKey(root.Id))
                 return;
 
-            if (debounces.TryGetValue(rootId, out var previous))
+            if (debounces.TryGetValue(root.Id, out var previous))
             {
                 previous.Cancel();
                 previous.Dispose();
             }
 
             cts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            debounces[rootId] = cts;
+            debounces[root.Id] = cts;
         }
 
-        _ = RunDebounceAsync(rootId, cts);
+        _ = RunDebounceAsync(root, cts);
     }
 
-    private async Task RunDebounceAsync(long rootId, CancellationTokenSource cts)
+    private async Task RunDebounceAsync(LibraryRoot root, CancellationTokenSource cts)
     {
         try
         {
             await delay.DelayAsync(DebounceInterval, cts.Token);
-            Enqueue(rootId);
+            if (!cts.IsCancellationRequested)
+                Enqueue([root]);
         }
         catch (OperationCanceledException)
         {
@@ -125,8 +123,8 @@ public sealed class LibraryService(
         {
             lock (gate)
             {
-                if (debounces.TryGetValue(rootId, out var current) && ReferenceEquals(current, cts))
-                    debounces.Remove(rootId);
+                if (debounces.TryGetValue(root.Id, out var current) && ReferenceEquals(current, cts))
+                    debounces.Remove(root.Id);
             }
             cts.Dispose();
         }
@@ -158,32 +156,50 @@ public sealed class LibraryService(
         watcher?.Dispose();
     }
 
-    private void Enqueue(long rootId)
+    private void Enqueue(IReadOnlyList<LibraryRoot> roots)
     {
         var startLoop = false;
+        var changed = false;
+        CancellationToken ct = default;
         lock (gate)
         {
-            if (disposed)
+            if (disposed || roots.Count == 0)
                 return;
 
-            if (queued.Add(rootId))
-                queue.Enqueue(rootId);
-
-            if (!isProcessing)
+            if (!scanStatus.IsScanning)
             {
-                isProcessing = true;
+                scanStatus = LibraryScanStatus.Idle with { IsScanning = true };
                 idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                ct = lifetime.Token;
                 startLoop = true;
             }
+
+            var states = scanStatus.Roots.ToList();
+            foreach (var root in roots)
+            {
+                if (!queued.Add(root.Id))
+                    continue;
+                queue.Enqueue(root.Id);
+                var index = states.FindIndex(state => state.RootId == root.Id);
+                var waiting = new RootScanState(root.Id, root.Path, RootScanPhase.Waiting, 0);
+                if (index < 0)
+                    states.Add(waiting);
+                else if (states[index].Phase != RootScanPhase.Scanning)
+                    states[index] = waiting;
+                changed = true;
+            }
+            scanStatus = scanStatus with { Roots = states.AsReadOnly() };
         }
 
+        if (changed)
+            ScanStatusChanged?.Invoke(this, EventArgs.Empty);
         if (startLoop)
-            _ = ProcessQueueAsync();
+            _ = Task.Run(() => ProcessQueueAsync(ct));
     }
 
-    private async Task ProcessQueueAsync()
+    private async Task ProcessQueueAsync(CancellationToken ct)
     {
-        SetScanning(true);
+        TaskCompletionSource? completed = null;
         try
         {
             while (true)
@@ -192,20 +208,33 @@ public sealed class LibraryService(
                 lock (gate)
                 {
                     if (disposed || queue.Count == 0)
+                    {
+                        completed = EndRound();
                         break;
+                    }
                     rootId = queue.Dequeue();
                     queued.Remove(rootId);
                 }
 
                 var root = repository.ListRoots().FirstOrDefault(r => r.Id == rootId);
                 if (root is null)
+                {
+                    lock (gate)
+                        scanStatus = scanStatus with { Roots = scanStatus.Roots.Where(state => state.RootId != rootId).ToArray() };
+                    ScanStatusChanged?.Invoke(this, EventArgs.Empty);
                     continue;
+                }
 
+                SetRootStatus(rootId, state => state with { Phase = RootScanPhase.Scanning, CheckedFiles = 0 });
                 var watch = Stopwatch.StartNew();
-                var result = await scanner.ScanAsync(root, lifetime.Token);
+                var progress = new ScanProgress(count => SetRootStatus(rootId, state => state with { CheckedFiles = count }));
+                var result = await scanner.ScanAsync(root, progress, ct).ConfigureAwait(false);
                 watch.Stop();
 
                 var a = result.Applied;
+                SetRootStatus(rootId, state => queued.Contains(rootId)
+                    ? state with { Phase = RootScanPhase.Waiting, CheckedFiles = 0 }
+                    : state with { Phase = result.WasOffline ? RootScanPhase.Offline : RootScanPhase.Done }, a);
                 log.Write("library", FormattableString.Invariant($"scan {rootId} {a.Added}/{a.Updated}/{a.Relinked}/{a.Missing} {watch.ElapsedMilliseconds}"));
                 if (!result.WasOffline && (a.Added > 0 || a.Updated > 0 || a.Relinked > 0 || a.Missing > 0))
                     changes.Notify();
@@ -216,31 +245,42 @@ public sealed class LibraryService(
         }
         finally
         {
-            TaskCompletionSource toComplete;
-            lock (gate)
+            if (completed is null)
             {
-                isProcessing = false;
-                isScanning = false;
-                toComplete = idle;
+                lock (gate)
+                    completed = EndRound();
             }
+            ScanStatusChanged?.Invoke(this, EventArgs.Empty);
             changes.Notify();
-            toComplete.TrySetResult();
+            completed.TrySetResult();
         }
     }
 
-    private void SetScanning(bool value)
+    // The queue and round switch to idle together while holding gate.
+    private TaskCompletionSource EndRound()
     {
-        var changed = false;
+        scanStatus = scanStatus with { IsScanning = false };
+        return idle;
+    }
+
+    private void SetRootStatus(long rootId, Func<RootScanState, RootScanState> update, ScanApplyResult? counts = null)
+    {
         lock (gate)
         {
-            if (isScanning != value)
+            var states = scanStatus.Roots.Select(state => state.RootId == rootId ? update(state) : state).ToArray();
+            scanStatus = scanStatus with
             {
-                isScanning = value;
-                changed = true;
-            }
+                Roots = Array.AsReadOnly(states),
+                Added = scanStatus.Added + (counts?.Added ?? 0),
+                Missing = scanStatus.Missing + (counts?.Missing ?? 0)
+            };
         }
-        if (changed)
-            changes.Notify();
+        ScanStatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class ScanProgress(Action<int> onChecked) : IProgress<int>
+    {
+        public void Report(int value) => onChecked(value);
     }
 
     private static TaskCompletionSource CreateCompletedIdle()

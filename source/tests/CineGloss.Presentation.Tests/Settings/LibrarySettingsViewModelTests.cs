@@ -62,6 +62,21 @@ public sealed class LibrarySettingsViewModelTests
     }
 
     [Fact]
+    public void Folder_row_shows_scan_progress()
+    {
+        const string path = @"D:\Movies";
+        var service = new FakeLibraryService([new LibraryRoot(1, path, 6, null)]);
+        using var vm = Create(service);
+
+        service.Publish(new(true, [new(1, path, RootScanPhase.Scanning, 200)], 0, 0));
+        Assert.True(vm.IsScanning);
+        Assert.Equal("6 个视频 · 正在扫描 · 已检查 200 个文件", Assert.Single(vm.Folders).Detail);
+        service.Publish(new(false, [new(1, path, RootScanPhase.Offline, 0)], 0, 0));
+        Assert.False(vm.IsScanning);
+        Assert.Equal("6 个视频 · 无法访问", Assert.Single(vm.Folders).Detail);
+    }
+
+    [Fact]
     public void Saving_key_marks_configured_and_requeues()
     {
         var secrets = new MemorySecretStore();
@@ -115,13 +130,18 @@ public sealed class LibrarySettingsViewModelTests
     private sealed class FakeLibraryService(IReadOnlyList<LibraryRoot> roots) : ILibraryService
     {
         private IReadOnlyList<LibraryRoot> current = roots;
-        private bool scanning;
-
         public IReadOnlyList<LibraryRoot> Roots => current;
-        public bool IsScanning => scanning;
+        public bool IsScanning => ScanStatus.IsScanning;
+        public LibraryScanStatus ScanStatus { get; private set; } = LibraryScanStatus.Idle;
+        public event EventHandler? ScanStatusChanged;
 
         public void SetRoots(IReadOnlyList<LibraryRoot> next) => current = next;
-        public void SetScanning(bool value) => scanning = value;
+        public void SetScanning(bool value) => ScanStatus = ScanStatus with { IsScanning = value };
+        public void Publish(LibraryScanStatus status)
+        {
+            ScanStatus = status;
+            ScanStatusChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         public LibraryRoot AddFolder(string path) => new(1, path, 0, null);
         public void RemoveFolder(long rootId) { }

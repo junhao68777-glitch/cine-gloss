@@ -9,6 +9,7 @@ namespace CineGloss.App.Windows.Controls;
 public sealed partial class LibrarySettingsPanel : UserControl
 {
     private readonly LibrarySettingsViewModel viewModel;
+    private readonly KeyedRows<long, LibraryFolderItem, SettingsRow> folderRows;
     private CancellationTokenSource? testCts;
 
     public LibrarySettingsPanel()
@@ -16,6 +17,8 @@ public sealed partial class LibrarySettingsPanel : UserControl
         var services = ((App)Application.Current).Services.Provider;
         viewModel = services.GetRequiredService<LibrarySettingsViewModel>();
         InitializeComponent();
+        folderRows = new(FoldersList, folder => folder.Id, CreateFolderRow,
+            (row, folder) => row.Hint = folder.Detail, row => row);
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Loaded += (_, _) => Render();
         ActualThemeChanged += (_, _) => Render();
@@ -35,15 +38,7 @@ public sealed partial class LibrarySettingsPanel : UserControl
 
     private void Render()
     {
-        FoldersList.Children.Clear();
-        var smallButton = (Style)Application.Current.Resources["CgSmallButtonStyle"];
-        foreach (var folder in viewModel.Folders)
-        {
-            var removeButton = new Button { Content = "移除", Tag = folder.Id, Style = smallButton };
-            removeButton.Click += OnRemoveClick;
-            FoldersList.Children.Add(new SettingsRow { Label = folder.Path, Hint = folder.Detail, Control = removeButton });
-        }
-
+        folderRows.Show(viewModel.Folders);
         var empty = viewModel.Folders.Count == 0;
         FoldersBox.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
@@ -52,6 +47,16 @@ public sealed partial class LibrarySettingsPanel : UserControl
         TmdbKeyRow.Hint = viewModel.KeyStatusText;
         ClearTmdbKeyButton.IsEnabled = viewModel.HasKey;
         TestTmdbButton.IsEnabled = viewModel.HasKey;
+    }
+
+    private SettingsRow CreateFolderRow(LibraryFolderItem folder)
+    {
+        var removeButton = new Button
+        {
+            Content = "移除", Tag = folder.Id, Style = (Style)Application.Current.Resources["CgSmallButtonStyle"]
+        };
+        removeButton.Click += OnRemoveClick;
+        return new SettingsRow { Label = folder.Path, Hint = folder.Detail, Control = removeButton };
     }
 
     private async void OnAddFolderClick(object sender, RoutedEventArgs e) =>
