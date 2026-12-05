@@ -7,7 +7,7 @@
 
 | 阶段 | 状态 |
 | --- | --- |
-| 需求分析 | 完成：[requirements.md](requirements.md) v1.9 |
+| 需求分析 | 完成：[requirements.md](requirements.md) v2.0 |
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-visual.md](product-design/product-design-visual.md)、[product-design-settings.md](product-design/product-design-settings.md)、[product-design-player.md](product-design/product-design-player.md)、[product-design-player-translation.md](product-design/product-design-player-translation.md)、[product-design-keys.md](product-design/product-design-keys.md)、[prototypes/](product-design/prototypes/)。整体换肤（参考 Infuse）、翻译请求记录和自定义键位已定稿，外观原型为 [restyle.html](product-design/prototypes/restyle.html) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放、输入、媒体库、查词、翻译、发布）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | [路线图](roadmap.md)（M0～M7）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。M3（查词）[完成](tasks/2026-11-28-m3-lookup/acceptance.md)，用户检查 U01～U03 通过。M4（翻译）[完成](tasks/2026-11-28-m4-translation/acceptance.md)，用户检查 U01～U03 通过。M5（手柄）[完成](tasks/2026-11-29-m5-gamepad/acceptance.md)，用户检查 U01～U05 通过。M6（媒体库）[完成](tasks/2026-11-29-m6-library/acceptance.md)，用户检查 U01～U05 通过。M7（发布）[完成](tasks/2026-11-29-m7-release/acceptance.md)，[v1.0.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0)。新安装程序（选择安装位置，NFR-08）[完成](tasks/2026-11-29-installer/record.md)，[v1.1.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.1.0)。字幕与查词打磨（控制栏唤出、换行合并、指向范围与不吸附、查词跟手、模糊遮挡译文、句子条）[完成](tasks/2026-11-30-subtitle-lookup-polish/acceptance.md)，用户检查 U01～U05 通过；翻译面板小改（标签页改名为“字幕”“翻译”、后台任务进度条不再跳动、面板里选模型和思考强度）与整体换肤（配色和 Inter、思源黑体随包，播放页和右侧面板、“翻译”页，浏览页，设置页和图标动效，补全 TMDB 资料）均已完成并合并，[v1.2.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.2.0)。翻译请求记录与“请求与回复”页（TRN-22）[完成](tasks/2026-12-01-translation-trace/acceptance.md)并合并，同步包含多说话人换行校验优化、暂停不唤出控制栏与手柄键位调整，[v1.3.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.3.0)。 |
@@ -26,8 +26,8 @@
 
 ## 进行中任务
 
-无。
+- 体验改进（多条字幕轨分别翻译 TRN-23、返回键先退出全屏、自动下载更新 NFR-09、媒体库扫描标记、统一的下拉框、横排卡片的翻页按钮）：[计划](tasks/2026-12-05-polish/plan/plan.md)已写好，待执行。
 
 ## 下一步
 
-自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。
+按计划实施体验改进：需求、产品设计（原型 [polish.html](product-design/prototypes/polish.html)）和 `architecture/` 的实现方案已改写，见“进行中任务”。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。

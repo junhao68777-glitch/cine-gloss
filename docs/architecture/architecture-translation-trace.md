@@ -85,7 +85,7 @@
 
 - **本次运行的批次**：`BatchSnapshot` 加该批的记录 ID 列表（按尝试顺序）。记录写入、登记后，队列照常发出批次变化事件，面板据此显示“查看请求与回复”。
 - **没有进行中任务时的缓存行**：当这一集没有任务快照（或快照里没有批次行），而当前显示的修订（`TranslationDisplay.Revision`）有译文时，按字幕条目顺序把已有译文的连续条目合成“缓存”行（每段一行，编号从 1 起），从没翻译过的视频仍显示“暂无批次记录”。
-- **以前翻好的批次（显示为“缓存”的行）**：缓存行是一段连续的已合格条目，可能横跨以前的几批，也可能因个别缺失条目在批内断开。按显示规则选中的修订（[architecture-translation.md](architecture-translation.md) 第 5.2 节）查 `request_trace`，找出 `revision_id` 相同、范围（`first_cue..last_cue`）与缓存行有交集、且同一 `batch_key` 下至少有一次写入过合格译文（结论为 `succeeded` 或 `repair_next`）的批次，按 `first_cue` 与最小 ID 排序，列出每个 `batch_key` 下的全部尝试。
+- **以前翻好的批次（显示为“缓存”的行）**：缓存行是一段连续的已合格条目，可能横跨以前的几批，也可能因个别缺失条目在批内断开。按显示规则选中的修订（[architecture-translation-cache.md](architecture-translation-cache.md) 第 2 节）查 `request_trace`，找出 `revision_id` 相同、范围（`first_cue..last_cue`）与缓存行有交集、且同一 `batch_key` 下至少有一次写入过合格译文（结论为 `succeeded` 或 `repair_next`）的批次，按 `first_cue` 与最小 ID 排序，列出每个 `batch_key` 下的全部尝试。
   - 展开这一行时，每个找到的批次显示一行“#1 第 281–320 条 · 查看请求与回复”；
   - 一条也没找到（v1.2 及以前翻的，或记录已删）时不显示按钮。
 - **剧集背景**：背景折叠条展开后，取这部剧最近一次生成的记录；有就显示“查看请求与回复”。

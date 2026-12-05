@@ -1,7 +1,7 @@
 # 架构：输入
 
-用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
-更新：2026-12-01，v1.2（`TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
+用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标、下拉框和横排卡片翻页；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
+更新：2026-12-05，v1.3（加第 1.2 节返回顺序里的“退出全屏”、第 5 节下拉框和横排卡片翻页的目标规则；v1.2 `TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
 
 ## 1. 统一动作与上下文（INP 系列）
 
@@ -16,6 +16,14 @@
 - 鼠标：点击总是报告活动。移动是否报告由 Presentation 的 `ControlsRevealBands.PointerMoveReveals(controlsVisible, inSubtitles, y, bands)` 决定：在字幕区域内（[architecture-player.md](architecture-player.md) 3.5）不报告，只更新查词和模糊行的指向；控制栏可见时区域外移动都报告；控制栏淡出后只有落在唤出范围里才报告。`RevealBands(HeaderBottom, BottomTop)` 由 `ControlsRevealBands.ForStage(stageTop, stageBottom)` 给出：`VideoStage` 在 `PlayerRoot` 坐标里的上边和下边各向内 16 px（`EdgeHeight`）。低位字幕的字幕区域下边离底约 40 px，与底部那一条之间留有空隙，移向字幕或稍微滑过头都不会唤出控制栏。
 - 虚拟光标在视频区移动不报告活动；进入控制栏区域的规则见第 4 节。
 
+### 1.2 返回顺序（INP-01、INP-02、product-design-keys.md 第 1、3 节）
+
+目标规则，尚未实现：“退出全屏”这一步。
+
+- `PlayerViewModel.Back(bool isFullScreen)` 每次只做第一项能做的：关闭释义卡片 → 关闭菜单 → 控制栏焦点退回 → 关闭右侧面板 → `isFullScreen` 为真时返回新增的 `PlayerViewAction.ExitFullScreen` → 返回 `ExitPlayer`。
+- `PlayerPage` 用 `AppWindow.Presenter.Kind == FullScreen` 作为 `isFullScreen`，键盘 Esc、手柄 B 和打开菜单时的 Esc 都走这里；`ExitFullScreen` 切回 `Overlapped`，不离开播放页。
+- 屏幕左上角的返回按钮传 `false`：仍先关卡片、菜单、面板，之后直接退出播放页（全屏时先退出全屏再返回）。鼠标点返回按钮的意思就是离开。
+
 ## 2. 手柄读取
 
 - 用 WGI `Gamepad`：只取第一个已连接的手柄；用 `GamepadAdded`、`GamepadRemoved` 维护，事件回到界面线程处理。
@@ -27,7 +35,7 @@
 ## 3. 焦点导航（UX-NAV-09、UX-VIS-03）
 
 - 方向：`FocusManager.TryMoveFocus`。搜索范围依次为打开的对话框、焦点所在的弹出菜单、页面给出的范围（浏览页为整个外壳，播放页为控制栏或右侧面板）。焦点不在范围内时，第一次按键只放置焦点。移动后焦点为键盘状态，显示双层描边。
-- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框由应用直接打开、选中；其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
+- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框由应用直接打开、选中（目标规则，尚未实现：换成第 5.1 节的 `DropdownBox` 后，按普通弹出菜单处理，`ComboBox` 分支删除）；其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
 - 返回：先关对话框、弹出菜单、下拉框，再走页面的返回顺序。弹出菜单由焦点驱动登记，打开时聚焦已勾选项或第一项，关闭后焦点回到打开它的按钮。
 - 焦点描边：获得焦点的元素统一设为外层黑色 2 px、内层白色 2 px。
 - 键盘：浏览页开启 XAML 自带的方向键焦点导航（`XYFocusKeyboardNavigation`）；播放页的方向键仍是快捷键。
@@ -41,3 +49,24 @@
 - 光标也参与字幕区域和模糊行的判断（[architecture-player.md](architecture-player.md) 3.4、3.5），规则与鼠标相同。
 - 光标通常画在卡片层，控制栏弹出菜单打开后改画在不接收指针输入的上层 `Popup`。按下右摇杆时，光标隐藏则跳到首词，光标可见则在应用内命中当前位置，调用按钮、弹出菜单项或滑块的操作。
 - 虚拟光标是否停在控制栏上由 `ControlsRevealBands.CursorOverControls(controlsVisible, inSubtitles, inControlsRect, y, bands)` 判断：落在字幕区域里时不算；控制栏可见时用控制栏的布局矩形；控制栏淡出后只看光标是否进入底部唤出范围（`y >= BottomTop`），从侧面移向低位字幕时不会唤出。光标进入时立即唤出控制栏；离开或隐藏时解除悬停，控制栏恢复约 3 秒的自动隐藏计时。鼠标和虚拟光标的悬停状态各自记录。
+
+## 5. 下拉框和横排卡片翻页（UX-VIS-24、UX-VIS-25）
+
+目标规则，尚未实现。
+
+### 5.1 下拉框
+
+- App.Windows 的 `Controls/DropdownBox`（UserControl）替换全部 `ComboBox`：设置页 10 个（声音输出设备、看完阈值、原文字号、译文字号、字幕底边距、原文模式下的译文、句子条位置、服务商、模型名、光标速度），翻译面板 2 个（模型、思考强度）。
+- 框是一个按钮：当前项文字加箭头，不能输入、不会选中文字。点开一个 `Flyout`（`Placement = BottomEdgeAlignedLeft`，下方空间不够时 WinUI 自动翻到上方），内容是 `ListView`，最小宽度等于框宽，每项 36 px，最多显示 8 项，其余滚动；打开时箭头转 180°、框底色 20%。
+- 接口与 `ComboBox` 对齐，便于逐个替换：`ItemsSource`、`DisplayMemberPath`、`SelectedIndex`、`SelectedItem`、`SelectionChanged` 事件、`IsEnabled`；`AsideMemberPath` 给右侧小字。模型菜单另有 `InputPlaceholder`：不为空时菜单底部显示输入框和“使用”按钮，回车或点“使用”发出 `TextSubmitted(string text)` 并关闭。
+- 手柄与键盘：`FocusDriver.Track(flyout)` 登记；打开时焦点落在当前项；↑↓ 或方向键移动，Enter / A 选中并关闭，Esc / B 关闭，焦点回到框。
+
+### 5.2 横排卡片翻页
+
+- App.Windows 的 `Controls/ShelfPager`（UserControl）：两个 32 px 圆形图标按钮，依赖属性 `Target` 指向这一行的 `ScrollViewer`，放在标题行右侧。按钮 `IsTabStop = false`，不进键盘和手柄焦点；内容放得下时隐藏，到头时按钮禁用（35% 不透明）。用于首页三行、详情页的全部文件、剧集、演员。
+- 滚轮：在 `Target.Content` 上处理 `PointerWheelChanged`。竖向滚轮（不是 `IsHorizontalMouseWheel`，也没按 Shift）标记已处理，让外层页面的 `ScrollViewer` 滚动同样的距离（`ChangeView(null, VerticalOffset − delta, null)`）；横向滚轮和 Shift+滚轮不处理，留给这一行。事件先到内容再冒泡到行的 `ScrollViewer`，标记已处理后行不再滚动。触摸板两指横扫走 DirectManipulation，不受影响。
+- 翻页位置由 Presentation 的纯函数 `ShelfPaging` 计算（`ShelfCard(double Start, double Width)` 是卡片在内容里的位置，`margin` 是行两侧留白 56 px）：卡片完整可见指 `Start − margin ≥ offset − 1` 且 `Start + Width + margin ≤ offset + viewport + 1`。
+  - `Next(cards, offset, viewport, margin, maxOffset)`：第一张右边超出可见范围的卡片成为第一张，返回 `Start − margin`，不超过 `maxOffset`；
+  - `Previous(cards, offset, viewport, margin)`：设当前第一张完整可见的卡片为 j，目标 = `cards[j].Start + cards[j].Width + margin − viewport`，返回第一张 `Start − margin ≥ 目标 − 1` 的卡片的 `Start − margin`，不小于 0；j 因此成为最后一张完整可见的卡片。
+  - 滚动用 `ChangeView` 带动画（约 400 ms）；`ViewChanged`、`SizeChanged` 时刷新按钮可用状态（`offset > 1` 可向左，`offset < maxOffset − 1` 可向右）。
+- 焦点移到看不全的卡片时的自动滚动不变（UX-VIS-04）。

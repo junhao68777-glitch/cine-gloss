@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CineGloss 体验改进原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<!-- 原型：多条字幕轨的翻译、返回键顺序、下拉框、横排翻页按钮、媒体库扫描标记、自动下载更新。外观同 restyle.html；片名、字幕均为虚构示意数据。规则以 docs/product-design/ 下的文档为准。 -->
+<style>
+:root{
+  --bg:#0a0a0d;--bg2:#111116;--panel:#15151a;--text:#f5f5f7;--sub:rgba(235,235,245,.66);--faint:rgba(235,235,245,.4);
+  --line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.12);--fill3:rgba(255,255,255,.2);
+  --glass:rgba(30,30,36,.56);--glass-strong:rgba(20,20,25,.86);
+  --accent:#5b8cff;--accent-soft:rgba(91,140,255,.2);
+  --ok:#3ccf7f;--warn:#f2b040;--bad:#ff6b6b;--zh:#ffe9a8;
+  --ease:cubic-bezier(.2,.8,.2,1);--slide:cubic-bezier(.3,.75,.2,1);
+  --font:"Inter","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus{outline:none}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.sub{color:var(--sub)}.faint{color:var(--faint)}.num{font-variant-numeric:tabular-nums}
+.glass{background:var(--glass);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.45)}
+.glass-strong{background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 按钮 */
+.btn{height:42px;padding:0 20px;border-radius:999px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;background:var(--fill2);transition:background .15s,transform .15s var(--ease)}
+.btn:hover{background:var(--fill3)}.btn:active{transform:scale(.97)}
+.btn.primary{background:#f5f5f7;color:#0a0a0d}
+.btn.accent{background:var(--accent);color:#fff}.btn.accent:hover{background:#6d99ff}
+.btn.danger{background:rgba(255,107,107,.16);color:#ff8a8a}.btn.danger:hover{background:rgba(255,107,107,.26)}
+.btn.sm{height:32px;padding:0 14px;font-size:13px}
+.btn.icon{width:42px;padding:0}
+.btn[disabled]{opacity:.4;cursor:default;transform:none}
+.seg{display:inline-flex;background:var(--fill);border-radius:999px;padding:3px;gap:2px}
+.seg button{height:30px;padding:0 13px;border:0;border-radius:999px;background:none;color:var(--sub);font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.seg button:hover{color:var(--text)}.seg button.on{background:var(--fill3);color:#fff}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.run{background:var(--accent)}
+.pulse{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+.switch{width:44px;height:26px;border-radius:13px;border:0;background:var(--fill3);position:relative;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.switch.on{background:var(--accent)}.switch.on::after{transform:translateX(18px)}
+
+/* 原型导航和说明 */
+.proto-nav{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100;border-radius:999px;padding:5px;display:flex;align-items:center;gap:10px}
+.proto-nav .label{font-size:12px;font-weight:700;color:var(--faint);padding-left:12px;letter-spacing:.08em}
+.scene{display:none;padding:76px 32px 48px;max-width:1360px;margin:0 auto}
+.scene.on{display:block;animation:fade .25s var(--ease)}@keyframes fade{from{opacity:0}}
+.notes{margin:0 0 18px;padding:14px 18px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;color:var(--sub);font-size:13px;line-height:1.7}
+.notes b{color:var(--text)}
+.notes code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--fill);padding:1px 5px;border-radius:5px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:10px 12px;border-radius:14px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px);border:1px dashed rgba(255,255,255,.14)}
+.tools .t-label{font-size:12px;color:var(--faint);font-weight:700;margin-right:4px}
+
+/* 下拉框（UX-VIS-24） */
+.dd{position:relative;display:inline-block}
+.dd-box{min-width:180px;height:38px;padding:0 12px 0 14px;border:0;border-radius:9px;background:var(--fill);display:flex;align-items:center;gap:10px;text-align:left;user-select:none;transition:background .15s;width:100%}
+.dd-box:hover{background:var(--fill2)}
+.dd.open .dd-box{background:var(--fill3)}
+.dd-box .v{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.dd-box .chev{transition:transform .15s var(--ease);color:var(--sub)}
+.dd.open .chev{transform:rotate(180deg)}
+.dd-box.block{height:auto;padding:8px 12px 9px 14px;flex-wrap:wrap}
+.dd-box.block .lbl{width:100%;font-size:11px;color:var(--faint);font-weight:600;margin-bottom:1px}
+.dd-box.block .v{font-size:15px}
+.dd-box[disabled]{cursor:default}.dd-box[disabled]:hover{background:var(--fill)}
+.dd-menu{position:fixed;z-index:200;border-radius:14px;padding:6px;min-width:180px;max-width:min(520px,calc(100vw - 16px));max-height:calc(36px * 8 + 12px);overflow:auto;opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s var(--ease);pointer-events:none}
+.dd-menu.up{transform:translateY(4px)}
+.dd-menu.show{opacity:1;transform:none;pointer-events:auto}
+.dd-item{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px 0 14px;border-radius:9px;color:var(--sub);position:relative;cursor:pointer;white-space:nowrap;font-weight:600}
+.dd-item:hover,.dd-item.kb{background:var(--fill2)}
+.dd-item.cur{color:#fff}
+.dd-item.cur::before{content:"";position:absolute;left:4px;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+.dd-item .aside{margin-left:auto;padding-left:18px;font-size:12px;font-weight:500;color:var(--faint);display:flex;align-items:center;gap:6px}
+.dd-sep{height:1px;background:var(--line);margin:6px 4px}
+.dd-foot{padding:6px 8px 4px}
+.dd-foot .hint{font-size:12px;color:var(--faint);margin:0 4px 8px}
+.dd-foot .row{display:flex;gap:6px}
+.dd-foot input{flex:1;height:32px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.25);padding:0 10px;font-size:13px}
+.dd-foot input:focus{border-color:var(--accent)}
+
+/* 播放页 */
+.player{display:grid;grid-template-columns:1fr 380px;gap:14px;height:720px}
+.video{position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 30% 35%,#1d2a36 0%,#0d1116 55%,#060708 100%)}
+.video .scene-art{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55) 100%)}
+.subline{position:absolute;left:0;right:0;bottom:150px;text-align:center;pointer-events:none}
+.subline .en{font-size:26px;font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.subline .zh{font-size:22px;font-weight:600;color:var(--zh);margin-top:6px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.toast{position:absolute;top:22px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+.cbar{position:absolute;left:20px;right:20px;bottom:20px;border-radius:22px;padding:12px 16px 12px}
+.cbar .prog{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub)}
+.cbar .track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+.cbar .track i{display:block;height:100%;width:38%;background:#fff;border-radius:2px}
+.cbar .row2{display:flex;align-items:center;gap:6px;margin-top:10px}
+.ib{width:40px;height:40px;border:0;border-radius:12px;background:none;display:grid;place-items:center;color:var(--text)}
+.ib:hover,.ib.on{background:var(--fill2)}
+.tpill{height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--fill);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.tpill:hover{background:var(--fill2)}
+.spacer{flex:1}
+.pmenu{position:absolute;bottom:112px;left:0;width:330px;border-radius:14px;padding:6px;display:none}
+.pmenu.show{display:block}
+.pmenu .h{font-size:12px;color:var(--faint);padding:8px 12px 6px;font-weight:600}
+.pmenu .it{display:flex;align-items:center;gap:10px;padding:0 12px;height:36px;border-radius:9px;color:var(--sub);cursor:pointer;font-weight:600;font-size:13px}
+.pmenu .it:hover{background:var(--fill2)}
+.pmenu .it.cur{color:#fff}
+.pmenu .it .mark{width:6px;height:6px;border-radius:50%;background:transparent;flex:none}
+.pmenu .it.cur .mark{background:#fff}
+.pmenu .it .aside{margin-left:auto;font-size:12px;font-weight:500;color:var(--faint);display:flex;align-items:center;gap:6px}
+.pmenu .sep{height:1px;background:var(--line);margin:6px 4px}
+
+.panel{background:var(--panel);border-radius:20px;padding:14px;overflow:auto}
+.panel .tabs{margin-bottom:12px}
+.card{background:var(--fill);border-radius:16px;padding:14px}
+.status{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-top:12px}
+.status-sub{font-size:12px;color:var(--faint);margin:4px 0 0 15px}
+.big{display:flex;align-items:baseline;gap:4px;margin-top:10px}
+.big b{font-size:44px;font-weight:800;line-height:1}
+.big span{font-size:20px;font-weight:700;color:var(--sub)}
+.big .cnt{margin-left:auto;font-size:13px;color:var(--sub)}
+.pbar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:4px;transition:width .5s var(--ease)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:12px;font-size:11px;color:var(--faint)}
+.stats b{display:block;font-size:14px;color:var(--text);margin-top:3px}
+.pickers{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:12px}
+.pickers .dd,.trk .dd{display:block}
+.pickers .dd-box,.trk .dd-box{min-width:0}
+.note{font-size:12px;color:var(--faint);margin-top:8px}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions .btn.main{flex:1}
+.sec-h{display:flex;align-items:center;font-weight:700;margin:18px 4px 8px}
+.task{padding:10px 12px;border-radius:12px;background:var(--fill);margin-bottom:6px}
+.task .tl{display:flex;gap:6px;align-items:baseline;font-weight:600;font-size:13px}
+.task .tl .tk{font-weight:500;color:var(--faint);font-size:12px}
+.task .ts{font-size:12px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:6px}
+.task .tb{height:3px;border-radius:2px;background:rgba(255,255,255,.1);margin-top:7px;overflow:hidden}
+.task .tb i{display:block;height:100%;background:var(--accent);transition:width .5s}
+
+/* 返回键 */
+.back-wrap{display:grid;grid-template-columns:1fr 340px;gap:18px}
+.window{border-radius:12px;border:1px solid var(--line);overflow:hidden;background:#000;transition:all .3s var(--ease)}
+.window .titlebar{height:32px;background:#1b1b20;display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--sub);gap:8px}
+.window .titlebar .caps{margin-left:auto;display:flex;gap:14px;color:var(--faint)}
+.window.fs .titlebar{display:none}
+.stage{position:relative;height:460px;background:radial-gradient(ellipse at 40% 40%,#22303b,#07090b)}
+.window.fs .stage{height:492px}
+.fs-badge{position:absolute;top:12px;left:12px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--fill2);display:none}
+.window.fs .fs-badge{display:block}
+.mini-card{position:absolute;left:34%;bottom:150px;width:260px;padding:14px;border-radius:18px;font-size:13px;display:none}
+.mini-card b{font-size:18px}
+.mini-menu{position:absolute;right:120px;bottom:80px;width:200px;padding:6px;border-radius:14px;display:none;font-size:13px}
+.mini-menu div{padding:8px 12px;border-radius:9px;color:var(--sub)}
+.mini-panel{position:absolute;right:10px;top:10px;bottom:10px;width:210px;border-radius:16px;background:var(--panel);display:none;padding:14px;font-size:12px;color:var(--sub)}
+.mini-cbar{position:absolute;left:14px;right:14px;bottom:14px;height:50px;border-radius:18px}
+.mini-sub{position:absolute;left:0;right:220px;bottom:96px;text-align:center;font-size:20px;font-weight:600;text-shadow:0 2px 8px #000}
+.stage.card-on .mini-card,.stage.menu-on .mini-menu,.stage.panel-on .mini-panel{display:block}
+.exited{height:460px;display:none;place-items:center;text-align:center;color:var(--sub);background:linear-gradient(135deg,#191b22,#0b0c10)}
+.window.out .stage{display:none}.window.out .exited{display:grid}
+.chain{list-style:none;margin:0;padding:0}
+.chain li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:6px;background:var(--fill);color:var(--faint);font-weight:600}
+.chain li .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--fill2);color:var(--sub)}
+.chain li.active{color:#fff;background:var(--accent-soft);outline:1px solid rgba(91,140,255,.5)}
+.chain li.active .n{background:var(--accent);color:#fff}
+.chain li.skip{opacity:.45}
+.chain li .st{margin-left:auto;font-size:12px;font-weight:500}
+.log{margin-top:12px;font-size:12px;color:var(--sub);line-height:1.8;max-height:140px;overflow:auto}
+.toggles{display:flex;gap:8px;flex-wrap:wrap}
+.tg{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--sub);font-size:13px;font-weight:600}
+.tg.on{background:var(--fill3);color:#fff;border-color:transparent}
+kbd{font-family:inherit;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--fill2);border:1px solid var(--line)}
+
+/* 设置列表 */
+.set-wrap{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.cap{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--faint);margin:0 4px 8px}
+.list{background:var(--fill);border-radius:14px;margin-bottom:22px}
+.li{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .name{flex:1;min-width:0}
+.li .name b{font-weight:600;display:block}
+.li .name small{display:block;font-size:12px;color:var(--faint);margin-top:2px;line-height:1.5}
+.li .dd{width:220px}
+.short-box{height:150px;overflow:hidden;position:relative;border-radius:14px}
+.short-box .li{position:absolute;left:0;right:0;bottom:0}
+
+/* 横排翻页 */
+.detail{height:720px;overflow-y:auto;border-radius:16px;background:linear-gradient(180deg,#1a2330 0%,#0f131a 300px,var(--bg) 520px)}
+.detail .hero{padding:60px 56px 30px}
+.detail h1{margin:0;font-size:54px;font-weight:800;letter-spacing:-.02em}
+.detail .zh{font-size:18px;color:var(--sub);font-weight:600;margin-top:6px}
+.detail .desc{max-width:560px;color:var(--sub);line-height:1.7;margin-top:14px}
+.shelf{margin-bottom:22px}
+.shelf-h{display:flex;align-items:center;gap:12px;padding:0 56px;margin-bottom:2px}
+.shelf-h h2{margin:0;font-size:20px;font-weight:700}
+.pager{margin-left:auto;display:flex;gap:8px}
+.pager button{width:32px;height:32px;border-radius:50%;border:0;background:var(--fill2);display:grid;place-items:center;transition:background .15s,opacity .15s}
+.pager button:hover:not([disabled]){background:var(--fill3)}
+.pager button[disabled]{opacity:.35;cursor:default}
+.pager[hidden]{display:none}
+.row{display:flex;gap:22px;overflow-x:auto;padding:14px 56px 18px;scrollbar-width:none;scroll-padding:0 56px}
+.row::-webkit-scrollbar{display:none}
+.ep{flex:none;width:320px;border:0;background:none;padding:0;text-align:left}
+.ep .art{aspect-ratio:16/9;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.38);transition:transform .3s var(--ease);position:relative;overflow:hidden}
+.ep:hover .art,.ep:focus-visible .art{transform:scale(1.05)}
+.ep:focus-visible{outline:none}.ep:focus-visible .art{outline:2px solid #fff;outline-offset:4px}
+.ep .t1{margin-top:12px;font-weight:600}
+.ep .t2{margin-top:3px;font-size:12px;color:var(--faint)}
+.badge{position:absolute;left:8px;top:8px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px;background:rgba(20,20,25,.6)}
+.person{flex:none;width:124px;text-align:center;border:0;background:none;padding:0}
+.person .av{width:124px;height:124px;border-radius:50%;box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.person .t1{margin-top:10px;font-weight:600;font-size:13px}
+.person .t2{font-size:12px;color:var(--faint);margin-top:2px}
+.person:focus-visible{outline:none}.person:focus-visible .av{outline:2px solid #fff;outline-offset:4px}
+
+/* 浏览页：扫描标记和更新提示 */
+.browse{position:relative;border-radius:16px;overflow:hidden;background:var(--bg2);border:1px solid var(--line);height:470px}
+.btop{height:56px;display:flex;align-items:center;gap:26px;padding:0 0 0 22px;background:rgba(12,12,16,.72);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.logo{width:24px;height:24px;border-radius:6px;background:#111113;border:1px solid #3a3a42}
+.nav{display:flex;gap:4px}
+.nav span{height:34px;padding:0 15px;border-radius:999px;display:flex;align-items:center;color:var(--sub);font-weight:600;font-size:15px}
+.nav span.on{background:var(--fill2);color:#fff}
+.tb-r{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:16px}
+.search{height:34px;width:200px;border-radius:999px;background:var(--fill);color:var(--faint);display:flex;align-items:center;padding:0 14px;font-size:13px}
+.mark{height:34px;padding:0 13px;border-radius:999px;border:0;background:var(--fill);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;transition:opacity .4s,background .15s;position:relative}
+.mark:hover{background:var(--fill2)}
+.mark[hidden]{display:none}
+.mark.fade{opacity:0}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.pop{position:absolute;top:50px;right:110px;width:360px;border-radius:16px;padding:12px;z-index:20;display:none}
+.pop.show{display:block}
+.pop h4{margin:2px 4px 10px;font-size:14px}
+.pop .f{padding:9px 10px;border-radius:10px;background:var(--fill);margin-bottom:6px}
+.pop .f .p{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.pop .f .s{font-size:12px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:6px}
+.banner{margin:16px 22px 0;padding:10px 10px 10px 16px;border-radius:14px;display:flex;align-items:center;gap:12px;background:var(--fill2)}
+.banner[hidden]{display:none}
+.banner .msg{flex:1;font-weight:600}
+.banner .x{width:32px;height:32px;border-radius:50%;border:0;background:none;color:var(--sub);display:grid;place-items:center}
+.banner .x:hover{background:var(--fill2)}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px;padding:18px 22px}
+.post{aspect-ratio:2/3;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.4);position:relative;animation:fade .5s}
+.post .nb{position:absolute;left:6px;top:6px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--accent)}
+.st-line{display:flex;align-items:center;gap:8px;font-size:13px}
+.minibar{width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+.minibar i{display:block;height:100%;background:var(--accent)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+</svg>
+
+<nav class="proto-nav glass" aria-label="原型场景">
+  <span class="label">原型</span>
+  <div class="seg" id="sceneSeg">
+    <button class="on" data-s="track">字幕轨与翻译</button>
+    <button data-s="back">返回键</button>
+    <button data-s="dd">下拉框</button>
+    <button data-s="row">横排翻页</button>
+    <button data-s="scan">扫描与更新</button>
+  </div>
+</nav>
+
+<!-- ============ 1. 字幕轨与翻译 ============ -->
+<section class="scene on" id="s-track">
+  <p class="notes"><b>多条字幕轨分别翻译</b>（TRN-23，UX-TRN-06b / 06c / 10，UX-PLY-04）：“翻译”页卡片顶部是“字幕轨”选择块，菜单里每条轨写出自己的翻译状态；控制栏的字幕菜单（<svg class="ic" width="14" height="14" style="display:inline;vertical-align:-2px"><use href="#i-cc"/></svg>）同样标出。每条轨是一个独立任务，同一时间只翻一个，所以给另一条轨点“开始翻译”会排队。试试：切到“外挂 srt”点开始翻译 → 排队；排在前面的 SDH 轨和另一个视频翻完后自动轮到它；切回 English 直接显示译文。</p>
+  <div class="player">
+    <div class="video">
+      <div class="scene-art"></div>
+      <div class="toast glass-strong" id="pToast"></div>
+      <div class="subline"><div class="en" id="subEn">You said the light would never go out.</div><div class="zh" id="subZh"></div></div>
+      <div class="pmenu glass-strong" id="subMenu" role="menu"></div>
+      <div class="cbar glass-strong">
+        <div class="prog"><span class="num">17:42</span><div class="track"><i></i></div><span class="num">-28:51</span></div>
+        <div class="row2">
+          <button class="ib" aria-label="播放"><svg class="ic" width="22" height="22"><use href="#i-play"/></svg></button>
+          <span class="spacer"></span>
+          <div class="seg" id="modeSeg"><button data-m="en">原文</button><button class="on" data-m="bi">双语</button><button data-m="zh">译文</button></div>
+          <button class="ib" id="ccBtn" aria-label="音轨和字幕轨"><svg class="ic" width="20" height="20"><use href="#i-cc"/></svg></button>
+          <button class="ib" style="width:auto;padding:0 10px;font-weight:600">1.0×</button>
+          <button class="tpill" id="tPill"></button>
+          <button class="ib on" aria-label="右侧面板"><svg class="ic" width="20" height="20"><use href="#i-panel"/></svg></button>
+          <button class="ib" aria-label="全屏"><svg class="ic" width="20" height="20"><use href="#i-full"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="seg tabs"><button>字幕</button><button class="on">翻译</button></div>
+      <div class="card">
+        <div class="trk"><div class="dd" id="ddTrack"></div></div>
+        <div class="status" id="tStatus"></div>
+        <div class="status-sub" id="tStatusSub"></div>
+        <div class="big"><b class="num" id="tPct">0</b><span>%</span><span class="cnt num" id="tCnt"></span></div>
+        <div class="pbar"><i id="tBar"></i></div>
+        <div class="stats"><div>批次<b class="num" id="sB">—</b></div><div>用时<b class="num" id="sT">—</b></div><div>输入<b class="num" id="sI">—</b></div><div>输出<b class="num" id="sO">—</b></div></div>
+        <div class="pickers"><div class="dd" id="ddModelP"></div><div class="dd" id="ddEffortP"></div></div>
+        <div class="note" id="pickNote">与设置页同一份设置，下次开始翻译时生效</div>
+        <div class="actions"><button class="btn main" id="mainBtn"></button><button class="btn icon" aria-label="更多" title="重新翻译这条字幕轨 / 导出双语字幕"><svg class="ic" width="20" height="20"><use href="#i-more"/></svg></button></div>
+      </div>
+      <div class="sec-h">后台翻译任务</div>
+      <div id="taskList"></div>
+      <div class="note">退出播放页后继续翻译；关闭软件时停止，下次启动不自动继续。</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 2. 返回键 ============ -->
+<section class="scene" id="s-back">
+  <p class="notes"><b>返回键的顺序</b>（product-design-keys.md 第 1、3 节）：<kbd>Esc</kbd> 和手柄 <kbd>B</kbd> 每按一次只做下面第一项能做的：关闭释义卡片 → 关闭菜单 → 关闭右侧面板 → <b>退出全屏</b> → 退出播放页。窗口不是全屏时跳过“退出全屏”。用上方开关摆出状态，再按 <kbd>Esc</kbd>（或点“按一次返回”）。</p>
+  <div class="tools"><span class="t-label">当前状态</span>
+    <div class="toggles" id="backToggles">
+      <button class="tg on" data-k="card">释义卡片</button>
+      <button class="tg on" data-k="menu">菜单</button>
+      <button class="tg on" data-k="panel">右侧面板</button>
+      <button class="tg on" data-k="fs">全屏</button>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn sm accent" id="backPress">按一次返回（Esc / B）</button>
+    <button class="btn sm" id="backReset">重新进入播放页（全屏）</button>
+  </div>
+  <div class="back-wrap">
+    <div class="window fs" id="win">
+      <div class="titlebar">CineGloss<span class="caps">—　▢　✕</span></div>
+      <div class="stage card-on menu-on panel-on" id="stage">
+        <span class="fs-badge">全屏</span>
+        <div class="mini-sub">The <u>tide</u> comes in twice a day.</div>
+        <div class="mini-card glass-strong"><b>tide</b> <span class="faint">/taɪd/</span><div class="sub" style="margin-top:6px">n. 潮汐；潮流</div><div style="margin-top:6px;color:var(--zh)">本句：潮水</div></div>
+        <div class="mini-menu glass-strong"><div style="color:#fff">● English · SRT</div><div>English SDH · SRT</div><div>外挂 srt</div></div>
+        <div class="mini-panel">右侧面板<br><br>字幕 · 翻译</div>
+        <div class="mini-cbar glass-strong"></div>
+      </div>
+      <div class="exited"><div><div style="font-size:20px;font-weight:700;color:#fff">已退出播放页</div><div style="margin-top:6px">回到进入播放页之前的那一页（详情页）</div></div></div>
+    </div>
+    <div>
+      <ol class="chain" id="chain">
+        <li data-k="card"><span class="n">1</span>关闭释义卡片<span class="st"></span></li>
+        <li data-k="menu"><span class="n">2</span>关闭菜单<span class="st"></span></li>
+        <li data-k="panel"><span class="n">3</span>关闭右侧面板<span class="st"></span></li>
+        <li data-k="fs"><span class="n">4</span>退出全屏<span class="st"></span></li>
+        <li data-k="exit"><span class="n">5</span>退出播放页<span class="st"></span></li>
+      </ol>
+      <div class="log" id="backLog"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. 下拉框 ============ -->
+<section class="scene" id="s-dd">
+  <p class="notes"><b>下拉框</b>（UX-VIS-24，UX-TRN-06a）：框不能输入文字，点了不会全选变蓝；菜单从框的<b>正下方</b>弹出、左对齐、不盖住框，当前值左侧是冰蓝短竖线；下方放不下时改从上方弹出（见右下“播到多少算看完”）。键盘：<kbd>↑</kbd><kbd>↓</kbd> 移动，<kbd>Enter</kbd> 选中，<kbd>Esc</kbd> 关闭不改动。模型菜单底部可以直接输入模型名。</p>
+  <div class="set-wrap">
+    <div>
+      <div class="cap">“翻译”页的选择块</div>
+      <div class="card" style="max-width:360px">
+        <div class="pickers" style="margin-top:0"><div class="dd" id="ddModel"></div><div class="dd" id="ddEffort"></div></div>
+        <div class="note">与设置页同一份设置，下次开始翻译时生效</div>
+      </div>
+      <div class="cap" style="margin-top:26px">设置 · AI 翻译</div>
+      <div class="list">
+        <div class="li"><div class="name"><b>服务</b><small>选 DeepSeek 时填好预设</small></div><div class="dd" id="ddProvider"></div></div>
+        <div class="li"><div class="name"><b>模型名</b><small>与翻译页的“模型”是同一份设置</small></div><div class="dd" id="ddModelS"></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="cap">设置 · 播放和字幕</div>
+      <div class="list">
+        <div class="li"><div class="name"><b>音频输出设备</b></div><div class="dd" id="ddDevice"></div></div>
+        <div class="li"><div class="name"><b>原文字号</b></div><div class="dd" id="ddSize"></div></div>
+        <div class="li"><div class="name"><b>字幕离底部的距离</b></div><div class="dd" id="ddOffset"></div></div>
+      </div>
+      <div style="height:220px"></div>
+      <div class="list" style="margin-bottom:0"><div class="li"><div class="name"><b>播到多少算看完</b><small>贴近窗口底部：菜单改从上方弹出</small></div><div class="dd" id="ddThreshold"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. 横排翻页 ============ -->
+<section class="scene" id="s-row">
+  <p class="notes"><b>横排卡片的翻页按钮</b>（UX-VIS-25）：指针停在“剧集”“演员”这一行上滚动滚轮，<b>页面照常上下滚动</b>，这一行不会横着跑。左右翻页用标题行右端一直显示的圆形按钮：在最左时左按钮变淡，在最右时右按钮变淡；放得下的行（“幕后”只有 3 人）不显示按钮。触控板左右滑、<kbd>Shift</kbd>+滚轮仍可横向滚动；用 <kbd>Tab</kbd> / 方向键移动焦点时行照常跟着滚，按钮不进焦点顺序。</p>
+  <div class="detail" id="detail">
+    <div class="hero"><h1>THE LIGHTHOUSE KEEPERS</h1><div class="zh">灯塔守望者</div><div class="desc">北海一座孤岛上的灯塔，三代守塔人的故事。（示意文字，多写几行让页面可以上下滚动。）</div></div>
+    <div class="shelf"><div class="shelf-h"><h2>剧集</h2><div class="seg"><button class="on">第 1 季</button><button>第 2 季</button></div><div class="pager" data-for="rowEp"></div></div><div class="row" id="rowEp"></div></div>
+    <div class="shelf"><div class="shelf-h"><h2>演员</h2><div class="pager" data-for="rowCast"></div></div><div class="row" id="rowCast"></div></div>
+    <div class="shelf"><div class="shelf-h"><h2>幕后</h2><div class="pager" data-for="rowCrew"></div></div><div class="row" id="rowCrew"></div></div>
+    <div style="height:260px;padding:0 56px;color:var(--faint)">资料 · 文件 ……（页面底部）</div>
+  </div>
+</section>
+
+<!-- ============ 5. 扫描与更新 ============ -->
+<section class="scene" id="s-scan">
+  <p class="notes"><b>媒体库扫描标记</b>（UX-BRW-14）：顶栏搜索框右边，扫描时转圈写“扫描媒体库”，指向或点开看每个文件夹的进度；结束后变为对勾加结果，约 4 秒后淡出。设置 → 媒体库的文件夹行同步显示进度。<br><b>自动下载更新</b>（NFR-09，UX-SET-07）：默认打开，发现新版本时后台下载，不显示下载中的提示条，下载完成才提示“已下载，下次启动时安装”；关闭后改为提示“发现新版本”，由你点“下载更新”。</p>
+  <div class="tools"><span class="t-label">模拟</span>
+    <button class="btn sm" id="simScan">启动时的扫描（有新增）</button>
+    <button class="btn sm" id="simScanSame">扫描（没有变化）</button>
+    <span style="width:14px"></span>
+    <button class="btn sm" id="simUpdate">发现新版本 1.4.0</button>
+    <button class="btn sm" id="simUpdateFail">发现新版本，但下载失败</button>
+    <button class="btn sm" id="simReset">重置</button>
+  </div>
+  <div class="browse">
+    <div class="btop">
+      <div class="brand"><span class="logo"></span>CineGloss</div>
+      <div class="nav"><span>首页</span><span class="on">电视剧</span><span>电影</span><span>最近观看</span></div>
+      <div class="tb-r">
+        <div class="search">搜索片名或文件名</div>
+        <button class="mark" id="scanMark" hidden></button>
+        <button class="mark" id="taskMark"><span class="dot run pulse"></span>翻译中 1</button>
+        <button class="ib" aria-label="设置" style="width:34px;height:34px;border-radius:50%;background:var(--fill)">⚙</button>
+      </div>
+    </div>
+    <div class="pop glass-strong" id="scanPop"><h4>媒体库扫描</h4><div id="scanPopList"></div></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="wall" id="wall"></div>
+  </div>
+  <div class="set-wrap" style="margin-top:24px">
+    <div><div class="cap">设置 · 媒体库</div><div class="list" id="folderList"></div></div>
+    <div><div class="cap">设置 · 关于</div><div class="list">
+      <div class="li"><div class="name"><b>CineGloss 1.3.0</b><small id="aboutState">已是最新版本</small></div><span id="aboutAction"></span><button class="btn sm" id="aboutCheck">检查更新</button></div>
+      <div class="li"><div class="name"><b>自动下载更新</b><small>发现新版本时在后台下载，下次启动时安装；关闭后只提示，由你点“下载更新”</small></div><button class="switch on" id="autoSw" aria-label="自动下载更新" role="switch" aria-checked="true"></button></div>
+    </div></div>
+  </div>
+</section>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const icon = (id, w = 18) => `<svg class="ic" width="${w}" height="${w}"><use href="#i-${id}"/></svg>`;
+
+/* 场景切换 */
+$('#sceneSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#sceneSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.scene').forEach(s => s.classList.toggle('on', s.id === 's-' + b.dataset.s));
+  closeDropdown(); if (b.dataset.s === 'row') requestAnimationFrame(updatePagers);
+});
+
+/* ===== 下拉框组件（UX-VIS-24） ===== */
+let openDD = null;
+const menuEl = document.createElement('div');
+menuEl.className = 'dd-menu glass-strong'; menuEl.setAttribute('role', 'listbox');
+document.body.appendChild(menuEl);
+
+function dropdown(el, opt) {
+  // opt: {label, items:[{v,text,aside}], value, onChange, input:{hint}, disabled, block}
+  el.classList.add('dd');
+  el._opt = opt;
+  renderBox(el);
+  return el;
+}
+function renderBox(el) {
+  const o = el._opt, cur = o.items.find(i => i.v === o.value);
+  const single = o.items.length < 2 && !o.input;
+  el.innerHTML = `<button class="dd-box ${o.label ? 'block' : ''}" ${o.disabled || single ? 'disabled' : ''} aria-haspopup="listbox">
+    ${o.label ? `<span class="lbl">${o.label}</span>` : ''}<span class="v">${cur ? cur.text : o.value}</span>
+    ${single ? '' : `<svg class="ic chev" width="16" height="16"><use href="#i-chev"/></svg>`}</button>`;
+  // 框不能输入，点击不会选中文字
+  el.querySelector('.dd-box').addEventListener('mousedown', e => e.preventDefault());
+  el.querySelector('.dd-box').addEventListener('click', () => openDD === el ? closeDropdown() : openDropdown(el));
+}
+function openDropdown(el) {
+  closeDropdown();
+  const o = el._opt; openDD = el; el.classList.add('open');
+  menuEl.innerHTML = o.items.map((it, i) => `<div class="dd-item ${it.v === o.value ? 'cur' : ''}" data-i="${i}" role="option">${it.text}${it.aside ? `<span class="aside">${it.aside}</span>` : ''}</div>`).join('')
+    + (o.input ? `<div class="dd-sep"></div><div class="dd-foot"><div class="hint">${o.input.hint}</div><div class="row"><input placeholder="输入模型名" aria-label="模型名"><button class="btn sm">使用</button></div></div>` : '');
+  const box = el.querySelector('.dd-box').getBoundingClientRect();
+  menuEl.style.minWidth = box.width + 'px';
+  menuEl.style.left = box.left + 'px';
+  menuEl.classList.remove('up');
+  menuEl.style.top = '0px'; menuEl.style.visibility = 'hidden'; menuEl.classList.add('show');
+  menuEl.style.left = Math.max(8, Math.min(box.left, innerWidth - menuEl.offsetWidth - 8)) + 'px';
+  const h = menuEl.offsetHeight, below = innerHeight - box.bottom - 6, above = box.top - 6;
+  if (h > below && above > below) { menuEl.style.top = (box.top - 6 - h) + 'px'; menuEl.classList.add('up'); }
+  else menuEl.style.top = (box.bottom + 6) + 'px';
+  menuEl.classList.remove('show'); menuEl.style.visibility = '';
+  requestAnimationFrame(() => menuEl.classList.add('show'));
+  kbIndex = o.items.findIndex(i => i.v === o.value); markKb();
+  $$('.dd-item', menuEl).forEach(d => d.addEventListener('click', () => pick(+d.dataset.i)));
+  if (o.input) {
+    const inp = $('input', menuEl), use = () => { const v = inp.value.trim(); if (!v) return; if (!o.items.some(i => i.v === v)) o.items.push({ v, text: v }); setValue(el, v); closeDropdown(); };
+    $('.dd-foot .btn', menuEl).addEventListener('click', use);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') use(); e.stopPropagation(); if (e.key === 'Escape') closeDropdown(true); });
+  }
+}
+let kbIndex = -1;
+function markKb() { $$('.dd-item', menuEl).forEach((d, i) => d.classList.toggle('kb', i === kbIndex)); const k = $$('.dd-item', menuEl)[kbIndex]; if (k) k.scrollIntoView({ block: 'nearest' }); }
+function pick(i) { const el = openDD; if (!el) return; setValue(el, el._opt.items[i].v); closeDropdown(true); }
+function setValue(el, v) { const o = el._opt; if (o.value === v) return; o.value = v; renderBox(el); o.onChange && o.onChange(v); }
+function closeDropdown(refocus) {
+  if (!openDD) return; const el = openDD; openDD = null; el.classList.remove('open'); menuEl.classList.remove('show');
+  if (refocus) el.querySelector('.dd-box').focus();
+}
+document.addEventListener('mousedown', e => { if (openDD && !menuEl.contains(e.target) && !openDD.contains(e.target)) closeDropdown(); });
+addEventListener('scroll', () => closeDropdown(), true);
+addEventListener('resize', () => closeDropdown());
+document.addEventListener('keydown', e => {
+  if (!openDD) return;
+  const n = openDD._opt.items.length;
+  if (e.key === 'ArrowDown') { kbIndex = (kbIndex + 1) % n; markKb(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { kbIndex = (kbIndex - 1 + n) % n; markKb(); e.preventDefault(); }
+  else if (e.key === 'Enter') { pick(kbIndex); e.preventDefault(); }
+  else if (e.key === 'Escape') { closeDropdown(true); e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
+const effortItems = () => [
+  { v: 'default', text: '跟随服务默认', aside: '不发送' },
+  { v: 'none', text: 'none', aside: 'none' }, { v: 'low', text: 'low', aside: 'low' },
+  { v: 'high', text: 'high', aside: 'high' }, { v: 'max', text: 'max', aside: 'max' }];
+const modelItems = () => [
+  { v: 'deepseek-flash', text: 'deepseek-flash', aside: '当前' },
+  { v: 'deepseek-v4-pro', text: 'deepseek-v4-pro', aside: '预设建议' },
+  { v: 'deepseek-chat', text: 'deepseek-chat' }];
+const modelHint = '从服务读取到 3 个模型 · 也可以直接输入';
+
+/* ===== 场景 1：字幕轨与翻译 ===== */
+const tracks = [
+  { id: 'a', name: 'English', fmt: 'SRT', n: 1203, auto: true, state: 'done', pct: 100, zh: '你说过这盏灯永远不会熄灭。' },
+  { id: 'b', name: 'English SDH', fmt: 'SRT', n: 1310, state: 'running', pct: 45, zh: '（海浪声）你说过这盏灯永远不会熄灭。' },
+  { id: 'c', name: '外挂 · lighthouse.s01e03.en.srt', short: '外挂 srt', fmt: 'SRT', n: 1198, ext: true, state: 'none', pct: 0, zh: '你说过那盏灯永远不会灭。' },
+  { id: 'd', name: 'English Forced', fmt: 'SRT', n: 23, forced: true, state: 'none', pct: 0, zh: '' }];
+let selTrack = 'a', mode = 'bi';
+const other = { video: '北方来信 第 2 季第 1 集', track: 'English · SRT', pct: 0 };
+let queue = ['b', 'x']; // 全局翻译队列，按开始的先后；'x' 是另一个视频的任务。同一时间只翻第一个
+const trackLabel = t => `${t.name} · ${t.fmt} · ${t.n.toLocaleString()} 条${t.auto ? ' · 自动选择' : ''}${t.forced ? ' · 强制字幕' : ''}`;
+const shortLabel = t => t.short || `${t.name.replace(/^English\s*/, '') || 'English'} · ${t.fmt}`;
+function statusAside(t) {
+  if (t.state === 'done') return '<span class="dot ok"></span>已翻译';
+  if (t.state === 'running') return `<span class="dot run pulse"></span>翻译中 ${t.pct}%`;
+  if (t.state === 'queued') return '<span class="dot"></span>排队中';
+  if (t.state === 'partial') return `<span class="dot warn"></span>${t.pct}%`;
+  return '';
+}
+const curT = () => tracks.find(t => t.id === selTrack);
+const ddTrack = dropdown($('#ddTrack'), { label: '字幕轨', items: [], value: selTrack, onChange: v => selectTrack(v) });
+const ddModelP = dropdown($('#ddModelP'), { label: '模型', items: modelItems(), value: 'deepseek-flash', input: { hint: modelHint } });
+const ddEffortP = dropdown($('#ddEffortP'), { label: '思考强度', items: effortItems(), value: 'high' });
+
+function selectTrack(v) {
+  selTrack = v; ddTrack._opt.value = v; renderTrack();
+  const t = curT(); toast(`英文字幕轨：${t.short || t.name}${statusAside(t) ? ' · ' + statusAside(t).replace(/<[^>]+>/g, '') : ' · 未翻译'}`);
+}
+let toastTimer;
+function toast(s) { const el = $('#pToast'); el.textContent = s; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
+
+function renderTrack() {
+  const t = curT();
+  ddTrack._opt.items = tracks.map(x => ({ v: x.id, text: trackLabel(x), aside: statusAside(x) }));
+  ddTrack._opt.value = selTrack; if (openDD !== ddTrack) renderBox(ddTrack);
+  const st = {
+    none: ['<span class="dot"></span>未翻译', '点“开始翻译”后，从当前播放位置开始翻译'],
+    running: ['<span class="dot run pulse"></span>翻译中', '第 #12、#13 批请求中'],
+    queued: ['<span class="dot"></span>排队中', `前面还有 ${queue.indexOf(t.id)} 个翻译任务，轮到时自动开始`],
+    partial: ['<span class="dot warn"></span>部分翻译', '已停止，已完成的批次已存入缓存'],
+    done: ['<span class="dot ok"></span>已翻译', '全部条目已翻译并缓存']}[t.state];
+  $('#tStatus').innerHTML = st[0]; $('#tStatusSub').textContent = st[1];
+  $('#tPct').textContent = t.pct; $('#tCnt').textContent = `${Math.round(t.n * t.pct / 100).toLocaleString()} / ${t.n.toLocaleString()} 条`;
+  const bar = $('#tBar'); bar.style.width = t.pct + '%'; bar.style.background = t.state === 'running' ? 'var(--accent)' : t.state === 'done' ? 'var(--ok)' : 'var(--warn)';
+  const batches = Math.ceil(t.n / 150), doneB = Math.round(batches * t.pct / 100);
+  $('#sB').textContent = t.pct ? `${doneB} / ${batches}` : '—';
+  $('#sT').textContent = t.pct ? `${Math.round(t.pct * 0.06)}:${String(Math.round(t.pct * 1.7) % 60).padStart(2, '0')}` : '—';
+  $('#sI').textContent = t.pct ? `${(t.pct * 3.1).toFixed(0)}K` : '—'; $('#sO').textContent = t.pct ? `${(t.pct * 1.2).toFixed(0)}K` : '—';
+  const busy = queue.length > 0;
+  ddModelP._opt.disabled = ddEffortP._opt.disabled = busy; renderBox(ddModelP); renderBox(ddEffortP);
+  $('#pickNote').innerHTML = busy ? '🔒 翻译进行中，停止后才能更换' : '与设置页同一份设置，下次开始翻译时生效';
+  const mb = $('#mainBtn'); mb.disabled = false;
+  if (t.state === 'none') { mb.className = 'btn main accent'; mb.textContent = '开始翻译'; }
+  else if (t.state === 'partial') { mb.className = 'btn main accent'; mb.textContent = `继续翻译（已完成 ${t.pct}%）`; }
+  else if (t.state === 'running' || t.state === 'queued') { mb.className = 'btn main danger'; mb.textContent = '停止翻译'; }
+  else { mb.className = 'btn main'; mb.textContent = '已翻译'; mb.disabled = true; }
+  // 控制栏翻译按钮（UX-TRN-01）
+  $('#tPill').innerHTML = t.state === 'done' ? '<span class="dot ok"></span>已翻译' : t.state === 'running' ? `<span class="dot run pulse"></span>翻译中 ${t.pct}%` : `<span class="dot"></span>翻译 · ${t.pct}%`;
+  // 字幕
+  const hasZh = t.state === 'done' || (t.pct > 30 && t.zh);
+  $('#subEn').textContent = t.id === 'b' ? '[WAVES CRASHING] You said the light would never go out.' : 'You said the light would never go out.';
+  $('#subZh').textContent = mode !== 'en' && hasZh ? t.zh : '';
+  $('#subEn').style.display = mode === 'zh' && hasZh ? 'none' : '';
+  renderTasks(); if ($('#subMenu').classList.contains('show')) renderSubMenu();
+}
+function renderTasks() {
+  const rows = queue.map((id, i) => { const t = tracks.find(x => x.id === id); const r = t ? { video: '灯塔守望者 第 1 季第 3 集（本集）', track: shortLabel(t), pct: t.pct } : { ...other }; r.state = i === 0 ? 'running' : 'queued'; return r; });
+  $('#taskList').innerHTML = rows.length ? rows.map(r => `<div class="task"><div class="tl">${r.video}<span class="tk">${r.track}</span></div>
+    <div class="ts">${r.state === 'running' ? `<span class="dot run pulse"></span>翻译中 · ${r.pct}%` : `<span class="dot"></span>排队中 · ${r.pct}%`}</div>
+    <div class="tb"><i style="width:${r.pct}%"></i></div></div>`).join('') : '<div class="task faint">当前没有后台翻译任务</div>';
+}
+$('#mainBtn').addEventListener('click', () => {
+  const t = curT();
+  if (t.state === 'none' || t.state === 'partial') {
+    queue.push(t.id); syncStates();
+    if (t.state === 'queued') toast('已加入队列：前面的任务翻完后自动开始');
+  } else if (t.state === 'running' || t.state === 'queued') {
+    queue = queue.filter(x => x !== t.id); t.state = t.pct ? 'partial' : 'none'; toast('已停止');
+    syncStates();
+  }
+  renderTrack();
+});
+function syncStates() { queue.forEach((id, i) => { const t = tracks.find(x => x.id === id); if (t) t.state = i === 0 ? 'running' : 'queued'; }); }
+setInterval(() => {
+  const id = queue[0]; if (!id) return; const t = tracks.find(x => x.id === id) || other;
+  t.pct = Math.min(100, t.pct + (t === other ? 4 : 1));
+  if (t.pct >= 100) { if (t !== other) t.state = 'done'; queue.shift(); syncStates(); }
+  renderTrack();
+}, 700);
+
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; $$('#modeSeg button').forEach(x => x.classList.toggle('on', x === b)); renderTrack(); });
+function renderSubMenu() {
+  const m = $('#subMenu');
+  m.innerHTML = `<div class="h">音轨</div><div class="it cur"><span class="mark"></span>English · E-AC3 5.1</div><div class="it"><span class="mark"></span>中文 · AAC 2.0</div>
+    <div class="sep"></div><div class="h">英文字幕轨（用来翻译和查词）</div>`
+    + tracks.map(t => `<div class="it ${t.id === selTrack ? 'cur' : ''}" data-t="${t.id}"><span class="mark"></span>${t.short || t.name}<span class="faint" style="font-weight:500;font-size:12px">${t.n.toLocaleString()} 条${t.auto ? ' · 自动' : ''}${t.forced ? ' · 强制' : ''}</span><span class="aside">${statusAside(t)}</span></div>`).join('');
+  $$('[data-t]', m).forEach(d => d.addEventListener('click', () => { m.classList.remove('show'); $('#ccBtn').classList.remove('on'); selectTrack(d.dataset.t); }));
+}
+$('#ccBtn').addEventListener('click', e => { e.stopPropagation(); const m = $('#subMenu'); const s = !m.classList.contains('show'); if (s) { renderSubMenu(); const v = $('.video').getBoundingClientRect(), b = $('#ccBtn').getBoundingClientRect(); m.style.left = Math.max(12, Math.min(b.left - v.left - 150, v.width - 342)) + 'px'; } m.classList.toggle('show', s); $('#ccBtn').classList.toggle('on', s); });
+document.addEventListener('click', e => { if (!e.target.closest('#subMenu')) { $('#subMenu').classList.remove('show'); $('#ccBtn').classList.remove('on'); } });
+renderTrack();
+
+/* ===== 场景 2：返回键 ===== */
+const bs = { card: true, menu: true, panel: true, fs: true, out: false };
+const labels = { card: '关闭释义卡片', menu: '关闭菜单', panel: '关闭右侧面板', fs: '退出全屏', exit: '退出播放页' };
+function renderBack() {
+  $$('#backToggles .tg').forEach(b => b.classList.toggle('on', bs[b.dataset.k]));
+  const st = $('#stage'); st.classList.toggle('card-on', bs.card); st.classList.toggle('menu-on', bs.menu); st.classList.toggle('panel-on', bs.panel);
+  $('#win').classList.toggle('fs', bs.fs); $('#win').classList.toggle('out', bs.out);
+  const next = bs.out ? null : ['card', 'menu', 'panel', 'fs'].find(k => bs[k]) || 'exit';
+  $$('#chain li').forEach(li => {
+    const k = li.dataset.k, can = k === 'exit' ? !bs.out : bs[k];
+    li.classList.toggle('active', k === next); li.classList.toggle('skip', !can && k !== next);
+    li.querySelector('.st').textContent = k === next ? '下一次按返回' : (!can ? (k === 'fs' ? '不是全屏，跳过' : k === 'exit' ? '已退出' : '没有打开，跳过') : '');
+  });
+  $('#backToggles').style.opacity = bs.out ? .4 : 1;
+}
+function pressBack(src) {
+  if (bs.out) return;
+  const k = ['card', 'menu', 'panel', 'fs'].find(x => bs[x]);
+  if (k) bs[k] = false; else bs.out = true;
+  $('#backLog').insertAdjacentHTML('afterbegin', `<div>按 ${src} → ${labels[k || 'exit']}</div>`);
+  renderBack();
+}
+$('#backToggles').addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b || bs.out) return; bs[b.dataset.k] = !bs[b.dataset.k]; renderBack(); });
+$('#backPress').addEventListener('click', () => pressBack('返回'));
+$('#backReset').addEventListener('click', () => { Object.assign(bs, { card: false, menu: false, panel: false, fs: true, out: false }); $('#backLog').innerHTML = ''; renderBack(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#s-back').classList.contains('on') && !openDD) { pressBack('Esc'); e.preventDefault(); } });
+renderBack();
+
+/* ===== 场景 3：下拉框 ===== */
+dropdown($('#ddModel'), { label: '模型', items: modelItems(), value: 'deepseek-flash', input: { hint: modelHint } });
+dropdown($('#ddEffort'), { label: '思考强度', items: effortItems(), value: 'high' });
+dropdown($('#ddProvider'), { items: [{ v: 'ds', text: 'DeepSeek' }, { v: 'oa', text: '兼容 OpenAI 的接口' }], value: 'ds' });
+dropdown($('#ddModelS'), { items: modelItems(), value: 'deepseek-flash', input: { hint: modelHint } });
+dropdown($('#ddDevice'), { items: [{ v: 'sys', text: '系统默认' }, { v: 'tv', text: 'LG TV（HDMI）' }, { v: 'hp', text: '耳机（Realtek）' }, { v: 'sp', text: '扬声器（Realtek）' }, { v: 'bt', text: 'WH-1000XM5（蓝牙）' }], value: 'sys' });
+dropdown($('#ddSize'), { items: ['小', '中', '大', '特大'].map(v => ({ v, text: v })), value: '中' });
+dropdown($('#ddOffset'), { items: ['标准', '较高', '更高'].map(v => ({ v, text: v })), value: '标准' });
+dropdown($('#ddThreshold'), { items: ['最后 3%', '最后 5%', '最后 10%'].map(v => ({ v, text: v })), value: '最后 3%' });
+
+/* ===== 场景 4：横排翻页 ===== */
+const hues = [205, 190, 220, 180, 260, 30, 200, 160, 240, 15, 195, 280];
+$('#rowEp').innerHTML = Array.from({ length: 10 }, (_, i) => `<button class="ep"><div class="art" style="background:linear-gradient(135deg,hsl(${hues[i]} 30% 26%),hsl(${hues[i] + 20} 25% 12%))">${i < 4 ? '<span class="badge"><span class="dot ok"></span>已翻译</span>' : ''}</div><div class="t1">${i + 1}. ${['守夜', '雾笛', '潮汐表', '北风', '补给船', '灯芯', '暗礁', '信号旗', '冬至', '新灯'][i]}</div><div class="t2">${48 + i % 5} 分${i < 3 ? ' · 已看完' : i === 3 ? ' · 剩 12 分钟' : ' · 未翻译'}</div></button>`).join('');
+const names = [['艾达·摩根', 'Ada Morgan'], ['托马斯·黑尔', 'Thomas Hale'], ['伊娃·林德', 'Eva Lind'], ['欧文·科尔', 'Owen Cole'], ['玛拉·维斯', 'Mara Voss'], ['卢卡斯·贝恩', 'Lucas Bain'], ['诺拉·奎因', 'Nora Quinn'], ['埃利亚斯·格雷', 'Elias Grey'], ['茱恩·沃德', 'June Ward'], ['西奥·布兰特', 'Theo Brandt']];
+$('#rowCast').innerHTML = names.map((n, i) => `<button class="person"><div class="av" style="background:radial-gradient(circle at 50% 38%,hsl(${hues[i]} 25% 55%) 0 22%,hsl(${hues[i]} 20% 22%) 23%)"></div><div class="t1">${n[0]}</div><div class="t2">${n[1]}</div></button>`).join('');
+$('#rowCrew').innerHTML = [['薇拉·诺斯', '导演'], ['亨利·坎贝尔', '编剧'], ['阿斯特丽德·霍尔姆', '配乐']].map((n, i) => `<button class="person"><div class="av" style="background:radial-gradient(circle at 50% 38%,hsl(${hues[i + 5]} 25% 55%) 0 22%,hsl(${hues[i + 5]} 20% 22%) 23%)"></div><div class="t1">${n[0]}</div><div class="t2">${n[1]}</div></button>`).join('');
+$$('.pager').forEach(p => {
+  p.innerHTML = `<button tabindex="-1" aria-label="上一屏">${icon('left', 16)}</button><button tabindex="-1" aria-label="下一屏">${icon('right', 16)}</button>`;
+  const row = $('#' + p.dataset.for), [l, r] = p.children;
+  const step = dir => {
+    const cards = [...row.children], pad = parseFloat(getComputedStyle(row).paddingLeft), cw = cards[0].offsetWidth, gap = 22;
+    const starts = cards.map(c => c.offsetLeft - row.offsetLeft - pad);
+    const view = row.clientWidth - pad * 2;
+    let target;
+    // 下一屏：第一张没有完整露出的卡片成为第一张；上一屏：反过来，当前第一张成为最后一张完整露出的卡片
+    if (dir > 0) target = starts.find(s => s + cw > row.scrollLeft + view + 1) ?? row.scrollWidth;
+    else target = starts.find(s => s + view >= row.scrollLeft + cw - 1) ?? 0;
+    row.scrollTo({ left: Math.max(0, Math.min(target, row.scrollWidth - row.clientWidth)), behavior: 'smooth' });
+  };
+  l.addEventListener('click', () => step(-1)); r.addEventListener('click', () => step(1));
+  row.addEventListener('scroll', updatePagers, { passive: true });
+});
+function updatePagers() {
+  $$('.pager').forEach(p => {
+    const row = $('#' + p.dataset.for), max = row.scrollWidth - row.clientWidth;
+    p.hidden = max <= 1;
+    p.children[0].disabled = row.scrollLeft <= 1; p.children[1].disabled = row.scrollLeft >= max - 1;
+  });
+}
+addEventListener('resize', updatePagers);
+
+/* ===== 场景 5：扫描与更新 ===== */
+const folders = [
+  { path: 'D:\\Videos\\剧集', films: 14, total: 326, last: '昨天 21:14' },
+  { path: 'E:\\电影', films: 41, total: 118, last: '昨天 21:14' },
+  { path: 'F:\\移动硬盘\\纪录片', films: 6, total: 40, last: '3 天前', offline: true }];
+let scan = null; // {i, checked, added}
+const wall = $('#wall');
+const addPosters = (n, isNew) => { for (let i = 0; i < n; i++) { const h = 180 + Math.random() * 120 | 0; wall.insertAdjacentHTML(isNew ? 'afterbegin' : 'beforeend', `<div class="post" style="background:linear-gradient(160deg,hsl(${h} 30% 34%),hsl(${h + 30} 30% 12%))">${isNew ? '<span class="nb">新</span>' : ''}</div>`); } };
+addPosters(14);
+function folderState(f, i) {
+  if (!scan) return f.offline ? '无法访问，下次启动时再试' : `上次扫描：${f.last}`;
+  if (i < scan.i) return f.offline ? '无法访问，下次启动时再试' : '已完成';
+  if (i === scan.i) return `正在扫描 · 已检查 ${scan.checked} 个文件`;
+  return '等待扫描';
+}
+function renderFolders() {
+  $('#folderList').innerHTML = folders.map((f, i) => `<div class="li"><div class="name"><b style="font-family:ui-monospace,Consolas,monospace;font-size:13px">${f.path}</b><small class="st-line">${f.films} 部 · ${scan && i === scan.i ? icon('ring', 12).replace('class="ic"', 'class="ic spin"') : ''}${folderState(f, i)}</small></div><button class="btn sm">移除</button></div>`).join('')
+    + `<div class="li"><div class="name"><small>启动时自动检查新增文件，运行中文件夹有增删时自动补扫</small></div><button class="btn sm" ${scan ? 'disabled' : ''}>立即重新扫描</button><button class="btn sm">添加文件夹</button></div>`;
+  $('#scanPopList').innerHTML = folders.map((f, i) => `<div class="f"><div class="p">${f.path}</div><div class="s">${scan && i === scan.i ? icon('ring', 12).replace('class="ic"', 'class="ic spin"') : ''}${scan ? folderState(f, i) : (f.offline ? '无法访问，下次启动时再试' : '已完成')}</div></div>`).join('');
+}
+const mark = $('#scanMark'); let markTimer;
+function startScan(added) {
+  if (scan) return; clearTimeout(markTimer);
+  scan = { i: 0, checked: 0, added };
+  mark.hidden = false; mark.classList.remove('fade');
+  mark.innerHTML = `${icon('ring', 15).replace('class="ic"', 'class="ic spin"')}扫描媒体库`;
+  const tick = () => {
+    const f = folders[scan.i];
+    if (f.offline) { scan.i++; }
+    else { scan.checked = Math.min(f.total, scan.checked + 23); if (scan.checked >= f.total) { scan.i++; scan.checked = 0; } }
+    renderFolders();
+    if (scan.i >= folders.length) return finishScan();
+    setTimeout(tick, 160);
+  };
+  renderFolders(); setTimeout(tick, 300);
+}
+function finishScan() {
+  const n = scan.added; scan = null;
+  folders.forEach(f => { if (!f.offline) f.last = '刚刚'; }); renderFolders();
+  if (n) { addPosters(n, true); folders[0].films += n; renderFolders(); }
+  mark.innerHTML = `${icon('check', 15)}${n ? `新增 ${n} 个视频` : '媒体库已是最新'}`;
+  markTimer = setTimeout(() => { mark.classList.add('fade'); markTimer = setTimeout(() => { mark.hidden = true; $('#scanPop').classList.remove('show'); }, 400); }, 4000);
+}
+mark.addEventListener('mouseenter', () => $('#scanPop').classList.add('show'));
+mark.addEventListener('mouseleave', () => $('#scanPop').classList.remove('show'));
+mark.addEventListener('click', () => $('#scanPop').classList.toggle('show'));
+$('#simScan').addEventListener('click', () => startScan(3));
+$('#simScanSame').addEventListener('click', () => startScan(0));
+renderFolders();
+
+/* 更新 */
+let auto = true, up = { stage: 'none', pct: 0, dismissed: false }, upTimer;
+const banner = $('#banner');
+function renderUpdate() {
+  const s = up.stage;
+  const about = { none: '已是最新版本', found: '发现新版本 1.4.0', downloading: `正在下载更新… ${up.pct}%`, ready: '新版本 1.4.0 已下载，下次启动时安装', failed: '下载更新失败，请重试' }[s];
+  $('#aboutState').textContent = about;
+  $('#aboutAction').innerHTML = s === 'found' ? '<button class="btn sm accent" data-a="dl">下载更新</button>' : s === 'ready' ? '<button class="btn sm primary" data-a="restart">立即重启</button>' : s === 'failed' ? '<button class="btn sm" data-a="dl">重试</button>' : s === 'downloading' ? `<span class="minibar"><i style="width:${up.pct}%"></i></span>` : '';
+  let html = '';
+  if (!up.dismissed) {
+    if (s === 'ready') html = `${icon('check')}<span class="msg">新版本 1.4.0 已下载，下次启动时安装</span><button class="btn sm primary" data-a="restart">立即重启</button>`;
+    else if (!up.auto && s === 'found') html = `${icon('dl')}<span class="msg">发现新版本 1.4.0</span><button class="btn sm accent" data-a="dl">下载更新</button>`;
+    else if (!up.auto && s === 'downloading') html = `${icon('dl')}<span class="msg num">正在下载更新… ${up.pct}%</span>`;
+    else if (!up.auto && s === 'failed') html = `${icon('x')}<span class="msg">下载更新失败</span><button class="btn sm" data-a="dl">重试</button>`;
+  }
+  banner.hidden = !html;
+  banner.innerHTML = html + (html ? `<button class="x" data-a="close" aria-label="关闭">${icon('x', 16)}</button>` : '');
+}
+function download(fail) {
+  clearInterval(upTimer); up.stage = 'downloading'; up.pct = 0; renderUpdate();
+  upTimer = setInterval(() => {
+    up.pct += 7;
+    if (fail && up.pct > 40) { clearInterval(upTimer); up.stage = 'failed'; }
+    else if (up.pct >= 100) { clearInterval(upTimer); up.stage = 'ready'; up.pct = 100; }
+    renderUpdate();
+  }, 220);
+}
+function found(fail) {
+  clearInterval(upTimer); up = { stage: 'found', pct: 0, dismissed: false, auto, fail };
+  if (auto) download(fail); else renderUpdate();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]'); if (!a || !$('#s-scan').contains(a)) return;
+  if (a.dataset.a === 'dl') { up.auto = false; download(up.fail); }
+  if (a.dataset.a === 'close') { up.dismissed = true; renderUpdate(); }
+  if (a.dataset.a === 'restart') { banner.hidden = false; banner.innerHTML = `<span class="msg">（原型）关闭软件并安装 1.4.0，然后重新打开</span>`; }
+});
+$('#simUpdate').addEventListener('click', () => found(false));
+$('#simUpdateFail').addEventListener('click', () => found(true));
+$('#aboutCheck').addEventListener('click', () => found(false));
+$('#autoSw').addEventListener('click', e => { auto = !auto; e.currentTarget.classList.toggle('on', auto); e.currentTarget.setAttribute('aria-checked', auto); });
+$('#simReset').addEventListener('click', () => { clearInterval(upTimer); up = { stage: 'none', pct: 0, dismissed: false }; renderUpdate(); });
+renderUpdate();
+</script>
+</body>
+</html>
