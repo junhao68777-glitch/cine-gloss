@@ -1,15 +1,16 @@
 # 产品设计
 
-用途：界面与交互（长什么样、怎么用）：整体结构、浏览页；视觉规范（含软件图标）见 [product-design-visual.md](product-design-visual.md)，设置见 [product-design-settings.md](product-design-settings.md)，播放页相关见 [product-design-player.md](product-design-player.md) 和 [product-design-player-translation.md](product-design-player-translation.md)，按键表和自定义键位见 [product-design-keys.md](product-design-keys.md)，安装程序见 [product-design-installer.md](product-design-installer.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-05，v2.1（顶栏加媒体库扫描标记 UX-BRW-14；横排卡片的翻页按钮见 UX-VIS-25，竖向滚轮只滚页面；后台任务按字幕轨区分；加原型 polish.html；v2.0 整体换肤：左侧导航改为顶部导航，首页加轮换大图，详情页改为整幅背景加片名 Logo、演员和资料；视觉规范整节移到 product-design-visual.md；v1.9 面板标签页改名为“字幕”“翻译”；v1.8 播放页的翻译部分拆到 product-design-player-translation.md；v1.7 加安装程序设计与原型链接；v1.6 加软件图标；v1.5 补外观、缓存管理、关于页和更新提示的规则）。
+用途：界面与交互（长什么样、怎么用）：整体结构、浏览页；视觉规范（含软件图标）见 [product-design-visual.md](product-design-visual.md)，设置见 [product-design-settings.md](product-design-settings.md)，播放页相关见 [product-design-player.md](product-design-player.md)、[product-design-player-translation.md](product-design-player-translation.md) 和 [product-design-player-translation-trace.md](product-design-player-translation-trace.md)，按键表和自定义键位见 [product-design-keys.md](product-design-keys.md)，安装程序见 [product-design-installer.md](product-design-installer.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-05，v2.3（顶栏扫描标记、横排翻页和按字幕轨区分的后台任务按实现更新；v2.2 “请求与回复”页拆到 product-design-player-translation-trace.md；加原型 reference.html；v2.1 顶栏加媒体库扫描标记 UX-BRW-14；横排卡片的翻页按钮见 UX-VIS-25，竖向滚轮只滚页面；后台任务按字幕轨区分；加原型 polish.html；v2.0 整体换肤：左侧导航改为顶部导航，首页加轮换大图，详情页改为整幅背景加片名 Logo、演员和资料；视觉规范整节移到 product-design-visual.md；v1.9 面板标签页改名为“字幕”“翻译”；v1.8 播放页的翻译部分拆到 product-design-player-translation.md；v1.7 加安装程序设计与原型链接；v1.6 加软件图标；v1.5 补外观、缓存管理、关于页和更新提示的规则）。
 
 ## 0. 约定
 
-- **文件分工**：本文件写整体结构和浏览页；[product-design-visual.md](product-design-visual.md) 写配色、字体、按钮、卡片、焦点、动效、图标；[product-design-settings.md](product-design-settings.md) 写设置；[product-design-player.md](product-design-player.md) 写播放页布局、字幕、原文模式下的译文、查词；[product-design-player-translation.md](product-design-player-translation.md) 写翻译按钮、“翻译”页和“请求与回复”页；[product-design-keys.md](product-design-keys.md) 写按键表和自定义键位；[product-design-installer.md](product-design-installer.md) 写安装程序。
+- **文件分工**：本文件写整体结构和浏览页；[product-design-visual.md](product-design-visual.md) 写配色、字体、按钮、卡片、焦点、动效、图标；[product-design-settings.md](product-design-settings.md) 写设置；[product-design-player.md](product-design-player.md) 写播放页布局、字幕、原文模式下的译文、查词；[product-design-player-translation.md](product-design-player-translation.md) 写翻译按钮和“翻译”页；[product-design-player-translation-trace.md](product-design-player-translation-trace.md) 写“请求与回复”详情页和请求记录；[product-design-keys.md](product-design-keys.md) 写按键表和自定义键位；[product-design-installer.md](product-design-installer.md) 写安装程序。
 - **原型**：[prototypes/](prototypes/) 下的 HTML 用浏览器直接打开，可点击、可用方向键模拟手柄。片名、海报、字幕、释义除特别说明外均为虚构示意数据。原型与文档不一致时以文档为准。
   - [restyle.html](prototypes/restyle.html)：**当前外观**。首页、电影 / 电视剧、详情页（《环太平洋》的资料和图片实时取自 TMDB，离线时换成示意图）、搜索、后台任务、播放页和右侧面板、“翻译”页、设置（含键位）。左下角工具条可切页面和本集翻译状态，“改动说明”列出和旧外观的区别。
   - [translate-trace.html](prototypes/translate-trace.html)：“翻译”页里“查看请求与回复”打开的详情页。
   - [polish.html](prototypes/polish.html)：在 restyle.html 之上的一组改进：多条字幕轨的翻译状态、返回键的顺序（含退出全屏）、下拉框、横排卡片的翻页按钮、媒体库扫描标记、自动下载更新。外观同 restyle.html。
+  - [reference.html](prototypes/reference.html)：用视频自带的中文字幕作翻译参考（TRN-24）：“翻译”页的“参考译文”选择块在各种情形下的样子，以及“请求与回复”页随之增加的内容。外观同 polish.html。
   - [browse.html](prototypes/browse.html)、[player.html](prototypes/player.html)、[translate.html](prototypes/translate.html)：旧外观。外观以 restyle.html 为准；restyle.html 没有画到的交互细节（如最近观看列表、菜单、手柄光标）仍可参考它们。
   - [installer.html](prototypes/installer.html)：安装程序的设置页、进度页、结果页（见 product-design-installer.md）。
 - **参考对象**：整体外观参考 Infuse（Firecore 出品的片库播放器）：整幅剧照背景、横排卡片、极简的播放控件；单句译文和键盘快捷键参考 Language Reactor。只参考设计语言和交互，不使用它们的名称、Logo、图标或素材。
@@ -22,8 +23,6 @@
 ## 1. 整体结构
 
 ### 1.1 窗口
-
-目标规则，尚未实现：UX-NAV-02 里的媒体库扫描标记。
 
 | ID | 规则 |
 | --- | --- |
@@ -71,8 +70,6 @@
 
 ### 3.1 首页
 
-目标规则，尚未实现：UX-BRW-02 的翻页按钮（UX-VIS-25）。
-
 | ID | 规则 |
 | --- | --- |
 | UX-BRW-01 | **大图**：页面上部是一幅铺满宽度的剧照（高约窗口的 68%，最低 460px、最高 720px），左侧和底部渐变压暗，底部融进页面底色。内容取“继续观看”的前几项（最多 5 项；没有观看记录时取最近添加的影片），左下角依次是：小标题“继续观看”、片名（有 TMDB 片名 Logo 图时用图，否则用大字）、中文名、信息行（“第 x 季 第 y 集”、年份、类型、评分、翻译状态胶囊，用圆点分隔）、观看进度（细进度条加“剩 xx 分钟”）、按钮“继续播放”（主按钮）和“详情”。右下角是指示圆点，当前项拉长成短横条，点圆点切换。轮换和淡化见 UX-VIS-22。 |
@@ -87,8 +84,6 @@
 
 ### 3.3 详情页
 
-目标规则，尚未实现：UX-BRW-07、UX-BRW-12 的翻页按钮（UX-VIS-25）。
-
 | ID | 规则 |
 | --- | --- |
 | UX-BRW-05 | **顶部**：TMDB 背景图铺满整个窗口并固定不随滚动，左侧和底部渐变压暗。左侧从窗口高度约 22% 处开始依次是：片名（TMDB 有片名 Logo 图时用图，最宽约 620px、最高 130px，读不到图时用大字）、中文名、信息行（年份、“电影 · 时长”或“剧集 · n 季”、类型、评分）、规格标签（UX-VIS-19；分辨率、HDR10 / 杜比视界、音轨格式和声道、分级、英文字幕）、宣传语（英文在上、斜体白字，中文在下、次要色；TMDB 只有一种时只显示那一种，没有时不显示）、简介（最宽约 600px，超过 3 行时折叠，点击展开全文）。 |
@@ -98,8 +93,6 @@
 | UX-BRW-13 | **文件和来源**：电影和剧集最下方都是“文件”三格：视频（编码、分辨率、HDR、帧率）、音频（格式、声道、是否可直通、语言）、字幕（用来翻译和查词的英文字幕轨、字幕轨总数）。最后一行小字写资料来源：“片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）”；没有用到 TMDB 资料时不显示。 |
 
 ### 3.4 最近观看、搜索、后台翻译任务
-
-目标规则，尚未实现：UX-BRW-14；UX-BRW-08 按字幕轨区分任务。
 
 | ID | 规则 |
 | --- | --- |

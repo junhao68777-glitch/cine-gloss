@@ -1,7 +1,7 @@
 # 产品设计：视觉规范
 
 用途：全软件共用的视觉规范：配色、字体和尺寸、圆角和层次、按钮和卡片、焦点、动效、图标、软件图标（UX-VIS）；页面结构和浏览页见 [product-design.md](product-design.md)，播放页见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)）。
-更新：2026-12-05，v2.1（加 UX-VIS-24 下拉框、UX-VIS-25 横排卡片的翻页按钮，一行卡片不再响应竖向滚轮；v2.0 按 [restyle.html](prototypes/restyle.html) 整体换肤：只做深色、冰蓝强调色、Inter 加思源黑体、磨砂浮层、胶囊按钮、卡片放大与高光、滑动选中底、设置图标动效、规格标签；v1.x 的视觉规范原在 product-design.md 第 2 节）。
+更新：2026-12-05，v2.2（统一下拉框和横排翻页按实现更新；v2.1 加 UX-VIS-24 下拉框、UX-VIS-25 横排卡片的翻页按钮，一行卡片不再响应竖向滚轮；v2.0 按 [restyle.html](prototypes/restyle.html) 整体换肤：只做深色、冰蓝强调色、Inter 加思源黑体、磨砂浮层、胶囊按钮、卡片放大与高光、滑动选中底、设置图标动效、规格标签；v1.x 的视觉规范原在 product-design.md 第 2 节）。
 
 颜色、尺寸取自 [restyle.html](prototypes/restyle.html)，开发时可微调，但语义不变。原型与本文不一致时以本文为准。
 
@@ -50,8 +50,6 @@
 播放页字幕的字号、颜色见 [product-design-player.md](product-design-player.md) 第 2 节。
 
 ## 3. 层次、按钮和卡片
-
-目标规则，尚未实现：UX-VIS-24、UX-VIS-25。
 
 | ID | 规则 |
 | --- | --- |

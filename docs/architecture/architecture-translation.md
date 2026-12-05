@@ -1,7 +1,7 @@
 # 架构：AI 翻译
 
-用途：翻译流程的技术方案，包括请求协议、批次规划、校验、重试、缓存、队列、剧集背景和进度事件；缓存与字幕轨见 [architecture-translation-cache.md](architecture-translation-cache.md)，模型配置见 [architecture-translation-model.md](architecture-translation-model.md)，请求记录（TRN-22）见 [architecture-translation-trace.md](architecture-translation-trace.md)，总览见 [architecture.md](architecture.md)。
-更新：2026-12-05，v1.9（第 5 节缓存移到 architecture-translation-cache.md；第 7.2 节加按字幕轨排队的目标规则；v1.8 第 6.2 节补充带说话人破折号对话字幕按说话人段校验规则；v1.7 用途行加请求记录文档的链接；v1.6 第 2 节模型配置移到 architecture-translation-model.md；v1.5 为写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
+用途：翻译流程的技术方案，包括请求协议、批次规划、校验、重试、缓存、队列、剧集背景和进度事件；缓存与字幕轨见 [architecture-translation-cache.md](architecture-translation-cache.md)，模型配置见 [architecture-translation-model.md](architecture-translation-model.md)，请求记录（TRN-22）见 [architecture-translation-trace.md](architecture-translation-trace.md)，参考译文（TRN-24）见 [architecture-translation-reference.md](architecture-translation-reference.md)，总览见 [architecture.md](architecture.md)。
+更新：2026-12-05，v1.11（第 7.2 节记录按视频与字幕轨组合键排队；v1.10 第 1、3 节加参考译文的链接（TRN-24，目标规则）；v1.9 第 5 节缓存移到 architecture-translation-cache.md；第 7.2 节加按字幕轨排队的目标规则；v1.8 第 6.2 节补充带说话人破折号对话字幕按说话人段校验规则；v1.7 用途行加请求记录文档的链接；v1.6 第 2 节模型配置移到 architecture-translation-model.md；v1.5 为写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
 
 依据：旧项目规则 T08（L01～L18）、批次与调用层 T09（B01～B10）、决定 D06、D09～D13、D18、D19。
 
@@ -11,7 +11,7 @@
 
 用户点“开始翻译”（TRN-13）后：
 
-1. **确定字幕轨和修订**：取该视频选定的翻译轨，算出 `source_hash` 和 `cache_key`（[architecture-translation-cache.md](architecture-translation-cache.md) 第 1 节）。这个缓存键已有 `building` 修订时继续它，沿用它锁定的对照表，跳过第 2 步；否则新建 `building` 修订。
+1. **确定字幕轨和修订**：取该视频选定的翻译轨，算出 `source_hash` 和 `cache_key`（[architecture-translation-cache.md](architecture-translation-cache.md) 第 1 节；带参考译文时缓存键含参考指纹，参考的准备见 [architecture-translation-reference.md](architecture-translation-reference.md) 第 6 节）。这个缓存键已有 `building` 修订时继续它，沿用它锁定的对照表，跳过第 2 步；否则新建 `building` 修订。
 2. **准备剧集背景**（只在新建修订时）：同一 `series_key` 已有可用的背景和对照表时直接复用，否则进入有时限的准备阶段（第 8 节）。把得到的对照表修订锁定在新修订上；失败或超时就锁定为“无对照表”，继续往下走。
 3. **规划批次**：只为还没有合格结果的条目规划批次（第 4 节）。
 4. **调度**：按播放位置优先的顺序发出请求，同一视频同时最多 2 批（第 7 节）。
@@ -36,6 +36,7 @@
   - 输出格式见 3.2；
   - 本句释义规则见 3.3；
   - 人名、地名优先使用对照表的译名。
+  - 带参考译文时（TRN-24，目标规则），系统消息后面再接参考规则，用户消息加 `reference` 字段、`items` 加 `ref`，输出加 `source`，见 [architecture-translation-reference.md](architecture-translation-reference.md) 第 7 节；不带参考时请求与本节完全相同。
 - **用户消息**：一个 JSON 对象。字段固定，按以下顺序写入，固定内容在前，便于命中服务端的前缀缓存（T09）：
 
 ```json
@@ -165,10 +166,8 @@
 
 ### 7.2 队列（TRN-14、TRN-19）
 
-目标规则，尚未实现：任务改为以“视频 + 字幕轨”为单位（TRN-23），同一视频的另一条字幕轨开始翻译时排到队尾，见 [architecture-translation-cache.md](architecture-translation-cache.md) 第 3.2 节。
-
-- 全局一个翻译队列，按“开始翻译”的先后排队。同一时间只翻一个视频，这个视频同时最多 2 批在途（D09）。
-- **当前视频的优先级**：用户在翻译中跳转进度时，未发出的批次按新的播放位置重新排序（TRN-10）；已在途的请求不取消。
+- 全局翻译队列以“视频 + 字幕轨”为单位，同一视频的另一条轨也按“开始翻译”的顺序排到队尾（TRN-23）。同一时间只翻译一个任务，该任务最多 2 批在途（D09）。任务身份见 [architecture-translation-cache.md](architecture-translation-cache.md) 第 3.2 节。
+- **当前字幕轨的批次优先级**：用户跳转进度时，当前轨任务未发出的批次按新的播放位置重新排序（TRN-10）。已在途的请求继续。
 - **停止翻译**：取消在途请求，未发出的批次丢弃；已合格的条目已经写入，不受影响。
 - **离开播放页**：翻译继续，由翻译队列持有任务，不依赖播放页。
 - **关闭软件**：取消全部请求，不保存队列；下次启动不自动继续。

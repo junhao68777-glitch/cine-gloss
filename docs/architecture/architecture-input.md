@@ -1,7 +1,7 @@
 # 架构：输入
 
 用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标、下拉框和横排卡片翻页；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
-更新：2026-12-05，v1.3（加第 1.2 节返回顺序里的“退出全屏”、第 5 节下拉框和横排卡片翻页的目标规则；v1.2 `TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
+更新：2026-12-05，v1.4（记录退出全屏、DropdownBox 的实际接口和横排滚轮处理；v1.3 加第 1.2 节返回顺序里的“退出全屏”、第 5 节下拉框和横排卡片翻页的目标规则；v1.2 `TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
 
 ## 1. 统一动作与上下文（INP 系列）
 
@@ -18,8 +18,6 @@
 
 ### 1.2 返回顺序（INP-01、INP-02、product-design-keys.md 第 1、3 节）
 
-目标规则，尚未实现：“退出全屏”这一步。
-
 - `PlayerViewModel.Back(bool isFullScreen)` 每次只做第一项能做的：关闭释义卡片 → 关闭菜单 → 控制栏焦点退回 → 关闭右侧面板 → `isFullScreen` 为真时返回新增的 `PlayerViewAction.ExitFullScreen` → 返回 `ExitPlayer`。
 - `PlayerPage` 用 `AppWindow.Presenter.Kind == FullScreen` 作为 `isFullScreen`，键盘 Esc、手柄 B 和打开菜单时的 Esc 都走这里；`ExitFullScreen` 切回 `Overlapped`，不离开播放页。
 - 屏幕左上角的返回按钮传 `false`：仍先关卡片、菜单、面板，之后直接退出播放页（全屏时先退出全屏再返回）。鼠标点返回按钮的意思就是离开。
@@ -35,7 +33,7 @@
 ## 3. 焦点导航（UX-NAV-09、UX-VIS-03）
 
 - 方向：`FocusManager.TryMoveFocus`。搜索范围依次为打开的对话框、焦点所在的弹出菜单、页面给出的范围（浏览页为整个外壳，播放页为控制栏或右侧面板）。焦点不在范围内时，第一次按键只放置焦点。移动后焦点为键盘状态，显示双层描边。
-- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框由应用直接打开、选中（目标规则，尚未实现：换成第 5.1 节的 `DropdownBox` 后，按普通弹出菜单处理，`ComboBox` 分支删除）；其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
+- 确认：先交给焦点所在元素链上实现 `IGamepadTarget` 的页面或控件（如字幕列表和最近观看的行）；下拉框按普通弹出菜单处理（第 5.1 节）。其余依次用自动化接口的 Invoke、Toggle、ExpandCollapse、SelectionItem。文本框只获得焦点，输入文字要用键盘。
 - 返回：先关对话框、弹出菜单、下拉框，再走页面的返回顺序。弹出菜单由焦点驱动登记，打开时聚焦已勾选项或第一项，关闭后焦点回到打开它的按钮。
 - 焦点描边：获得焦点的元素统一设为外层黑色 2 px、内层白色 2 px。
 - 键盘：浏览页开启 XAML 自带的方向键焦点导航（`XYFocusKeyboardNavigation`）；播放页的方向键仍是快捷键。
@@ -52,19 +50,17 @@
 
 ## 5. 下拉框和横排卡片翻页（UX-VIS-24、UX-VIS-25）
 
-目标规则，尚未实现。
-
 ### 5.1 下拉框
 
-- App.Windows 的 `Controls/DropdownBox`（UserControl）替换全部 `ComboBox`：设置页 10 个（声音输出设备、看完阈值、原文字号、译文字号、字幕底边距、原文模式下的译文、句子条位置、服务商、模型名、光标速度），翻译面板 2 个（模型、思考强度）。
-- 框是一个按钮：当前项文字加箭头，不能输入、不会选中文字。点开一个 `Flyout`（`Placement = BottomEdgeAlignedLeft`，下方空间不够时 WinUI 自动翻到上方），内容是 `ListView`，最小宽度等于框宽，每项 36 px，最多显示 8 项，其余滚动；打开时箭头转 180°、框底色 20%。
-- 接口与 `ComboBox` 对齐，便于逐个替换：`ItemsSource`、`DisplayMemberPath`、`SelectedIndex`、`SelectedItem`、`SelectionChanged` 事件、`IsEnabled`；`AsideMemberPath` 给右侧小字。模型菜单另有 `InputPlaceholder`：不为空时菜单底部显示输入框和“使用”按钮，回车或点“使用”发出 `TextSubmitted(string text)` 并关闭。
+- App.Windows 的 `Controls/DropdownBox`（UserControl）替换全部 `ComboBox`：设置页 10 个（声音输出设备、看完阈值、原文字号、译文字号、字幕底边距、原文模式下的译文、句子条位置、服务商、模型名、光标速度），翻译面板 3 个（字幕轨、模型、思考强度）。
+- 框是一个按钮：当前项文字加箭头，不能输入、不会选中文字。点开一个 `Flyout`，常规位置为 `BottomEdgeAlignedLeft`。下方空间不够且上方更宽裕时用 `TopEdgeAlignedLeft`。选项在 `ListView` 中，每项 36 px，最多显示 8 项，超出的选项可滚动。菜单沿用 WinUI 的展开和收起动效，打开时箭头以 150 ms 旋转 180°，框底色为 20%。
+- `Items` 接收 `DropdownItem(Label, Aside, Mark, Value)` 列表，`SelectedIndex` 与 `SelectedItem` 表示当前值。用户改选时发出 `SelectionChanged`。`Header` 设置选择块上的小字标题，`CanOpen` 控制触发按钮能否打开菜单。模型菜单通过 `Opening` 触发模型目录查询，`MenuNote` 显示查询结果。`InputPlaceholder` 控制底部输入框和“使用”按钮，回车或点击后发出 `TextSubmitted` 并关闭。
 - 手柄与键盘：`FocusDriver.Track(flyout)` 登记；打开时焦点落在当前项；↑↓ 或方向键移动，Enter / A 选中并关闭，Esc / B 关闭，焦点回到框。
 
 ### 5.2 横排卡片翻页
 
 - App.Windows 的 `Controls/ShelfPager`（UserControl）：两个 32 px 圆形图标按钮，依赖属性 `Target` 指向这一行的 `ScrollViewer`，放在标题行右侧。按钮 `IsTabStop = false`，不进键盘和手柄焦点；内容放得下时隐藏，到头时按钮禁用（35% 不透明）。用于首页三行、详情页的全部文件、剧集、演员。
-- 滚轮：在 `Target.Content` 上处理 `PointerWheelChanged`。竖向滚轮（不是 `IsHorizontalMouseWheel`，也没按 Shift）标记已处理，让外层页面的 `ScrollViewer` 滚动同样的距离（`ChangeView(null, VerticalOffset − delta, null)`）；横向滚轮和 Shift+滚轮不处理，留给这一行。事件先到内容再冒泡到行的 `ScrollViewer`，标记已处理后行不再滚动。触摸板两指横扫走 DirectManipulation，不受影响。
+- 卡片内容层 `Target.Content` 处理 `PointerWheelChanged`。普通竖向滚轮让外层页面的 `ScrollViewer` 滚动（`ChangeView(null, VerticalOffset − delta, null)`）。Shift + 竖向滚轮让卡片行横滚（`ChangeView(HorizontalOffset − delta, null, null)`）。两者都标记事件已处理并把目标位置限制在可滚动范围内。横向滚轮交给该行的 `ScrollViewer`，触摸板两指横扫走 DirectManipulation。
 - 翻页位置由 Presentation 的纯函数 `ShelfPaging` 计算（`ShelfCard(double Start, double Width)` 是卡片在内容里的位置，`margin` 是行两侧留白 56 px）：卡片完整可见指 `Start − margin ≥ offset − 1` 且 `Start + Width + margin ≤ offset + viewport + 1`。
   - `Next(cards, offset, viewport, margin, maxOffset)`：第一张右边超出可见范围的卡片成为第一张，返回 `Start − margin`，不超过 `maxOffset`；
   - `Previous(cards, offset, viewport, margin)`：设当前第一张完整可见的卡片为 j，目标 = `cards[j].Start + cards[j].Width + margin − viewport`，返回第一张 `Start − margin ≥ 目标 − 1` 的卡片的 `Start − margin`，不小于 0；j 因此成为最后一张完整可见的卡片。
