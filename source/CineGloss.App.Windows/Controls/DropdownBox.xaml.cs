@@ -1,5 +1,6 @@
 using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Themes;
+using CineGloss.Presentation.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -178,7 +179,16 @@ public sealed partial class DropdownBox : UserControl
         }
     }
 
-    private static Button CreateRow(DropdownItem item, bool selected)
+    internal static DropdownMark MarkFor(TrackBadgeKind kind) => kind switch
+    {
+        TrackBadgeKind.Done => DropdownMark.Green,
+        TrackBadgeKind.Partial => DropdownMark.Amber,
+        TrackBadgeKind.Running => DropdownMark.BluePulse,
+        TrackBadgeKind.Queued => DropdownMark.Grey,
+        _ => DropdownMark.None
+    };
+
+    internal static Button CreateRow(DropdownItem item, bool selected)
     {
         var content = new Grid { ColumnSpacing = 8 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -230,7 +240,7 @@ public sealed partial class DropdownBox : UserControl
                     _ => "CgFaintBrush"
                 })
             };
-            if (mark == DropdownMark.BluePulse)
+            if (mark == DropdownMark.BluePulse && !Motion.IsReduced)
             {
                 Storyboard? pulse = null;
                 dot.Loaded += (_, _) =>

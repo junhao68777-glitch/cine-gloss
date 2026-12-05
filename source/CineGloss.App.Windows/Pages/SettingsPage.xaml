@@ -258,7 +258,7 @@
                         <StackPanel>
                             <controls:SettingsRow Label="模型名" Hint="与翻译页的“模型”是同一份设置；deepseek-flash 即 DeepSeek V4.1 Flash">
                                 <controls:DropdownBox x:Name="ModelBox" Width="240" InputPlaceholder="输入模型名"
-                                          SelectionChanged="OnModelSelectionChanged"
+                                          Opening="OnModelOpening" SelectionChanged="OnModelSelectionChanged"
                                           TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="思考强度" Hint="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考">

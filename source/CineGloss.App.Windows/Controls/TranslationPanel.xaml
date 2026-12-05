@@ -32,6 +32,8 @@
             <!-- UX-TRN-06: summary card -->
             <Border Background="{StaticResource CgFill1Brush}" CornerRadius="16" Padding="16">
                 <StackPanel>
+                    <controls:DropdownBox x:Name="TrackPicker" Header="字幕轨" PlaceholderText="没有可用的英文字幕轨"
+                                          Margin="0,0,0,14" SelectionChanged="OnTrackSelectionChanged" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Ellipse x:Name="StatusDot" Width="7" Height="7" VerticalAlignment="Center" />
                         <TextBlock x:Name="TitleText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" MaxWidth="320" />
@@ -83,7 +85,7 @@
                             <controls:IconView Kind="more" />
                             <Button.Flyout>
                                 <MenuFlyout x:Name="MoreMenu" Placement="BottomEdgeAlignedRight">
-                                    <MenuFlyoutItem x:Name="RetranslateMenuItem" Text="重新翻译整集（会重新产生费用）" Click="OnRetranslateClick" />
+                                    <MenuFlyoutItem x:Name="RetranslateMenuItem" Text="重新翻译这条字幕轨" Click="OnRetranslateClick" />
                                     <MenuFlyoutSubItem x:Name="ExportMenuItem" Text="导出双语字幕">
                                         <MenuFlyoutItem Text="SRT" Tag="srt" Click="OnExportClick" />
                                         <MenuFlyoutItem Text="ASS" Tag="ass" Click="OnExportClick" />

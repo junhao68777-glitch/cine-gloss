@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Input;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Threading;
@@ -218,6 +220,7 @@ public sealed partial class PlayerPage : Page
         translationPanel = panelVm;
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);
+        SidePanel.TranslationPanel.BindSubtitles(subtitles);
         var choice = new TranslationModelChoice(settingsStore, translationQueue,
             services.GetRequiredService<IModelCatalog>(), uiDispatcher);
         modelChoice = choice;
@@ -447,7 +450,7 @@ public sealed partial class PlayerPage : Page
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ElementTheme.Dark,
-            Title = "重新翻译整集？",
+            Title = "重新翻译这条字幕轨？",
             Content = panel.RetranslateConfirmText,
             PrimaryButtonText = "重新翻译",
             CloseButtonText = "取消",
@@ -831,57 +834,43 @@ public sealed partial class PlayerPage : Page
         vm.SetMenuOpen(true);
         if (flyout == AudioMenu)
         {
-            AudioMenu.Items.Clear();
+            AudioMenuRows.Children.Clear();
             if (vm.AudioOutputText is { } output)
             {
-                AudioMenu.Items.Add(new MenuFlyoutItem { Text = output, IsEnabled = false });
-                AudioMenu.Items.Add(new MenuFlyoutSeparator());
+                AddAudioMenuText(output);
+                AddAudioMenuDivider();
             }
             foreach (var track in vm.AudioTracks)
-            {
-                var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Audio", IsChecked = track.IsSelected };
-                item.Click += (_, _) => vm.SelectAudioTrack(track.Id);
-                AudioMenu.Items.Add(item);
-            }
+                AddAudioMenuChoice(new DropdownItem(track.Label), track.IsSelected, () => vm.SelectAudioTrack(track.Id));
             if (vm.Subtitles is { } subs)
             {
-                if (AudioMenu.Items.Count > 0)
-                    AudioMenu.Items.Add(new MenuFlyoutSeparator());
-                AudioMenu.Items.Add(new MenuFlyoutItem { Text = "英文字幕轨（用来翻译和查词）", IsEnabled = false });
+                if (vm.AudioTracks.Count > 0)
+                    AddAudioMenuDivider();
+                AddAudioMenuText("英文字幕轨（用来翻译和查词）");
                 if (subs.Status == SubtitleLoadStatus.Loading)
                 {
                     var pct = (int)Math.Round((subs.LoadProgress ?? 0) * 100);
-                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = $"正在读取字幕… {pct}%", IsEnabled = false });
+                    AddAudioMenuText($"正在读取字幕… {pct}%");
                 }
                 else if (subs.TrackItems.Count == 0)
                 {
-                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = "没有英文文字字幕", IsEnabled = false });
+                    AddAudioMenuText("没有英文文字字幕");
                 }
                 else
                 {
                     foreach (var track in subs.TrackItems)
                     {
                         if (track.IsEnabled)
-                        {
-                            var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Subtitle", IsChecked = track.IsSelected };
-                            item.Click += (_, _) => vm.SelectSubtitleTrack(track.Id);
-                            AudioMenu.Items.Add(item);
-                        }
+                            AddAudioMenuChoice(new DropdownItem(track.Label, track.Badge, DropdownBox.MarkFor(track.BadgeKind)),
+                                track.IsSelected, () => vm.SelectSubtitleTrack(track.Id));
                         else
-                        {
-                            AudioMenu.Items.Add(new MenuFlyoutItem { Text = track.Label, IsEnabled = false });
-                        }
+                            AddAudioMenuText(track.Label);
                     }
                     if (subs.CanUseOriginalAssStyle)
                     {
-                        AudioMenu.Items.Add(new MenuFlyoutSeparator());
-                        var toggle = new ToggleMenuFlyoutItem
-                        {
-                            Text = "原样显示 ASS 样式（不能查词）",
-                            IsChecked = subs.IsOriginalAssStyle
-                        };
-                        toggle.Click += (_, _) => vm.ToggleOriginalAssStyle();
-                        AudioMenu.Items.Add(toggle);
+                        AddAudioMenuDivider();
+                        AddAudioMenuChoice(new DropdownItem("原样显示 ASS 样式（不能查词）"),
+                            subs.IsOriginalAssStyle, vm.ToggleOriginalAssStyle);
                     }
                 }
             }
@@ -900,6 +889,27 @@ public sealed partial class PlayerPage : Page
             }
         }
     }
+
+    private void AddAudioMenuChoice(DropdownItem item, bool selected, Action action)
+    {
+        var row = DropdownBox.CreateRow(item, selected);
+        row.Click += (_, _) =>
+        {
+            AudioMenu.Hide();
+            action();
+        };
+        AudioMenuRows.Children.Add(row);
+    }
+
+    private void AddAudioMenuText(string text) => AudioMenuRows.Children.Add(new TextBlock
+    {
+        Text = text, FontSize = 12, Foreground = Palette.Brush("CgSubBrush"), Margin = new Thickness(6, 5, 6, 5)
+    });
+
+    private void AddAudioMenuDivider() => AudioMenuRows.Children.Add(new Border
+    {
+        Height = 1, Background = Palette.Brush("CgLineBrush"), Margin = new Thickness(6, 3, 6, 3)
+    });
 
     private void OnFlyoutClosed(object sender, object e)
     {
@@ -1100,6 +1110,7 @@ public sealed partial class PlayerPage : Page
             SidePanel.TranslationPanel.RetranslateRequested -= OnRetranslateRequested;
             SidePanel.TranslationPanel.ToastRequested -= OnPanelToastRequested;
             SidePanel.TranslationPanel.TraceRequested -= OnTraceRequested;
+            SidePanel.TranslationPanel.BindSubtitles(null);
             SidePanel.TranslationPanel.Bind(null);
             panel.Dispose();
         }

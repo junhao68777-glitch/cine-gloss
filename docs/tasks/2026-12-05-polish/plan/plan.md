@@ -244,7 +244,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。某个设置项换控件后保存不生效时，对照原 `SelectionChanged` 处理逐项修正，不改视图模型。
 
-**结果：**
+**结果：** 340e23b。Debug 构建 0 警告，暂存源码搜索无 ComboBox。
 
 ### 实施步骤
 
@@ -276,8 +276,8 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：实现**：选择块只列 `IsEnabled` 的轨；值为当前轨的 `Label`；选择时调用 `SelectTrack` 并显示它返回的提示；`TrackItems` 变化时刷新。“更多”菜单的 `RetranslateMenuItem` 文字改为“重新翻译这条字幕轨”，`PlayerPage.xaml.cs` 第 449 行的确认框标题改为“重新翻译这条字幕轨？”（正文已由 T02 的 `RetranslateConfirmText` 给出）。
-- [ ] **步骤 2：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告。提交，填“结果”行。界面在 T09 检查。
+- [x] **步骤 1：实现**：选择块只列 `IsEnabled` 的轨；值为当前轨的 `Label`；选择时调用 `SelectTrack` 并显示它返回的提示；`TrackItems` 变化时刷新。“更多”菜单的 `RetranslateMenuItem` 文字改为“重新翻译这条字幕轨”，`PlayerPage.xaml.cs` 第 449 行的确认框标题改为“重新翻译这条字幕轨？”（正文已由 T02 的 `RetranslateConfirmText` 给出）。
+- [x] **步骤 2：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告。提交，填“结果”行。界面在 T09 检查。
 
 ## T05：返回键先退出全屏
 

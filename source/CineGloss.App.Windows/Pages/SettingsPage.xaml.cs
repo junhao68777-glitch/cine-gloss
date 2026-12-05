@@ -4,6 +4,7 @@ using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Translation;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -21,6 +22,7 @@ public sealed partial class SettingsPage : Page
     private readonly List<Button> groupButtons;
     private readonly SlidingIndicator groupIndicator;
     private bool syncingTranslation;
+    private TranslationModelChoice? modelChoice;
     private CancellationTokenSource? testCts;
 
     public SettingsPage()
@@ -85,6 +87,12 @@ public sealed partial class SettingsPage : Page
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (modelChoice is not null)
+        {
+            modelChoice.PropertyChanged -= OnModelChoiceChanged;
+            modelChoice.Dispose();
+            modelChoice = null;
+        }
         testCts?.Cancel();
         testCts?.Dispose();
         testCts = null;
@@ -128,11 +136,30 @@ public sealed partial class SettingsPage : Page
 
     private void SyncModelDropdown()
     {
-        var models = translation.ModelSuggestions.Prepend(translation.Model)
+        var options = modelChoice?.ModelOptions ?? translation.ModelSuggestions;
+        var models = options.Prepend(translation.Model)
             .Where(model => !string.IsNullOrWhiteSpace(model)).Distinct(StringComparer.Ordinal).ToList();
         ModelBox.Items = models.Select(model => new DropdownItem(model, Value: model)).ToArray();
         ModelBox.SelectedIndex = models.IndexOf(translation.Model);
         ModelBox.PlaceholderText = translation.Model;
+        ModelBox.MenuNote = modelChoice?.ModelMenuNote;
+    }
+
+    private async void OnModelOpening(object? sender, EventArgs e)
+    {
+        if (modelChoice is null)
+        {
+            var services = ((App)Application.Current).Services.Provider;
+            modelChoice = ActivatorUtilities.CreateInstance<TranslationModelChoice>(services);
+            modelChoice.PropertyChanged += OnModelChoiceChanged;
+        }
+        await modelChoice.LoadModelsAsync(CancellationToken.None);
+    }
+
+    private void OnModelChoiceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TranslationModelChoice.ModelOptions) or nameof(TranslationModelChoice.ModelMenuNote))
+            SyncModelDropdown();
     }
 
     private void UpdateBaseUrlError()
