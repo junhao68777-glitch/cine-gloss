@@ -230,6 +230,9 @@
 
                                 <StackPanel x:Name="AfterSectionHost" Margin="0,6,0,0" Spacing="2" />
 
+                                <TextBlock x:Name="ReferenceTableNote" Visibility="Collapsed"
+                                           Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource CgFaintBrush}"
+                                           TextWrapping="Wrap" />
                                 <TextBlock Text="紫色边框的释义是本地词典查不到、要求模型必须给出的词；划线的释义按规则丢弃（基础词、不在这一句里，或超过 8 项）。"
                                            Margin="0,12,0,0" FontSize="12" LineHeight="19"
                                            Foreground="{StaticResource CgFaintBrush}" TextWrapping="Wrap" />

@@ -564,7 +564,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** “翻译”页汇总卡片在“字幕轨”下面显示参考选择块和说明行，样子和行为与原型 `reference.html` 场景 1 各案例一致；改选弹出提示；翻译中三个选择块一起变暗不可点。界面不写单元测试，T09 截图对照。
 
-**结果：**
+**结果：** 8b36477；Debug 构建 0 警告，桌面场景验证放在 T09。
 
 **阅读入口：** 用浏览器打开 `E:\watch\docs\product-design\prototypes\reference.html`，在场景 1 逐个切换案例对照；其 CSS 第 55～74 行（`.dd`、`.dd-box`、`.dd-menu`、`.dd-item`、`.dd-sep`）、第 96～99 行（`.blocks`、`.refnote`）、脚本 `refItems()`、`render()`、`onRefChanged()`。现有代码：`source/CineGloss.App.Windows/Controls/DropdownBox.xaml(.cs)`、`TranslationPanel.xaml` 第 32～80 行、`TranslationPanel.xaml.cs` 的 `BindSubtitles`、`BindModelChoice`、`OnTrackSelectionChanged`、`StartWithSearchConsentAsync`；`Pages/PlayerPage.xaml.cs` 第 197～240 行；`AppServices.cs` 里 `ISubtitleChoiceRepository` 的注册。
 
@@ -643,9 +643,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。
-- [ ] **步骤 2：实现** Presentation 部分，再按“界面规格”表逐行实现 `RequestTraceOverlay` 和 `Theme.xaml`。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**。
+- [x] **步骤 2：实现** Presentation 部分，再按“界面规格”表逐行实现 `RequestTraceOverlay` 和 `Theme.xaml`。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

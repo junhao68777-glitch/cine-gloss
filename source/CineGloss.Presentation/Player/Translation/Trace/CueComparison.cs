@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Tracing;
 
 namespace CineGloss.Presentation.Player.Translation.Trace;
@@ -15,12 +16,16 @@ public static class CueComparison
         var after = afterRaw.Select(MakeContextRow).ToArray();
 
         var reportById = record.Result.Cues.ToDictionary(c => c.CueIndex);
+        var referenceById = record.Reference?.Lines.ToDictionary(line => line.Rid);
         var merged = new List<(int Id, CueRow Row)>(itemsRaw.Count + (record.Composition?.NotSent.Count ?? 0));
 
         foreach (var item in itemsRaw)
         {
             reportById.TryGetValue(item.Id, out var report);
-            merged.Add((item.Id, BuildSentRow(record, item, report)));
+            var row = BuildSentRow(record, item, report);
+            if (referenceById is not null)
+                row = WithReference(row, report, referenceById);
+            merged.Add((item.Id, row));
         }
 
         var notSentList = record.Composition?.NotSent ?? [];
@@ -32,6 +37,23 @@ public static class CueComparison
 
         var label = BuildGroupLabel(itemsRaw.Count, notSentList);
         return (before, rows, after, label);
+    }
+
+    private static CueRow WithReference(CueRow row, TraceCue? report, IReadOnlyDictionary<int, TraceReferenceLine> referenceById)
+    {
+        var lines = new List<(string Rid, string Text)>();
+        foreach (var rid in report?.Refs ?? [])
+        {
+            if (referenceById.TryGetValue(rid, out var line))
+                lines.Add((FormattableString.Invariant($"rid {rid}"), line.Text));
+        }
+        var (tag, style) = report?.Source switch
+        {
+            CueSource.Official => ("沿用官方", "official"),
+            CueSource.Own => ("自己翻", "own"),
+            _ => ("未标注", "unk"),
+        };
+        return row with { ReferenceLines = lines, ShowNoReference = lines.Count == 0, SourceTag = tag, SourceStyle = style };
     }
 
     private static CueRow MakeContextRow((int Id, string Text) cue) =>

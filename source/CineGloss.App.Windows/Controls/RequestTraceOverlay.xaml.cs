@@ -510,9 +510,9 @@ public sealed partial class RequestTraceOverlay : UserControl
             var legendBtn = new Button
             {
                 Style = (Style)Application.Current.Resources["CgButtonStyle"],
-                Background = TransparentBrush,
+                Background = key == TracePartKey.Reference ? Palette.Brush("CgRefTintBrush") : TransparentBrush,
                 Height = double.NaN,
-                Padding = new Thickness(8, 7, 8, 7),
+                Padding = key == TracePartKey.Reference ? new Thickness(8, 6, 8, 6) : new Thickness(8, 7, 8, 7),
                 CornerRadius = new CornerRadius(10),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -877,11 +877,16 @@ public sealed partial class RequestTraceOverlay : UserControl
         syncingSwitches = true;
         try
         {
-            CueFilterSwitch.Items = ["全部", vm.AttentionLabel, "有本句释义"];
+            CueFilterSwitch.Items = vm.HasReference
+                ? ["全部", vm.AttentionLabel, "有本句释义", vm.OfficialLabel, vm.OwnLabel, vm.UnmarkedLabel]
+                : ["全部", vm.AttentionLabel, "有本句释义"];
             CueFilterSwitch.SelectedIndex = vm.Filter switch
             {
                 CueFilter.Attention => 1,
                 CueFilter.Glosses => 2,
+                CueFilter.Official => 3,
+                CueFilter.Own => 4,
+                CueFilter.Unmarked => 5,
                 _ => 0
             };
         }
@@ -890,6 +895,8 @@ public sealed partial class RequestTraceOverlay : UserControl
             syncingSwitches = false;
         }
 
+        ReferenceTableNote.Text = RequestTraceViewModel.ReferenceTableNote;
+        ReferenceTableNote.Visibility = vm.HasReference ? Visibility.Visible : Visibility.Collapsed;
         RenderCueTable();
     }
 
@@ -941,8 +948,9 @@ public sealed partial class RequestTraceOverlay : UserControl
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = isOpen ? Palette.Brush("CgFill2Brush") : Palette.Brush("CgFill1Brush"),
-                BorderBrush = isOpen ? Palette.Brush("CgAccentBrush") : TransparentBrush,
-                BorderThickness = isOpen ? new Thickness(1.5) : new Thickness(0),
+                BorderBrush = key == TracePartKey.Reference ? Palette.Brush("CgRefBrush")
+                    : isOpen ? Palette.Brush("CgAccentBrush") : TransparentBrush,
+                BorderThickness = isOpen || key == TracePartKey.Reference ? new Thickness(1.5) : new Thickness(0),
                 Content = content
             };
             btn.Click += (_, _) =>
@@ -989,6 +997,18 @@ public sealed partial class RequestTraceOverlay : UserControl
 
             case TracePartKey.Glossary:
                 PartBodyHost.Content = BuildGlossaryPanel(vm.Glossary, "模型遇到这些原文时使用对照的译名。");
+                break;
+
+            case TracePartKey.Reference:
+                var reference = new StackPanel { Spacing = 4 };
+                foreach (var (rid, text) in vm.ReferenceLines)
+                    reference.Children.Add(BuildReferenceLine(rid, text));
+                reference.Children.Add(new TextBlock
+                {
+                    Text = RequestTraceViewModel.ReferencePartNote, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 6, 0, 0), Foreground = Palette.Brush("CgFaintBrush"),
+                });
+                PartBodyHost.Content = reference;
                 break;
 
             case TracePartKey.Json:
@@ -1253,6 +1273,20 @@ public sealed partial class RequestTraceOverlay : UserControl
             Foreground = isContext ? Palette.Brush("CgFaintBrush") : Palette.Brush("CgTextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
+        foreach (var (rid, text) in row.ReferenceLines)
+        {
+            var line = BuildReferenceLine(rid, text);
+            line.Margin = new Thickness(0, 6, 0, 0);
+            srcPanel.Children.Add(line);
+        }
+        if (row.ShowNoReference)
+        {
+            srcPanel.Children.Add(new TextBlock
+            {
+                Text = "没有时间上对应的官方句", FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0), Foreground = Palette.Brush("CgFaintBrush"),
+            });
+        }
         if (row.Unlisted.Count > 0)
         {
             var unlistedWrap = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 4 };
@@ -1405,6 +1439,9 @@ public sealed partial class RequestTraceOverlay : UserControl
                 Child = chipContent
             });
 
+            if (row.SourceTag is { } tag)
+                resPanel.Children.Add(BuildSourceTag(tag, row.SourceStyle));
+
             if (!string.IsNullOrEmpty(row.ResultNote))
             {
                 resPanel.Children.Add(new TextBlock
@@ -1425,6 +1462,42 @@ public sealed partial class RequestTraceOverlay : UserControl
             Background = rowBg,
             CornerRadius = new CornerRadius(10),
             Child = grid
+        };
+    }
+
+    private static FrameworkElement BuildReferenceLine(string rid, string text)
+    {
+        var line = new Grid { ColumnSpacing = 6 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.Children.Add(new TextBlock
+        {
+            Text = rid, FontFamily = MonoFont, FontSize = 11, FontWeight = FontWeights.SemiBold,
+            Foreground = Palette.Brush("CgRefBrush"),
+        });
+        var subtitle = new TextBlock
+        {
+            Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Brush("CgSubBrush"),
+        };
+        Grid.SetColumn(subtitle, 1);
+        line.Children.Add(subtitle);
+        return line;
+    }
+
+    private static Border BuildSourceTag(string tag, string style)
+    {
+        var (foreground, background) = style switch
+        {
+            "official" => ("CgRefBrush", "CgRefSoftBrush"),
+            "own" => ("CgWarningBrush", "CgWarningSoftBrush"),
+            _ => ("CgFaintBrush", "CgFill1Brush"),
+        };
+        return new Border
+        {
+            Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 2, 8, 2),
+            CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left,
+            Background = Palette.Brush(background),
+            Child = new TextBlock { Text = tag, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Palette.Brush(foreground) },
         };
     }
 
@@ -1663,6 +1736,9 @@ public sealed partial class RequestTraceOverlay : UserControl
         {
             1 => CueFilter.Attention,
             2 => CueFilter.Glosses,
+            3 => CueFilter.Official,
+            4 => CueFilter.Own,
+            5 => CueFilter.Unmarked,
             _ => CueFilter.All
         };
     }
@@ -1834,6 +1910,8 @@ public sealed partial class RequestTraceOverlay : UserControl
         4 => "CgTraceC4Brush",
         5 => "CgTraceC5Brush",
         6 => "CgTraceC6Brush",
+        8 => "CgRefBrush",
+        9 => "CgTraceBgBrush",
         _ => "CgTraceC7Brush"
     });
 
