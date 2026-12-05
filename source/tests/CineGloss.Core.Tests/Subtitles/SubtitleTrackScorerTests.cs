@@ -80,4 +80,15 @@ public sealed class SubtitleTrackScorerTests
         SubtitleTrack[] tracks = [Track("1", "Chinese", lang: "chi")];
         Assert.Null(SubtitleTrackScorer.Choose(tracks, new Dictionary<string, int> { ["1"] = 100 }));
     }
+
+    [Fact]
+    public void Choose_skips_unlabeled_track_that_is_chinese_by_content()
+    {
+        SubtitleTrack[] tracks = [Track("1", "English"), Track("2", null, lang: null)];
+        var counts = new Dictionary<string, int> { ["1"] = 100, ["2"] = 150 };
+        var stats = new Dictionary<string, CueContentStats> { ["2"] = new(150, 150, 150, 0, 0, 0, 1) };
+
+        Assert.Equal("2", SubtitleTrackScorer.Choose(tracks, counts));
+        Assert.Equal("1", SubtitleTrackScorer.Choose(tracks, counts, stats));
+    }
 }

@@ -14,10 +14,10 @@ public sealed class SubtitleLoaderTests
         new(id, lang, null, false, format) { ExtractorVersion = version };
 
     [Fact]
-    public async Task Reads_only_english_and_unknown_text_tracks()
+    public async Task Reads_unknown_and_english_but_skips_other_languages_and_graphics()
     {
         var source = new StubSource(
-            [Track("mkv:1", "eng"), Track("mkv:2", "chi"), Track("mkv:3", "und", SubtitleFormat.Ass), Track("mkv:4", "eng", SubtitleFormat.Graphic)],
+            [Track("mkv:1", "eng"), Track("mkv:2", "fre"), Track("mkv:3", "und", SubtitleFormat.Ass), Track("mkv:4", "eng", SubtitleFormat.Graphic)],
             new Dictionary<string, IReadOnlyList<Cue>> { ["mkv:1"] = SampleCues, ["mkv:3"] = SampleCues });
         var loader = new SubtitleLoader(new MemoryCache(), new RecordingLog());
 
@@ -25,6 +25,21 @@ public sealed class SubtitleLoaderTests
 
         Assert.Equal(["mkv:1", "mkv:3"], source.RequestedIds);
         Assert.Equal(4, result.Tracks.Count);
+        Assert.Equal(2, result.Loaded.Count);
+    }
+
+    [Fact]
+    public async Task Loads_chinese_tracks_in_same_read()
+    {
+        var source = new StubSource(
+            [Track("mkv:1", "eng"), Track("mkv:2", "chi"), Track("mkv:3", "fre"), Track("mkv:4", "chi", SubtitleFormat.Graphic)],
+            new Dictionary<string, IReadOnlyList<Cue>> { ["mkv:1"] = SampleCues, ["mkv:2"] = SampleCues });
+        var loader = new SubtitleLoader(new MemoryCache(), new RecordingLog());
+
+        var result = await loader.LoadAsync("m1", Identity, source, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, source.ReadCalls);
+        Assert.Equal(["mkv:1", "mkv:2"], source.RequestedIds);
         Assert.Equal(2, result.Loaded.Count);
     }
 
@@ -106,20 +121,20 @@ public sealed class SubtitleLoaderTests
         var log = new RecordingLog();
         var source = new StubSource(
             [Track("mkv:1", "eng"), Track("mkv:2", "chi"), Track("mkv:3", "und", SubtitleFormat.Ass), Track("mkv:4", "eng", SubtitleFormat.Graphic)],
-            new Dictionary<string, IReadOnlyList<Cue>> { ["mkv:1"] = SampleCues, ["mkv:3"] = SampleCues });
+            new Dictionary<string, IReadOnlyList<Cue>> { ["mkv:1"] = SampleCues, ["mkv:2"] = SampleCues, ["mkv:3"] = SampleCues });
         var loader = new SubtitleLoader(new MemoryCache(), log);
 
         await loader.LoadAsync("m1", Identity, source, null, TestContext.Current.CancellationToken);
 
         var entry = Assert.Single(log.Entries, e => e.Event == "subtitle.loaded");
-        Assert.Matches(new Regex(@"^ms=\d+ tracks=4 candidates=2 cached=0 read=2 failed=0 method=cues$"), entry.Fields);
+        Assert.Matches(new Regex(@"^ms=\d+ tracks=4 candidates=3 cached=0 read=3 failed=0 method=cues$"), entry.Fields);
     }
 
     [Fact]
     public async Task No_candidates_skips_reading()
     {
         var log = new RecordingLog();
-        var source = new StubSource([Track("mkv:1", "chi")], new Dictionary<string, IReadOnlyList<Cue>>());
+        var source = new StubSource([Track("mkv:1", "fre")], new Dictionary<string, IReadOnlyList<Cue>>());
         var loader = new SubtitleLoader(new MemoryCache(), log);
 
         var result = await loader.LoadAsync("m1", Identity, source, null, TestContext.Current.CancellationToken);

@@ -15,8 +15,10 @@ public static class CacheIdentity
         return Sha256Hex(input);
     }
 
-    public static string CacheKey(string sourceHash, string fingerprint) =>
-        Sha256Hex($"{sourceHash}\n{fingerprint}");
+    public static string CacheKey(string sourceHash, string fingerprint, string referenceFingerprint) =>
+        Sha256Hex(referenceFingerprint.Length == 0
+            ? $"{sourceHash}\n{fingerprint}"
+            : $"{sourceHash}\n{fingerprint}\n{referenceFingerprint}");
 
     private static string Sha256Hex(string input)
     {

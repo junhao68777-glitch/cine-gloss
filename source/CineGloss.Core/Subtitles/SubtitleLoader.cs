@@ -27,7 +27,8 @@ public sealed class SubtitleLoader(ISubtitleTrackCache cache, IAppLog log)
             trackIndexById[tracks[i].Id] = i;
 
         var candidates = tracks
-            .Where(t => t.Format != SubtitleFormat.Graphic && SubtitleLanguage.IsEnglishOrUnknown(t.Language))
+            .Where(t => t.Format != SubtitleFormat.Graphic &&
+                (SubtitleLanguage.IsEnglishOrUnknown(t.Language) || SubtitleLanguage.IsChinese(t.Language)))
             .ToArray();
 
         var loaded = new Dictionary<string, LoadedSubtitleTrack>(StringComparer.Ordinal);

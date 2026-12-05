@@ -245,7 +245,8 @@ internal sealed class TranslationJob
         }
 
         var fingerprint = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
-        var cacheKey = CacheIdentity.CacheKey(request.SourceHash, fingerprint);
+        var reference = request.Reference;
+        var cacheKey = CacheIdentity.CacheKey(request.SourceHash, fingerprint, reference?.Fingerprint ?? "");
 
         if (!request.Retranslate && store.Find(cacheKey, RevisionState.Ready) is { } ready)
         {
@@ -287,7 +288,9 @@ internal sealed class TranslationJob
                 }
             }
             ct.ThrowIfCancellationRequested();
-            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow);
+            var revisionReference = reference is null ? null : new RevisionReference(reference.Fingerprint, reference.TrackLabel);
+            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow,
+                revisionReference);
         }
 
         var existing = store.LoadResults(revision.Id);
@@ -314,9 +317,12 @@ internal sealed class TranslationJob
             profile.ContextTokens,
             profile.MaxOutputTokens,
             ReasoningEfforts.ReserveTokens(profile.ReasoningEffort),
-            outputEstimator.PerCue(fingerprint));
+            outputEstimator.PerCue(fingerprint))
+        {
+            ReferencePerCue = reference is null ? 0 : TokenEstimator.ReferencePerCue(reference.CharsPerCue),
+        };
 
-        var fixedInputTokens = (TranslationPrompt.System.Length + 3) / 4 + 64;
+        var fixedInputTokens = (TranslationPrompt.SystemFor(reference is not null).Length + 3) / 4 + 64;
         var planned = BatchPlanner.Plan(request.Cues, allDone, positionCue, limits, fixedInputTokens);
         var batchRows = planned.Where(r => r.Kind == TranslationRowKind.Batch).ToArray();
         var priorityFirstLabel = batchRows.Length > 0
@@ -535,7 +541,9 @@ internal sealed class TranslationJob
         }
         var work = new BatchWork(target.Row, request.Cues, items, glossary, activeProfile!, limits, activeFingerprint!)
         {
-            Trace = traceContext
+            Trace = traceContext,
+            Reference = request.Reference,
+            ReferenceSkip = request.ReferenceSkip,
         };
         var observer = new RowObserver(this, target);
 

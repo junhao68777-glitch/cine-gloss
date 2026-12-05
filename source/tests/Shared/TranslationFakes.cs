@@ -149,13 +149,17 @@ public sealed class MemoryTranslationStore : ITranslationStore
         string cacheKey,
         GlossaryLock? glossary,
         int cueCount,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        RevisionReference? reference)
     {
         lock (gate)
         {
             if (revisions.Any(r => r.Rev.CacheKey == cacheKey && r.Rev.State == RevisionState.Building))
                 throw new InvalidOperationException("Duplicate building revision for cache key.");
-            var rev = new TranslationRevision(nextId++, sourceHash, fingerprint, cacheKey, glossary, RevisionState.Building, cueCount, now);
+            var rev = new TranslationRevision(nextId++, sourceHash, fingerprint, cacheKey, glossary, RevisionState.Building, cueCount, now)
+            {
+                Reference = reference,
+            };
             revisions.Add((rev, 0));
             results[rev.Id] = [];
             return rev;

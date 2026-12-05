@@ -4,6 +4,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Requests;
 using CineGloss.Core.Translation.Running;
 using CineGloss.Core.Translation.Tracing;
@@ -322,6 +323,71 @@ public sealed class BatchRunnerTests
 
     private static BatchTraceContext SampleTraceContext =>
         new(new TraceVideo("m1", "Show", 5, 4), 7, "k1", BatchOrigin.Forward, null);
+
+    [Fact]
+    public async Task Without_reference_sends_unchanged_prompt()
+    {
+        var (runner, transport, _, _, _, observer) = Create();
+        transport.Enqueue(req => Answer(req));
+
+        await runner.RunAsync(MakeWork(first: 10, count: 1), observer, TestContext.Current.CancellationToken);
+
+        var request = Assert.Single(transport.Requests);
+        Assert.Equal(TranslationPrompt.System, request.SystemPrompt);
+        Assert.DoesNotContain("\"reference\"", request.UserContent);
+        Assert.DoesNotContain("\"ref\"", request.UserContent);
+    }
+
+    [Fact]
+    public async Task With_reference_sends_window_and_rules()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(_ =>
+        [
+            new ChatStreamUpdate.Content("""{"items":[{"id":10,"source":"official","translation":"译文","glosses":[]}]}"""),
+            new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null),
+        ]);
+        var work = MakeWork(10, 1) with
+        {
+            Trace = SampleTraceContext,
+            Reference = MakeReference(TimeSpan.FromSeconds(20)),
+        };
+
+        await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        var request = Assert.Single(transport.Requests);
+        Assert.Equal(TranslationPrompt.SystemFor(true), request.SystemPrompt);
+        Assert.Contains("\"reference\"", request.UserContent);
+        Assert.Contains("\"ref\":[31]", request.UserContent);
+        var record = Assert.Single(traces.Saved).Record;
+        Assert.Equal(new TraceReferenceLine(31, "官方句"), Assert.Single(Assert.IsType<TraceReference>(record.Reference).Lines));
+        var cue = Assert.Single(record.Result.Cues);
+        Assert.Equal([31], cue.Refs);
+        Assert.Equal(CueSource.Official, cue.Source);
+        Assert.Equal(CueSource.Official, Assert.Single(Assert.Single(observer.AcceptedBatches)).Source);
+    }
+
+    [Fact]
+    public async Task Empty_window_sends_without_reference()
+    {
+        var (runner, transport, traces, observer) = CreateTraced();
+        transport.Enqueue(req => Answer(req));
+        var work = MakeWork(10, 1) with
+        {
+            Trace = SampleTraceContext,
+            Reference = MakeReference(TimeSpan.FromHours(1)),
+        };
+
+        await runner.RunAsync(work, observer, TestContext.Current.CancellationToken);
+
+        Assert.Equal(TranslationPrompt.System, Assert.Single(transport.Requests).SystemPrompt);
+        var record = Assert.Single(traces.Saved).Record;
+        Assert.Null(record.Reference);
+        Assert.Equal(ReferenceSkipReason.EmptyWindow, record.ReferenceSkipped);
+    }
+
+    private static PreparedReference MakeReference(TimeSpan start) =>
+        new("zh", "简体中文", [new(31, start, start + TimeSpan.FromSeconds(1), "官方句")], TimeSpan.Zero, "fp");
 
     private static (BatchRunner Runner, FakeChatTransport Transport, MemoryRequestTraceStore Traces, RecordingBatchObserver Observer) CreateTraced()
     {

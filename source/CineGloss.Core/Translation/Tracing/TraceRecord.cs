@@ -1,5 +1,6 @@
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Running;
 using CineGloss.Core.Translation.Validation;
 
@@ -64,7 +65,8 @@ public enum TracePartName
     Glossary,
     ContextBefore,
     Items,
-    ContextAfter
+    ContextAfter,
+    Reference
 }
 
 public sealed record TracePart(TracePartName Name, int Start, int Length, int Count);
@@ -97,7 +99,11 @@ public sealed record TraceCue(
     int SourceLines,
     int? TranslationLines,
     IReadOnlyList<TraceGloss> Kept,
-    IReadOnlyList<TraceDroppedGloss> Dropped);
+    IReadOnlyList<TraceDroppedGloss> Dropped)
+{
+    public IReadOnlyList<int> Refs { get; init; } = [];
+    public CueSource Source { get; init; }
+}
 
 public sealed record TraceVideo(string MediaId, string Title, int? Season, int? Episode);
 
@@ -108,7 +114,10 @@ public sealed record TraceConfig(
     string? ReasoningEffort,
     int PromptVersion,
     int OutputFormatVersion,
-    int GlossRuleVersion);
+    int GlossRuleVersion)
+{
+    public int? ReferencePromptVersion { get; init; }
+}
 
 public sealed record TraceEstimate(
     int EstimatedInput,
@@ -150,6 +159,10 @@ public sealed record TraceSeries(
     IReadOnlyList<GlossaryEntry>? Glossary,
     string? ParseError);
 
+public sealed record TraceReferenceLine(int Rid, string Text);
+
+public sealed record TraceReference(string TrackLabel, long OffsetMs, string Fingerprint, IReadOnlyList<TraceReferenceLine> Lines);
+
 public sealed record TraceRecord
 {
     public required int FormatVersion { get; init; }
@@ -172,6 +185,8 @@ public sealed record TraceRecord
     public required TraceHttpResponse? Response { get; init; }
     public required TraceResult Result { get; init; }
     public required TraceSeries? Series { get; init; }
+    public TraceReference? Reference { get; init; }
+    public ReferenceSkipReason? ReferenceSkipped { get; init; }
 }
 
 public sealed record BatchTraceContext(

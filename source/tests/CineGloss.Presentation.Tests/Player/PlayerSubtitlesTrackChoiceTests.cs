@@ -91,6 +91,42 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         Assert.Equal("mkv:5", subs.SelectedTrack!.Track.Id);
     }
 
+    [Theory]
+    [InlineData("chi")]
+    [InlineData(null)]
+    public async Task Fallback_never_picks_chinese_track(string? language)
+    {
+        var source = new FakeSubtitleSource { Tracks = [new("zh", language, null, false, SubtitleFormat.Srt)] };
+        source.Cues["zh"] = MakeCues(20).Select(cue => cue with { Text = "灯塔" }).ToArray();
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status != SubtitleLoadStatus.Loading);
+
+        Assert.Null(subs.SelectedTrack);
+        Assert.Equal(SubtitleLoadStatus.NoCandidates, subs.Status);
+    }
+
+    [Fact]
+    public async Task Auto_choice_skips_unlabeled_chinese_srt()
+    {
+        var source = new FakeSubtitleSource
+        {
+            Tracks = [new("en", "eng", null, false, SubtitleFormat.Srt),
+                new("file:a.zh.srt", null, "a.zh.srt", false, SubtitleFormat.Srt) { IsExternal = true }],
+        };
+        source.Cues["en"] = MakeCues(100);
+        source.Cues["file:a.zh.srt"] = MakeCues(150).Select(cue => cue with { Text = "灯塔" }).ToArray();
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
+
+        Assert.Equal("en", subs.AutoTrackId);
+    }
+
     [Fact]
     public async Task SelectTrack_switches_engine_saves_choice_and_returns_toast()
     {
@@ -164,7 +200,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         var transport = new FakeChatTransport();
         transport.EnqueueHang();
         var store = new MemoryTranslationStore();
-        var revision = store.CreateBuilding(SourceHash.Compute(source.Cues["mkv:4"]), "fp", "key", null, 20, DateTimeOffset.UnixEpoch);
+        var revision = store.CreateBuilding(SourceHash.Compute(source.Cues["mkv:4"]), "fp", "key", null, 20, DateTimeOffset.UnixEpoch, null);
         store.Promote(revision.Id);
         using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), log, () => 0.5);
         using var translations = new PlayerTranslations("m1", queue, dispatcher);

@@ -56,7 +56,7 @@ public static class TraceRequestParts
             }
         }
 
-        var parts = new RequestPart[]
+        var parts = new List<RequestPart>
         {
             new(
                 TracePartKey.System,
@@ -79,6 +79,10 @@ public static class TraceRequestParts
                 "模型、输出上限、思考强度",
                 true)
         };
+
+        if (record.Reference is { } reference)
+            parts.Insert(parts.Count - 1, new RequestPart(TracePartKey.Reference, "官方参考译文",
+                FormattableString.Invariant($"{reference.Lines.Count} 句 · {reference.TrackLabel}"), true));
 
         var paramRows = ExtractParams(body, record);
         return (parts, systemPrompt, background, glossary, paramRows);

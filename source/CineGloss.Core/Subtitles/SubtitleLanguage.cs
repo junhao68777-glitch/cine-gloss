@@ -20,4 +20,15 @@ public static class SubtitleLanguage
     }
 
     public static bool IsEnglishOrUnknown(string? language) => IsEnglish(language) || IsUnknown(language);
+
+    public static bool IsChinese(string? language)
+    {
+        var trimmed = language.AsSpan().Trim();
+        return trimmed.Equals("zh", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("chi", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("zho", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("cmn", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("yue", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("zh-", StringComparison.OrdinalIgnoreCase);
+    }
 }

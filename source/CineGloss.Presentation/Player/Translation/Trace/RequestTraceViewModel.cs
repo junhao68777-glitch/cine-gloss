@@ -48,6 +48,14 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
 
     [ObservableProperty] public partial CueFilter Filter { get; set; } = CueFilter.All;
     [ObservableProperty] public partial string AttentionLabel { get; private set; } = "需要注意 0";
+    public bool HasReference => CurrentRecord?.Reference is not null;
+    public IReadOnlyList<(string Rid, string Text)> ReferenceLines => CurrentRecord?.Reference?.Lines
+        .Select(line => (FormattableString.Invariant($"rid {line.Rid}"), line.Text)).ToArray() ?? [];
+    public const string ReferencePartNote = "按本批第一条开始前 5 秒到最后一条结束后 5 秒取出，时间已按整体偏移校正；参考可能是繁体或含港台用词，输出一律用简体和大陆用法。";
+    public const string ReferenceTableNote = "对应的官方句是本地按时间重叠算出的提示，模型可以不按它来。";
+    public string OfficialLabel => SourceFilterLabel("沿用官方", "official");
+    public string OwnLabel => SourceFilterLabel("自己翻", "own");
+    public string UnmarkedLabel => SourceFilterLabel("未标注", "unk");
     [ObservableProperty] public partial IReadOnlyList<CueRow> BeforeRows { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<CueRow> AfterRows { get; private set; } = [];
     [ObservableProperty] public partial bool BeforeOpen { get; set; }
@@ -123,6 +131,7 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
             case TracePartKey.System:
             case TracePartKey.Background:
             case TracePartKey.Glossary:
+            case TracePartKey.Reference:
                 Tab = TraceTab.Compare;
                 OpenPart = key;
                 break;
@@ -220,6 +229,8 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
                 if (!string.IsNullOrEmpty(originText))
                     parts.Add(originText);
             }
+            if (CurrentRecord?.Reference is { } reference)
+                parts.Add($"参考：{reference.TrackLabel}");
             parts.Add(first.SentUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
             HeaderLine = string.Join(" · ", parts);
         }
@@ -272,6 +283,7 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
         if (CurrentRecord is not { } rec)
             return;
 
+        BuildHeader();
         Filter = CueFilter.All;
         BeforeOpen = false;
         AfterOpen = false;
@@ -356,6 +368,9 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
         {
             CueFilter.Attention => allItemRows.Where(r => r.NeedsAttention).ToArray(),
             CueFilter.Glosses => allItemRows.Where(r => r.HasGlosses).ToArray(),
+            CueFilter.Official => allItemRows.Where(r => r.SourceStyle == "official").ToArray(),
+            CueFilter.Own => allItemRows.Where(r => r.SourceStyle == "own").ToArray(),
+            CueFilter.Unmarked => allItemRows.Where(r => r.SourceStyle == "unk").ToArray(),
             _ => allItemRows
         };
 
@@ -370,6 +385,9 @@ public sealed partial class RequestTraceViewModel(IRequestTraceStore store) : Ob
             HiddenCount = 0;
         }
     }
+
+    private string SourceFilterLabel(string label, string style) =>
+        FormattableString.Invariant($"{label} {allItemRows.Count(row => row.SourceStyle == style)}");
 
     private void UpdateRawRequest()
     {

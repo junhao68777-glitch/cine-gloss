@@ -42,8 +42,8 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         var media = new SqliteMediaItemRepository(db);
         var item = media.GetOrAdd(new VideoIdentity(@"E:\videos\two-tracks.mkv", 100, T0));
         var store = new SqliteTranslationStore(db);
-        store.CreateBuilding("src-a", "fp", "key-a", null, 10, T0);
-        store.CreateBuilding("src-b", "fp", "key-b", null, 20, T0.AddSeconds(1));
+        store.CreateBuilding("src-a", "fp", "key-a", null, 10, T0, null);
+        store.CreateBuilding("src-b", "fp", "key-b", null, 20, T0.AddSeconds(1), null);
         store.LinkMedia(new(item.Id, "mkv:3", "English · SRT", "src-a", T0));
         store.LinkMedia(new(item.Id, "mkv:5", "SDH · SRT", "src-b", T0.AddSeconds(1)));
         return (new SqliteTranslationCacheMaintenance(db), store, item.Id);
@@ -77,8 +77,8 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         store.LinkMedia(new(m2.Id, "mkv:0", "English · SRT", "src-m2", T0));
         store.LinkMedia(new(m3.Id, "mkv:0", "English · SRT", "src-m3", T0));
 
-        store.CreateBuilding("src-m1", "fp", "k1", null, 10, T0);
-        store.CreateBuilding("src-m2", "fp", "k2", null, 10, T0.AddHours(1));
+        store.CreateBuilding("src-m1", "fp", "k1", null, 10, T0, null);
+        store.CreateBuilding("src-m2", "fp", "k2", null, 10, T0.AddHours(1), null);
 
         var list = maintenance.ListVideos();
         Assert.Equal(2, list.Count);
@@ -103,11 +103,11 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         var m1 = media.GetOrAdd(new VideoIdentity(@"E:\videos\Movie A.mkv", 100, T0));
         store.LinkMedia(new(m1.Id, "mkv:0", "English · SRT", "src-1", T0));
 
-        var r1 = store.CreateBuilding("src-1", "fp1", "key1", null, 3, T0);
+        var r1 = store.CreateBuilding("src-1", "fp1", "key1", null, 3, T0, null);
         store.SaveResults(r1.Id, [new(0, "a", []), new(1, "b", []), new(2, "c", [])]);
         store.Promote(r1.Id);
 
-        var r2 = store.CreateBuilding("src-1", "fp2", "key2", null, 3, T0.AddMinutes(5));
+        var r2 = store.CreateBuilding("src-1", "fp2", "key2", null, 3, T0.AddMinutes(5), null);
         store.SaveResults(r2.Id, [new(0, "d", [])]);
 
         var result = maintenance.Delete(new TranslationJobKey(m1.Id, "mkv:0"), deleteUnusedGlossaries: false);
@@ -138,8 +138,8 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         store.LinkMedia(new(m2.Id, "mkv:0", "English · SRT", "S", T0));
         store.LinkMedia(new(m3.Id, "mkv:0", "English · SRT", "T", T0));
 
-        store.CreateBuilding("S", "fp", "kS", null, 5, T0);
-        store.CreateBuilding("T", "fp", "kT", null, 5, T0);
+        store.CreateBuilding("S", "fp", "kS", null, 5, T0, null);
+        store.CreateBuilding("T", "fp", "kT", null, 5, T0, null);
 
         var plan = maintenance.Plan(new TranslationJobKey(m1.Id, "mkv:0"));
         Assert.NotNull(plan);
@@ -182,8 +182,8 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         contexts.Save("tv:x", true, "bg", [new GlossaryEntry("Jon", "琼恩", "角色")], new SeriesContextSources(false, 0), T0);
         store.LinkMedia(new(m1.Id, "mkv:0", "English · SRT", "S", T0));
         store.LinkMedia(new(m2.Id, "mkv:0", "English · SRT", "T", T0));
-        store.CreateBuilding("S", "fp", "kS", new GlossaryLock("tv:x", 1), 5, T0);
-        store.CreateBuilding("T", "fp", "kT", new GlossaryLock("tv:x", 1), 5, T0);
+        store.CreateBuilding("S", "fp", "kS", new GlossaryLock("tv:x", 1), 5, T0, null);
+        store.CreateBuilding("T", "fp", "kT", new GlossaryLock("tv:x", 1), 5, T0, null);
 
         var plan1 = maintenance.Plan(new TranslationJobKey(m1.Id, "mkv:0"));
         Assert.NotNull(plan1);
@@ -212,7 +212,7 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
 
         var m1 = media.GetOrAdd(new VideoIdentity(@"E:\videos\Movie A.mkv", 100, T0));
         store.LinkMedia(new(m1.Id, "mkv:0", "English · SRT", "S", T0));
-        var rev = store.CreateBuilding("S", "fp", "kS", null, 1, T0);
+        var rev = store.CreateBuilding("S", "fp", "kS", null, 1, T0, null);
         store.SaveResults(rev.Id, [new(0, "你好", [])]);
 
         Assert.Equal(new CacheTotals(1, 8), maintenance.Totals());
@@ -232,8 +232,8 @@ public sealed class SqliteTranslationCacheMaintenanceTests : IDisposable
         var m1 = media.GetOrAdd(new VideoIdentity(@"E:\videos\Show.S01E01.mkv", 100, T0));
         store.LinkMedia(new(m1.Id, "mkv:0", "English · SRT", "src-show", T0));
         var ctx = contexts.Save("tv:show", true, "bg", [], new(false, 0), T0);
-        var r1 = store.CreateBuilding("src-show", "fp1", "k1", new("tv:show", ctx.Revision), 5, T0);
-        var r2 = store.CreateBuilding("src-show", "fp2", "k2", new("tv:show", ctx.Revision), 5, T0.AddMinutes(1));
+        var r1 = store.CreateBuilding("src-show", "fp1", "k1", new("tv:show", ctx.Revision), 5, T0, null);
+        var r2 = store.CreateBuilding("src-show", "fp2", "k2", new("tv:show", ctx.Revision), 5, T0.AddMinutes(1), null);
 
         var cfg = new TraceConfig(ChatProvider.DeepSeek, "api.deepseek.com", "deepseek-chat", null, 1, 1, 1);
         var ok = new TraceResult(TraceOutcome.Succeeded, null, null, true, 1, 0, []);

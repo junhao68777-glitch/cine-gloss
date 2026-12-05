@@ -11,6 +11,25 @@ public sealed class BatchResponseValidatorTests
     private readonly BatchResponseValidator validator = new(new GlossFilter(new StoreLexicon(LexiconFixture.Create())));
 
     [Fact]
+    public void Source_is_optional_and_any_order()
+    {
+        TranslationItem[] items = [new(0, "A", []), new(1, "B", []), new(2, "C", []), new(3, "D", [])];
+        var result = validator.Validate("""
+            {"items":[
+                {"id":0,"source":"official","translation":"一","glosses":[]},
+                {"id":1,"translation":"二","glosses":[],"source":"own"},
+                {"id":2,"translation":"三","glosses":[]},
+                {"id":3,"translation":"四","glosses":[],"source":"maybe"}
+            ]}
+            """, items);
+
+        CueSource[] expected = [CueSource.Official, CueSource.Own, CueSource.Unmarked, CueSource.Unmarked];
+        Assert.Empty(result.Failed);
+        Assert.Equal(expected, result.Accepted.Select(item => item.Source));
+        Assert.Equal(expected, result.Reports.Select(item => item.Source));
+    }
+
+    [Fact]
     public void Missing_id_is_reported()
     {
         var items = new TranslationItem[] { new(0, "Hello", []), new(1, "World", []) };

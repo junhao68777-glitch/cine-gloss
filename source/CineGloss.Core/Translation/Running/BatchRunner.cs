@@ -6,6 +6,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Requests;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 
@@ -45,13 +46,17 @@ public sealed class BatchRunner(
             observer.Attempting(attempt, attempt > 1);
 
             var (before, after) = BuildContext(work.Cues, cuePosByIndex, pending, work.Limits.ContextCues, isRepair);
-            var userMessage = TranslationRequestBuilder.BuildUserWithParts(work.Glossary, before, pending, after);
+            var window = work.Reference is { } reference
+                ? ReferenceWindow.Select(reference, pending.Select(item => work.Cues[cuePosByIndex[item.Id]]).ToArray())
+                : ReferenceWindow.Empty;
+            var system = TranslationPrompt.SystemFor(!window.IsEmpty);
+            var userMessage = TranslationRequestBuilder.BuildUserWithParts(work.Glossary, before, pending, after, window);
             var userJson = userMessage.Json;
-            var estIn = EstimateInputTokens(TranslationPrompt.System, userJson);
+            var estIn = EstimateInputTokens(system, userJson);
             var estOut = (int)Math.Ceiling(1.5 * pending.Count * work.Limits.OutputPerCue);
             var maxTokens = TokenEstimator.MaxTokens(pending.Count, work.Limits);
             var recorder = shouldTrace ? new TraceRecorder(clock!.UtcNow) : null;
-            var request = new ChatRequest(work.Profile, TranslationPrompt.System, userJson, maxTokens, JsonObject: true)
+            var request = new ChatRequest(work.Profile, system, userJson, maxTokens, JsonObject: true)
             {
                 Trace = recorder
             };
@@ -84,6 +89,8 @@ public sealed class BatchRunner(
                     pending,
                     cuePosByIndex,
                     userMessage,
+                    window,
+                    system.Length,
                     estIn,
                     estOut,
                     maxTokens,
@@ -257,7 +264,7 @@ public sealed class BatchRunner(
                 continue;
             }
 
-            var validation = validator.Validate(content, pending);
+            var validation = validator.Validate(content, pending, readSource: !window.IsEmpty);
             if (!validation.Parsed)
             {
                 ReportFailure(observer, work.Row.Label, new BatchAttemptFailure(attempt, BatchFailureKind.Unparsable, null, 200, [], pending.Count, 0, completed?.RawFinishReason, null));
@@ -313,6 +320,8 @@ public sealed class BatchRunner(
         List<TranslationItem> pending,
         Dictionary<int, int> cuePosByIndex,
         UserMessage userMessage,
+        ReferenceWindow window,
+        int systemChars,
         int estIn,
         int estOut,
         int maxTokens,
@@ -338,6 +347,18 @@ public sealed class BatchRunner(
 
             var rawMax = 1.5 * Math.Max(1, pending.Count) * work.Limits.OutputPerCue + 256 + work.Limits.ThinkingReserve;
             var uncapped = 128 * (int)Math.Ceiling(rawMax / 128.0);
+            TraceReference? tracedReference = null;
+            if (!window.IsEmpty && work.Reference is { } reference)
+            {
+                tracedReference = new TraceReference(reference.TrackLabel, (long)Math.Round(reference.Offset.TotalMilliseconds),
+                    reference.Fingerprint, window.Cues.Select(cue => new TraceReferenceLine(cue.Rid, cue.Text)).ToArray());
+                result = result with
+                {
+                    Cues = result.Cues.Select(cue => window.RefsByCue.TryGetValue(cue.CueIndex, out var refs)
+                        ? cue with { Refs = refs }
+                        : cue).ToArray(),
+                };
+            }
 
             var record = new TraceRecord
             {
@@ -361,7 +382,10 @@ public sealed class BatchRunner(
                     string.IsNullOrEmpty(work.Profile.ReasoningEffort) ? null : work.Profile.ReasoningEffort,
                     TranslationPrompt.PromptVersion,
                     TranslationPrompt.OutputFormatVersion,
-                    TranslationPrompt.GlossRuleVersion),
+                    TranslationPrompt.GlossRuleVersion)
+                {
+                    ReferencePromptVersion = tracedReference is null ? null : TranslationPrompt.ReferencePromptVersion,
+                },
                 Estimate = new TraceEstimate(
                     estIn,
                     estOut,
@@ -373,14 +397,17 @@ public sealed class BatchRunner(
                     work.Limits.MaxOutputTokens,
                     uncapped > work.Limits.MaxOutputTokens),
                 Composition = new TraceComposition(
-                    TranslationPrompt.System.Length,
+                    systemChars,
                     userMessage.Json.Length,
                     userMessage.Parts,
                     notSent),
                 Request = recorder.Request,
                 Response = recorder.BuildResponse(content, completed),
                 Result = result,
-                Series = null
+                Series = null,
+                Reference = tracedReference,
+                ReferenceSkipped = tracedReference is not null ? null
+                    : work.Reference is not null ? ReferenceSkipReason.EmptyWindow : work.ReferenceSkip,
             };
 
             traces!.Save(record, id => observer.TraceSaved(id));

@@ -6,6 +6,24 @@ namespace CineGloss.Presentation.Tests.Player.Trace;
 public sealed class RequestTraceViewModelTests
 {
     [Fact]
+    public async Task Source_filters_and_header()
+    {
+        var store = new MemoryRequestTraceStore();
+        store.Save(TraceSamples.Success());
+        store.Save(TraceSamples.WithReference());
+        var vm = new RequestTraceViewModel(store);
+        await vm.LoadAsync(new TraceTarget([1L, 2L]), TestContext.Current.CancellationToken);
+
+        Assert.True(vm.HasReference);
+        Assert.Contains("参考：简体中文 · 内封", vm.HeaderLine);
+        Assert.Equal(("沿用官方 1", "自己翻 1", "未标注 1"), (vm.OfficialLabel, vm.OwnLabel, vm.UnmarkedLabel));
+        vm.Filter = CueFilter.Official;
+        Assert.Equal("沿用官方", Assert.Single(vm.VisibleRows).SourceTag);
+        vm.SelectedAttempt = 0;
+        Assert.False(vm.HasReference);
+    }
+
+    [Fact]
     public async Task Loads_attempts_and_switches()
     {
         var store = new MemoryRequestTraceStore();
