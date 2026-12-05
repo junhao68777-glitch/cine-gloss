@@ -60,6 +60,7 @@ public sealed partial class PlayerPage : Page
     private Task? closing;
     private PlayerViewModel? viewModel;
     private PlayerTranslations? playerTranslations;
+    private PlayerReference? playerReference;
     private TranslationPanelViewModel? translationPanel;
     private TranslationModelChoice? modelChoice;
     private TranslationQueue? translationQueue;
@@ -205,10 +206,13 @@ public sealed partial class PlayerPage : Page
         var translations = new PlayerTranslations(opening.MediaId, translationQueue, uiDispatcher,
             services.GetRequiredService<IMediaItemRepository>());
         playerTranslations = translations;
+        var reference = new PlayerReference(opening.MediaId, services.GetRequiredService<IReferenceChoiceRepository>(),
+            translationQueue, translations, uiDispatcher);
+        playerReference = reference;
         var reveal = new LineTranslationReveal(settingsStore);
         var subtitles = new PlayerSubtitles(opening, subtitleSource, services.GetRequiredService<SubtitleLoader>(),
             active, uiDispatcher, log, services.GetRequiredService<ISubtitleChoiceRepository>(),
-            settingsStore, timers, () => clockWatch.Elapsed, translations, reveal);
+            settingsStore, timers, () => clockWatch.Elapsed, translations, reveal, reference);
         var lookup = new PlayerLookup(services.GetRequiredService<LexiconHandle>().Lexicon, settingsStore, active, timers,
             translations.ResultFor, () => translations.Glossary);
         translations.Changed += OnTranslationsChanged;
@@ -222,6 +226,7 @@ public sealed partial class PlayerPage : Page
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);
         SidePanel.TranslationPanel.BindSubtitles(subtitles);
+        SidePanel.TranslationPanel.BindReference(reference);
         var choice = new TranslationModelChoice(settingsStore, translationQueue,
             services.GetRequiredService<IModelCatalog>(), uiDispatcher);
         modelChoice = choice;
@@ -1134,6 +1139,12 @@ public sealed partial class PlayerPage : Page
             playerTranslations = null;
             translations.Changed -= OnTranslationsChanged;
             translations.Dispose();
+        }
+        if (playerReference is { } reference)
+        {
+            playerReference = null;
+            SidePanel.TranslationPanel.BindReference(null);
+            reference.Dispose();
         }
         var active = engine;
         engine = null;

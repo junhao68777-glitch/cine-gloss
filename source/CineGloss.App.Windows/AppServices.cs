@@ -93,6 +93,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
+            .AddSingleton<IReferenceChoiceRepository, SqliteReferenceChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
             .AddSingleton(services => new SqliteRequestTraceStore(
                 services.GetRequiredService<SqliteDatabase>(),

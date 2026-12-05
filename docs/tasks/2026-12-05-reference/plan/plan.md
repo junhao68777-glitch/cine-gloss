@@ -467,7 +467,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 播放页按选择或自动选择准备参考；选择块的条目、框内文字、能否点开、是否锁定、说明行在第 10.1 节 Presentation 列出的七种状态下都对；换参考后已翻译的轨显示“来自旧配置”的对应写法；时间对不上时开始翻译返回提示。
 
-**结果：**
+**结果：** 6b8f651；Debug 构建 0 警告，86 项定向测试通过。
 
 **阅读入口：** `product-design-player-translation.md` UX-TRN-06、UX-TRN-06d；`architecture-translation-reference.md` 第 5、6 节；本计划规格依据第 8～10、15 条；`source/CineGloss.Presentation/Player/Translation/PlayerTranslations.cs`、`TranslationPanelViewModel.cs`（`Refresh` 的标题段、`Start`）、`TranslationModelChoice.cs`（`LockedHint`、锁定的判断方式）、`source/CineGloss.Presentation/Text/SubtitleTrackLabel.cs`；`PlayerSubtitles.cs`（`SetSelectedTrack`、`ApplyLoaded`、`ApplyFailed`）；测试写法参考 `PlayerTranslationsTests.cs`、`TranslationModelChoiceTests.cs`。
 
@@ -593,9 +593,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：实现** `DropdownBox` 的三个扩展（`TriggerLabel`、`SeparatorBefore`、`IsLocked`），模型和思考强度改用 `IsLocked`。
-- [ ] **步骤 2：实现**参考块、说明行、接线和注册，逐行对照上表。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告。提交，填“结果”行。界面在 T09 检查。
+- [x] **步骤 1：实现** `DropdownBox` 的三个扩展（`TriggerLabel`、`SeparatorBefore`、`IsLocked`），模型和思考强度改用 `IsLocked`。
+- [x] **步骤 2：实现**参考块、说明行、接线和注册，逐行对照上表。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告。提交，填“结果”行。界面在 T09 检查。
 
 ## T08：“请求与回复”页参考显示（照原型）
 

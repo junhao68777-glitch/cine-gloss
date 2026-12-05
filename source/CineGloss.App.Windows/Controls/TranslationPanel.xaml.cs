@@ -42,8 +42,10 @@ public sealed partial class TranslationPanel : UserControl
     private readonly HashSet<string> expandedLabels = new(StringComparer.Ordinal);
     private TranslationPanelViewModel? viewModel;
     private PlayerSubtitles? subtitles;
+    private PlayerReference? reference;
     private TranslationModelChoice? modelChoice;
     private bool syncingModel;
+    private bool syncingReference;
     private SeriesContextRecord? renderedContext;
     private bool askingSearchConsent;
     private bool contextExpanded;
@@ -119,6 +121,60 @@ public sealed partial class TranslationPanel : UserControl
         SyncTracks();
     }
 
+    public void BindReference(PlayerReference? value)
+    {
+        if (reference is not null)
+            reference.Changed -= OnReferenceChanged;
+        reference = value;
+        if (reference is not null)
+            reference.Changed += OnReferenceChanged;
+        SyncReference();
+    }
+
+    private void OnReferenceChanged(object? sender, EventArgs e) => SyncReference();
+
+    private void SyncReference()
+    {
+        var current = reference;
+        var show = current is { IsAvailable: true } or { IsLoading: true };
+        syncingReference = true;
+        try
+        {
+            ReferencePicker.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            TrackPicker.Margin = new Thickness(0, 0, 0, show ? 8 : 14);
+            ReferencePicker.Items = current is null ? [] : current.Items.Select((item, index) =>
+                new DropdownItem(item.Label, item.Aside, Value: item.TrackId,
+                    TriggerLabel: index == current.SelectedIndex ? current.BoxText : null,
+                    SeparatorBefore: item.SeparatorBefore)).ToArray();
+            ReferencePicker.SelectedIndex = current?.SelectedIndex ?? -1;
+            ReferencePicker.PlaceholderText = current is { IsLoading: true } ? "正在读取字幕…" : null;
+            ReferencePicker.CanOpen = current is { CanOpen: true, IsLoading: false };
+            ReferencePicker.IsLocked = current?.IsLocked == true;
+            var showNote = current is { IsAvailable: true, IsLoading: false };
+            ReferenceNote.Visibility = showNote ? Visibility.Visible : Visibility.Collapsed;
+            ReferencePicker.Margin = new Thickness(0, 0, 0, showNote ? 6 : 14);
+            ReferenceNoteText.Text = current?.NoteText ?? "";
+            var warning = current?.NoteIsWarning == true;
+            ReferenceNoteDot.Visibility = warning ? Visibility.Visible : Visibility.Collapsed;
+            ReferenceNoteText.Foreground = Palette.Brush(warning ? "CgWarningBrush" : "CgFaintBrush");
+        }
+        finally
+        {
+            syncingReference = false;
+        }
+    }
+
+    private void OnReferenceSelectionChanged(object? sender, EventArgs e)
+    {
+        if (syncingReference || reference is not { } current)
+            return;
+        var index = ReferencePicker.SelectedIndex;
+        if (index >= 0 && index < current.Items.Count && current.Select(current.Items[index].TrackId) is { } hint)
+            ToastRequested?.Invoke(hint);
+        else
+            SyncReference();
+    }
+
     private void OnSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerSubtitles.TrackItems) or nameof(PlayerSubtitles.Status))
@@ -174,8 +230,8 @@ public sealed partial class TranslationPanel : UserControl
     {
         if (modelChoice is not { } choice)
             return;
-        ModelPicker.IsEnabled = !choice.IsLocked;
-        EffortPicker.IsEnabled = !choice.IsLocked;
+        ModelPicker.IsLocked = choice.IsLocked;
+        EffortPicker.IsLocked = choice.IsLocked;
         ModelPicker.MenuNote = choice.ModelMenuNote;
         ModelHint.Text = choice.IsLocked ? TranslationModelChoice.LockedHint : TranslationModelChoice.IdleHint;
         ModelLockIcon.Visibility = choice.IsLocked ? Visibility.Visible : Visibility.Collapsed;
@@ -673,8 +729,8 @@ public sealed partial class TranslationPanel : UserControl
                 askingSearchConsent = false;
             }
         }
-        if (ReferenceEquals(viewModel, vm))
-            vm.Start(request, searchDecision);
+        if (ReferenceEquals(viewModel, vm) && vm.Start(request, searchDecision) is { } hint)
+            ToastRequested?.Invoke(hint);
     }
 
     private async void OnMainActionClick(object sender, RoutedEventArgs e)
