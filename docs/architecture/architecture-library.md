@@ -1,7 +1,7 @@
 # 架构：媒体库
 
 用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
-更新：2026-12-05（电影文件名识别括号里的年份；加第 2.1 节扫描进度的目标规则；之前：换肤时补全 TMDB 资料：标语、标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
+更新：2026-12-05，v1.0（第 2.1 节按实现记录扫描进度与顶栏标记；此前补全电影文件名括号年份识别、TMDB 标语和标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
 
 ## 1. 数据模型（LIB-01、LIB-03）
 
@@ -24,8 +24,6 @@
 - **监视**：每个根目录一个 `FileSystemWatcher`（含子目录，缓冲 64 KB），只关心目录和 `.mkv` / `.mp4` 文件的事件；事件去抖 2 秒后对整个根目录做一次增量扫描；`Error`（缓冲溢出）时立即重扫。根目录离线时不建监视器，靠下次启动的扫描补上。
 
 ### 2.1 扫描进度（UX-BRW-14、设置“媒体库”的文件夹行）
-
-目标规则，尚未实现。
 
 - **一轮扫描**：扫描队列从空变为非空时开始，到队列再次为空时结束。启动扫描、添加文件夹、立即重新扫描、监视器触发的重扫都会开始一轮；扫描进行中又来的请求并入当前这一轮。
 - Core `LibraryScanStatus(bool IsScanning, IReadOnlyList<RootScanState> Roots, int Added, int Missing)`；`RootScanState(long RootId, string Path, RootScanPhase Phase, int CheckedFiles)`，`RootScanPhase` 为 `Waiting`、`Scanning`、`Done`、`Offline`。`Roots` 只列这一轮涉及的根目录，按入队顺序。`Added`、`Missing` 是这一轮在线根目录的 `ScanApplyResult.Added`、`Missing` 之和；`Updated`、`Relinked` 不计。一轮结束后保留最后一轮的状态（`IsScanning` 为假），直到下一轮开始。

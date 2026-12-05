@@ -1,7 +1,7 @@
 # 架构：翻译缓存与字幕轨
 
 用途：翻译缓存的技术方案：缓存身份、修订与显示规则、视频与字幕轨的链接、按字幕轨分别翻译的任务与状态、删除翻译缓存；翻译流程见 [architecture-translation.md](architecture-translation.md)，表结构总览见 [architecture.md](architecture.md) 第 4.1 节。
-更新：2026-12-05，v1.0（从 architecture-translation.md 第 5 节和 architecture.md 第 4.1 节的“按视频删除翻译缓存”移出；加第 3 节按字幕轨分别翻译 TRN-23 的方案）。
+更新：2026-12-05，v1.1（第 3 节记录按字幕轨的链接、队列和状态，第 4 节记载按轨删除缓存；v1.0 从 architecture-translation.md 第 5 节和 architecture.md 第 4.1 节的“按视频删除翻译缓存”移出；加第 3 节按字幕轨分别翻译 TRN-23 的方案）。
 
 ## 1. 缓存身份（TRN-07）
 
@@ -37,8 +37,6 @@
 
 ## 3. 按字幕轨分别翻译（TRN-23、UX-TRN-06b、UX-TRN-06c）
 
-目标规则，尚未实现。现在每个视频只记一条字幕轨，换一条轨开始翻译会覆盖上一条的链接。
-
 ### 3.1 视频与字幕轨的链接
 
 - 迁移 `0012_media_translation_track`：`media_translation` 改为每个视频每条字幕轨一行，主键（`media_id`, `track_id`），列 `source_hash`、`track_label`（字幕轨简称，见第 3.4 节）、`linked_utc`（最近一次开始翻译这条轨的时间，Unix 毫秒）；外键 `media_id → media_item(id) ON DELETE CASCADE` 不变。SQLite 不能改主键，迁移建新表、复制旧行（`track_label` 为空串，`linked_utc` 取该 `source_hash` 最新修订的 `created_utc`，没有修订时为 0）、删旧表、改名。
@@ -68,19 +66,9 @@
 
 Presentation `SubtitleTrackLabel.Short(SubtitleTrack track)`：内封轨为“名称 · 格式”（名称同 `SubtitleTrackLabel.Name`，格式为 SRT、ASS、SSA、MP4 文字，如“SDH · SRT”）；外挂轨为“外挂 ”加小写格式名（如“外挂 srt”）。用于后台翻译任务（UX-TRN-10、UX-BRW-08）、缓存列表和删除确认框（UX-SET-04、UX-SET-05）；开始翻译时写进 `TrackLink.TrackLabel`。迁移来的空简称显示为“英语字幕”。
 
-### 3.5 按字幕轨删除缓存
+## 4. 按字幕轨删除翻译缓存（TRN-15）
 
-- `CachedVideo` 加 `TrackId`、`TrackLabel` 和 `Key`；`ListVideos` 每个（`media_id`, `track_id`）一行，按这条轨 `source_hash` 最近修订的创建时间倒序；`Plan(TranslationJobKey key)`、`Delete(TranslationJobKey key, bool deleteUnusedGlossaries)`。`Totals` 的视频数仍按不同的 `media_id` 计。
-- 删除仍按 `source_hash`：删掉这条轨 `source_hash` 的全部修订，以及所有指向它的链接行；同一视频其他字幕轨的链接和修订不动。“共用同一份字幕”列出其他指向同一 `source_hash` 的链接（同一视频另一条内容相同的轨也算）。
-- 要删的链接里有进行中的任务时，按键调用 `StopAndWaitAsync`，任何一个 10 秒内没停下就不删除。
-- 实现后第 4 节按本节改写。
-
-## 4. 按视频删除翻译缓存（TRN-15）
-
-已实现（M7 T03）。
-
-- 缓存按字幕内容（`source_hash`）共享，视频的翻译状态由 `media_translation.source_hash` 查出。删除某个视频的缓存时，删掉该 `source_hash` 的全部修订（任何状态，`cue_result` 随外键级联删除），以及所有指向这个 `source_hash` 的 `media_translation`；共用同一份字幕的其他视频一起变为“未翻译”，确认框里列出它们。只删修订不删链接，或只删链接不删修订，都会让重新打开的视频仍显示旧译文，所以不做。
-- 对照表：这些修订锁定的 `glossary_series_key` 中，没有被其他 `source_hash` 的修订锁定的，才允许“同时删除”（删掉该键下全部 `series_context` 修订），默认不删；仍被其他集使用的保留。
-- 视频正在翻译时，先停止翻译并等它结束（最多 10 秒），再删除；超时则不删除。
-- 缓存管理列出有修订的 `media_translation`，按最近一次修订的创建时间倒序；占用空间为这些修订的 `cue_result` 里译文和释义的 UTF-8 字节数之和。换过翻译轨后不再被任何视频指向的旧修订不列出、不计入，也不清理。
-- 接口：Core `ITranslationCacheMaintenance`，Infrastructure `SqliteTranslationCacheMaintenance`；停止并等待用 `TranslationQueue.StopAndWaitAsync`。
+- Core 的 `ITranslationCacheMaintenance` 由 Infrastructure 的 `SqliteTranslationCacheMaintenance` 实现。`ListVideos` 为每个有修订的（`media_id`, `track_id`）返回一行 `CachedVideo`，含 `TrackId`、`TrackLabel` 和 `Key`，按该轨最近一次修订的创建时间倒序。`Totals` 按不同的 `media_id` 计视频数，按这些链接覆盖的修订计算译文和释义的 UTF-8 字节数。同一修订的空间只计一次。没有链接指向的旧修订不列出、不计入，也不主动清理。
+- `Plan(TranslationJobKey key)` 找出与目标轨共用 `source_hash` 的链接，包括同一视频内容相同的其他轨。`Delete(TranslationJobKey key, bool deleteUnusedGlossaries)` 删掉这个 `source_hash` 的全部修订和链接，`cue_result` 随外键级联删除，请求记录一并清理。使用其他 `source_hash` 的字幕轨保留各自的译文。
+- 删除前对每个受影响的键调用 `TranslationQueue.StopAndWaitAsync`。任一任务在 10 秒内未停下时中止删除。
+- 对照表仍被其他 `source_hash` 的修订锁定时保留。没有其他修订使用时可选择删除该键下全部 `series_context` 修订及对应请求记录，默认保留。

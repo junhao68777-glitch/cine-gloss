@@ -14,7 +14,6 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -533,14 +532,18 @@ public sealed partial class TranslationPanel : UserControl
         var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var name = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        var title = new Run();
-        var trackLabel = new Run { FontSize = 11, Foreground = SubtleBrush };
-        name.Inlines.Add(title);
-        name.Inlines.Add(trackLabel);
-        top.Children.Add(name);
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var trackLabel = new TextBlock
+        {
+            FontSize = 11, Foreground = SubtleBrush, MaxWidth = 132,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(trackLabel, 1);
+        top.Children.Add(title);
+        top.Children.Add(trackLabel);
         var status = new TextBlock { FontSize = 13, Foreground = MutedBrush };
-        Grid.SetColumn(status, 1);
+        Grid.SetColumn(status, 2);
         top.Children.Add(status);
         stack.Children.Add(top);
         var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = WaitBg };
@@ -555,14 +558,14 @@ public sealed partial class TranslationPanel : UserControl
     private static void UpdateQueueRow(QueueRowView row, QueueRowItem item)
     {
         row.Title.Text = item.Title;
-        row.TrackLabel.Text = string.IsNullOrEmpty(item.TrackLabel) ? "" : $"  {item.TrackLabel}";
+        row.TrackLabel.Text = item.TrackLabel;
         row.Status.Text = $"{item.StatusText} · {(int)Math.Round(item.Progress * 100)}%";
         // Progress only grows (UX-TRN-10): a refresh never redraws the bar from zero.
         row.Progress = Math.Max(row.Progress, item.Progress);
         row.Layout();
     }
 
-    private sealed record QueueRowView(StackPanel Root, Run Title, Run TrackLabel, TextBlock Status, Grid Track, Border Fill)
+    private sealed record QueueRowView(StackPanel Root, TextBlock Title, TextBlock TrackLabel, TextBlock Status, Grid Track, Border Fill)
     {
         public double Progress { get; set; }
 

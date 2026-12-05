@@ -1,13 +1,11 @@
 # 产品设计：播放页
 
 用途：播放页的界面与交互：布局、字幕显示、原文模式下的译文、右侧面板、查词；翻译按钮和“翻译”页见 [product-design-player-translation.md](product-design-player-translation.md)，按键表和自定义键位见 [product-design-keys.md](product-design-keys.md)，整体结构和浏览页见 [product-design.md](product-design.md)，视觉规范见 [product-design-visual.md](product-design-visual.md)，设置见 [product-design-settings.md](product-design-settings.md)。
-更新：2026-12-05，v2.0（UX-PLY-04 字幕菜单里每条英文字幕轨标出翻译状态；v1.9 UX-PLY-03 改为暂停不唤出也不阻止控制栏淡出；v1.8 新外观：控制栏改为悬浮磨砂卡片，显示模式改为分段按钮，进度条两侧显示当前和剩余时间，右侧面板改为悬浮卡片；按键表整节移到 product-design-keys.md；v1.7 面板标签页改名为“字幕”“翻译”；v1.6 控制栏淡出后只在顶边和底边 16px 的唤出范围里移动才唤出，标准字幕位置改为离底 64px；v1.5 翻译整节移出，加句子条、换行合并、模糊遮挡译文、不吸附的手柄查词、字幕位置锁定和控制栏唤出规则；v1.4 为 M5 手柄规则）。
+更新：2026-12-05，v2.1（字幕菜单按英文字幕轨显示翻译状态；v2.0 UX-PLY-04 字幕菜单里每条英文字幕轨标出翻译状态；v1.9 UX-PLY-03 改为暂停不唤出也不阻止控制栏淡出；v1.8 新外观：控制栏改为悬浮磨砂卡片，显示模式改为分段按钮，进度条两侧显示当前和剩余时间，右侧面板改为悬浮卡片；按键表整节移到 product-design-keys.md；v1.7 面板标签页改名为“字幕”“翻译”；v1.6 控制栏淡出后只在顶边和底边 16px 的唤出范围里移动才唤出，标准字幕位置改为离底 64px；v1.5 翻译整节移出，加句子条、换行合并、模糊遮挡译文、不吸附的手柄查词、字幕位置锁定和控制栏唤出规则；v1.4 为 M5 手柄规则）。
 
 约定同 [product-design.md](product-design.md) 第 0 节。原型：[restyle.html](prototypes/restyle.html) 的“播放”（新外观、句子条、模糊遮挡、查词卡片、右侧面板）；[player.html](prototypes/player.html) 是旧外观，菜单和手柄光标仍可参考。
 
 ## 1. 布局
-
-目标规则，尚未实现：UX-PLY-04 字幕菜单里每条英文字幕轨的翻译状态。
 
 | ID | 规则 |
 | --- | --- |
