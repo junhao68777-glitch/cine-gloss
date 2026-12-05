@@ -32,6 +32,12 @@ public sealed record AppSettings
     public LookupSettings Lookup { get; init; } = new();
     public GamepadSettings Gamepad { get; init; } = new();
     public TranslationSettings Translation { get; init; } = new();
+    public UpdateSettings Update { get; init; } = new();
+}
+
+public sealed record UpdateSettings
+{
+    public bool AutoDownload { get; init; } = true;
 }
 
 public sealed record TranslationSettings

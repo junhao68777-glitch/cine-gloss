@@ -61,8 +61,14 @@ public sealed partial class AboutSettingsPanel : UserControl
 
         RestartUpdateButton.Visibility = updates.CanRestart ? Visibility.Visible : Visibility.Collapsed;
         DownloadUpdateButton.Visibility = !updates.CanRestart && updates.CanDownload ? Visibility.Visible : Visibility.Collapsed;
+        DownloadUpdateButton.Content = updates.Stage == UpdateStage.DownloadFailed ? "重试" : "下载更新";
         CheckUpdateButton.Visibility = !updates.CanRestart && !updates.CanDownload && updates.CanCheck ? Visibility.Visible : Visibility.Collapsed;
+        AutoDownloadRow.Visibility = updates.ShowsAutoDownload ? Visibility.Visible : Visibility.Collapsed;
+        AutoDownloadSwitch.IsOn = updates.AutoDownload;
     }
+
+    private void OnAutoDownloadToggled(object sender, RoutedEventArgs e) =>
+        updates.AutoDownload = ((ToggleSwitch)sender).IsOn;
 
     private async void OnCheckUpdateClick(object sender, RoutedEventArgs e) =>
         await updates.CheckAsync(CancellationToken.None);

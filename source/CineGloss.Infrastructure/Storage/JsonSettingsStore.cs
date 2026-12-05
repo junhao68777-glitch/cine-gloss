@@ -113,7 +113,11 @@ public sealed class JsonSettingsStore : ISettingsStore
             ContextCues = Math.Clamp(translation.ContextCues, 0, 30)
         };
 
-        return settings with { Appearance = appearance, Playback = playback, Subtitle = subtitle, Lookup = lookup, Gamepad = gamepad, Translation = translation };
+        return settings with
+        {
+            Appearance = appearance, Playback = playback, Subtitle = subtitle, Lookup = lookup,
+            Gamepad = gamepad, Translation = translation, Update = settings.Update ?? new UpdateSettings()
+        };
     }
 
 }

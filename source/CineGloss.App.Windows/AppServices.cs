@@ -151,7 +151,8 @@ internal sealed class AppServices : IDisposable
                     services.GetRequiredService<IUiDispatcher>(),
                     services.GetRequiredService<IDelay>(),
                     services.GetRequiredService<IAppLog>(),
-                    () => queue.ActiveJobs.Count);
+                    services.GetRequiredService<ISettingsStore>(),
+                    () => queue.ActiveJobs.Select(job => job.MediaId).Distinct(StringComparer.Ordinal).Count());
             })
             .AddSingleton(_ => new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
             .AddTransient<SettingsViewModel>()

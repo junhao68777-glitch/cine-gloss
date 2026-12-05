@@ -374,7 +374,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。
 
-**结果：**
+**结果：** c3553f4。Debug 构建 0 警告，扫描器、扫描服务和视图模型定向测试通过。
 
 ### 实施步骤
 
@@ -419,9 +419,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：`Auto_download_starts_after_startup_check`（替身返回新版本，断言调用了 `DownloadAsync`，下载中 `IsBannerVisible` 为假，完成后为真且 `BannerText` 为“新版本 x.y.z 已下载，下次启动时安装”）；`Auto_download_failure_hides_banner`（下载抛异常：`Stage == DownloadFailed`、`IsBannerVisible` 为假、`StatusText` 为“下载更新失败，请重试”、`CanDownload` 为真）；`Auto_download_off_only_prompts`（`AutoDownload = false`：没有调用下载，`BannerActionText == "下载更新"`）；`Manual_check_also_auto_downloads`。现有测试构造时设置替身 `AutoDownload = false`，断言不变。
-- [ ] **步骤 2：实现**；“关于”页开关的说明文字按设置页规格。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）
+- [x] **步骤 1：写测试**：`Auto_download_starts_after_startup_check`（替身返回新版本，断言调用了 `DownloadAsync`，下载中 `IsBannerVisible` 为假，完成后为真且 `BannerText` 为“新版本 x.y.z 已下载，下次启动时安装”）；`Auto_download_failure_hides_banner`（下载抛异常：`Stage == DownloadFailed`、`IsBannerVisible` 为假、`StatusText` 为“下载更新失败，请重试”、`CanDownload` 为真）；`Auto_download_off_only_prompts`（`AutoDownload = false`：没有调用下载，`BannerActionText == "下载更新"`）；`Manual_check_also_auto_downloads`。现有测试构造时设置替身 `AutoDownload = false`，断言不变。
+- [x] **步骤 2：实现**；“关于”页开关的说明文字按设置页规格。
+- [x] **步骤 3：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
