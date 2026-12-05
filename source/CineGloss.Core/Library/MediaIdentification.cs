@@ -9,7 +9,7 @@ public sealed record MediaIdentification(MediaKind Kind, string Title, int? Year
 
 public static partial class FileNameIdentifier
 {
-    public const int Version = 1;
+    public const int Version = 2;
 
     public static MediaIdentification? Identify(string path)
     {
@@ -40,11 +40,11 @@ public static partial class FileNameIdentifier
         else
             name = GroupSuffix().Replace(name, "");
 
-        var title = CleanTitle(name);
+        var title = CleanTitle(name).TrimEnd(' ', '-', '(', '[');
         int? year = null;
-        if (TrailingYear().Match(title) is { Success: true, Index: > 0 } yearMatch)
+        if (TrailingMovieYear().Match(title) is { Success: true, Index: > 0 } yearMatch)
         {
-            year = Number(yearMatch.Groups[1].Value);
+            year = Number(yearMatch.Groups["year"].Value);
             title = title[..yearMatch.Index].TrimEnd();
         }
         var key = Normalize(title);
@@ -78,6 +78,8 @@ public static partial class FileNameIdentifier
     private static partial Regex GroupSuffix();
     [GeneratedRegex(@"(?:^|\s)((?:19|20)[0-9]{2})$")]
     private static partial Regex TrailingYear();
+    [GeneratedRegex(@"(?:^|\s)(?:\((?<year>(?:19|20)[0-9]{2})\)|\[(?<year>(?:19|20)[0-9]{2})\]|(?<year>(?:19|20)[0-9]{2}))$")]
+    private static partial Regex TrailingMovieYear();
     [GeneratedRegex(@"[^\p{L}\p{N}\p{M}]+")]
     private static partial Regex NonAlphanumeric();
     [GeneratedRegex(@"[._\s]+")]
