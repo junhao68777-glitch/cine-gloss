@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-12-05 21:09（UTC+08:00）
 
-**计划状态：** 执行中。T09 整轨验收通过，待 PR 和 CI。详见[验收](../acceptance.md)。
+**计划状态：** 已完成（2026-12-06，`451de41`）。详见[验收](../acceptance.md)。
 
 ## 规格依据
 
@@ -658,7 +658,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 全量测试通过；真实片源上带参考翻完一整轨，参考选择块、换参考、重新打开和请求记录都按规格表现，截图与原型对照无明显差异；外挂字幕整体错开 3 秒的情形在真实字幕上找回偏移；规格去掉“尚未实现”并改写为现状；登记验收、开 PR，把用户检查清单交给用户。
 
-**结果：** 本地构建、1,260 项自动测试和实片偏移测试通过。换行修复后定向测试 65 项通过，S06E03 SDH 轨达到 613 / 613，重开和切换参考全程复用缓存，请求记录保持 25 条。见[验收](../acceptance.md)和[记录](../record.md)。
+**结果：** 本地构建、1,260 项自动测试和实片偏移测试通过。换行修复后定向测试 65 项通过，S06E03 SDH 轨达到 613 / 613，重开和切换参考全程复用缓存，请求记录保持 25 条。[PR #73](https://github.com/junhao68777-glitch/cine-gloss/pull/73) 以 `feat/polish` 为目标分支，[Windows CI](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/47540941041) 通过。见[验收](../acceptance.md)和[记录](../record.md)。
 
 ### 实施步骤
 
@@ -699,7 +699,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - 新建 `docs/tasks/2026-12-05-reference/acceptance.md`（用途、日期两行；表格 A01～A08 对应 T01～T08 的自动检查，A09 为本任务步骤 1～5，每项“通过 / 失败 / 未验证”、日期、依据；“用户检查”一节列出步骤 9 的清单）和 `record.md`（问题和偏差，开头写 3～5 行摘要；含“沿用官方”比例和多斯拉克语场景抽查结论）。
   - `docs/status.md`：“进行中任务”加本任务一行并注明“等用户检查”；“下一步”删去参考译文那一段；“未完成”加“参考译文的手柄操作、外挂字幕时间对不上时的界面只由用户检查”。
   - 本计划：勾选、各任务“结果”行、计划状态。
-- [ ] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；按“全局约束”第 1 条确定 base；`git push -u origin feat/reference`；`gh pr create --base <main 或 feat/polish> --title "feat: use the video's Chinese subtitles as translation reference (TRN-24)"`，正文写做了什么、需求 ID（TRN-24）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
+- [x] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；按“全局约束”第 1 条确定 base；`git push -u origin feat/reference`；`gh pr create --base <main 或 feat/polish> --title "feat: use the video's Chinese subtitles as translation reference (TRN-24)"`，正文写做了什么、需求 ID（TRN-24）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
 - [x] **步骤 9：交给用户检查**：在回复里列出：
   1. “翻译”页参考块和说明行的观感，与原型 `reference.html` 场景 1 各案例对照；菜单的分隔线、右侧小字。
   2. 手柄：A 打开参考菜单、方向键跳过分隔线、A 选中、B 关闭；翻译中参考块不能被选中。
