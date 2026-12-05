@@ -142,8 +142,8 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：建分支并提交规划文档**（目录 `E:\watch`）：`git switch -c feat/polish`；暂存 `docs/requirements.md`、`docs/requirements-translation.md`、`docs/status.md`、`docs/product-design/product-design.md`、`product-design-visual.md`、`product-design-settings.md`、`product-design-player.md`、`product-design-player-translation.md`、`product-design-keys.md`、`docs/product-design/prototypes/polish.html`、`docs/architecture/` 下改动和新增的 `architecture*.md`、本计划；提交 `docs: plan per-track translation, back key, auto update, scan marker, dropdowns and shelf paging`。不暂存 `README.md`。
-- [ ] **步骤 2：写测试**
+- [x] **步骤 1：建分支并提交规划文档**（目录 `E:\watch`）：`git switch -c feat/polish`；暂存 `docs/requirements.md`、`docs/requirements-translation.md`、`docs/status.md`、`docs/product-design/product-design.md`、`product-design-visual.md`、`product-design-settings.md`、`product-design-player.md`、`product-design-player-translation.md`、`product-design-keys.md`、`docs/product-design/prototypes/polish.html`、`docs/architecture/` 下改动和新增的 `architecture*.md`、本计划；提交 `docs: plan per-track translation, back key, auto update, scan marker, dropdowns and shelf paging`。不暂存 `README.md`。
+- [x] **步骤 2：写测试**
   - `SqliteTranslationStoreTests.Migration_0012_keeps_existing_links`：读内嵌脚本，用内部重载只执行版本 1～11；插入一个 `media_item`、一个 `translation_revision`（`source_hash` = "h1"，`created_utc` = 1000）和旧链接（`m1`, `mkv:3`, `h1`）；再 `SqliteMigrator.Migrate(connection)`。断言 `LinkedTracks("m1")` 一项：`TrackId == "mkv:3"`、`SourceHash == "h1"`、`TrackLabel == ""`、`LinkedUtc` 为 1000 毫秒。
   - `SqliteTranslationStoreTests.Two_tracks_link_separately`：同一视频先链 `mkv:3`（时间 t1）再链 `mkv:5`（t2 > t1），再以 t3 重链 `mkv:3` 换新 `source_hash`；断言两行都在，顺序为 `mkv:3`、`mkv:5`，`mkv:3` 的 `SourceHash` 为新值。
   - `TranslationQueueTests.Second_track_of_same_media_queues_behind`：同一视频两条轨先后 `Start`，第一条用会挂起的传输替身；断言第二条 `Snapshot(key2).State == Queued`、`AheadOf(key2) == 1`、`TrackStatus(key2, hash2).IsQueued` 为真；对 `key1` 再 `Start` 不新增任务（`ActiveJobs.Count == 2`）。
@@ -151,12 +151,12 @@
   - `SqliteTranslationCacheMaintenanceTests.Lists_one_row_per_track`：同一视频两条轨各有修订；断言 `ListVideos` 两行、`TrackId` 不同，`Totals().VideoCount == 1`。
   - `SqliteTranslationCacheMaintenanceTests.Delete_one_track_keeps_other_track`：删 `(m1, mkv:3)`；断言 `mkv:3` 的修订和链接没了，`mkv:5` 的修订和链接都在。
   - 其余用到旧签名的测试改成新签名，断言不变。
-- [ ] **步骤 3：实现**
+- [x] **步骤 3：实现**
   - `0012`：`CREATE TABLE media_translation_new (media_id TEXT NOT NULL REFERENCES media_item(id) ON DELETE CASCADE, track_id TEXT NOT NULL, source_hash TEXT NOT NULL, track_label TEXT NOT NULL DEFAULT '', linked_utc INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (media_id, track_id))`；`INSERT … SELECT media_id, track_id, source_hash, '', COALESCE((SELECT MAX(created_utc) FROM translation_revision tr WHERE tr.source_hash = mt.source_hash), 0) FROM media_translation mt`；`DROP TABLE media_translation`；`ALTER TABLE media_translation_new RENAME TO media_translation`。
   - 队列：`jobs` 改为 `Dictionary<TranslationJobKey, TranslationJob>`；`activeOrder` 比较键；`TranslationJob` 用 `request.Key` 填快照和变化事件的 `TrackId`、`TrackLabel`；`StatusOf` 按第 3.3 节三步。
   - 缓存维护：`ListVideos` 按（`media_id`, `track_id`）分组；`Plan(key)` 的 `SharedWith` 为其他指向同一 `source_hash` 的链接；`Delete(key, …)` 先查这一行的 `source_hash`，再按现有逻辑删修订和指向它的全部链接。
   - 调用方：`AppServices` 里海报状态改为 `id => TranslationText.VideoStatus(queue.StatusOf(id, choices.Find(id)?.TrackId))`（`choices` 为 `ISubtitleChoiceRepository`）；缓存设置传 `queue.TrackStatus`、`queue.StopAndWaitAsync`、`queue.Forget`；`PlayerPage` 的 `UpdatePosition` 传 `translations.Key`（为空时不调用）；`TranslationPanelViewModel` 里的 `mediaId` 查询改为 `translations.Key`；`CreateRequest` 填 `TrackLabel = SubtitleTrackLabel.Name(track.Track)`（T02 换成 `Short`）。
-- [ ] **步骤 4：运行**（目录 `E:\watch`）
+- [x] **步骤 4：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

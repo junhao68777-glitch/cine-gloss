@@ -1,4 +1,5 @@
 using CineGloss.Core.Translation.Cache;
+using CineGloss.Core.Translation.Queue;
 using Microsoft.Data.Sqlite;
 
 namespace CineGloss.Infrastructure.Storage;
@@ -12,6 +13,8 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
         cmd.CommandText = """
             SELECT
                 mt.media_id,
+                mt.track_id,
+                mt.track_label,
                 mi.title,
                 CASE WHEN lt.kind = 'tv' THEN COALESCE(NULLIF(TRIM(lt.display_title), ''), lt.title) ELSE NULL END,
                 mi.season,
@@ -22,8 +25,8 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
             JOIN media_item mi ON mi.id = mt.media_id
             JOIN translation_revision tr ON tr.source_hash = mt.source_hash
             LEFT JOIN library_title lt ON lt.id = mi.title_id
-            GROUP BY mt.media_id
-            ORDER BY last_utc DESC, mt.media_id ASC;
+            GROUP BY mt.media_id, mt.track_id
+            ORDER BY last_utc DESC, mt.media_id ASC, mt.track_id ASC;
             """;
         using var reader = cmd.ExecuteReader();
         var list = new List<CachedVideo>();
@@ -61,31 +64,31 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
         return new CacheTotals(videos, bytes);
     }
 
-    public CacheDeletionPlan? Plan(string mediaId)
+    public CacheDeletionPlan? Plan(TranslationJobKey key)
     {
         var all = ListVideos();
-        var target = all.FirstOrDefault(v => string.Equals(v.MediaId, mediaId, StringComparison.Ordinal));
+        var target = all.FirstOrDefault(v => v.Key == key);
         if (target is null)
             return null;
 
         var shared = all
             .Where(v => string.Equals(v.SourceHash, target.SourceHash, StringComparison.Ordinal) &&
-                        !string.Equals(v.MediaId, target.MediaId, StringComparison.Ordinal))
+                        v.Key != key)
             .ToArray();
 
         using var conn = database.OpenConnection();
         var keys = ReadGlossaryKeys(conn, null, target.SourceHash);
         var glossaries = new List<GlossaryUse>(keys.Count);
-        foreach (var key in keys)
+        foreach (var seriesKey in keys)
         {
-            var otherCount = CountOtherSourcesUsingGlossary(conn, null, key, target.SourceHash);
-            glossaries.Add(new GlossaryUse(key, target.SeriesTitle, otherCount));
+            var otherCount = CountOtherSourcesUsingGlossary(conn, null, seriesKey, target.SourceHash);
+            glossaries.Add(new GlossaryUse(seriesKey, target.SeriesTitle, otherCount));
         }
 
         return new CacheDeletionPlan(target, shared, glossaries);
     }
 
-    public CacheDeletionResult Delete(string mediaId, bool deleteUnusedGlossaries)
+    public CacheDeletionResult Delete(TranslationJobKey key, bool deleteUnusedGlossaries)
     {
         using var conn = database.OpenConnection();
         using var tx = conn.BeginTransaction();
@@ -94,8 +97,9 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
         using (var findCmd = conn.CreateCommand())
         {
             findCmd.Transaction = tx;
-            findCmd.CommandText = "SELECT source_hash FROM media_translation WHERE media_id = $mediaId;";
-            findCmd.Parameters.AddWithValue("$mediaId", mediaId);
+            findCmd.CommandText = "SELECT source_hash FROM media_translation WHERE media_id = $mediaId AND track_id = $trackId;";
+            findCmd.Parameters.AddWithValue("$mediaId", key.MediaId);
+            findCmd.Parameters.AddWithValue("$trackId", key.TrackId);
             sourceHash = findCmd.ExecuteScalar() as string;
         }
 
@@ -121,24 +125,24 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
         if (deleteUnusedGlossaries)
         {
             var keys = ReadGlossaryKeys(conn, tx, sourceHash);
-            foreach (var key in keys)
+            foreach (var seriesKey in keys)
             {
-                if (CountOtherSourcesUsingGlossary(conn, tx, key, sourceHash) == 0)
+                if (CountOtherSourcesUsingGlossary(conn, tx, seriesKey, sourceHash) == 0)
                 {
                     using var delCtx = conn.CreateCommand();
                     delCtx.Transaction = tx;
                     delCtx.CommandText = "DELETE FROM series_context WHERE series_key = $key;";
-                    delCtx.Parameters.AddWithValue("$key", key);
+                    delCtx.Parameters.AddWithValue("$key", seriesKey);
                     if (delCtx.ExecuteNonQuery() > 0)
                     {
                         deletedGlossaries++;
-                        deletedSeriesKeys.Add(key);
+                        deletedSeriesKeys.Add(seriesKey);
                     }
 
                     using var delTrace = conn.CreateCommand();
                     delTrace.Transaction = tx;
                     delTrace.CommandText = "DELETE FROM request_trace WHERE kind = 'series' AND series_key = $key;";
-                    delTrace.Parameters.AddWithValue("$key", key);
+                    delTrace.Parameters.AddWithValue("$key", seriesKey);
                     delTrace.ExecuteNonQuery();
                 }
             }
@@ -168,8 +172,8 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
         {
             if (deletedRevisionIds.Count > 0)
                 traces.DeleteRevisionFolders(deletedRevisionIds);
-            foreach (var key in deletedSeriesKeys)
-                traces.DeleteSeriesFolder(key);
+            foreach (var seriesKey in deletedSeriesKeys)
+                traces.DeleteSeriesFolder(seriesKey);
         }
 
         return new CacheDeletionResult(deletedRevisions, deletedVideos, deletedGlossaries);
@@ -178,11 +182,13 @@ public sealed class SqliteTranslationCacheMaintenance(SqliteDatabase database, S
     private static CachedVideo ReadCachedVideo(SqliteDataReader reader) => new(
         reader.GetString(0),
         reader.GetString(1),
-        reader.IsDBNull(2) ? null : reader.GetString(2),
-        reader.IsDBNull(3) ? null : reader.GetInt32(3),
-        reader.IsDBNull(4) ? null : reader.GetInt32(4),
-        reader.GetString(5),
-        DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(6)));
+        reader.GetString(2),
+        reader.GetString(3),
+        reader.IsDBNull(4) ? null : reader.GetString(4),
+        reader.IsDBNull(5) ? null : reader.GetInt32(5),
+        reader.IsDBNull(6) ? null : reader.GetInt32(6),
+        reader.GetString(7),
+        DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(8)));
 
     private static List<string> ReadGlossaryKeys(SqliteConnection conn, SqliteTransaction? tx, string sourceHash)
     {

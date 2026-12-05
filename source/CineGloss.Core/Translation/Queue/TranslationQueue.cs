@@ -28,7 +28,7 @@ public sealed class TranslationQueue : IDisposable
     private readonly IRequestTraceStore? traces;
 
     private readonly object gate = new();
-    private readonly Dictionary<string, TranslationJob> jobs = new(StringComparer.Ordinal);
+    private readonly Dictionary<TranslationJobKey, TranslationJob> jobs = new();
     private readonly LinkedList<TranslationJob> pending = new();
     private readonly List<TranslationJob> activeOrder = [];
     private readonly SemaphoreSlim signal = new(0);
@@ -108,10 +108,10 @@ public sealed class TranslationQueue : IDisposable
     public void RememberSearchConsent() => settings.Update(s =>
         s with { Translation = s.Translation with { WebSearchConsented = true } });
 
-    public JobSnapshot? Snapshot(string mediaId)
+    public JobSnapshot? Snapshot(TranslationJobKey key)
     {
         lock (gate)
-            return jobs.TryGetValue(mediaId, out var job) ? job.Snapshot : null;
+            return jobs.TryGetValue(key, out var job) ? job.Snapshot : null;
     }
 
     public IReadOnlyList<JobSnapshot> ActiveJobs
@@ -138,10 +138,10 @@ public sealed class TranslationQueue : IDisposable
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (jobs.TryGetValue(request.MediaId, out var existing) && existing.IsActive)
+            if (jobs.TryGetValue(request.Key, out var existing) && existing.IsActive)
                 return;
 
-            store.LinkMedia(request.MediaId, request.TrackId, request.SourceHash);
+            store.LinkMedia(new TrackLink(request.MediaId, request.TrackId, request.TrackLabel, request.SourceHash, clock.UtcNow));
 
             job = new TranslationJob(
                 request,
@@ -160,8 +160,8 @@ public sealed class TranslationQueue : IDisposable
                 contexts,
                 traces);
 
-            jobs[request.MediaId] = job;
-            activeOrder.RemoveAll(j => j.MediaId == request.MediaId);
+            jobs[request.Key] = job;
+            activeOrder.RemoveAll(j => j.Key == request.Key);
             activeOrder.Add(job);
             pending.AddLast(job);
         }
@@ -170,16 +170,16 @@ public sealed class TranslationQueue : IDisposable
             "translation.job",
             FormattableString.Invariant($"media={request.MediaId} state=queued done=0 total={request.Cues.Count}"));
 
-        RaiseChanged(new TranslationChanged(request.MediaId, TranslationChangeKind.JobAdded, null, null));
+        RaiseChanged(new TranslationChanged(request.MediaId, TranslationChangeKind.JobAdded, null, null) { TrackId = request.TrackId });
         signal.Release();
     }
 
-    public void Stop(string mediaId)
+    public void Stop(TranslationJobKey key)
     {
         TranslationJob? job;
         lock (gate)
         {
-            if (!jobs.TryGetValue(mediaId, out job))
+            if (!jobs.TryGetValue(key, out job))
                 return;
             pending.Remove(job);
         }
@@ -187,23 +187,23 @@ public sealed class TranslationQueue : IDisposable
         job.RequestStop();
     }
 
-    public async Task<bool> StopAndWaitAsync(string mediaId, TimeSpan timeout, CancellationToken ct)
+    public async Task<bool> StopAndWaitAsync(TranslationJobKey key, TimeSpan timeout, CancellationToken ct)
     {
         TranslationJob? job;
         lock (gate)
         {
-            if (!jobs.TryGetValue(mediaId, out job) || !job.IsActive)
+            if (!jobs.TryGetValue(key, out job) || !job.IsActive)
                 return true;
         }
 
         var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnChanged(object? _, TranslationChanged e)
         {
-            if (!string.Equals(e.MediaId, mediaId, StringComparison.Ordinal))
+            if (new TranslationJobKey(e.MediaId, e.TrackId) != key)
                 return;
             lock (gate)
             {
-                if (!jobs.TryGetValue(mediaId, out var current) || !current.IsActive)
+                if (!jobs.TryGetValue(key, out var current) || !current.IsActive)
                     stopped.TrySetResult(true);
             }
         }
@@ -211,10 +211,10 @@ public sealed class TranslationQueue : IDisposable
         Changed += OnChanged;
         try
         {
-            Stop(mediaId);
+            Stop(key);
             lock (gate)
             {
-                if (!jobs.TryGetValue(mediaId, out var current) || !current.IsActive)
+                if (!jobs.TryGetValue(key, out var current) || !current.IsActive)
                     return true;
             }
 
@@ -225,7 +225,7 @@ public sealed class TranslationQueue : IDisposable
 
             ct.ThrowIfCancellationRequested();
             lock (gate)
-                return !jobs.TryGetValue(mediaId, out var current) || !current.IsActive;
+                return !jobs.TryGetValue(key, out var current) || !current.IsActive;
         }
         finally
         {
@@ -233,44 +233,90 @@ public sealed class TranslationQueue : IDisposable
         }
     }
 
-    public void Forget(string mediaId)
+    public void Forget(TranslationJobKey key)
     {
         bool removed;
         lock (gate)
         {
-            if (!jobs.TryGetValue(mediaId, out var job) || job.IsActive)
+            if (!jobs.TryGetValue(key, out var job) || job.IsActive)
                 return;
-            jobs.Remove(mediaId);
-            activeOrder.RemoveAll(j => string.Equals(j.MediaId, mediaId, StringComparison.Ordinal));
+            jobs.Remove(key);
+            activeOrder.RemoveAll(j => j.Key == key);
             removed = true;
         }
 
         if (removed)
-            RaiseChanged(new TranslationChanged(mediaId, TranslationChangeKind.JobRemoved, null, null));
+            RaiseChanged(new TranslationChanged(key.MediaId, TranslationChangeKind.JobRemoved, null, null) { TrackId = key.TrackId });
     }
 
-    public void RetryFailed(string mediaId) => EnqueueRetry(mediaId, null);
+    public void RetryFailed(TranslationJobKey key) => EnqueueRetry(key, null);
 
-    public void RetryBatch(string mediaId, string label) => EnqueueRetry(mediaId, label);
+    public void RetryBatch(TranslationJobKey key, string label) => EnqueueRetry(key, label);
 
-    public void UpdatePosition(string mediaId, int cueIndex)
+    public void UpdatePosition(TranslationJobKey key, int cueIndex)
     {
         TranslationJob? job;
         lock (gate)
-            jobs.TryGetValue(mediaId, out job);
+            jobs.TryGetValue(key, out job);
         job?.UpdatePosition(cueIndex);
     }
 
-    public VideoTranslationStatus StatusOf(string mediaId)
+    public int AheadOf(TranslationJobKey key)
     {
-        var snap = Snapshot(mediaId);
-        if (snap is { State: JobState.Queued or JobState.PreparingContext or JobState.Running })
-            return new VideoTranslationStatus(VideoTranslationState.Partial, snap.DoneCues, snap.TotalCues, IsActive: true);
+        lock (gate)
+        {
+            var ahead = 0;
+            foreach (var job in activeOrder)
+            {
+                if (!job.IsActive)
+                    continue;
+                if (job.Key == key)
+                    return ahead;
+                ahead++;
+            }
+            return 0;
+        }
+    }
 
-        var sourceHash = store.LinkedSourceHash(mediaId);
-        if (string.IsNullOrEmpty(sourceHash))
-            return new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, IsActive: false);
+    public VideoTranslationStatus TrackStatus(TranslationJobKey key, string sourceHash) =>
+        ActiveStatus(Snapshot(key)) ?? CachedStatus(sourceHash);
 
+    public VideoTranslationStatus StatusOf(string mediaId, string? preferredTrackId)
+    {
+        JobSnapshot? queued = null;
+        lock (gate)
+        {
+            foreach (var job in activeOrder)
+            {
+                if (job.Key.MediaId != mediaId)
+                    continue;
+                var snapshot = job.Snapshot;
+                if (snapshot.State == JobState.Queued)
+                    queued ??= snapshot;
+                else if (ActiveStatus(snapshot) is { } running)
+                    return running;
+            }
+        }
+        if (ActiveStatus(queued) is { } waiting)
+            return waiting;
+
+        var links = store.LinkedTracks(mediaId);
+        var link = links.FirstOrDefault(track => track.TrackId == preferredTrackId) ?? links.FirstOrDefault();
+        return link is not null
+            ? CachedStatus(link.SourceHash)
+            : new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, IsActive: false);
+    }
+
+    private static VideoTranslationStatus? ActiveStatus(JobSnapshot? snapshot) =>
+        snapshot is { State: JobState.Queued or JobState.PreparingContext or JobState.Running }
+            ? new VideoTranslationStatus(VideoTranslationState.Partial, snapshot.DoneCues, snapshot.TotalCues, IsActive: true)
+            {
+                IsQueued = snapshot.State == JobState.Queued
+            }
+            : null;
+
+    private VideoTranslationStatus CachedStatus(string sourceHash)
+    {
         var display = Display(sourceHash);
         if (display.Source is DisplaySource.CurrentReady or DisplaySource.OldConfig && display.Revision is { } readyRev)
             return new VideoTranslationStatus(VideoTranslationState.Translated, readyRev.CueCount, readyRev.CueCount, IsActive: false);
@@ -327,17 +373,17 @@ public sealed class TranslationQueue : IDisposable
         signal.Dispose();
     }
 
-    private void EnqueueRetry(string mediaId, string? label)
+    private void EnqueueRetry(TranslationJobKey key, string? label)
     {
         TranslationJob? job;
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (!jobs.TryGetValue(mediaId, out job))
+            if (!jobs.TryGetValue(key, out job))
                 return;
             if (!job.PrepareRetry(label))
                 return;
-            activeOrder.RemoveAll(j => j.MediaId == mediaId);
+            activeOrder.RemoveAll(j => j.Key == key);
             activeOrder.Add(job);
             pending.AddLast(job);
         }

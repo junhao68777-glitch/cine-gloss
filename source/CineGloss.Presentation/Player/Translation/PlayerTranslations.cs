@@ -4,6 +4,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 
 namespace CineGloss.Presentation.Player.Translation;
@@ -40,6 +41,7 @@ public sealed class PlayerTranslations : IDisposable
     public SeriesContextRecord? LockedContext { get; private set; }
     public IReadOnlyList<GlossaryEntry> Glossary => LockedContext?.Glossary ?? [];
     public LoadedSubtitleTrack? Track { get; private set; }
+    public TranslationJobKey? Key => Track is { } track ? new(mediaId, track.Track.Id) : null;
     public TranslationDisplay Display { get; private set; }
     public IReadOnlyList<ProgressSegment> Segments { get; private set; } = [];
 
@@ -84,7 +86,8 @@ public sealed class PlayerTranslations : IDisposable
             Series = Series,
             AllowSearch = allowSearch,
             Season = season,
-            Episode = episode
+            Episode = episode,
+            TrackLabel = SubtitleTrackLabel.Name(track.Track)
         };
     }
 
@@ -95,7 +98,7 @@ public sealed class PlayerTranslations : IDisposable
     {
         if (ResultFor(cueIndex) is not null)
             return false;
-        var snap = queue.Snapshot(mediaId);
+        var snap = Key is { } key ? queue.Snapshot(key) : null;
         return snap is { State: JobState.Queued or JobState.PreparingContext or JobState.Running };
     }
 
@@ -115,7 +118,7 @@ public sealed class PlayerTranslations : IDisposable
         var sameMedia = string.Equals(e.MediaId, mediaId, StringComparison.Ordinal);
         var sameHash = !sameMedia &&
                        trackHash is not null &&
-                       string.Equals(queue.Snapshot(e.MediaId)?.SourceHash, trackHash, StringComparison.Ordinal);
+                       string.Equals(queue.Snapshot(new TranslationJobKey(e.MediaId, e.TrackId))?.SourceHash, trackHash, StringComparison.Ordinal);
         if (!sameMedia && !sameHash)
             return;
 
@@ -147,7 +150,7 @@ public sealed class PlayerTranslations : IDisposable
         if (totalSeconds <= 0)
             return [];
 
-        var snap = queue.Snapshot(mediaId);
+        var snap = Key is { } key ? queue.Snapshot(key) : null;
         if (snap is { Rows.Count: > 0 })
         {
             var list = new List<ProgressSegment>(snap.Rows.Count);

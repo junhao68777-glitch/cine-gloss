@@ -223,7 +223,7 @@ public sealed class MetadataServiceTests : IDisposable
         var titleId = Assert.Single(repository.ListTitles(MediaKind.Tv)).Id;
         var watch = new WatchRecord(mediaId, BaseTime.AddMinutes(5), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(55), false);
         watchHistory.Save(watch);
-        translations.LinkMedia(mediaId, "1", "hash-abc");
+        translations.LinkMedia(new(mediaId, "1", "", "hash-abc", DateTimeOffset.UnixEpoch));
 
         var provider = new FakeProvider();
         using var service = new MetadataService(repository, provider, new LibraryChanges(), paths, new FixedClock(BaseTime), new NullLog());
@@ -236,7 +236,7 @@ public sealed class MetadataServiceTests : IDisposable
         Assert.Equal("TMDB-999", detail.Summary.Title);
         Assert.Equal(mediaId, Assert.Single(detail.Files).MediaId);
         Assert.Equal(watch, watchHistory.Find(mediaId));
-        Assert.Equal("hash-abc", translations.LinkedSourceHash(mediaId));
+        Assert.Equal("hash-abc", Assert.Single(translations.LinkedTracks(mediaId)).SourceHash);
     }
 
     private static ScannedFile Scanned(string path, long size) =>

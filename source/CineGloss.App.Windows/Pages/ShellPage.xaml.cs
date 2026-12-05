@@ -1,3 +1,4 @@
+using CineGloss.Core.Translation.Queue;
 using System.ComponentModel;
 using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Input;
@@ -28,7 +29,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
-    private KeyedRows<QueueRowItem, TaskRowView>? taskRows;
+    private KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
     /// <summary>Scroll distance after which the top bar turns to glass (UX-NAV-01).</summary>
@@ -195,8 +196,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         TasksBadgeText.Text = tasks.BadgeText;
         PulseDot(tasks.IsVisible && tasks.IsRunning);
-        taskRows ??= new KeyedRows<QueueRowItem, TaskRowView>(
-            TasksListHost, item => item.MediaId, CreateTaskRow, UpdateTaskRow, row => row.Root);
+        taskRows ??= new KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>(
+            TasksListHost, item => item.Key, CreateTaskRow, UpdateTaskRow, row => row.Root);
         taskRows.Show(tasks.Items);
         for (var i = 0; i < TasksListHost.Children.Count; i++)
         {

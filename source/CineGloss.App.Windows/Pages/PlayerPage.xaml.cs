@@ -62,6 +62,7 @@ public sealed partial class PlayerPage : Page
     private TranslationModelChoice? modelChoice;
     private TranslationQueue? translationQueue;
     private int? lastReportedCue;
+    private TranslationJobKey? lastReportedTrack;
     private FlyoutBase? openFlyout;
     private Storyboard? controlsAnimation;
     private bool syncingVolume;
@@ -209,7 +210,6 @@ public sealed partial class PlayerPage : Page
             translations.ResultFor, () => translations.Glossary);
         translations.Changed += OnTranslationsChanged;
         var panelVm = new TranslationPanelViewModel(
-            opening.MediaId,
             translationQueue,
             translations,
             retranslate => translations.CreateRequest(opening.Title, subtitles.CurrentListIndex ?? 0, retranslate),
@@ -326,11 +326,12 @@ public sealed partial class PlayerPage : Page
             SidePanel.SetItems(subs.ListItems);
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
             translationPanel?.SetCurrentCue(subs.CurrentListIndex);
-            if (subs.CurrentListIndex is { } cueIdx && session is { } curSession &&
-                (lastReportedCue is null || Math.Abs(cueIdx - lastReportedCue.Value) > 1))
+            if (subs.CurrentListIndex is { } cueIdx && playerTranslations?.Key is { } key &&
+                (key != lastReportedTrack || lastReportedCue is null || Math.Abs(cueIdx - lastReportedCue.Value) > 1))
             {
+                lastReportedTrack = key;
                 lastReportedCue = cueIdx;
-                translationQueue?.UpdatePosition(curSession.MediaId, cueIdx);
+                translationQueue?.UpdatePosition(key, cueIdx);
             }
         }
         UpdateTranslationControls();

@@ -4,6 +4,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Running;
 using CineGloss.Core.Translation.Tracing;
 
@@ -115,7 +116,7 @@ public sealed class MemoryTranslationStore : ITranslationStore
     private long promoteSeq = 1;
     private readonly List<(TranslationRevision Rev, long CompletedSeq)> revisions = [];
     private readonly Dictionary<long, Dictionary<int, CueResult>> results = [];
-    private readonly Dictionary<string, (string TrackId, string SourceHash)> links = new(StringComparer.Ordinal);
+    private readonly Dictionary<TranslationJobKey, TrackLink> links = new();
 
     public TranslationRevision? Find(string cacheKey, RevisionState state)
     {
@@ -200,16 +201,16 @@ public sealed class MemoryTranslationStore : ITranslationStore
         }
     }
 
-    public void LinkMedia(string mediaId, string trackId, string sourceHash)
+    public void LinkMedia(TrackLink link)
     {
         lock (gate)
-            links[mediaId] = (trackId, sourceHash);
+            links[new TranslationJobKey(link.MediaId, link.TrackId)] = link;
     }
 
-    public string? LinkedSourceHash(string mediaId)
+    public IReadOnlyList<TrackLink> LinkedTracks(string mediaId)
     {
         lock (gate)
-            return links.TryGetValue(mediaId, out var v) ? v.SourceHash : null;
+            return links.Values.Where(link => link.MediaId == mediaId).OrderByDescending(link => link.LinkedUtc).ToArray();
     }
 }
 

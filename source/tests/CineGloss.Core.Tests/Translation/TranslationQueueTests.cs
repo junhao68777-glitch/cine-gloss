@@ -70,7 +70,7 @@ public sealed class TranslationQueueTests
         void Handler(object? _, TranslationChanged e)
         {
             if (e.MediaId != mediaId) return;
-            var snap = queue.Snapshot(mediaId);
+            var snap = queue.Snapshot(new TranslationJobKey(mediaId, "t1"));
             if (predicate(snap))
                 tcs.TrySetResult(snap!);
         }
@@ -78,7 +78,7 @@ public sealed class TranslationQueueTests
         queue.Changed += Handler;
         try
         {
-            var initial = queue.Snapshot(mediaId);
+            var initial = queue.Snapshot(new TranslationJobKey(mediaId, "t1"));
             if (predicate(initial))
                 return initial!;
             using var cts = new CancellationTokenSource(timeoutMs);
@@ -114,15 +114,15 @@ public sealed class TranslationQueueTests
         var (queue, transport, _, _, _, _) = Create();
         using (queue)
         {
-            Assert.True(await queue.StopAndWaitAsync("none", TimeSpan.FromSeconds(1), CancellationToken.None));
+            Assert.True(await queue.StopAndWaitAsync(new TranslationJobKey("none", "t1"), TimeSpan.FromSeconds(1), CancellationToken.None));
 
             transport.EnqueueHang();
             queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
 
-            var stopped = await queue.StopAndWaitAsync("m1", TimeSpan.FromSeconds(10), CancellationToken.None);
+            var stopped = await queue.StopAndWaitAsync(new TranslationJobKey("m1", "t1"), TimeSpan.FromSeconds(10), CancellationToken.None);
             Assert.True(stopped);
-            Assert.Equal(JobState.Stopped, queue.Snapshot("m1")?.State);
+            Assert.Equal(JobState.Stopped, queue.Snapshot(new TranslationJobKey("m1", "t1"))?.State);
         }
     }
 
@@ -136,10 +136,10 @@ public sealed class TranslationQueueTests
             queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
 
-            queue.Forget("m1");
-            Assert.NotNull(queue.Snapshot("m1"));
+            queue.Forget(new TranslationJobKey("m1", "t1"));
+            Assert.NotNull(queue.Snapshot(new TranslationJobKey("m1", "t1")));
 
-            Assert.True(await queue.StopAndWaitAsync("m1", TimeSpan.FromSeconds(10), CancellationToken.None));
+            Assert.True(await queue.StopAndWaitAsync(new TranslationJobKey("m1", "t1"), TimeSpan.FromSeconds(10), CancellationToken.None));
 
             var removedCount = 0;
             queue.Changed += (_, e) =>
@@ -147,8 +147,8 @@ public sealed class TranslationQueueTests
                 if (e.MediaId == "m1" && e.Kind == TranslationChangeKind.JobRemoved)
                     removedCount++;
             };
-            queue.Forget("m1");
-            Assert.Null(queue.Snapshot("m1"));
+            queue.Forget(new TranslationJobKey("m1", "t1"));
+            Assert.Null(queue.Snapshot(new TranslationJobKey("m1", "t1")));
             Assert.Equal(1, removedCount);
         }
     }
@@ -202,12 +202,53 @@ public sealed class TranslationQueueTests
         queue.Start(new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(10), "hash2", 0, false));
 
         await gated.WaitForInFlightCountAsync(1);
-        Assert.Equal(JobState.Queued, queue.Snapshot("m2")?.State);
+        Assert.Equal(JobState.Queued, queue.Snapshot(new TranslationJobKey("m2", "t1"))?.State);
         Assert.Equal(2, queue.ActiveJobs.Count);
 
         gated.ReleaseAll();
         await WaitForStateAsync(queue, "m2", s => s?.State == JobState.Completed);
         Assert.Empty(queue.ActiveJobs);
+    }
+
+    [Fact]
+    public async Task Second_track_of_same_media_queues_behind()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using var ownedQueue = queue;
+        transport.EnqueueHang();
+        var first = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false);
+        var second = first with { TrackId = "mkv:5", SourceHash = "hash2" };
+        queue.Start(first);
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running);
+        queue.Start(second);
+        queue.Start(first);
+
+        Assert.Equal(JobState.Queued, queue.Snapshot(second.Key)?.State);
+        Assert.Equal(1, queue.AheadOf(second.Key));
+        Assert.True(queue.TrackStatus(second.Key, second.SourceHash).IsQueued);
+        Assert.Equal(2, queue.ActiveJobs.Count);
+    }
+
+    [Fact]
+    public async Task Status_prefers_active_then_choice_then_latest()
+    {
+        var (queue, transport, store, _, _, _) = Create();
+        using var ownedQueue = queue;
+        var first = store.CreateBuilding("hash1", "fp", "old-1", null, 3, T0);
+        var second = store.CreateBuilding("hash2", "fp", "old-2", null, 5, T0);
+        store.Promote(first.Id);
+        store.Promote(second.Id);
+        store.LinkMedia(new("m1", "t1", "English", "hash1", T0));
+        store.LinkMedia(new("m1", "mkv:5", "SDH", "hash2", T0.AddSeconds(1)));
+
+        Assert.Equal(5, queue.StatusOf("m1", null).Total);
+        Assert.Equal(3, queue.StatusOf("m1", "t1").Total);
+        Assert.Equal(5, queue.StatusOf("m1", "file:x.srt").Total);
+
+        transport.EnqueueHang();
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false));
+        await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running);
+        Assert.True(queue.StatusOf("m1", "mkv:5").IsActive);
     }
 
     [Fact]
@@ -223,7 +264,7 @@ public sealed class TranslationQueueTests
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(40), "hash1", 0, false));
         await gated.WaitForInFlightCountAsync(2);
 
-        queue.UpdatePosition("m1", 35);
+        queue.UpdatePosition(new TranslationJobKey("m1", "t1"), 35);
         gated.ReleaseOne();
         await gated.WaitForTotalStartedAsync(3);
 
@@ -251,7 +292,7 @@ public sealed class TranslationQueueTests
         // Let batch 1 finish and wait until its results are stored, then stop.
         gated.ReleaseOne();
         await WaitForStateAsync(queue, "m1", s => s is not null && s.DoneCues >= 10);
-        queue.Stop("m1");
+        queue.Stop(new TranslationJobKey("m1", "t1"));
         await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped);
 
         var doneBeforeContinue = queue.Display("hash1").Results.Keys.ToHashSet();
@@ -384,7 +425,7 @@ public sealed class TranslationQueueTests
             Assert.Contains(failed.Rows, r => r.State == BatchState.Failed);
 
             transport.Fallback = req => AnswerAll(req);
-            queue.RetryFailed("m1");
+            queue.RetryFailed(new TranslationJobKey("m1", "t1"));
             var done = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
             Assert.Equal(10, done.DoneCues);
         }
@@ -457,21 +498,21 @@ public sealed class TranslationQueueTests
             transport, store, () => null, settings, secrets,
             new ManualDelay(), new FixedClock(DateTimeOffset.UnixEpoch), new MemoryLog(), () => 0.5);
 
-        Assert.Equal(VideoTranslationState.NotTranslated, queue.StatusOf("m1").State);
+        Assert.Equal(VideoTranslationState.NotTranslated, queue.StatusOf("m1", null).State);
 
         var cues = MakeCues(2);
         transport.EnqueueContent("""{"items":[{"id":0,"translation":"一","glosses":[]},{"id":1,"translation":"二","glosses":[]}]}""");
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         queue.Changed += (_, e) =>
         {
-            if (e.MediaId == "m1" && queue.Snapshot("m1")?.State == JobState.Completed)
+            if (e.MediaId == "m1" && queue.Snapshot(new TranslationJobKey("m1", "t1"))?.State == JobState.Completed)
                 done.TrySetResult();
         };
 
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash-status", 0, false));
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        var status = queue.StatusOf("m1");
+        var status = queue.StatusOf("m1", null);
         Assert.Equal(VideoTranslationState.Translated, status.State);
         Assert.False(status.IsActive);
         Assert.Equal(2, status.Done);
@@ -531,9 +572,9 @@ public sealed class TranslationQueueTests
         {
             queue.Start(request);
             await requestSent.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
-            Assert.Equal(ContextState.FailedSkipped, queue.Snapshot("m1")?.Context);
+            Assert.Equal(ContextState.FailedSkipped, queue.Snapshot(new TranslationJobKey("m1", "t1"))?.Context);
             Assert.Null(store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Building)!.Glossary);
-            queue.Stop("m1");
+            queue.Stop(new TranslationJobKey("m1", "t1"));
         }
         finally
         {
@@ -751,13 +792,13 @@ public sealed class TranslationQueueTests
             Assert.NotEmpty(failed.Rows[0].TraceIds);
 
             transport.Fallback = req => AnswerAll(req);
-            queue.RetryBatch("m1", firstLabel);
+            queue.RetryBatch(new TranslationJobKey("m1", "t1"), firstLabel);
             var afterSingle = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
             var retriedFirst = traces.Saved.Last(s => s.Record.BatchLabel == firstLabel).Record;
             Assert.Equal(BatchOrigin.UserRetry, retriedFirst.Origin);
             Assert.Single(afterSingle.Rows[0].TraceIds);
 
-            queue.RetryFailed("m1");
+            queue.RetryFailed(new TranslationJobKey("m1", "t1"));
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
             var retriedSecond = traces.Saved.Last(s => s.Record.BatchLabel == failed.Rows[1].Label).Record;
             Assert.Equal(BatchOrigin.RetryFailed, retriedSecond.Origin);

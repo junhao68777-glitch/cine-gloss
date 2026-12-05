@@ -86,18 +86,54 @@ public sealed class SqliteTranslationStoreTests : IDisposable
     }
 
     [Fact]
-    public void Link_media_overwrites()
+    public void Migration_0012_keeps_existing_links()
+    {
+        var assembly = typeof(SqliteMigrator).Assembly;
+        var scripts = new List<(int, string)>();
+        foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith("migrations/", StringComparison.Ordinal)))
+        {
+            var version = int.Parse(name.AsSpan("migrations/".Length, 4), System.Globalization.CultureInfo.InvariantCulture);
+            if (version > 11)
+                continue;
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+            scripts.Add((version, reader.ReadToEnd()));
+        }
+
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DbPath, ForeignKeys = true }.ToString());
+        connection.Open();
+        SqliteMigrator.Migrate(connection, scripts);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO media_item(id, path, size, last_write_utc, title, created_utc)
+            VALUES ('m1', 'movie.mkv', 100, 1000, 'Movie', 1000);
+            INSERT INTO translation_revision(source_hash, profile_fingerprint, cache_key, state, cue_count, created_utc)
+            VALUES ('h1', 'fp', 'key', 'ready', 5, 1000);
+            INSERT INTO media_translation(media_id, track_id, source_hash) VALUES ('m1', 'mkv:3', 'h1');
+            """;
+        command.ExecuteNonQuery();
+        SqliteMigrator.Migrate(connection);
+
+        var store = new SqliteTranslationStore(new SqliteDatabase(DbPath));
+        Assert.Equal(new TrackLink("m1", "mkv:3", "", "h1", DateTimeOffset.FromUnixTimeMilliseconds(1000)),
+            Assert.Single(store.LinkedTracks("m1")));
+    }
+
+    [Fact]
+    public void Two_tracks_link_separately()
     {
         var db = new SqliteDatabase(DbPath);
         var mediaRepo = new SqliteMediaItemRepository(db);
         var item = mediaRepo.GetOrAdd(new VideoIdentity(@"E:\videos\ep1.mkv", 100, T0));
         var store = new SqliteTranslationStore(db);
+        var first = new TrackLink(item.Id, "mkv:3", "English · SRT", "hash-a", T0);
+        var second = new TrackLink(item.Id, "mkv:5", "SDH · SRT", "hash-b", T0.AddSeconds(1));
+        var updated = first with { SourceHash = "hash-c", LinkedUtc = T0.AddSeconds(2) };
 
-        store.LinkMedia(item.Id, "mkv:0", "hash-a");
-        Assert.Equal("hash-a", store.LinkedSourceHash(item.Id));
+        store.LinkMedia(first);
+        store.LinkMedia(second);
+        store.LinkMedia(updated);
 
-        store.LinkMedia(item.Id, "mkv:1", "hash-b");
-        Assert.Equal("hash-b", store.LinkedSourceHash(item.Id));
+        Assert.Equal([updated, second], store.LinkedTracks(item.Id));
     }
 
     [Fact]

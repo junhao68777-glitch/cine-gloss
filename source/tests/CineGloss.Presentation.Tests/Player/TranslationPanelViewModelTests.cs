@@ -49,7 +49,7 @@ public sealed class TranslationPanelViewModelTests
         var track = MakeTrack(cueCount);
         translations.SetTrack(track);
         var vm = new TranslationPanelViewModel(
-            "m1", queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher, traces);
+            queue, translations, retranslate => translations.CreateRequest("Sample", 0, retranslate), dispatcher, traces);
         return (vm, queue, transport, store, settings, secrets, translations);
     }
 

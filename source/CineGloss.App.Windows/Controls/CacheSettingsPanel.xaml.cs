@@ -64,7 +64,7 @@ public sealed partial class CacheSettingsPanel : UserControl
         var smallButton = (Style)Application.Current.Resources["CgSmallButtonStyle"];
         foreach (var item in viewModel.Items)
         {
-            var deleteButton = new Button { Content = "删除缓存", Tag = item.MediaId, Style = smallButton, IsEnabled = !deleting };
+            var deleteButton = new Button { Content = "删除缓存", Tag = item.Key, Style = smallButton, IsEnabled = !deleting };
             deleteButton.Click += OnDeleteClick;
             VideosList.Children.Add(new SettingsRow { Label = item.Title, Hint = item.StatusText, Control = deleteButton });
         }
@@ -73,13 +73,13 @@ public sealed partial class CacheSettingsPanel : UserControl
 
     private async void OnDeleteClick(object sender, RoutedEventArgs e)
     {
-        if (deleting || sender is not Button { Tag: string mediaId })
+        if (deleting || sender is not Button { Tag: TranslationJobKey key })
             return;
 
         ErrorText.Visibility = Visibility.Collapsed;
         ErrorText.Text = string.Empty;
 
-        var prompt = viewModel.PrepareDelete(mediaId);
+        var prompt = viewModel.PrepareDelete(key);
         if (prompt is null)
         {
             Refresh();

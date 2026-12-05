@@ -53,13 +53,13 @@ public sealed partial class TranslationPanel : UserControl
     public event Action<string>? ToastRequested;
     public event Action<TraceTarget, UIElement>? TraceRequested;
 
-    private readonly KeyedRows<QueueRowItem, QueueRowView> queueRows;
+    private readonly KeyedRows<TranslationJobKey, QueueRowItem, QueueRowView> queueRows;
 
     public TranslationPanel()
     {
         InitializeComponent();
-        queueRows = new KeyedRows<QueueRowItem, QueueRowView>(
-            QueueListHost, item => item.MediaId, CreateQueueRow, UpdateQueueRow, row => row.Root);
+        queueRows = new KeyedRows<TranslationJobKey, QueueRowItem, QueueRowView>(
+            QueueListHost, item => item.Key, CreateQueueRow, UpdateQueueRow, row => row.Root);
         FocusDriver.Track(MoreMenu);
         FilterSwitch.Items = ["全部", "进行中", "失败", "已完成"];
         FilterSwitch.SelectedIndex = 0;

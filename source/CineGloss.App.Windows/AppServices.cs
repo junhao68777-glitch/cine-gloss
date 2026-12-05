@@ -160,7 +160,7 @@ internal sealed class AppServices : IDisposable
                 var queue = services.GetRequiredService<TranslationQueue>();
                 return new CacheSettingsViewModel(
                     services.GetRequiredService<ITranslationCacheMaintenance>(),
-                    queue.StatusOf,
+                    queue.TrackStatus,
                     queue.StopAndWaitAsync,
                     queue.Forget,
                     services.GetRequiredService<IAppLog>());
@@ -177,12 +177,13 @@ internal sealed class AppServices : IDisposable
             .AddTransient(services =>
             {
                 var queue = services.GetRequiredService<TranslationQueue>();
+                var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
                 return new HomeViewModel(
                     services.GetRequiredService<ILibraryRepository>(),
                     services.GetRequiredService<IWatchHistoryRepository>(),
                     services.GetRequiredService<IMediaItemRepository>(),
                     services.GetRequiredService<LibraryImages>(),
-                    queue.StatusOf,
+                    id => queue.StatusOf(id, choices.Find(id)?.TrackId),
                     File.Exists,
                     TimeZoneInfo.Local);
             })
@@ -190,11 +191,12 @@ internal sealed class AppServices : IDisposable
             {
                 var queue = services.GetRequiredService<TranslationQueue>();
                 var images = services.GetRequiredService<LibraryImages>();
+                var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(),
                     File.Exists,
                     TimeZoneInfo.Local,
-                    id => TranslationText.VideoStatus(queue.StatusOf(id)),
+                    id => TranslationText.VideoStatus(queue.StatusOf(id, choices.Find(id)?.TrackId)),
                     id => images.Frame($"{id}.jpg"));
             })
             .BuildServiceProvider();

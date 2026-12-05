@@ -56,12 +56,13 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
     {
         var titleId = e.Parameter is long id ? id : 0L;
         var services = ((App)Application.Current).Services.Provider;
+        var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
         viewModel = new TitleDetailViewModel(
             titleId,
             services.GetRequiredService<ILibraryRepository>(),
             services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<LibraryImages>(),
-            queue.StatusOf);
+            id => queue.StatusOf(id, choices.Find(id)?.TrackId));
         overviewExpanded = false;
         Refresh();
     }
