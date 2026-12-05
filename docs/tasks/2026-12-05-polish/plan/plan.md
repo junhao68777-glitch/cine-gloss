@@ -299,7 +299,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务。
 
-**结果：**
+**结果：** 7240173。Debug 构建 0 警告，播放器视图模型定向测试通过。
 
 ### 实施步骤
 
@@ -339,10 +339,10 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试** `ShelfPagingTests`：卡片宽 200、间距 22、`margin` 56、视口 1000，第 i 张 `Start = 56 + 222·i`，共 10 张，`maxOffset = 56 + 222·9 + 200 + 56 − 1000 = 1310`。`Next_moves_first_hidden_card_to_front`：`Next(…, 0, …) == 888`。`Previous_makes_old_first_card_last_visible`：`Previous(…, 888, …) == 222`。`Next_clamps_to_end`：`Next(…, 1200, …) == 1310`。`Previous_clamps_to_start`：`Previous(…, 100, …) == 0`。
-- [ ] **步骤 2：实现** `ShelfPaging` 与 `ShelfPager`：卡片位置用 `TransformToVisual(content)` 取；滚轮转发按 `architecture-input.md` 第 5.2 节，在 `Target.Content` 的 `PointerWheelChanged` 里处理。
-- [ ] **步骤 3：预案**：T09 实测竖向滚轮仍让行横向滚动时，改为在 `ShelfPager` 里给 `Target` 用 `AddHandler(UIElement.PointerWheelChangedEvent, handler, handledEventsToo: true)` 先记下外层位置，并在行的 `ViewChanging` 里把行的 `HorizontalOffset` 拉回、只滚外层；仍不行就把行的 `HorizontalScrollMode` 设为 `Disabled`，横向滚轮和 Shift+滚轮在处理器里用 `ChangeView` 手动横滚（这样触摸板两指横扫不再横滚，写进 record.md 和 PR 未验证项）。
-- [ ] **步骤 4：运行**（目录 `E:\watch`）
+- [x] **步骤 1：写测试** `ShelfPagingTests`：卡片宽 200、间距 22、`margin` 56、视口 1000，第 i 张 `Start = 56 + 222·i`，共 10 张，`maxOffset = 56 + 222·9 + 200 + 56 − 1000 = 1310`。`Next_moves_first_hidden_card_to_front`：`Next(…, 0, …) == 888`。`Previous_makes_old_first_card_last_visible`：`Previous(…, 888, …) == 222`。`Next_clamps_to_end`：`Next(…, 1200, …) == 1310`。`Previous_clamps_to_start`：`Previous(…, 100, …) == 0`。
+- [x] **步骤 2：实现** `ShelfPaging` 与 `ShelfPager`：卡片位置用 `TransformToVisual(content)` 取；滚轮转发按 `architecture-input.md` 第 5.2 节，在 `Target.Content` 的 `PointerWheelChanged` 里处理。
+- [x] **步骤 3：预案**：T09 实测竖向滚轮仍让行横向滚动时，改为在 `ShelfPager` 里给 `Target` 用 `AddHandler(UIElement.PointerWheelChangedEvent, handler, handledEventsToo: true)` 先记下外层位置，并在行的 `ViewChanging` 里把行的 `HorizontalOffset` 拉回、只滚外层；仍不行就把行的 `HorizontalScrollMode` 设为 `Disabled`，横向滚轮和 Shift+滚轮在处理器里用 `ChangeView` 手动横滚（这样触摸板两指横扫不再横滚，写进 record.md 和 PR 未验证项）。
+- [x] **步骤 4：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

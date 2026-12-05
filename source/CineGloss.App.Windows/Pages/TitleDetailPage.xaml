@@ -77,19 +77,26 @@
 
                         <!-- UX-BRW-06: a movie with several files lists them under the buttons. -->
                         <StackPanel x:Name="FilesListSection" Visibility="Collapsed">
-                            <TextBlock Text="全部文件" Style="{StaticResource SectionTitleStyle}" />
-                            <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                            <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="全部文件" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                                <controls:ShelfPager Grid.Column="1" Target="{x:Bind FilesScroll}" />
+                            </Grid>
+                            <ScrollViewer x:Name="FilesScroll" Style="{StaticResource ShelfRowStyle}">
                                 <StackPanel x:Name="FilesRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                             </ScrollViewer>
                         </StackPanel>
 
                         <!-- UX-BRW-07: "剧集", the season switch, then the episode cards. -->
                         <StackPanel x:Name="EpisodesSection" Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal" Spacing="14" Margin="56,0,56,4">
-                                <TextBlock Text="剧集" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
-                                <controls:Segmented x:Name="SeasonSwitch" VerticalAlignment="Center"
-                                                    AutomationProperties.Name="季" />
-                            </StackPanel>
+                            <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Spacing="14">
+                                    <TextBlock Text="剧集" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                                    <controls:Segmented x:Name="SeasonSwitch" VerticalAlignment="Center" AutomationProperties.Name="季" />
+                                </StackPanel>
+                                <controls:ShelfPager Grid.Column="1" Target="{x:Bind EpisodesScroll}" />
+                            </Grid>
                             <ScrollViewer x:Name="EpisodesScroll" Style="{StaticResource ShelfRowStyle}">
                                 <StackPanel x:Name="EpisodesRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                             </ScrollViewer>
@@ -97,8 +104,12 @@
 
                         <!-- UX-BRW-12: cast (round photos, at most 10) and the facts in four columns. -->
                         <StackPanel x:Name="CastSection" Visibility="Collapsed">
-                            <TextBlock Text="演员" Style="{StaticResource SectionTitleStyle}" />
-                            <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                            <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="演员" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                                <controls:ShelfPager Grid.Column="1" Target="{x:Bind CastScroll}" />
+                            </Grid>
+                            <ScrollViewer x:Name="CastScroll" Style="{StaticResource ShelfRowStyle}">
                                 <StackPanel x:Name="CastRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                             </ScrollViewer>
                         </StackPanel>
