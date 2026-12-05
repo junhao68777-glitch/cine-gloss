@@ -42,6 +42,10 @@
     <SolidColorBrush x:Key="CgTraceC5Brush" Color="#3CCF7F" />
     <SolidColorBrush x:Key="CgTraceC6Brush" Color="#9BE2C4" />
     <SolidColorBrush x:Key="CgTraceC7Brush" Color="#6B6B78" />
+    <SolidColorBrush x:Key="CgRefBrush" Color="#C38BFF" />
+    <SolidColorBrush x:Key="CgRefSoftBrush" Color="#21C38BFF" />
+    <SolidColorBrush x:Key="CgRefTintBrush" Color="#1AC38BFF" />
+    <SolidColorBrush x:Key="CgTraceBgBrush" Color="#6E7F99" />
     <SolidColorBrush x:Key="CgCodeBgBrush" Color="#52000000" />
     <SolidColorBrush x:Key="CgCodePlainBrush" Color="#D7D7E0" />
     <SolidColorBrush x:Key="CgCodeKeyBrush" Color="#8FB4FF" />

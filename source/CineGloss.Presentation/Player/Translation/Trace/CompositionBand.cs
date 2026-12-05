@@ -42,7 +42,9 @@ public static class CompositionBand
                 raw.Add((
                     TracePartKey.System,
                     "系统规则",
-                    string.Create(CultureInfo.InvariantCulture, $"提示词 v{record.Config.PromptVersion}"),
+                    record.Config.ReferencePromptVersion is { } version
+                        ? FormattableString.Invariant($"提示词 v{record.Config.PromptVersion} + 参考规则 v{version}")
+                        : FormattableString.Invariant($"提示词 v{record.Config.PromptVersion}"),
                     comp.SystemChars,
                     1));
             }
@@ -55,11 +57,12 @@ public static class CompositionBand
                 usedUserChars += p.Length;
                 var (key, name, partNote, color) = p.Name switch
                 {
-                    TracePartName.SeriesBackground => (TracePartKey.Background, "剧集背景", "整部剧共用", 2),
+                    TracePartName.SeriesBackground => (TracePartKey.Background, "剧集背景", "整部剧共用", 9),
                     TracePartName.Glossary => (TracePartKey.Glossary, "人名术语对照表", string.Create(CultureInfo.InvariantCulture, $"{p.Count} 项"), 3),
                     TracePartName.ContextBefore => (TracePartKey.Before, "前文", string.Create(CultureInfo.InvariantCulture, $"{p.Count} 条"), 4),
                     TracePartName.Items => (TracePartKey.Items, "本批原文", string.Create(CultureInfo.InvariantCulture, $"{p.Count} 条"), 5),
                     TracePartName.ContextAfter => (TracePartKey.After, "后文", string.Create(CultureInfo.InvariantCulture, $"{p.Count} 条"), 6),
+                    TracePartName.Reference => (TracePartKey.Reference, "参考译文", FormattableString.Invariant($"本批时间段里的 {p.Count} 句官方中文"), 8),
                     _ => (TracePartKey.Json, "", "", 7)
                 };
                 if (!string.IsNullOrEmpty(name))

@@ -10,13 +10,16 @@ public static partial class SubtitleTrackScorer
     public static bool LooksForced(SubtitleTrack track) =>
         track.IsForced || (track.Title?.Contains("forced", StringComparison.OrdinalIgnoreCase) ?? false);
 
-    public static string? Choose(IReadOnlyList<SubtitleTrack> tracks, IReadOnlyDictionary<string, int>? cueCounts)
+    public static string? Choose(IReadOnlyList<SubtitleTrack> tracks, IReadOnlyDictionary<string, int>? cueCounts,
+        IReadOnlyDictionary<string, CueContentStats>? stats = null)
     {
         var candidates = new List<(SubtitleTrack Track, int Order, int Count)>();
         for (var i = 0; i < tracks.Count; i++)
         {
             var track = tracks[i];
             if (track.Format == SubtitleFormat.Graphic || !SubtitleLanguage.IsEnglishOrUnknown(track.Language) || LooksForced(track))
+                continue;
+            if (SubtitleLanguage.IsUnknown(track.Language) && stats?.GetValueOrDefault(track.Id)?.LooksChinese == true)
                 continue;
             if (cueCounts is not null)
             {

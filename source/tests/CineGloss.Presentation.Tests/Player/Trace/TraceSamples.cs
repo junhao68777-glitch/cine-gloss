@@ -2,6 +2,7 @@ using System.Text.Json;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Requests;
 using CineGloss.Core.Translation.Running;
 using CineGloss.Core.Translation.Tracing;
@@ -115,6 +116,43 @@ internal static class TraceSamples
                     new TraceCue(5, CueOutcome.Accepted, null, "好了", null, 1, 1, [], [])
                 ]),
             Series = null
+        };
+    }
+
+    public static TraceRecord WithReference()
+    {
+        var record = Success();
+        Cue[] cues =
+        [
+            new(2, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), "Hello", null),
+            new(3, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(4), "World", null),
+            new(5, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(6), "Done", null),
+        ];
+        ReferenceCue[] reference =
+        [
+            new(31, cues[0].Start, cues[0].End, "你好"),
+            new(32, TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(8), "等我"),
+        ];
+        var prepared = new PreparedReference("zh", "简体中文 · 内封", reference, TimeSpan.Zero, "ref");
+        var message = TranslationRequestBuilder.BuildUserWithParts(
+            new SeriesGlossary("A town.", [new("Winterfell", "临冬城", null)]),
+            [], cues.Select(cue => TranslationItems.Create(cue, null)).ToArray(), [], ReferenceWindow.Select(prepared, cues));
+        var system = TranslationPrompt.SystemFor(true);
+        return record with
+        {
+            Reference = new TraceReference(prepared.TrackLabel, 0, prepared.Fingerprint,
+                reference.Select(cue => new TraceReferenceLine(cue.Rid, cue.Text)).ToArray()),
+            Config = record.Config with { ReferencePromptVersion = 1 },
+            Composition = new TraceComposition(system.Length, message.Json.Length, message.Parts, []),
+            Request = record.Request! with { Body = BuildBody(system, message.Json) },
+            Result = record.Result with
+            {
+                Cues = [
+                    record.Result.Cues[0] with { Refs = [31], Source = CueSource.Official },
+                    record.Result.Cues[1] with { Source = CueSource.Own },
+                    record.Result.Cues[2],
+                ],
+            },
         };
     }
 

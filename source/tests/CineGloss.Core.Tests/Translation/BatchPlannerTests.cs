@@ -6,6 +6,19 @@ namespace CineGloss.Core.Tests.Translation;
 
 public sealed class BatchPlannerTests
 {
+    [Fact]
+    public void Reference_cost_shrinks_batches()
+    {
+        var cues = Enumerable.Range(0, 60).Select(i =>
+            new Cue(i, TimeSpan.FromSeconds(i * 2), TimeSpan.FromSeconds(i * 2 + 1), $"Line {i}.", null)).ToArray();
+        var limits = new BatchLimits(60, 60, 0, 2400, 2400, 0, 30);
+
+        var withoutReference = BatchPlanner.Plan(cues, new HashSet<int>(), 0, limits, 700);
+        var withReference = BatchPlanner.Plan(cues, new HashSet<int>(), 0, limits with { ReferencePerCue = 40 }, 700);
+
+        Assert.True(withReference.Count > withoutReference.Count);
+    }
+
     private static readonly HashSet<int> Empty = [];
     private static readonly BatchLimits DefaultLimits = new(40, 150, 10, 1_000_000, 393_216, 4096, 92);
 

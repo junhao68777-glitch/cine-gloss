@@ -4,6 +4,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 
@@ -41,6 +42,8 @@ public sealed class PlayerTranslations : IDisposable
     public SeriesContextRecord? LockedContext { get; private set; }
     public IReadOnlyList<GlossaryEntry> Glossary => LockedContext?.Glossary ?? [];
     public LoadedSubtitleTrack? Track { get; private set; }
+    public ReferenceState? Reference { get; private set; }
+    public string ReferenceFingerprint { get; private set; } = "";
     public TranslationJobKey? Key => Track is { } track ? new(mediaId, track.Track.Id) : null;
     public TranslationDisplay Display { get; private set; }
     public IReadOnlyList<ProgressSegment> Segments { get; private set; } = [];
@@ -50,6 +53,13 @@ public sealed class PlayerTranslations : IDisposable
     public void SetTrack(LoadedSubtitleTrack? track)
     {
         Track = track;
+        RefreshDisplay();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetReference(ReferenceState? state)
+    {
+        Reference = state;
         RefreshDisplay();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -87,12 +97,14 @@ public sealed class PlayerTranslations : IDisposable
             AllowSearch = allowSearch,
             Season = season,
             Episode = episode,
-            TrackLabel = SubtitleTrackLabel.Short(track.Track)
+            TrackLabel = SubtitleTrackLabel.Short(track.Track),
+            Reference = (Reference as ReferenceState.Ready)?.Reference,
+            ReferenceSkip = (Reference as ReferenceState.Unavailable)?.Reason,
         };
     }
 
     public VideoTranslationStatus StatusFor(string trackId, string sourceHash) =>
-        queue.TrackStatus(new TranslationJobKey(mediaId, trackId), sourceHash);
+        queue.TrackStatus(new TranslationJobKey(mediaId, trackId), sourceHash, Track?.Track.Id == trackId ? ReferenceFingerprint : null);
 
     public CueResult? ResultFor(int cueIndex) =>
         Display.Results.TryGetValue(cueIndex, out var result) ? result : null;
@@ -135,8 +147,14 @@ public sealed class PlayerTranslations : IDisposable
 
     private void RefreshDisplay()
     {
+        ReferenceFingerprint = Reference switch
+        {
+            ReferenceState.Ready ready => ready.Reference.Fingerprint,
+            null when Track is { } current => queue.LinkedReferenceFingerprint(mediaId, current.Track.Id),
+            _ => "",
+        };
         Display = Track is { } track
-            ? queue.Display(track.SourceHash)
+            ? queue.Display(track.SourceHash, ReferenceFingerprint)
             : EmptyDisplay;
         LockedContext = queue.LockedContext(Display.Revision);
         Segments = BuildSegments();

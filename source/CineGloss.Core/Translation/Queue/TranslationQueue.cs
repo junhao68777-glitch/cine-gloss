@@ -70,18 +70,18 @@ public sealed class TranslationQueue : IDisposable
         ModelProfile.TryCreate(settings.Current.Translation) is not null &&
         !string.IsNullOrWhiteSpace(secrets.Read(TranslationSecrets.ApiKey));
 
-    public string? CurrentCacheKey(string sourceHash)
+    public string? CurrentCacheKey(string sourceHash, string referenceFingerprint)
     {
         var profile = ModelProfile.TryCreate(settings.Current.Translation);
         if (profile is null)
             return null;
         var fp = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
-        return CacheIdentity.CacheKey(sourceHash, fp);
+        return CacheIdentity.CacheKey(sourceHash, fp, referenceFingerprint);
     }
 
-    public TranslationDisplay Display(string sourceHash)
+    public TranslationDisplay Display(string sourceHash, string referenceFingerprint)
     {
-        var key = CurrentCacheKey(sourceHash) ?? string.Empty;
+        var key = CurrentCacheKey(sourceHash, referenceFingerprint) ?? string.Empty;
         return cache.Resolve(sourceHash, key);
     }
 
@@ -98,7 +98,7 @@ public sealed class TranslationQueue : IDisposable
             !settings.Current.Translation.WebSearch || SeriesRequests.LatestReady(contexts, series) is not null)
             return false;
 
-        return CurrentCacheKey(request.SourceHash) is { } key &&
+        return CurrentCacheKey(request.SourceHash, request.Reference?.Fingerprint ?? "") is { } key &&
                store.Find(key, RevisionState.Building) is null &&
                (request.Retranslate || store.Find(key, RevisionState.Ready) is null);
     }
@@ -141,7 +141,10 @@ public sealed class TranslationQueue : IDisposable
             if (jobs.TryGetValue(request.Key, out var existing) && existing.IsActive)
                 return;
 
-            store.LinkMedia(new TrackLink(request.MediaId, request.TrackId, request.TrackLabel, request.SourceHash, clock.UtcNow));
+            store.LinkMedia(new TrackLink(request.MediaId, request.TrackId, request.TrackLabel, request.SourceHash, clock.UtcNow)
+            {
+                ReferenceFingerprint = request.Reference?.Fingerprint ?? "",
+            });
 
             job = new TranslationJob(
                 request,
@@ -278,8 +281,11 @@ public sealed class TranslationQueue : IDisposable
         }
     }
 
-    public VideoTranslationStatus TrackStatus(TranslationJobKey key, string sourceHash) =>
-        ActiveStatus(Snapshot(key)) ?? CachedStatus(sourceHash);
+    public VideoTranslationStatus TrackStatus(TranslationJobKey key, string sourceHash, string? referenceFingerprint) =>
+        ActiveStatus(Snapshot(key)) ?? CachedStatus(sourceHash, referenceFingerprint ?? LinkedReferenceFingerprint(key.MediaId, key.TrackId));
+
+    public string LinkedReferenceFingerprint(string mediaId, string trackId) =>
+        store.LinkedTracks(mediaId).FirstOrDefault(link => link.TrackId == trackId)?.ReferenceFingerprint ?? "";
 
     public VideoTranslationStatus StatusOf(string mediaId, string? preferredTrackId)
     {
@@ -303,7 +309,7 @@ public sealed class TranslationQueue : IDisposable
         var links = store.LinkedTracks(mediaId);
         var link = links.FirstOrDefault(track => track.TrackId == preferredTrackId) ?? links.FirstOrDefault();
         return link is not null
-            ? CachedStatus(link.SourceHash)
+            ? CachedStatus(link.SourceHash, link.ReferenceFingerprint)
             : new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, IsActive: false);
     }
 
@@ -315,9 +321,9 @@ public sealed class TranslationQueue : IDisposable
             }
             : null;
 
-    private VideoTranslationStatus CachedStatus(string sourceHash)
+    private VideoTranslationStatus CachedStatus(string sourceHash, string referenceFingerprint)
     {
-        var display = Display(sourceHash);
+        var display = Display(sourceHash, referenceFingerprint);
         if (display.Source is DisplaySource.CurrentReady or DisplaySource.OldConfig && display.Revision is { } readyRev)
             return new VideoTranslationStatus(VideoTranslationState.Translated, readyRev.CueCount, readyRev.CueCount, IsActive: false);
 

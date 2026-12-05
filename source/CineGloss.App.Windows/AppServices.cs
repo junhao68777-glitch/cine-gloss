@@ -93,6 +93,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
+            .AddSingleton<IReferenceChoiceRepository, SqliteReferenceChoiceRepository>()
             .AddSingleton<ITranslationStore, SqliteTranslationStore>()
             .AddSingleton(services => new SqliteRequestTraceStore(
                 services.GetRequiredService<SqliteDatabase>(),
@@ -162,7 +163,7 @@ internal sealed class AppServices : IDisposable
                 var queue = services.GetRequiredService<TranslationQueue>();
                 return new CacheSettingsViewModel(
                     services.GetRequiredService<ITranslationCacheMaintenance>(),
-                    queue.TrackStatus,
+                    (key, sourceHash) => queue.TrackStatus(key, sourceHash, null),
                     queue.StopAndWaitAsync,
                     queue.Forget,
                     services.GetRequiredService<IAppLog>());

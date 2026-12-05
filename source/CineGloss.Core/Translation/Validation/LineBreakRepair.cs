@@ -28,6 +28,9 @@ public static class LineBreakRepair
         if (sourceBreaks > 0 && transBreaks == 0)
             return InsertBreaks(normSource, normTranslation, sourceBreaks);
 
+        if (sourceBreaks > 0 && transBreaks > 0)
+            return InsertBreaks(normSource, RemoveBreaks(normTranslation), sourceBreaks);
+
         return normTranslation;
     }
 

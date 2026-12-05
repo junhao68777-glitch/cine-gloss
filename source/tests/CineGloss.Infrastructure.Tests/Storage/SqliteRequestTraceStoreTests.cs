@@ -86,7 +86,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         var log = new MemoryLog();
 
         using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
@@ -113,7 +113,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         var log = new MemoryLog();
 
         const string sse =
@@ -157,8 +157,8 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0);
-        var revOther = translations.CreateBuilding("src2", "fp1", "ck2", null, 500, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0, null);
+        var revOther = translations.CreateBuilding("src2", "fp1", "ck2", null, 500, T0, null);
         var log = new MemoryLog();
 
         using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
@@ -186,7 +186,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0, null);
         var log = new MemoryLog();
 
         using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
@@ -213,7 +213,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 500, T0, null);
         var log = new MemoryLog();
 
         using var store = new SqliteRequestTraceStore(db, TraceRoot, log);
@@ -262,10 +262,10 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var r1 = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var r1 = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         translations.Promote(r1.Id);
-        var r2 = translations.CreateBuilding("src1", "fp2", "ck2", null, 40, T0.AddMinutes(1));
-        var r3 = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0.AddMinutes(2));
+        var r2 = translations.CreateBuilding("src1", "fp2", "ck2", null, 40, T0.AddMinutes(1), null);
+        var r3 = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0.AddMinutes(2), null);
         translations.Promote(r3.Id);
         var log = new MemoryLog();
 
@@ -292,7 +292,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         var log = new MemoryLog();
 
         long id1 = 0;
@@ -346,7 +346,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         var blockingFile = Path.Combine(directory, "not-a-dir");
         File.WriteAllText(blockingFile, "block");
         var log = new MemoryLog();
@@ -365,7 +365,7 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
     {
         var db = new SqliteDatabase(DbPath);
         var translations = new SqliteTranslationStore(db);
-        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0);
+        var rev = translations.CreateBuilding("src1", "fp1", "ck1", null, 40, T0, null);
         var log = new MemoryLog();
 
         var store = new SqliteRequestTraceStore(db, TraceRoot, log);

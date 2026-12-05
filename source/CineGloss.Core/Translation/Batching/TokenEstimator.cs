@@ -9,11 +9,16 @@ public sealed record BatchLimits(
     int ContextTokens,
     int MaxOutputTokens,
     int ThinkingReserve,
-    double OutputPerCue);
+    double OutputPerCue)
+{
+    public double ReferencePerCue { get; init; }
+}
 
 public static class TokenEstimator
 {
     public const double InitialOutputPerCue = 40;
+
+    public static double ReferencePerCue(double charsPerCue) => charsPerCue * 0.7 + 16;
 
     public static int InputTokens(string text)
     {

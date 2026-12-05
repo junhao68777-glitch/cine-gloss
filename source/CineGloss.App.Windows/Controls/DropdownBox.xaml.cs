@@ -14,7 +14,8 @@ namespace CineGloss.App.Windows.Controls;
 
 public enum DropdownMark { None, Green, Amber, BluePulse, Grey }
 
-public sealed record DropdownItem(string Label, string? Aside = null, DropdownMark Mark = DropdownMark.None, object? Value = null);
+public sealed record DropdownItem(string Label, string? Aside = null, DropdownMark Mark = DropdownMark.None,
+    object? Value = null, string? TriggerLabel = null, bool SeparatorBefore = false);
 
 public sealed partial class DropdownBox : UserControl
 {
@@ -24,6 +25,7 @@ public sealed partial class DropdownBox : UserControl
     private string? header;
     private string? placeholderText;
     private bool canOpen = true;
+    private bool isLocked;
     private bool isOpen;
     private readonly List<Button> rowButtons = [];
 
@@ -76,6 +78,12 @@ public sealed partial class DropdownBox : UserControl
         set { canOpen = value; UpdateTrigger(); }
     }
 
+    public bool IsLocked
+    {
+        get => isLocked;
+        set { isLocked = value; UpdateTrigger(); }
+    }
+
     public string? MenuNote
     {
         get => NoteText.Text;
@@ -103,19 +111,20 @@ public sealed partial class DropdownBox : UserControl
         HeaderText.Text = Header ?? "";
         HeaderText.Visibility = Header is null ? Visibility.Collapsed : Visibility.Visible;
         Trigger.MinHeight = Header is null ? 34 : 44;
-        ValueText.Text = SelectedItem?.Label ?? PlaceholderText ?? "";
+        ValueText.Text = SelectedItem?.TriggerLabel ?? SelectedItem?.Label ?? PlaceholderText ?? "";
         Arrow.Visibility = CanOpen ? Visibility.Visible : Visibility.Collapsed;
-        Trigger.IsTabStop = CanOpen;
-        Trigger.IsHitTestVisible = CanOpen;
+        Trigger.IsTabStop = CanOpen && !IsLocked;
+        Trigger.IsHitTestVisible = CanOpen && !IsLocked;
+        Trigger.Opacity = IsLocked ? 0.45 : 1;
         var name = Header ?? AutomationProperties.GetName(this);
         AutomationProperties.SetName(Trigger, string.IsNullOrEmpty(name) ? ValueText.Text : $"{name}：{ValueText.Text}");
-        if (!CanOpen && isOpen)
+        if ((!CanOpen || IsLocked) && isOpen)
             Menu.Hide();
     }
 
     private void OnTriggerClick(object sender, RoutedEventArgs e)
     {
-        if (!CanOpen || isOpen || XamlRoot is null)
+        if (!CanOpen || IsLocked || isOpen || XamlRoot is null)
             return;
 
         var bounds = Trigger.TransformToVisual(XamlRoot.Content)
@@ -123,9 +132,10 @@ public sealed partial class DropdownBox : UserControl
         var below = XamlRoot.Size.Height - bounds.Bottom;
         var above = bounds.Top;
         var chrome = 20 + (InputPlaceholder is null ? 0 : 48) + (NoteText.Visibility == Visibility.Visible ? 34 : 0);
-        var desired = Math.Min(8, Items.Count) * RowHeight + chrome;
+        var separatorHeight = Items.Take(8).Count(item => item.SeparatorBefore) * 13;
+        var desired = Math.Min(8, Items.Count) * RowHeight + separatorHeight + chrome;
         var placeAbove = below < desired && above > below;
-        Rows.MaxHeight = Math.Clamp((placeAbove ? above : below) - chrome, RowHeight, 8 * RowHeight);
+        Rows.MaxHeight = Math.Clamp((placeAbove ? above : below) - chrome, RowHeight, 8 * RowHeight + separatorHeight);
         Menu.Placement = placeAbove ? FlyoutPlacementMode.TopEdgeAlignedLeft : FlyoutPlacementMode.BottomEdgeAlignedLeft;
         Menu.ShowAt(Trigger);
     }
@@ -165,6 +175,14 @@ public sealed partial class DropdownBox : UserControl
         for (var index = 0; index < Items.Count; index++)
         {
             var item = Items[index];
+            if (item.SeparatorBefore)
+            {
+                Rows.Items.Add(new Border
+                {
+                    Height = 1, Background = Palette.Brush("CgLineBrush"), Margin = new Thickness(4, 6, 4, 6),
+                    IsHitTestVisible = false,
+                });
+            }
             var rowIndex = index;
             var row = CreateRow(item, index == SelectedIndex);
             row.Click += (_, _) => Select(rowIndex);
@@ -271,6 +289,8 @@ public sealed partial class DropdownBox : UserControl
 
     private void Select(int index)
     {
+        if (IsLocked)
+            return;
         Menu.Hide();
         var changed = selectedIndex != index;
         selectedIndex = index;
@@ -308,6 +328,8 @@ public sealed partial class DropdownBox : UserControl
 
     private void SubmitText()
     {
+        if (IsLocked)
+            return;
         var text = Entry.Text.Trim();
         if (text.Length == 0)
             return;

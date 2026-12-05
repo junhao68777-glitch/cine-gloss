@@ -1,7 +1,7 @@
 # 需求
 
 用途：问题、使用场景、版本范围、功能与非功能需求及验收标准、约束；不写界面交互（见 [product-design.md](product-design/product-design.md)）和技术方案（见 [architecture.md](architecture/architecture.md)），不记录当前进度（见 [status.md](status.md)）。
-更新：2026-12-05，v2.0（LIB-01 加扫描时可见的提示；加 NFR-09 自动下载更新；AI 翻译加 TRN-23 多条字幕轨分别翻译；v1.9 INP-05 改为“应当”：手柄和键盘都可自定义，冲突时互换；v1.8 SUB-07 加模糊遮挡方式；加 SUB-10 句子条；INP-03 改为不吸附，INP-02 的 A 键对应两种方式；v1.7 加 NFR-08 选择安装位置；4.3 AI 翻译拆到 requirements-translation.md；v1.6 写 M3 计划时 DIC-01、TRN-17 加词典未收录的词）。
+更新：2026-12-05，v2.1（AI 翻译加 TRN-24 参考视频自带的中文字幕；“不做”加联网下载字幕作参考；v2.0 LIB-01 加扫描时可见的提示；加 NFR-09 自动下载更新；AI 翻译加 TRN-23 多条字幕轨分别翻译；v1.9 INP-05 改为“应当”：手柄和键盘都可自定义，冲突时互换；v1.8 SUB-07 加模糊遮挡方式；加 SUB-10 句子条；INP-03 改为不吸附，INP-02 的 A 键对应两种方式；v1.7 加 NFR-08 选择安装位置；4.3 AI 翻译拆到 requirements-translation.md；v1.6 写 M3 计划时 DIC-01、TRN-17 加词典未收录的词）。
 
 ## 0. 约定
 
@@ -50,6 +50,7 @@
 | 附带任何影视内容 | 版权 |
 | 英译中以外的翻译方向 | 用户决定只做英译中 |
 | 打开视频时自动翻译 | 用户决定由每个视频的“开始翻译”手动开始，避免意外产生费用 |
+| 联网下载中文字幕作翻译参考 | 用户决定只用视频自带或同目录的中文字幕：网上下到的多半是字幕组翻译而不是官方翻译，还要处理时间轴错开，并多配一个服务的 Key |
 
 ## 4. 功能需求
 
@@ -86,7 +87,7 @@
 
 ### 4.3 AI 翻译
 
-见 [requirements-translation.md](requirements-translation.md)（TRN-01～TRN-23）。
+见 [requirements-translation.md](requirements-translation.md)（TRN-01～TRN-24）。
 
 ### 4.4 查词
 

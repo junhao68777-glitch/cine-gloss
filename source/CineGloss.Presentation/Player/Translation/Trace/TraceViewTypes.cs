@@ -6,9 +6,9 @@ public sealed record TraceTarget(IReadOnlyList<long> AttemptIds);
 
 public enum TraceTab { Process, Compare, Raw }
 
-public enum TracePartKey { System, Background, Glossary, Before, Items, After, Json, SeriesInput }
+public enum TracePartKey { System, Background, Glossary, Before, Items, After, Json, SeriesInput, Reference }
 
-public enum CueFilter { All, Attention, Glosses }
+public enum CueFilter { All, Attention, Glosses, Official, Own, Unmarked }
 
 public enum CueRowTone { Normal, Flag, Missing, Context }
 
@@ -52,7 +52,13 @@ public sealed record CueRow(
     string? ResultNote,
     CueRowTone Tone,
     bool NeedsAttention,
-    bool HasGlosses);
+    bool HasGlosses)
+{
+    public IReadOnlyList<(string Rid, string Text)> ReferenceLines { get; init; } = [];
+    public bool ShowNoReference { get; init; }
+    public string? SourceTag { get; init; }
+    public string SourceStyle { get; init; } = "";
+}
 
 public sealed record CodeSpan(string Text, CodeKind Kind);
 

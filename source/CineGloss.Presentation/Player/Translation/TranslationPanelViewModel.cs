@@ -6,6 +6,7 @@ using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Export;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
@@ -151,11 +152,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
 
     public bool NeedsSearchConsent(TranslationJobRequest request) => queue.CanSearchFor(request) && !queue.SearchConsented;
 
-    public void Start(TranslationJobRequest request, bool? searchDecision = null)
+    public string? Start(TranslationJobRequest request, bool? searchDecision = null)
     {
         if (searchDecision == true)
             queue.RememberSearchConsent();
         queue.Start(request with { AllowSearch = searchDecision != false && queue.SearchConsented && queue.CanSearchFor(request) });
+        return request.ReferenceSkip == ReferenceSkipReason.TimingMismatch ? ReferenceText.StartTimingMismatchToast : null;
     }
 
     public string? ExecuteMain()
@@ -164,9 +166,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         {
             case MainActionKind.Start:
             case MainActionKind.Continue:
-                if (CreateMainRequest() is { } req)
-                    Start(req);
-                return null;
+                return CreateMainRequest() is { } req ? Start(req) : null;
             case MainActionKind.Stop:
                 if (translations.Key is { } stopKey)
                     queue.Stop(stopKey);
@@ -298,7 +298,10 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         }
         else if (display.Source == DisplaySource.OldConfig)
         {
-            Title = "已翻译（来自旧配置：换了模型或软件更新，点“重新翻译”可按当前配置重翻）";
+            var oldReference = display.Revision?.Reference?.Fingerprint ?? "";
+            Title = oldReference == translations.ReferenceFingerprint
+                ? "已翻译（来自旧配置：换了模型或软件更新，点“重新翻译”可按当前配置重翻）"
+                : oldReference.Length == 0 ? ReferenceText.TitleTranslatedWithoutReference : ReferenceText.TitleChangedReference;
             Description = "全部完成，已存入缓存，断网也能看";
         }
         else if (display.Source == DisplaySource.CurrentReady)

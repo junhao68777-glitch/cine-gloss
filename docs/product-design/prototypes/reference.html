@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CineGloss 参考译文原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<!-- 原型：用视频自带的中文字幕作翻译参考（参考译文选择块、请求与回复页的变化）。外观同 restyle.html / polish.html；片名、字幕均为虚构示意数据。规则以 docs/product-design/ 下的文档为准。 -->
+<style>
+:root{
+  --bg:#0a0a0d;--bg2:#111116;--panel:#15151a;--text:#f5f5f7;--sub:rgba(235,235,245,.66);--faint:rgba(235,235,245,.4);
+  --line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.12);--fill3:rgba(255,255,255,.2);
+  --glass:rgba(30,30,36,.56);--glass-strong:rgba(20,20,25,.86);
+  --accent:#5b8cff;--accent-soft:rgba(91,140,255,.2);
+  --ok:#3ccf7f;--warn:#f2b040;--bad:#ff6b6b;--zh:#ffe9a8;--ref:#c38bff;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --font:"Inter","Noto Sans SC","Microsoft YaHei UI",sans-serif;--mono:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus{outline:none}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.faint{color:var(--faint)}.num{font-variant-numeric:tabular-nums}
+.glass{background:var(--glass);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.45)}
+.glass-strong{background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.btn{height:42px;padding:0 20px;border-radius:999px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;background:var(--fill2);transition:background .15s,transform .15s var(--ease)}
+.btn:hover{background:var(--fill3)}.btn:active{transform:scale(.97)}
+.btn.accent{background:var(--accent);color:#fff}.btn.accent:hover{background:#6d99ff}
+.btn.danger{background:rgba(255,107,107,.16);color:#ff8a8a}
+.btn.icon{width:42px;padding:0}
+.btn[disabled]{opacity:.4;cursor:default;transform:none}
+.seg{display:inline-flex;background:var(--fill);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{height:30px;padding:0 13px;border:0;border-radius:999px;background:none;color:var(--sub);font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.seg button:hover{color:var(--text)}.seg button.on{background:var(--fill3);color:#fff}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.run{background:var(--accent)}
+.pulse{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+
+.proto-nav{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100;border-radius:999px;padding:5px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px)}
+.proto-nav .label{font-size:12px;font-weight:700;color:var(--faint);padding-left:12px;letter-spacing:.08em}
+.scene{display:none;padding:76px 32px 48px;max-width:1360px;margin:0 auto}
+.scene.on{display:block;animation:fade .25s var(--ease)}@keyframes fade{from{opacity:0}}
+.notes{margin:0 0 14px;padding:14px 18px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;color:var(--sub);font-size:13px;line-height:1.7}
+.notes b{color:var(--text)}
+.notes code{font-family:var(--mono);font-size:12px;background:var(--fill);padding:1px 5px;border-radius:5px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:10px 12px;border-radius:14px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px);border:1px dashed rgba(255,255,255,.14)}
+.tools .t-label{font-size:12px;color:var(--faint);font-weight:700;margin-right:4px}
+
+/* 下拉框（UX-VIS-24） */
+.dd{position:relative;display:block}
+.dd-box{width:100%;min-width:0;height:38px;padding:0 12px 0 14px;border:0;border-radius:9px;background:var(--fill);display:flex;align-items:center;gap:10px;text-align:left;user-select:none;transition:background .15s}
+.dd-box:hover{background:var(--fill2)}
+.dd.open .dd-box{background:var(--fill3)}
+.dd-box .v{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.dd-box .chev{transition:transform .15s var(--ease);color:var(--sub)}
+.dd.open .chev{transform:rotate(180deg)}
+.dd-box.block{height:auto;padding:8px 12px 9px 14px;flex-wrap:wrap}
+.dd-box.block .lbl{width:100%;font-size:11px;color:var(--faint);font-weight:600;margin-bottom:1px}
+.dd-box.block .v{font-size:15px}
+.dd-box[disabled]{cursor:default}.dd-box[disabled]:hover{background:var(--fill)}
+.dd.locked .dd-box{opacity:.45}
+.dd-menu{position:fixed;z-index:200;border-radius:14px;padding:6px;min-width:180px;max-width:min(520px,calc(100vw - 16px));max-height:calc(36px * 8 + 12px);overflow:auto;opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s var(--ease);pointer-events:none}
+.dd-menu.show{opacity:1;transform:none;pointer-events:auto}
+.dd-item{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px 0 14px;border-radius:9px;color:var(--sub);position:relative;cursor:pointer;white-space:nowrap;font-weight:600}
+.dd-item:hover,.dd-item.kb{background:var(--fill2)}
+.dd-item.cur{color:#fff}
+.dd-item.cur::before{content:"";position:absolute;left:4px;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+.dd-item .aside{margin-left:auto;padding-left:18px;font-size:12px;font-weight:500;color:var(--faint)}
+.dd-sep{height:1px;background:var(--line);margin:6px 4px}
+
+/* 播放页 */
+.player{display:grid;grid-template-columns:1fr 380px;gap:14px;height:720px}
+.video{position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 30% 35%,#1d2a36 0%,#0d1116 55%,#060708 100%)}
+.video .scene-art{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55) 100%)}
+.subline{position:absolute;left:0;right:0;bottom:150px;text-align:center;pointer-events:none;padding:0 24px}
+.subline .en{font-size:26px;font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.subline .zh{font-size:22px;font-weight:600;color:var(--zh);margin-top:6px;text-shadow:0 2px 8px rgba(0,0,0,.8);min-height:30px}
+.toast{position:absolute;top:22px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s;white-space:nowrap}
+.toast.show{opacity:1}
+.cbar{position:absolute;left:20px;right:20px;bottom:20px;border-radius:22px;padding:12px 16px}
+.cbar .prog{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub)}
+.cbar .track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+.cbar .track i{display:block;height:100%;width:38%;background:#fff;border-radius:2px}
+.cbar .row2{display:flex;align-items:center;gap:6px;margin-top:10px}
+.tpill{height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--fill);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.spacer{flex:1}
+
+.panel{background:var(--panel);border-radius:20px;padding:14px;overflow:auto}
+.panel .tabs{margin-bottom:12px}
+.card{background:var(--fill);border-radius:16px;padding:14px}
+.blocks{display:flex;flex-direction:column;gap:8px}
+.refnote{font-size:12px;color:var(--faint);margin:-2px 2px 0;line-height:1.55;display:flex;gap:6px;align-items:flex-start}
+.refnote .dot{margin-top:5px}
+.refnote.warn{color:var(--warn)}
+.status{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-top:14px}
+.status-sub{font-size:12px;color:var(--faint);margin:4px 0 0 15px;line-height:1.55}
+.big{display:flex;align-items:baseline;gap:4px;margin-top:10px}
+.big b{font-size:44px;font-weight:800;line-height:1}
+.big span{font-size:20px;font-weight:700;color:var(--sub)}
+.big .cnt{margin-left:auto;font-size:13px;color:var(--sub)}
+.pbar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:4px;transition:width .5s var(--ease)}
+.pickers{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:12px}
+.pickers .full{grid-column:1/-1}
+.note{font-size:12px;color:var(--faint);margin-top:8px;line-height:1.55}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions .btn.main{flex:1}
+
+/* 请求与回复 */
+.sheet{border-radius:22px;background:rgba(20,20,25,.9);border:1px solid rgba(255,255,255,.08);padding:22px 24px}
+.sheet h2{margin:0 0 4px;font-size:20px}
+.sheet .meta{color:var(--faint);font-size:12.5px;margin-bottom:18px}
+.h3{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin:0 0 10px}
+.two{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-bottom:18px;align-items:start}
+.tcard{border-radius:16px;background:var(--fill);padding:16px}
+.comp{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:4px 0 14px}
+.comp i{display:block;height:100%}
+.lg{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:10px}
+.lg.new{background:rgba(195,139,255,.1)}
+.lg .sw{width:10px;height:10px;border-radius:3px}
+.lg b{font-size:13px;font-weight:600}
+.lg small{display:block;font-size:11.5px;color:var(--faint);margin-top:1px}
+.lg .n{font:600 12px var(--mono);color:var(--sub)}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.part{border-radius:14px;background:var(--fill2);padding:12px 14px;display:flex;flex-direction:column;gap:4px;border:0;text-align:left}
+.part.new{box-shadow:inset 0 0 0 1.5px var(--ref)}
+.part b{font-size:13px}.part span{font-size:12px;color:var(--faint)}
+.part-body{border-radius:14px;background:rgba(0,0,0,.25);border:1px solid var(--line);padding:12px 14px;margin-top:10px;font-size:12.5px;line-height:1.75;color:var(--sub);display:none}
+.part-body.on{display:block}
+.part-body code{font-family:var(--mono);color:var(--ref);margin-right:6px}
+.tbar{display:flex;align-items:center;gap:10px;margin:4px 0 10px;flex-wrap:wrap}
+.grow{flex:1}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;color:var(--faint);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55}
+td:first-child{font:600 12px var(--mono);color:var(--faint);width:52px}
+td .zh{color:var(--zh)}
+.offl{margin-top:6px;font-size:12px;color:var(--sub);display:flex;gap:6px;align-items:baseline}
+.offl em{font-style:normal;font:600 11px var(--mono);color:var(--ref);flex:none}
+.offl.none{color:var(--faint)}
+.gls{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.gls span{font-size:11.5px;padding:3px 8px;border-radius:7px;background:var(--fill);color:var(--sub)}
+.gls b{color:var(--text);margin-right:5px;font-weight:600}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--fill2);white-space:nowrap}
+.st.ok{color:var(--ok);background:rgba(60,207,127,.12)}
+.src{display:inline-flex;margin-top:6px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.src.official{color:var(--ref);background:rgba(195,139,255,.13)}
+.src.own{color:var(--warn);background:rgba(242,176,64,.13)}
+.src.unk{color:var(--faint);background:var(--fill)}
+td small{display:block;font-size:11.5px;color:var(--faint);margin-top:4px}
+@media (max-width:900px){.player{grid-template-columns:1fr;height:auto}.video{height:360px}.two{grid-template-columns:1fr}.scene{padding:76px 16px 40px}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+
+<nav class="proto-nav glass" aria-label="原型场景">
+  <span class="label">原型</span>
+  <div class="seg" id="sceneSeg">
+    <button class="on" data-s="panel">翻译页：参考译文</button>
+    <button data-s="trace">请求与回复</button>
+  </div>
+</nav>
+
+<!-- ============ 1. 翻译页：参考译文 ============ -->
+<section class="scene on" id="s-panel">
+  <p class="notes"><b>参考译文</b>（TRN-24）：用视频自带的中文字幕作翻译参考。“翻译”页卡片里，“字幕轨”下方多一块“参考译文”选择块：自动选一条中文字幕（简体 &gt; 中英双语 &gt; 繁体），点开可换别的轨或选“不使用参考”，按视频记住。选择块下方一行小字说明参考怎么用、或者为什么没用上。用上方工具条切换情形。</p>
+  <div class="tools">
+    <span class="t-label">情形</span>
+    <div class="seg" id="caseSeg">
+      <button class="on" data-c="multi">有多条中文轨</button>
+      <button data-c="trad">只有繁体轨</button>
+      <button data-c="none">没有中文轨</button>
+      <button data-c="offset">外挂轨时间对不上</button>
+      <button data-c="running">翻译中（锁定）</button>
+      <button data-c="old">已翻译但未带参考</button>
+    </div>
+  </div>
+  <div class="player">
+    <div class="video">
+      <div class="scene-art"></div>
+      <div class="toast glass-strong" id="pToast"></div>
+      <div class="subline"><div class="en">We have to get to the lighthouse before dark.</div><div class="zh" id="subZh"></div></div>
+      <div class="cbar glass-strong">
+        <div class="prog"><span class="num">17:42</span><div class="track"><i></i></div><span class="num">-28:51</span></div>
+        <div class="row2">
+          <button class="btn icon" style="background:none" aria-label="播放"><svg class="ic" width="22" height="22"><use href="#i-play"/></svg></button>
+          <span class="spacer"></span>
+          <button class="tpill" id="tPill"></button>
+        </div>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="seg tabs"><button>字幕</button><button class="on">翻译</button></div>
+      <div class="card">
+        <div class="blocks" id="topBlocks"></div>
+        <div class="status" id="tStatus"></div>
+        <div class="status-sub" id="tStatusSub"></div>
+        <div class="big"><b class="num" id="tPct">0</b><span>%</span><span class="cnt num" id="tCnt"></span></div>
+        <div class="pbar"><i id="tBar"></i></div>
+        <div class="pickers" id="pickers"></div>
+        <div class="note" id="pickNote"></div>
+        <div class="actions"><button class="btn main" id="mainBtn"></button><button class="btn icon" aria-label="更多" title="重新翻译这条字幕轨 / 导出双语字幕"><svg class="ic" width="20" height="20"><use href="#i-more"/></svg></button></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 2. 请求与回复 ============ -->
+<section class="scene" id="s-trace">
+  <p class="notes"><b>请求与回复页的变化</b>（UX-TRN-15～17 的补充）：带参考时，“发出去的内容由什么组成”多一段<b style="color:var(--ref)">参考译文</b>，“请求里除了字幕还有什么”多一格；逐条对照里，每条原文下面列出它时间上对应的官方句，结果栏多一个<b>沿用官方 / 自己翻 / 未标注</b>标记，并能按它筛选。这个标记只用于事后核查，不影响这一条合不合格。只显示有变化的部分，其余同 <code>translate-trace.html</code>。</p>
+  <div class="sheet">
+    <h2>第 9 批 · 第 1 次请求</h2>
+    <div class="meta">灯塔守望者 第 1 季第 3 集 · English · SRT · 第 120–126 条（示意只列 7 条） · 参考：简体中文 · 内封 · 812 条</div>
+    <div class="two">
+      <div class="tcard">
+        <div class="h3">发出去的内容由什么组成<span class="faint" style="margin-left:auto;font-weight:500">共 9,860 tokens</span></div>
+        <div class="comp" id="comp"></div>
+        <div id="legend"></div>
+      </div>
+      <div class="tcard">
+        <div class="h3">请求里除了字幕还有什么</div>
+        <div class="parts" id="parts"></div>
+        <div class="part-body" id="partBody"></div>
+      </div>
+    </div>
+    <div class="tbar"><div class="h3" style="margin:0">逐条对照</div><span class="grow"></span>
+      <div class="seg" id="filter"></div></div>
+    <table><thead><tr><th>序号</th><th>原文 · 对应的官方句</th><th>译文 · 本句释义</th><th>结果</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="note">“对应的官方句”是本地按时间重叠算出的提示（请求里的 <code style="font-family:var(--mono)">ref</code>），模型可以不按它来。规则：意思一致时沿用官方说法，必要时拆分或合并；参考缺失或明显不是这句的意思时自己翻。本句释义和显示的译文一致：译文里有对应说法就用它，没有时（如第 122 条的 bite）给出这个词在这一句里的意思。</div>
+  </div>
+</section>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+$('#sceneSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#sceneSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.scene').forEach(s => s.classList.toggle('on', s.id === 's-' + b.dataset.s));
+  closeDropdown();
+});
+
+/* ===== 下拉框组件（同 polish.html，UX-VIS-24） ===== */
+let openDD = null, kbIndex = -1;
+const menuEl = document.createElement('div');
+menuEl.className = 'dd-menu glass-strong'; menuEl.setAttribute('role', 'listbox');
+document.body.appendChild(menuEl);
+function dropdown(el, opt) { el.classList.add('dd'); el._opt = opt; renderBox(el); return el; }
+function renderBox(el) {
+  const o = el._opt, cur = o.items.find(i => i.v === o.value);
+  const single = o.items.length < 2;
+  el.classList.toggle('locked', !!o.locked);
+  el.innerHTML = `<button class="dd-box ${o.label ? 'block' : ''}" ${o.locked || single ? 'disabled' : ''} aria-haspopup="listbox">
+    ${o.label ? `<span class="lbl">${o.label}</span>` : ''}<span class="v">${cur ? (cur.box || cur.text) : o.value}</span>
+    ${single ? '' : `<svg class="ic chev" width="16" height="16"><use href="#i-chev"/></svg>`}</button>`;
+  const box = el.querySelector('.dd-box');
+  box.addEventListener('mousedown', e => e.preventDefault());
+  box.addEventListener('click', () => openDD === el ? closeDropdown() : openDropdown(el));
+}
+function openDropdown(el) {
+  closeDropdown();
+  const o = el._opt; openDD = el; el.classList.add('open');
+  menuEl.innerHTML = o.items.map((it, i) => (it.sepBefore ? '<div class="dd-sep"></div>' : '') + `<div class="dd-item ${it.v === o.value ? 'cur' : ''}" data-i="${i}" role="option">${it.text}${it.aside ? `<span class="aside">${it.aside}</span>` : ''}</div>`).join('');
+  const box = el.querySelector('.dd-box').getBoundingClientRect();
+  menuEl.style.minWidth = box.width + 'px';
+  menuEl.style.top = (box.bottom + 6) + 'px';
+  menuEl.style.left = '0px';
+  menuEl.style.left = Math.max(8, Math.min(box.left, innerWidth - menuEl.offsetWidth - 8)) + 'px';
+  requestAnimationFrame(() => menuEl.classList.add('show'));
+  kbIndex = o.items.findIndex(i => i.v === o.value); markKb();
+  $$('.dd-item', menuEl).forEach(d => d.addEventListener('click', () => pick(+d.dataset.i)));
+}
+function markKb() { $$('.dd-item', menuEl).forEach((d, i) => d.classList.toggle('kb', i === kbIndex)); }
+function pick(i) { const el = openDD; if (!el) return; const v = el._opt.items[i].v; closeDropdown(true); if (el._opt.value !== v) { el._opt.value = v; renderBox(el); el._opt.onChange && el._opt.onChange(v); } }
+function closeDropdown(refocus) { if (!openDD) return; const el = openDD; openDD = null; el.classList.remove('open'); menuEl.classList.remove('show'); if (refocus) el.querySelector('.dd-box').focus(); }
+document.addEventListener('mousedown', e => { if (openDD && !menuEl.contains(e.target) && !openDD.contains(e.target)) closeDropdown(); });
+addEventListener('resize', () => closeDropdown());
+document.addEventListener('keydown', e => {
+  if (!openDD) return; const n = openDD._opt.items.length;
+  if (e.key === 'ArrowDown') { kbIndex = (kbIndex + 1) % n; markKb(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { kbIndex = (kbIndex - 1 + n) % n; markKb(); e.preventDefault(); }
+  else if (e.key === 'Enter') { pick(kbIndex); e.preventDefault(); }
+  else if (e.key === 'Escape') { closeDropdown(true); e.preventDefault(); }
+}, true);
+
+/* ===== 场景 1 ===== */
+// 每条参考轨：分类（简体/繁体/双语）、来源、条数；分类只影响自动选择和标签
+const REFS = {
+  multi: [
+    { v: 'chs', name: '简体中文', src: '内封', n: 812, kind: '简体', auto: true },
+    { v: 'cht', name: '繁體中文', src: '内封', n: 809, kind: '繁体' },
+    { v: 'bi', name: 'lighthouse.s01e03.chs&eng.ass', src: '外挂', n: 815, kind: '中英双语' },
+    { v: 'fx', name: '简体中文 特效', src: '内封', n: 1402, kind: '简体' }],
+  trad: [{ v: 'cht', name: '繁體中文', src: '内封', n: 809, kind: '繁体', auto: true }],
+  none: [],
+  offset: [{ v: 'ext', name: 'lighthouse.s01e03.zh.srt', src: '外挂', n: 798, kind: '简体', auto: true }],
+  running: null, old: null };
+REFS.running = REFS.multi; REFS.old = REFS.multi;
+const ZH = { chs: '天黑前我们得赶到灯塔。', cht: '天黑前我们得赶到灯塔。', bi: '天黑之前得赶到灯塔。', fx: '天黑前我们得赶到灯塔。', ext: '我们得在天黑前到灯塔。', off: '我们必须在天黑之前到达灯塔。' };
+
+let kase = 'multi', refChoice = 'chs';
+let state = { st: 'none', pct: 0 };
+const N = 1203;
+
+const ddTrack = document.createElement('div');
+dropdown(ddTrack, { label: '字幕轨', value: 'en', items: [{ v: 'en', text: 'English · SRT · 1,203 条 · 自动选择' }] });
+const ddRef = document.createElement('div');
+dropdown(ddRef, { label: '参考译文', value: 'chs', items: [], onChange: v => { refChoice = v; onRefChanged(); } });
+const ddModel = document.createElement('div');
+dropdown(ddModel, { label: '模型', value: 'm', items: [{ v: 'm', text: 'deepseek-flash' }, { v: 'p', text: 'deepseek-v4-pro' }] });
+const ddEffort = document.createElement('div');
+dropdown(ddEffort, { label: '思考强度', value: 'h', items: [{ v: 'h', text: 'high' }, { v: 'n', text: 'none' }] });
+const refNote = document.createElement('div');
+
+function refItems() {
+  const list = REFS[kase];
+  if (!list.length) return [{ v: 'off', text: '没有中文字幕，不使用参考' }];
+  return list.map(r => ({ v: r.v, text: `${r.name} · ${r.src} · ${r.n.toLocaleString()} 条`, box: `${r.name} · ${r.src} · ${r.n.toLocaleString()} 条${r.auto ? ' · 自动选择' : ''}`, aside: r.kind + (r.auto ? ' · 自动选择' : '') }))
+    .concat([{ v: 'off', text: '不使用参考', aside: '按原来的方式翻译', sepBefore: true }]);
+}
+function curRef() { return (REFS[kase] || []).find(r => r.v === refChoice); }
+
+let toastTimer;
+function toast(s) { const el = $('#pToast'); el.textContent = s; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200); }
+
+function onRefChanged() {
+  if (state.st === 'done') {
+    state.fromOld = true;
+    toast(refChoice === 'off' ? '已改为不使用参考：点“重新翻译”才会按新设置翻译' : '换了参考译文：点“重新翻译”才会按新参考翻译');
+  } else toast(refChoice === 'off' ? '不使用参考，下次开始翻译时生效' : `参考译文：${curRef().name}，下次开始翻译时生效`);
+  render();
+}
+
+function setCase(c) {
+  kase = c;
+  const list = REFS[c];
+  refChoice = list.length ? list.find(r => r.auto).v : 'off';
+  state = c === 'running' ? { st: 'running', pct: 38 } : c === 'old' ? { st: 'done', pct: 100, fromOld: true, oldNoRef: true } : { st: 'none', pct: 0 };
+  render();
+}
+
+function render() {
+  const locked = state.st === 'running';
+  // 选择块
+  ddRef._opt.items = refItems(); ddRef._opt.value = refChoice; ddRef._opt.locked = locked; renderBox(ddRef);
+  ddModel._opt.locked = ddEffort._opt.locked = locked; renderBox(ddModel); renderBox(ddEffort);
+  // 参考说明行
+  let note = '', cls = '';
+  const r = curRef();
+  if (!REFS[kase].length) note = '这个视频没有中文字幕，按原来的方式翻译。';
+  else if (refChoice === 'off') note = '不使用参考，按原来的方式翻译。';
+  else if (kase === 'offset') { note = '<span class="dot warn"></span><span>参考未使用：时间对不上（外挂字幕和视频错开太多）。可以换一条轨，或选“不使用参考”。</span>'; cls = 'warn'; }
+  else if (locked) note = '翻译进行中，停止后才能更换。';
+  else note = `沿用官方说法，只在对不上英文时自己翻${r && r.kind === '繁体' ? '；繁体参考会改成简体和大陆用法' : ''}。`;
+  refNote.className = 'refnote ' + cls; refNote.innerHTML = note;
+  // 参考译文紧跟在字幕轨下面：两者都是“这个视频用哪条字幕”，按视频记住；模型和思考强度是全局设置
+  $('#topBlocks').replaceChildren(ddTrack, ddRef, refNote);
+  $('#pickers').replaceChildren(ddModel, ddEffort);
+  $('#pickNote').innerHTML = locked ? '🔒 翻译进行中，停止后才能更换' : '与设置页同一份设置，下次开始翻译时生效';
+  // 状态
+  const st = {
+    none: ['<span class="dot"></span>未翻译', '点“开始翻译”后，从当前播放位置开始翻译'],
+    running: ['<span class="dot run pulse"></span>翻译中', '第 #12、#13 批请求中'],
+    partial: ['<span class="dot warn"></span>部分翻译', '已停止，已完成的批次已存入缓存'],
+    done: ['<span class="dot ok"></span>已翻译', '全部条目已翻译并缓存']}[state.st];
+  let sub = st[1];
+  if (state.st === 'done' && state.fromOld) sub = state.oldNoRef && refChoice !== 'off'
+    ? '来自旧配置（翻译时未带参考）。想要带参考的版本，点 ⋯ →“重新翻译”'
+    : '来自旧配置（换了参考译文）。点 ⋯ →“重新翻译”才按新参考翻译';
+  if (state.st === 'done' && state.oldNoRef && refChoice === 'off') sub = '全部条目已翻译并缓存';
+  $('#tStatus').innerHTML = st[0]; $('#tStatusSub').textContent = sub;
+  $('#tPct').textContent = state.pct; $('#tCnt').textContent = `${Math.round(N * state.pct / 100).toLocaleString()} / ${N.toLocaleString()} 条`;
+  const bar = $('#tBar'); bar.style.width = state.pct + '%'; bar.style.background = state.st === 'running' ? 'var(--accent)' : state.st === 'done' ? 'var(--ok)' : 'var(--warn)';
+  const mb = $('#mainBtn'); mb.disabled = false;
+  if (state.st === 'none') { mb.className = 'btn main accent'; mb.textContent = '开始翻译'; }
+  else if (state.st === 'partial') { mb.className = 'btn main accent'; mb.textContent = `继续翻译（已完成 ${state.pct}%）`; }
+  else if (state.st === 'running') { mb.className = 'btn main danger'; mb.textContent = '停止翻译'; }
+  else { mb.className = 'btn main'; mb.textContent = '已翻译'; mb.disabled = true; }
+  $('#tPill').innerHTML = state.st === 'done' ? '<span class="dot ok"></span>已翻译' : state.st === 'running' ? `<span class="dot run pulse"></span>翻译中 ${state.pct}%` : `<span class="dot"></span>翻译 · ${state.pct}%`;
+  // 字幕：已翻译时显示译文；带参考的译文沿用官方说法
+  const used = state.usedRef ?? (state.oldNoRef ? 'off' : refChoice);
+  $('#subZh').textContent = state.st === 'done' || state.pct > 30 ? ZH[kase === 'offset' ? 'off' : used] || ZH.off : '';
+}
+
+$('#mainBtn').addEventListener('click', () => {
+  if (state.st === 'none' || state.st === 'partial') {
+    state = { st: 'running', pct: state.pct, usedRef: kase === 'offset' ? 'off' : refChoice };
+    if (kase === 'offset') toast('参考未使用：时间对不上，这次按原来的方式翻译');
+  } else if (state.st === 'running') { state.st = 'partial'; toast('已停止'); }
+  render();
+});
+setInterval(() => {
+  if (state.st !== 'running' || kase === 'running') return;
+  state.pct = Math.min(100, state.pct + 4);
+  if (state.pct >= 100) state.st = 'done';
+  render();
+}, 500);
+$('#caseSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#caseSeg button').forEach(x => x.classList.toggle('on', x === b)); setCase(b.dataset.c); });
+setCase('multi');
+
+/* ===== 场景 2：请求与回复 ===== */
+const PARTS = [
+  ['系统规则', '提示词 v1 + 参考规则 v1', 2410, '#8e8e99'],
+  ['剧集背景', '整部剧共用', 620, '#6e7f99'],
+  ['人名术语对照表', '18 项', 540, '#5f8f8a'],
+  ['参考译文', '本批时间段里的 24 句官方中文', 1180, 'var(--ref)', true],
+  ['前文', '10 条，只供理解', 690, '#55657a'],
+  ['本批原文', '40 条', 3120, 'var(--accent)'],
+  ['后文', '10 条，只供理解', 700, '#55657a'],
+  ['JSON 结构和字段名', '花括号、字段名、引号', 600, '#3d3d46']];
+$('#comp').innerHTML = PARTS.map(p => `<i title="${p[0]}" style="flex:${p[2]};background:${p[3]}"></i>`).join('');
+$('#legend').innerHTML = PARTS.map(p => `<div class="lg ${p[4] ? 'new' : ''}"><span class="sw" style="background:${p[3]}"></span><span><b>${p[0]}${p[4] ? ' <span style="color:var(--ref);font-size:11px">新</span>' : ''}</b><small>${p[1]}</small></span><span class="n">${p[2].toLocaleString()}</span></div>`).join('');
+
+const REFLINES = [[31, '天黑前我们得'], [32, '赶到灯塔'], [33, '小心礁石'], [34, '这话是老守塔人说的'], [35, '别磨蹭了'], [36, '灯灭了']];
+const PB = { ref: REFLINES.map(([i, t]) => `<div><code>rid ${i}</code>${esc(t)}</div>`).join('') + '<div class="faint" style="margin-top:6px">按本批第一条开始前 5 秒到最后一条结束后 5 秒取出；时间已按整体偏移校正。系统规则里固定写明：参考可能是繁体或含港台用词，输出一律用简体和大陆用法。</div>',
+  bg: '（剧集背景，可能含剧情，原型里省略）', gl: 'Hale → 黑尔 · Keeper → 守塔人 · …', par: 'model deepseek-flash · stream true · max_tokens 4,096 · reasoning_effort "high"' };
+const PART_BTNS = [['ref', '官方参考译文', '24 句 · 简体中文 · 内封', true], ['bg', '剧集背景', '整部剧共用 · 防剧透'], ['gl', '人名术语对照表', '18 项'], ['par', '请求参数', '模型、输出上限、思考强度']];
+let openPart = 'ref';
+function renderParts() {
+  $('#parts').innerHTML = PART_BTNS.map(p => `<button class="part ${p[3] ? 'new' : ''}" data-p="${p[0]}" style="${openPart === p[0] ? 'background:var(--fill3)' : ''}"><b>${p[1]}</b><span>${p[2]}</span></button>`).join('');
+  $('#partBody').classList.toggle('on', !!openPart); $('#partBody').innerHTML = openPart ? PB[openPart] : '';
+  $$('#parts [data-p]').forEach(b => b.onclick = () => { openPart = openPart === b.dataset.p ? null : b.dataset.p; renderParts(); });
+}
+renderParts();
+
+// [id, 原文, ref 序号, 译文, 释义, source, 说明]
+const ROWS = [
+  [120, 'We have to get to', [31, 32], '天黑前我们得', [], 'official', '一句官方中文对两条英文，按英文拆开'],
+  [121, 'the lighthouse before dark.', [31, 32], '赶到灯塔。', [['get to', '赶到']], 'official', ''],
+  [122, 'Mind the rocks, they bite.', [33], '小心礁石。', [['bite', '（礁石）伤人，撞坏船']], 'official', '官方省略了 they bite；释义补上这个词的意思'],
+  [123, "That's what the old keeper said.", [34], '这话是老守塔人说的。', [['keeper', '守塔人']], 'official', ''],
+  [124, '[FOGHORN BLARES]', [], '［雾笛长鸣］', [['foghorn', '雾笛']], 'own', '这段时间没有官方句'],
+  [125, "Kidding. You'll be fine.", [35], '开玩笑的。你不会有事的。', [['kidding', '开玩笑']], 'own', '参考句意思不同（“别磨蹭了”属于相邻的一句）'],
+  [126, "Light's out.", [36], '灯灭了。', [], null, '回复里没写 source']];
+const refText = id => (REFLINES.find(r => r[0] === id) || [])[1];
+let filter = 'all';
+function renderRows() {
+  const cnt = k => ROWS.filter(r => (r[5] || 'unk') === k).length;
+  $('#filter').innerHTML = [['all', `全部 ${ROWS.length}`], ['official', `沿用官方 ${cnt('official')}`], ['own', `自己翻 ${cnt('own')}`], ['unk', `未标注 ${cnt('unk')}`]].map(([k, t]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${t}</button>`).join('');
+  const list = ROWS.filter(r => filter === 'all' || (r[5] || 'unk') === filter);
+  $('#rows').innerHTML = list.map(([id, en, refs, zh, gl, src, why]) => `<tr>
+    <td>${id}</td>
+    <td>${esc(en)}${refs.length ? refs.map(i => `<div class="offl"><em>rid ${i}</em>${esc(refText(i))}</div>`).join('') : '<div class="offl none">没有时间上对应的官方句</div>'}</td>
+    <td><span class="zh">${esc(zh)}</span>${gl.length ? `<div class="gls">${gl.map(([t, m]) => `<span><b>${esc(t)}</b>${esc(m)}</span>`).join('')}</div>` : ''}</td>
+    <td><span class="st ok"><svg class="ic" width="11" height="11"><use href="#i-check"/></svg>合格</span><br>
+      <span class="src ${src || 'unk'}">${src === 'official' ? '沿用官方' : src === 'own' ? '自己翻' : '未标注'}</span>${why ? `<small>${esc(why)}</small>` : ''}</td></tr>`).join('');
+  $('#filter').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderRows(); } };
+}
+renderRows();
+</script>
+</body>
+</html>

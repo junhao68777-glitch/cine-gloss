@@ -10,6 +10,25 @@ namespace CineGloss.Presentation.Tests.Player.Trace;
 public sealed class CueComparisonTests
 {
     [Fact]
+    public void Rows_list_reference_lines_and_source()
+    {
+        var rows = CueComparison.Build(TraceSamples.WithReference()).Items;
+
+        Assert.Equal([("rid 31", "你好")], rows[0].ReferenceLines);
+        Assert.Equal(("沿用官方", "official"), (rows[0].SourceTag, rows[0].SourceStyle));
+        Assert.True(rows[1].ShowNoReference);
+        Assert.Equal(("自己翻", "own"), (rows[1].SourceTag, rows[1].SourceStyle));
+        Assert.Equal(("未标注", "unk"), (rows[2].SourceTag, rows[2].SourceStyle));
+        Assert.All(CueComparison.Build(TraceSamples.Success()).Items, row =>
+        {
+            Assert.Empty(row.ReferenceLines);
+            Assert.False(row.ShowNoReference);
+            Assert.Null(row.SourceTag);
+            Assert.Empty(row.SourceStyle);
+        });
+    }
+
+    [Fact]
     public void Rows_merge_items_reports_and_not_sent()
     {
         var (first, _) = TraceSamples.RepairFirst();

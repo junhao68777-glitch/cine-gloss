@@ -8,6 +8,17 @@ namespace CineGloss.Presentation.Tests.Player.Trace;
 public sealed class CompositionBandTests
 {
     [Fact]
+    public void Reference_slice_is_named_and_colored()
+    {
+        var slices = CompositionBand.For(TraceSamples.WithReference(), out _, out _);
+        var reference = Assert.Single(slices, slice => slice.Key == TracePartKey.Reference);
+
+        Assert.Equal(("参考译文", "本批时间段里的 2 句官方中文", 8), (reference.Name, reference.Note, reference.ColorIndex));
+        Assert.Equal(9, Assert.Single(slices, slice => slice.Key == TracePartKey.Background).ColorIndex);
+        Assert.Equal("提示词 v1 + 参考规则 v1", Assert.Single(slices, slice => slice.Key == TracePartKey.System).Note);
+    }
+
+    [Fact]
     public void Shares_split_actual_input()
     {
         var rec = TraceSamples.Success() with

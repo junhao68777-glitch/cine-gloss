@@ -156,7 +156,7 @@ public sealed class RealTranslationTrial
             timeoutCts.CancelAfter(TimeSpan.FromMinutes(20));
             var finalSnap = await doneTcs.Task.WaitAsync(timeoutCts.Token);
 
-            var display = queue.Display(sourceHash);
+            var display = queue.Display(sourceHash, "");
             var results = display.Results;
 
             var batchRows = finalSnap.Rows.Where(r => r.Kind == TranslationRowKind.Batch).ToArray();

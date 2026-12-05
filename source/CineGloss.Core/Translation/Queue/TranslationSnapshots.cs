@@ -2,6 +2,7 @@ using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Running;
 
 namespace CineGloss.Core.Translation.Queue;
@@ -24,6 +25,8 @@ public sealed record TranslationJobRequest(
     bool Retranslate)
 {
     public string TrackLabel { get; init; } = string.Empty;
+    public PreparedReference? Reference { get; init; }
+    public ReferenceSkipReason? ReferenceSkip { get; init; }
     public TranslationJobKey Key => new(MediaId, TrackId);
     public SeriesRequest? Series { get; init; }
     public bool AllowSearch { get; init; }
