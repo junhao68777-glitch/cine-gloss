@@ -74,7 +74,7 @@ public sealed class TranslationPanelViewModelTests
         using var ownedTranslations = translations;
         using var ownedVm = vm;
         var track = MakeTrack();
-        var revision = store.CreateBuilding(track.SourceHash, "fp", queue.CurrentCacheKey(track.SourceHash)!, null, 2, DateTimeOffset.UnixEpoch);
+        var revision = store.CreateBuilding(track.SourceHash, "fp", queue.CurrentCacheKey(track.SourceHash)!, null, 2, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(revision.Id, [new(0, "你好", [])]);
         translations.SetTrack(track);
         Assert.True(vm.CanExport);
@@ -203,8 +203,8 @@ public sealed class TranslationPanelViewModelTests
 
         var profile = ModelProfile.TryCreate(settings.Current.Translation)!;
         var fp = CacheIdentity.Fingerprint(profile, CineGloss.Core.Lexicon.LexiconSchema.Version);
-        var key = CacheIdentity.CacheKey("h1", fp);
-        var rev = store.CreateBuilding("h1", fp, key, null, 4, DateTimeOffset.UnixEpoch);
+        var key = CacheIdentity.CacheKey("h1", fp, "");
+        var rev = store.CreateBuilding("h1", fp, key, null, 4, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(rev.Id, [new CueResult(0, "一", []), new CueResult(1, "二", [])]);
         pt.SetTrack(pt.Track);
 
@@ -318,7 +318,7 @@ public sealed class TranslationPanelViewModelTests
         using var _2 = pt;
         using var _3 = queue;
 
-        var rev = store.CreateBuilding("h1", "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch);
+        var rev = store.CreateBuilding("h1", "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(rev.Id, [new CueResult(0, "一", []), new CueResult(1, "二", [])]);
         store.Promote(rev.Id);
         pt.SetTrack(pt.Track);
@@ -589,7 +589,7 @@ public sealed class TranslationPanelViewModelTests
         using var _3 = queue;
 
         var key = queue.CurrentCacheKey("h1")!;
-        var rev = store.CreateBuilding("h1", "fp", key, null, 80, DateTimeOffset.UtcNow);
+        var rev = store.CreateBuilding("h1", "fp", key, null, 80, DateTimeOffset.UtcNow, null);
         store.SaveResults(rev.Id, Enumerable.Range(0, 80).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
         store.Promote(rev.Id);
         traces.Groups.Add((rev.Id, new TraceBatchGroup("1", 0, 39, [1L, 2L])));
@@ -618,7 +618,7 @@ public sealed class TranslationPanelViewModelTests
         Assert.Empty(vm.Rows);
 
         var key = queue.CurrentCacheKey("h1")!;
-        var rev = store.CreateBuilding("h1", "fp", key, null, 120, DateTimeOffset.UtcNow);
+        var rev = store.CreateBuilding("h1", "fp", key, null, 120, DateTimeOffset.UtcNow, null);
         store.SaveResults(rev.Id, Enumerable.Range(0, 120).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
         store.Promote(rev.Id);
         pt.Reload();

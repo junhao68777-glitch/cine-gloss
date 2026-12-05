@@ -117,7 +117,7 @@ public sealed class PlayerTranslationsTests
         var (queue, _, store, _) = CreateQueue();
         using var _ = queue;
         var track = SampleTrack("hash-old");
-        var rev = store.CreateBuilding(track.SourceHash, "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch);
+        var rev = store.CreateBuilding(track.SourceHash, "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(rev.Id, [new CueResult(0, "旧译文", [])]);
         store.Promote(rev.Id);
 
@@ -136,7 +136,7 @@ public sealed class PlayerTranslationsTests
         using var pt = new PlayerTranslations("m1", queue, new ImmediateDispatcher());
         var current = SampleTrack();
         var other = current with { Track = current.Track with { Id = "t2" }, SourceHash = "hash-2" };
-        var revision = store.CreateBuilding(current.SourceHash, "fp", "key", null, 2, DateTimeOffset.UnixEpoch);
+        var revision = store.CreateBuilding(current.SourceHash, "fp", "key", null, 2, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(revision.Id, [new CueResult(0, "当前译文", [])]);
         store.Promote(revision.Id);
         pt.SetTrack(current);

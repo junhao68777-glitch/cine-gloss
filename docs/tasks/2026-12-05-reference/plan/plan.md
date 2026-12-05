@@ -250,7 +250,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 **目标与验收：** 中文字幕轨在打开视频时和英文轨同一次提取并缓存；外挂 GB18030、Big5 中文字幕正确解码；英文轨的自动选择和回退不会选到中文轨。
 
-**结果：**
+**结果：** b56f830；Debug 构建 0 警告，60 项定向测试通过。
 
 **阅读入口：** `architecture-translation-reference.md` 第 2.1、2.4 节；本计划规格依据第 1～3 条；`source/CineGloss.Core/Subtitles/SubtitleLoader.cs`、`source/CineGloss.Infrastructure/Subtitles/Text/SubtitleFileDecoder.cs`、`source/CineGloss.Infrastructure/Subtitles/ExternalSubtitleFinder.cs`、`source/CineGloss.Presentation/Player/Subtitles/PlayerSubtitles.cs`（`ApplyLoaded`）。
 
@@ -357,9 +357,9 @@ ALTER TABLE cue_result ADD COLUMN source TEXT NOT NULL DEFAULT '';
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**（先写 `Cache_key_without_reference_matches_fixture`，用当前未改动的两参数版本运行一次确认夹具正确；若不相等，把夹具换成当前代码的实际输出并在“结果”行注明）。
-- [ ] **步骤 2：实现**迁移、仓储、类型和存储改动，调用方改签名。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**（先写 `Cache_key_without_reference_matches_fixture`，用当前未改动的两参数版本运行一次确认夹具正确；若不相等，把夹具换成当前代码的实际输出并在“结果”行注明）。
+- [x] **步骤 2：实现**迁移、仓储、类型和存储改动，调用方改签名。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

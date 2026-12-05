@@ -234,8 +234,8 @@ public sealed class TranslationQueueTests
     {
         var (queue, transport, store, _, _, _) = Create();
         using var ownedQueue = queue;
-        var first = store.CreateBuilding("hash1", "fp", "old-1", null, 3, T0);
-        var second = store.CreateBuilding("hash2", "fp", "old-2", null, 5, T0);
+        var first = store.CreateBuilding("hash1", "fp", "old-1", null, 3, T0, null);
+        var second = store.CreateBuilding("hash2", "fp", "old-2", null, 5, T0, null);
         store.Promote(first.Id);
         store.Promote(second.Id);
         store.LinkMedia(new("m1", "t1", "English", "hash1", T0));

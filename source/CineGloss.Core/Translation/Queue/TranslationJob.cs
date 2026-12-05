@@ -245,7 +245,7 @@ internal sealed class TranslationJob
         }
 
         var fingerprint = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
-        var cacheKey = CacheIdentity.CacheKey(request.SourceHash, fingerprint);
+        var cacheKey = CacheIdentity.CacheKey(request.SourceHash, fingerprint, "");
 
         if (!request.Retranslate && store.Find(cacheKey, RevisionState.Ready) is { } ready)
         {
@@ -287,7 +287,7 @@ internal sealed class TranslationJob
                 }
             }
             ct.ThrowIfCancellationRequested();
-            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow);
+            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow, null);
         }
 
         var existing = store.LoadResults(revision.Id);

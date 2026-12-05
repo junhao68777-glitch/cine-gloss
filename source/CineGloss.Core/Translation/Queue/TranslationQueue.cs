@@ -76,7 +76,7 @@ public sealed class TranslationQueue : IDisposable
         if (profile is null)
             return null;
         var fp = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
-        return CacheIdentity.CacheKey(sourceHash, fp);
+        return CacheIdentity.CacheKey(sourceHash, fp, "");
     }
 
     public TranslationDisplay Display(string sourceHash)

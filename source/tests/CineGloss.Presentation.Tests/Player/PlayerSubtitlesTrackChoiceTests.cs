@@ -200,7 +200,7 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         var transport = new FakeChatTransport();
         transport.EnqueueHang();
         var store = new MemoryTranslationStore();
-        var revision = store.CreateBuilding(SourceHash.Compute(source.Cues["mkv:4"]), "fp", "key", null, 20, DateTimeOffset.UnixEpoch);
+        var revision = store.CreateBuilding(SourceHash.Compute(source.Cues["mkv:4"]), "fp", "key", null, 20, DateTimeOffset.UnixEpoch, null);
         store.Promote(revision.Id);
         using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), log, () => 0.5);
         using var translations = new PlayerTranslations("m1", queue, dispatcher);

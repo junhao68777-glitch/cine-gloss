@@ -9,6 +9,8 @@ public enum RevisionState
 
 public sealed record GlossaryLock(string SeriesKey, int Revision);
 
+public sealed record RevisionReference(string Fingerprint, string TrackLabel);
+
 public sealed record TranslationRevision(
     long Id,
     string SourceHash,
@@ -17,7 +19,10 @@ public sealed record TranslationRevision(
     GlossaryLock? Glossary,
     RevisionState State,
     int CueCount,
-    DateTimeOffset CreatedUtc);
+    DateTimeOffset CreatedUtc)
+{
+    public RevisionReference? Reference { get; init; }
+}
 
 public interface ITranslationStore
 {
@@ -29,7 +34,8 @@ public interface ITranslationStore
         string cacheKey,
         GlossaryLock? glossary,
         int cueCount,
-        DateTimeOffset now);
+        DateTimeOffset now,
+        RevisionReference? reference);
     void SaveResults(long revisionId, IReadOnlyList<CueResult> results);
     IReadOnlyDictionary<int, CueResult> LoadResults(long revisionId);
     int CountResults(long revisionId);
