@@ -17,9 +17,9 @@ public sealed class CacheSettingsViewModelTests
         {
             Videos =
             [
-                new("m1", "mkv:0", "", "GoT.S05E02", "权力的游戏", 5, 2, "s1", T0.AddHours(2)),
-                new("m2", "mkv:0", "", "Movie A", null, null, null, "s2", T0.AddHours(1)),
-                new("m3", "mkv:0", "", "Movie B", null, null, null, "s3", T0)
+                new("m1", "mkv:0", "SDH · SRT", "GoT.S05E02", "权力的游戏", 5, 2, "s1", T0.AddHours(2)),
+                new("m2", "mkv:0", "外挂 srt", "Movie A", null, null, null, "s2", T0.AddHours(1)),
+                new("m3", "mkv:0", "English · SRT", "Movie B", null, null, null, "s3", T0)
             ],
             TotalsResult = new(3, 524_288)
         };
@@ -34,9 +34,21 @@ public sealed class CacheSettingsViewModelTests
         vm.Reload();
 
         Assert.Equal(3, vm.Items.Count);
-        Assert.Equal(new CacheVideoItem(new("m1", "mkv:0"), "权力的游戏 第 5 季 第 2 集", "已翻译 · 1,234 条"), vm.Items[0]);
-        Assert.Equal(new CacheVideoItem(new("m2", "mkv:0"), "Movie A", "部分翻译 · 300 / 1,234 条"), vm.Items[1]);
-        Assert.Equal(new CacheVideoItem(new("m3", "mkv:0"), "Movie B", "翻译中 45%"), vm.Items[2]);
+        Assert.Equal(new CacheVideoItem(new("m1", "mkv:0"), "权力的游戏 第 5 季 第 2 集", "SDH · SRT · 已翻译 · 1,234 条"), vm.Items[0]);
+        Assert.Equal(new CacheVideoItem(new("m2", "mkv:0"), "Movie A", "外挂 srt · 部分翻译 · 300 / 1,234 条"), vm.Items[1]);
+        Assert.Equal(new CacheVideoItem(new("m3", "mkv:0"), "Movie B", "English · SRT · 翻译中 45%"), vm.Items[2]);
+    }
+
+    [Fact]
+    public void Empty_track_label_shows_default()
+    {
+        var fake = new FakeCacheMaintenance { Videos = [new("m1", "mkv:0", "", "Movie", null, null, null, "s1", T0)] };
+        var vm = new CacheSettingsViewModel(fake, (_, _) => new(VideoTranslationState.Translated, 10, 10, false),
+            (_, _, _) => Task.FromResult(true), _ => { }, new MemoryLog());
+
+        vm.Reload();
+
+        Assert.Equal("英语字幕 · 已翻译 · 10 条", Assert.Single(vm.Items).StatusText);
     }
 
     [Fact]
@@ -80,7 +92,7 @@ public sealed class CacheSettingsViewModelTests
 
         var prompt = vm.PrepareDelete(new("m0", "mkv:0"));
         Assert.NotNull(prompt);
-        Assert.Equal("删除后，‘权力的游戏 第 1 季 第 1 集’的译文和本句释义需要重新翻译，会重新请求 AI 接口。", prompt!.Paragraphs[0]);
+        Assert.Equal("删除后，‘权力的游戏 第 1 季 第 1 集’的字幕轨‘英语字幕’的译文和本句释义需要重新翻译，会重新请求 AI 接口。", prompt!.Paragraphs[0]);
         Assert.Equal("另有 4 个视频使用同一份字幕，它们的译文会一起删除：A、B、C 等 4 个", prompt.Paragraphs[1]);
         Assert.Equal("同时删除‘权力的游戏’的人名术语对照表（之后翻译这部剧时会重新生成）", prompt.GlossaryCheckboxText);
 
@@ -89,6 +101,39 @@ public sealed class CacheSettingsViewModelTests
         Assert.NotNull(prompt2);
         Assert.Null(prompt2!.GlossaryCheckboxText);
         Assert.Contains("‘这部剧’的其他 2 集仍在使用人名术语对照表，对照表保留。", prompt2.Paragraphs);
+    }
+
+    [Fact]
+    public void Delete_prompt_mentions_other_tracks()
+    {
+        var main = new CachedVideo("m1", "mkv:0", "英语 · SRT", "Movie A", null, null, null, "s1", T0);
+        var other = main with { TrackId = "mkv:1", TrackLabel = "SDH · SRT", SourceHash = "s2" };
+        var fake = new FakeCacheMaintenance { Videos = [main, other], PlanResult = new(main, [], []) };
+        var vm = new CacheSettingsViewModel(fake, (_, _) => new(VideoTranslationState.Translated, 10, 10, false),
+            (_, _, _) => Task.FromResult(true), _ => { }, new MemoryLog());
+
+        Assert.Equal("删除后，‘Movie A’的字幕轨‘英语 · SRT’的译文和本句释义需要重新翻译，会重新请求 AI 接口；这个视频的其他字幕轨不受影响。",
+            Assert.Single(vm.PrepareDelete(main.Key)!.Paragraphs));
+        fake.Videos = [main];
+        Assert.DoesNotContain("其他字幕轨", Assert.Single(vm.PrepareDelete(main.Key)!.Paragraphs));
+    }
+
+    [Fact]
+    public async Task Delete_stops_only_affected_keys()
+    {
+        var main = new CachedVideo("m1", "mkv:0", "英语 · SRT", "Movie A", null, null, null, "s1", T0);
+        var other = main with { TrackId = "mkv:1", SourceHash = "s2" };
+        var fake = new FakeCacheMaintenance { Videos = [main, other], PlanResult = new(main, [], []) };
+        var stopped = new List<TranslationJobKey>();
+        var forgotten = new List<TranslationJobKey>();
+        var vm = new CacheSettingsViewModel(fake, (_, _) => new(VideoTranslationState.Partial, 1, 10, true),
+            (key, _, _) => { stopped.Add(key); return Task.FromResult(true); }, forgotten.Add, new MemoryLog());
+
+        var result = await vm.DeleteAsync(vm.PrepareDelete(main.Key)!, false, TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+        Assert.Equal([main.Key], stopped);
+        Assert.Equal([main.Key], forgotten);
     }
 
     [Fact]

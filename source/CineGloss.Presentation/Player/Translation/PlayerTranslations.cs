@@ -87,9 +87,12 @@ public sealed class PlayerTranslations : IDisposable
             AllowSearch = allowSearch,
             Season = season,
             Episode = episode,
-            TrackLabel = SubtitleTrackLabel.Name(track.Track)
+            TrackLabel = SubtitleTrackLabel.Short(track.Track)
         };
     }
+
+    public VideoTranslationStatus StatusFor(string trackId, string sourceHash) =>
+        queue.TrackStatus(new TranslationJobKey(mediaId, trackId), sourceHash);
 
     public CueResult? ResultFor(int cueIndex) =>
         Display.Results.TryGetValue(cueIndex, out var result) ? result : null;
@@ -114,19 +117,18 @@ public sealed class PlayerTranslations : IDisposable
     {
         if (disposed)
             return;
-        var trackHash = Track?.SourceHash;
+        var key = new TranslationJobKey(e.MediaId, e.TrackId);
+        var changedHash = queue.Snapshot(key)?.SourceHash;
         var sameMedia = string.Equals(e.MediaId, mediaId, StringComparison.Ordinal);
-        var sameHash = !sameMedia &&
-                       trackHash is not null &&
-                       string.Equals(queue.Snapshot(new TranslationJobKey(e.MediaId, e.TrackId))?.SourceHash, trackHash, StringComparison.Ordinal);
-        if (!sameMedia && !sameHash)
+        if (!sameMedia && (changedHash is null || changedHash != Track?.SourceHash))
             return;
 
         dispatcher.Post(() =>
         {
             if (disposed)
                 return;
-            RefreshDisplay();
+            if (Key == key || (changedHash is not null && changedHash == Track?.SourceHash))
+                RefreshDisplay();
             Changed?.Invoke(this, EventArgs.Empty);
         });
     }

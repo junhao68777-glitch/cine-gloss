@@ -15,19 +15,24 @@ public static class SubtitleTrackLabel
         return track.Language!;
     }
 
+    public static string Short(SubtitleTrack track) =>
+        track.IsExternal
+            ? $"外挂 {FormatName(track.Format).ToLowerInvariant()}"
+            : $"{Name(track)} · {FormatName(track.Format)}";
+
+    private static string FormatName(SubtitleFormat format) => format switch
+    {
+        SubtitleFormat.Srt => "SRT",
+        SubtitleFormat.Ass => "ASS",
+        SubtitleFormat.Ssa => "SSA",
+        SubtitleFormat.MovText => "MP4 文字",
+        SubtitleFormat.Graphic => "图形字幕，不能翻译",
+        _ => format.ToString()
+    };
+
     public static string Format(SubtitleTrack track, int? cueCount, bool isAuto, bool failed)
     {
-        var format = track.Format switch
-        {
-            SubtitleFormat.Srt => "SRT",
-            SubtitleFormat.Ass => "ASS",
-            SubtitleFormat.Ssa => "SSA",
-            SubtitleFormat.MovText => "MP4 文字",
-            SubtitleFormat.Graphic => "图形字幕，不能翻译",
-            _ => track.Format.ToString()
-        };
-
-        var parts = new List<string>(6) { Name(track), format };
+        var parts = new List<string>(6) { Name(track), FormatName(track.Format) };
         if (track.IsExternal)
             parts.Add("外挂");
         if (SubtitleTrackScorer.LooksForced(track))

@@ -46,7 +46,7 @@ public sealed class CacheSettingsViewModel(
         {
             var video = videos[i];
             var status = statusOf(video.Key, video.SourceHash);
-            items[i] = new CacheVideoItem(video.Key, FormatTitle(video), FormatStatus(status));
+            items[i] = new CacheVideoItem(video.Key, FormatTitle(video), $"{TrackLabel(video)} · {FormatStatus(status)}");
         }
         Items = items;
     }
@@ -58,9 +58,11 @@ public sealed class CacheSettingsViewModel(
             return null;
 
         var title = FormatTitle(plan.Video);
+        var hasOtherTracks = cache.ListVideos().Any(video => video.MediaId == key.MediaId && video.SourceHash != plan.Video.SourceHash);
+        var otherTracksNote = hasOtherTracks ? "；这个视频的其他字幕轨不受影响" : "";
         var paragraphs = new List<string>
         {
-            $"删除后，‘{title}’的译文和本句释义需要重新翻译，会重新请求 AI 接口。"
+            $"删除后，‘{title}’的字幕轨‘{TrackLabel(plan.Video)}’的译文和本句释义需要重新翻译，会重新请求 AI 接口{otherTracksNote}。"
         };
 
         if (plan.SharedWith.Count > 0)
@@ -138,8 +140,13 @@ public sealed class CacheSettingsViewModel(
             ? FormattableString.Invariant($"{video.SeriesTitle} 第 {s} 季 第 {e} 集")
             : video.Title;
 
+    private static string TrackLabel(CachedVideo video) =>
+        string.IsNullOrWhiteSpace(video.TrackLabel) ? "英语字幕" : video.TrackLabel;
+
     private static string FormatStatus(VideoTranslationStatus status)
     {
+        if (status.IsQueued)
+            return "排队中";
         if (status.IsActive)
             return TranslationText.VideoStatus(status);
         return status.State switch

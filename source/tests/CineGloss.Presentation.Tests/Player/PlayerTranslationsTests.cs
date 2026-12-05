@@ -127,4 +127,35 @@ public sealed class PlayerTranslationsTests
         Assert.Equal(DisplaySource.OldConfig, pt.Display.Source);
         Assert.Equal("旧译文", pt.ResultFor(0)?.Translation);
     }
+
+    [Fact]
+    public async Task Other_track_progress_does_not_change_display()
+    {
+        var (queue, transport, store, _) = CreateQueue();
+        using var ownedQueue = queue;
+        using var pt = new PlayerTranslations("m1", queue, new ImmediateDispatcher());
+        var current = SampleTrack();
+        var other = current with { Track = current.Track with { Id = "t2" }, SourceHash = "hash-2" };
+        var revision = store.CreateBuilding(current.SourceHash, "fp", "key", null, 2, DateTimeOffset.UnixEpoch);
+        store.SaveResults(revision.Id, [new CueResult(0, "当前译文", [])]);
+        store.Promote(revision.Id);
+        pt.SetTrack(current);
+        var display = pt.Display;
+        var key = new TranslationJobKey("m1", other.Track.Id);
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        pt.Changed += (_, _) =>
+        {
+            if (queue.Snapshot(key)?.State == JobState.Completed)
+                completed.TrySetResult();
+        };
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"其他译文","glosses":[]},{"id":1,"translation":"早安","glosses":[]}]}""");
+        queue.Start(new TranslationJobRequest(key.MediaId, "Sample", key.TrackId, other.Cues, other.SourceHash, 0, false));
+
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Same(display, pt.Display);
+        Assert.Equal("当前译文", pt.ResultFor(0)?.Translation);
+        pt.SetTrack(other);
+        Assert.Equal("其他译文", pt.ResultFor(0)?.Translation);
+        Assert.Single(transport.Requests);
+    }
 }

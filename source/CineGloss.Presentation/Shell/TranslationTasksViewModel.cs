@@ -41,7 +41,7 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
         {
             var job = active[i];
             var progress = job.TotalCues > 0 ? Math.Clamp((double)job.DoneCues / job.TotalCues, 0, 1) : 0;
-            rows[i] = new QueueRowItem(job.Key, job.Title, FormatStatus(job, progress), progress, false);
+            rows[i] = new QueueRowItem(job.Key, job.Title, job.TrackLabel, FormatStatus(job, progress), progress, false);
         }
         Items = rows;
     }

@@ -55,6 +55,7 @@ public sealed record StatTile(string Label, string Value);
 public sealed record QueueRowItem(
     TranslationJobKey Key,
     string Title,
+    string TrackLabel,
     string StatusText,
     double Progress,
     bool IsCurrentVideo)
@@ -272,7 +273,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         {
             var ahead = queue.AheadOf(snap.Key);
             Title = "排队中";
-            Description = $"前面还有 {ahead} 个视频";
+            Description = $"前面还有 {ahead} 个翻译任务";
         }
         else if (snap is { State: JobState.Running })
         {
@@ -334,7 +335,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         CanRetranslate = configured && !isActive && track is { Cues.Count: > 0 };
         CanExport = track is { Cues.Count: > 0 } && display.Results.Values.Any(result => !string.IsNullOrWhiteSpace(result.Translation));
         var fullBatches = track is { Cues.Count: > 0 } ? queue.PlanFullTrackBatchCount(track.Cues, currentCue ?? 0) : 0;
-        RetranslateConfirmText = $"会重新请求全部 {fullBatches} 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。";
+        RetranslateConfirmText = track is null ? "" :
+            $"会重新请求‘{SubtitleTrackLabel.Name(track.Track)}’的全部 {fullBatches} 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。";
 
         MainButtonText = nextButtonText;
         IsMainEnabled = nextMainEnabled;
@@ -623,8 +625,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         var currentIncluded = false;
         foreach (var job in active)
         {
-            var isCurrent = job.Key == translations.Key;
-            if (isCurrent)
+            var isCurrent = job.MediaId == translations.Key?.MediaId;
+            if (job.Key == translations.Key)
                 currentIncluded = true;
             var title = isCurrent ? $"{job.Title}（本集）" : job.Title;
             var status = job.State switch
@@ -635,14 +637,14 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 _ => "未进行"
             };
             var progress = job.TotalCues > 0 ? Math.Clamp((double)job.DoneCues / job.TotalCues, 0, 1) : 0;
-            list.Add(new QueueRowItem(job.Key, title, status, progress, isCurrent));
+            list.Add(new QueueRowItem(job.Key, title, job.TrackLabel, status, progress, isCurrent));
         }
 
         if (!currentIncluded && translations.Key is { } key && queue.Snapshot(key) is { } own)
         {
             var status = own.State == JobState.Completed ? "已完成" : "未进行";
             var progress = own.TotalCues > 0 ? Math.Clamp((double)own.DoneCues / own.TotalCues, 0, 1) : 0;
-            list.Add(new QueueRowItem(own.Key, $"{own.Title}（本集）", status, progress, true));
+            list.Add(new QueueRowItem(own.Key, $"{own.Title}（本集）", own.TrackLabel, status, progress, true));
         }
         return list;
     }

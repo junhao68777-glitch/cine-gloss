@@ -138,7 +138,7 @@
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。迁移脚本有误时只改 `0012`（尚未发布，可直接改）。
 
-**结果：**
+**结果：** 6fcc868。Debug 构建 0 警告，97 项定向测试通过。
 
 ### 实施步骤
 
@@ -201,7 +201,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**
+- [x] **步骤 1：写测试**
   - `SubtitleTrackLabelTests.Short_labels`：`("mkv:4","en","SDH",false,Srt)` →“SDH · SRT”；无标题英文 ASS →“英语 · ASS”；外挂 `IsExternal = true` 的 Srt →“外挂 srt”。
   - `TrackStatusTextTests.Badges`：`(Translated, 670, 670, false)` →(“已翻译”, Done)；`(Partial, 300, 670, false)` →(“44%”, Partial)；`(Partial, 300, 670, true)` →(“翻译中 44%”, Running)；`IsQueued = true` →(“排队中”, Queued)；`(NotTranslated, 0, 0, false)` →(null, None)。
   - `PlayerSubtitlesTrackChoiceTests.Track_items_show_translation_badges`：两条轨，轨 A 有 ready 修订；断言 A 的 `Badge == "已翻译"`、B 为 null；B 开始挂起的任务后 B 变为“排队中”或“翻译中 0%”（看替身状态），A 不变。
@@ -209,8 +209,8 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - `TranslationPanelViewModelTests`：把“前面还有 n 个视频”的断言改为“前面还有 n 个翻译任务”；新增 `Retranslate_confirm_names_track`。
   - `TranslationTasksViewModelTests.Rows_show_track_label`。
   - `CacheSettingsViewModelTests.Rows_show_track_label_and_status`、`Empty_track_label_shows_default`、`Delete_prompt_mentions_other_tracks`（两行同视频时有后半句，单行时没有）、`Delete_stops_only_affected_keys`（另一条轨在翻译时只对要删的键调用 `stopAndWait`）。
-- [ ] **步骤 2：实现**：按 Interfaces。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）
+- [x] **步骤 2：实现**：按 Interfaces。
+- [x] **步骤 3：运行**（目录 `E:\watch`）
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

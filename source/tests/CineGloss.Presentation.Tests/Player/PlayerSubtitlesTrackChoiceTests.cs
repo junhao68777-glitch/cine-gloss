@@ -1,9 +1,13 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Tests.Fakes;
+using CineGloss.Presentation.Text;
 
 namespace CineGloss.Presentation.Tests.Player;
 
@@ -144,6 +148,39 @@ public sealed class PlayerSubtitlesTrackChoiceTests
             i => Assert.Equal(("mkv:5", "Styled · ASS · 20 条 · 自动选择", true, true, true), (i.Id, i.Label, i.IsSelected, i.IsEnabled, i.IsAss)),
             i => Assert.Equal(("mkv:6", "Forced · SRT · 强制 · 3 条", false, true, false), (i.Id, i.Label, i.IsSelected, i.IsEnabled, i.IsAss)),
             i => Assert.Equal(("mkv:7", "Zlib · SRT · 20 条", false, true, false), (i.Id, i.Label, i.IsSelected, i.IsEnabled, i.IsAss)));
+    }
+
+    [Fact]
+    public async Task Track_items_show_translation_badges()
+    {
+        var source = SampleSource();
+        source.Tracks = [source.Tracks[0], source.Tracks[1]];
+        source.Cues["mkv:5"] = MakeCues(2);
+        var log = new RecordingLog();
+        var settings = new MemorySettings();
+        var dispatcher = new ImmediateDispatcher();
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var transport = new FakeChatTransport();
+        transport.EnqueueHang();
+        var store = new MemoryTranslationStore();
+        var revision = store.CreateBuilding(SourceHash.Compute(source.Cues["mkv:4"]), "fp", "key", null, 20, DateTimeOffset.UnixEpoch);
+        store.Promote(revision.Id);
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), log, () => 0.5);
+        using var translations = new PlayerTranslations("m1", queue, dispatcher);
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), dispatcher, log, new MemorySubtitleChoices(), settings, new ManualTimerFactory(), () => TimeSpan.Zero, translations);
+        subs.Start();
+        await WaitUntilAsync(() => subs.TrackItems.Count == 2);
+
+        Assert.Equal(("已翻译", TrackBadgeKind.Done), (subs.TrackItems[0].Badge, subs.TrackItems[0].BadgeKind));
+        Assert.Null(subs.TrackItems[1].Badge);
+
+        var track = subs.Result!.Loaded["mkv:5"];
+        queue.Start(new TranslationJobRequest("m1", "Sample", track.Track.Id, track.Cues, track.SourceHash, 0, false));
+        await WaitUntilAsync(() => subs.TrackItems[1].BadgeKind == TrackBadgeKind.Running);
+        Assert.Equal("翻译中 0%", subs.TrackItems[1].Badge);
+        Assert.Equal("已翻译", subs.TrackItems[0].Badge);
     }
 
     private sealed class StubVideoSource : IVideoSource

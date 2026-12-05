@@ -296,6 +296,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     {
         if (disposed)
             return;
+        RebuildTrackItems();
         RebuildListItems();
         RefreshCurrentLines(force: true);
     }
@@ -524,9 +525,13 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             var isEnabled = isLoaded && track.Format != SubtitleFormat.Graphic;
             var isAss = track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
             var label = SubtitleTrackLabel.Format(track, loaded?.Cues.Count, isAuto, isFailed);
-            items.Add(new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss));
+            var (badge, kind) = isEnabled && loaded is not null && translations is not null
+                ? TrackStatusText.Badge(translations.StatusFor(track.Id, loaded.SourceHash))
+                : (null, TrackBadgeKind.None);
+            items.Add(new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss, badge, kind));
         }
-        TrackItems = items;
+        if (!TrackItems.SequenceEqual(items))
+            TrackItems = items;
     }
 
     private void SyncEngine()

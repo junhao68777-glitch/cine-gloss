@@ -472,7 +472,7 @@ public sealed class TranslationPanelViewModelTests
         using var _3 = queue;
 
         // FirstBatchSize=40, BatchSize=150 -> 40 + 150 + 10 = 3 batches
-        Assert.Contains("会重新请求全部 3 批", vm.RetranslateConfirmText);
+        Assert.Contains("的全部 3 批", vm.RetranslateConfirmText);
     }
 
     [Fact]
@@ -483,9 +483,39 @@ public sealed class TranslationPanelViewModelTests
         using var _2 = pt;
         using var _3 = queue;
 
-        Assert.Contains("会重新请求全部 1 批", vm.RetranslateConfirmText);
+        Assert.Contains("的全部 1 批", vm.RetranslateConfirmText);
         vm.SetCurrentCue(10);
-        Assert.Contains("会重新请求全部 2 批", vm.RetranslateConfirmText);
+        Assert.Contains("的全部 2 批", vm.RetranslateConfirmText);
+    }
+
+    [Fact]
+    public void Retranslate_confirm_names_track()
+    {
+        var (vm, queue, _, _, _, _, pt) = Create();
+        using var ownedQueue = queue;
+        using var ownedTranslations = pt;
+        using var ownedPanel = vm;
+        Assert.StartsWith("会重新请求‘English’的全部 1 批", vm.RetranslateConfirmText);
+
+        var other = MakeTrack();
+        pt.SetTrack(other with { Track = other.Track with { Id = "t2", Title = "SDH" } });
+        Assert.StartsWith("会重新请求‘SDH’的全部 1 批", vm.RetranslateConfirmText);
+    }
+
+    [Fact]
+    public void Queued_track_counts_other_tracks_as_tasks()
+    {
+        var (vm, queue, transport, _, _, _, pt) = Create();
+        using var ownedQueue = queue;
+        using var ownedTranslations = pt;
+        using var ownedPanel = vm;
+        transport.EnqueueHang();
+        vm.ExecuteMain();
+        var other = MakeTrack(hash: "h2");
+        pt.SetTrack(other with { Track = other.Track with { Id = "t2" } });
+        vm.ExecuteMain();
+        Assert.Equal("排队中", vm.Title);
+        Assert.Equal("前面还有 1 个翻译任务", vm.Description);
     }
 
     [Fact]
