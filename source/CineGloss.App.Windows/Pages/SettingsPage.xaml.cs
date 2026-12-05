@@ -53,53 +53,34 @@ public sealed partial class SettingsPage : Page
         RenderKeyboardList();
         EffortSwitch.SelectionChanged += OnEffortChanged;
 
-        DevicePicker.ItemsSource = viewModel.AudioDevices;
-        DevicePicker.SelectedItem = viewModel.AudioDevices.FirstOrDefault(device => device.Name == viewModel.SelectedAudioDevice);
+        DevicePicker.Items = viewModel.AudioDevices.Select(device => new DropdownItem(device.Description, Value: device)).ToArray();
+        DevicePicker.SelectedIndex = viewModel.AudioDevices.ToList().FindIndex(device => device.Name == viewModel.SelectedAudioDevice);
         Passthrough.IsOn = viewModel.AudioPassthrough;
-        foreach (var percent in viewModel.WatchedThresholdOptions)
-        {
-            var option = new ComboBoxItem { Tag = percent, Content = FormattableString.Invariant($"最后 {percent}%") };
-            Threshold.Items.Add(option);
-            if (percent == viewModel.WatchedThresholdPercent)
-                Threshold.SelectedItem = option;
-        }
+        Threshold.Items = viewModel.WatchedThresholdOptions
+            .Select(percent => new DropdownItem(FormattableString.Invariant($"最后 {percent}%"), Value: percent)).ToArray();
+        Threshold.SelectedIndex = viewModel.WatchedThresholdOptions.ToList().IndexOf(viewModel.WatchedThresholdPercent);
 
-        OriginalSizePicker.ItemsSource = viewModel.TextSizeOptions;
-        OriginalSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.OriginalSubtitleSize);
-        TranslationSizePicker.ItemsSource = viewModel.TextSizeOptions;
-        TranslationSizePicker.SelectedItem = viewModel.TextSizeOptions.FirstOrDefault(o => o.Value == viewModel.TranslationSubtitleSize);
-        BottomOffsetPicker.ItemsSource = viewModel.BottomOffsetOptions;
-        BottomOffsetPicker.SelectedItem = viewModel.BottomOffsetOptions.FirstOrDefault(o => o.Value == viewModel.SubtitleBottomOffset);
+        SetOptions(OriginalSizePicker, viewModel.TextSizeOptions, viewModel.OriginalSubtitleSize);
+        SetOptions(TranslationSizePicker, viewModel.TextSizeOptions, viewModel.TranslationSubtitleSize);
+        SetOptions(BottomOffsetPicker, viewModel.BottomOffsetOptions, viewModel.SubtitleBottomOffset);
         RevealOnPauseToggle.IsOn = viewModel.ShowTranslationOnManualPause;
-        OriginalModeTranslationPicker.ItemsSource = viewModel.OriginalModeTranslationOptions;
-        OriginalModeTranslationPicker.SelectedItem = viewModel.OriginalModeTranslationOptions.First(o => o.Value == viewModel.OriginalModeTranslation);
+        SetOptions(OriginalModeTranslationPicker, viewModel.OriginalModeTranslationOptions, viewModel.OriginalModeTranslation);
         ShowCueStripToggle.IsOn = viewModel.ShowCueStrip;
-        CueStripPlacementPicker.ItemsSource = viewModel.CueStripPlacementOptions;
-        CueStripPlacementPicker.SelectedItem = viewModel.CueStripPlacementOptions.First(o => o.Value == viewModel.CueStripPlacement);
+        SetOptions(CueStripPlacementPicker, viewModel.CueStripPlacementOptions, viewModel.CueStripPlacement);
         CueStripPlacementPicker.IsEnabled = viewModel.ShowCueStrip;
         MarkKaoyanToggle.IsOn = viewModel.MarkKaoyan;
         MarkCet6Toggle.IsOn = viewModel.MarkCet6;
         AutoPauseToggle.IsOn = viewModel.LookupAutoPause;
-        CursorSpeedPicker.ItemsSource = viewModel.CursorSpeedOptions;
-        CursorSpeedPicker.SelectedItem = viewModel.CursorSpeedOptions.First(o => o.Value == viewModel.CursorSpeed);
+        SetOptions(CursorSpeedPicker, viewModel.CursorSpeedOptions, viewModel.CursorSpeed);
 
-        ProviderPicker.ItemsSource = translation.ProviderOptions;
         SyncTranslationUi();
-        ModelBox.Loaded += (_, _) =>
-        {
-            syncingTranslation = true;
-            try
-            {
-                if (translation.ModelSuggestions.Contains(translation.Model, StringComparer.Ordinal))
-                    ModelBox.SelectedItem = translation.Model;
-                ModelBox.Text = translation.Model;
-            }
-            finally
-            {
-                syncingTranslation = false;
-            }
-        };
         Unloaded += OnUnloaded;
+    }
+
+    private static void SetOptions<T>(DropdownBox dropdown, IReadOnlyList<SettingOption<T>> options, T selected)
+    {
+        dropdown.Items = options.Select(option => new DropdownItem(option.Label, Value: option.Value)).ToArray();
+        dropdown.SelectedIndex = options.ToList().FindIndex(option => EqualityComparer<T>.Default.Equals(option.Value, selected));
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -114,7 +95,7 @@ public sealed partial class SettingsPage : Page
         syncingTranslation = true;
         try
         {
-            ProviderPicker.SelectedItem = translation.ProviderOptions.FirstOrDefault(o => o.Value == translation.Provider);
+            SetOptions(ProviderPicker, translation.ProviderOptions, translation.Provider);
             WebSearchToggle.IsEnabled = translation.Provider == ChatProvider.DeepSeek;
             WebSearchToggle.IsOn = WebSearchToggle.IsEnabled && translation.WebSearch;
             TraceSizeText.Text = translation.TraceSizeText;
@@ -122,11 +103,7 @@ public sealed partial class SettingsPage : Page
             UpdateBaseUrlError();
             UpdateKeyStatus();
 
-            ModelBox.ItemsSource = translation.ModelSuggestions;
-            ModelBox.SelectedItem = translation.ModelSuggestions.Contains(translation.Model, StringComparer.Ordinal)
-                ? translation.Model
-                : null;
-            ModelBox.Text = translation.Model;
+            SyncModelDropdown();
 
             ContextTokensBox.Value = translation.ContextTokens;
             MaxOutputTokensBox.Maximum = translation.ContextTokens;
@@ -147,6 +124,15 @@ public sealed partial class SettingsPage : Page
         {
             syncingTranslation = false;
         }
+    }
+
+    private void SyncModelDropdown()
+    {
+        var models = translation.ModelSuggestions.Prepend(translation.Model)
+            .Where(model => !string.IsNullOrWhiteSpace(model)).Distinct(StringComparer.Ordinal).ToList();
+        ModelBox.Items = models.Select(model => new DropdownItem(model, Value: model)).ToArray();
+        ModelBox.SelectedIndex = models.IndexOf(translation.Model);
+        ModelBox.PlaceholderText = translation.Model;
     }
 
     private void UpdateBaseUrlError()
@@ -317,46 +303,46 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
+    private void OnDeviceChanged(object? sender, EventArgs e)
     {
-        if (DevicePicker.SelectedItem is AudioDevice device)
+        if (DevicePicker.SelectedItem?.Value is AudioDevice device)
             viewModel.SelectedAudioDevice = device.Name;
     }
 
     private void OnPassthroughChanged(object sender, RoutedEventArgs e) =>
         viewModel.AudioPassthrough = ((ToggleSwitch)sender).IsOn;
 
-    private void OnThresholdChanged(object sender, SelectionChangedEventArgs e)
+    private void OnThresholdChanged(object? sender, EventArgs e)
     {
-        if (Threshold.SelectedItem is ComboBoxItem { Tag: int percent })
+        if (Threshold.SelectedItem?.Value is int percent)
             viewModel.WatchedThresholdPercent = percent;
     }
 
-    private void OnOriginalSizeChanged(object sender, SelectionChangedEventArgs e)
+    private void OnOriginalSizeChanged(object? sender, EventArgs e)
     {
-        if (OriginalSizePicker.SelectedItem is SettingOption<SubtitleTextSize> option)
-            viewModel.OriginalSubtitleSize = option.Value;
+        if (OriginalSizePicker.SelectedItem?.Value is SubtitleTextSize size)
+            viewModel.OriginalSubtitleSize = size;
     }
 
-    private void OnTranslationSizeChanged(object sender, SelectionChangedEventArgs e)
+    private void OnTranslationSizeChanged(object? sender, EventArgs e)
     {
-        if (TranslationSizePicker.SelectedItem is SettingOption<SubtitleTextSize> option)
-            viewModel.TranslationSubtitleSize = option.Value;
+        if (TranslationSizePicker.SelectedItem?.Value is SubtitleTextSize size)
+            viewModel.TranslationSubtitleSize = size;
     }
 
-    private void OnBottomOffsetChanged(object sender, SelectionChangedEventArgs e)
+    private void OnBottomOffsetChanged(object? sender, EventArgs e)
     {
-        if (BottomOffsetPicker.SelectedItem is SettingOption<SubtitleBottomOffset> option)
-            viewModel.SubtitleBottomOffset = option.Value;
+        if (BottomOffsetPicker.SelectedItem?.Value is SubtitleBottomOffset offset)
+            viewModel.SubtitleBottomOffset = offset;
     }
 
     private void OnRevealOnPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.ShowTranslationOnManualPause = ((ToggleSwitch)sender).IsOn;
 
-    private void OnOriginalModeTranslationChanged(object sender, SelectionChangedEventArgs e)
+    private void OnOriginalModeTranslationChanged(object? sender, EventArgs e)
     {
-        if (OriginalModeTranslationPicker.SelectedItem is SettingOption<OriginalModeTranslation> option)
-            viewModel.OriginalModeTranslation = option.Value;
+        if (OriginalModeTranslationPicker.SelectedItem?.Value is OriginalModeTranslation mode)
+            viewModel.OriginalModeTranslation = mode;
     }
 
     private void OnShowCueStripChanged(object sender, RoutedEventArgs e)
@@ -365,10 +351,10 @@ public sealed partial class SettingsPage : Page
         CueStripPlacementPicker.IsEnabled = viewModel.ShowCueStrip;
     }
 
-    private void OnCueStripPlacementChanged(object sender, SelectionChangedEventArgs e)
+    private void OnCueStripPlacementChanged(object? sender, EventArgs e)
     {
-        if (CueStripPlacementPicker.SelectedItem is SettingOption<CueStripPlacement> option)
-            viewModel.CueStripPlacement = option.Value;
+        if (CueStripPlacementPicker.SelectedItem?.Value is CueStripPlacement placement)
+            viewModel.CueStripPlacement = placement;
     }
 
     private void OnMarkKaoyanChanged(object sender, RoutedEventArgs e) =>
@@ -380,19 +366,19 @@ public sealed partial class SettingsPage : Page
     private void OnAutoPauseChanged(object sender, RoutedEventArgs e) =>
         viewModel.LookupAutoPause = ((ToggleSwitch)sender).IsOn;
 
-    private void OnCursorSpeedChanged(object sender, SelectionChangedEventArgs e)
+    private void OnCursorSpeedChanged(object? sender, EventArgs e)
     {
-        if (CursorSpeedPicker.SelectedItem is SettingOption<GamepadCursorSpeed> option)
-            viewModel.CursorSpeed = option.Value;
+        if (CursorSpeedPicker.SelectedItem?.Value is GamepadCursorSpeed speed)
+            viewModel.CursorSpeed = speed;
     }
 
-    private void OnProviderChanged(object sender, SelectionChangedEventArgs e)
+    private void OnProviderChanged(object? sender, EventArgs e)
     {
         if (syncingTranslation)
             return;
-        if (ProviderPicker.SelectedItem is SettingOption<ChatProvider> option)
+        if (ProviderPicker.SelectedItem?.Value is ChatProvider provider)
         {
-            translation.Provider = option.Value;
+            translation.Provider = provider;
             SyncTranslationUi();
         }
     }
@@ -424,26 +410,20 @@ public sealed partial class SettingsPage : Page
         UpdateKeyStatus();
     }
 
-    private void OnModelSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnModelSelectionChanged(object? sender, EventArgs e)
     {
         if (syncingTranslation)
             return;
-        if (ModelBox.SelectedItem is string model)
+        if (ModelBox.SelectedItem?.Value is string model)
             translation.Model = model;
     }
 
-    private void OnModelLostFocus(object sender, RoutedEventArgs e)
+    private void OnModelTextSubmitted(object? sender, string text)
     {
         if (syncingTranslation)
             return;
-        translation.Model = ModelBox.Text;
-    }
-
-    private void OnModelTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
-    {
-        if (syncingTranslation)
-            return;
-        translation.Model = args.Text;
+        translation.Model = text;
+        SyncModelDropdown();
     }
 
     private void OnContextTokensChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)

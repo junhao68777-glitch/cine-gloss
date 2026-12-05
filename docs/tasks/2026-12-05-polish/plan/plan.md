@@ -197,7 +197,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：**
+**结果：** 8b90632。Debug 构建 0 警告，90 项定向测试通过。
 
 ### 实施步骤
 
@@ -248,9 +248,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：实现 `DropdownBox`**，再逐个替换上面 12 处，原有事件处理改接 `SelectionChanged` / `TextSubmitted` / `Opening`；`SettingsPage` 的“模型名”和翻译面板的“模型”都用 `InputPlaceholder`（文案按 UX-TRN-06a 和设置页规格）。
-- [ ] **步骤 2：删 `FocusDriver` 里的 `ComboBox` 分支**（`OpenComboBox`、`ComboIndex`、`FocusComboItem`、`CloseComboBox` 及其调用），`architecture-input.md` 第 3 节的对应说明在 T09 改写。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告；暂存本任务文件后 `git grep -n -w ComboBox -- source/CineGloss.App.Windows` 没有结果。提交，填“结果”行。界面和手柄在 T09 检查。
+- [x] **步骤 1：实现 `DropdownBox`**，再逐个替换上面 12 处，原有事件处理改接 `SelectionChanged` / `TextSubmitted` / `Opening`；`SettingsPage` 的“模型名”和翻译面板的“模型”都用 `InputPlaceholder`（文案按 UX-TRN-06a 和设置页规格）。
+- [x] **步骤 2：删 `FocusDriver` 里的 `ComboBox` 分支**（`OpenComboBox`、`ComboIndex`、`FocusComboItem`、`CloseComboBox` 及其调用），`architecture-input.md` 第 3 节的对应说明在 T09 改写。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`，0 警告；暂存本任务文件后 `git grep -n -w ComboBox -- source/CineGloss.App.Windows` 没有结果。提交，填“结果”行。界面和手柄在 T09 检查。
 
 ## T04：字幕轨界面
 

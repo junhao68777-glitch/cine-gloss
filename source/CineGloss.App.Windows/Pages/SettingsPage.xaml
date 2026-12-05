@@ -140,7 +140,7 @@
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
                             <controls:SettingsRow Label="音频输出设备">
-                                <ComboBox x:Name="DevicePicker" MaxWidth="320" DisplayMemberPath="Description"
+                                <controls:DropdownBox x:Name="DevicePicker" MaxWidth="320"
                                           SelectionChanged="OnDeviceChanged" AutomationProperties.Name="音频输出设备" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="音频直通（HDMI）" Hint="下次打开视频时生效">
@@ -152,7 +152,7 @@
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
                             <controls:SettingsRow Label="播到多少算看完">
-                                <ComboBox x:Name="Threshold" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
+                                <controls:DropdownBox x:Name="Threshold" SelectionChanged="OnThresholdChanged" AutomationProperties.Name="播到多少算看完" />
                             </controls:SettingsRow>
                         </StackPanel>
                     </Border>
@@ -164,15 +164,15 @@
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
                             <controls:SettingsRow Label="原文字号">
-                                <ComboBox x:Name="OriginalSizePicker" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="OriginalSizePicker"
                                           SelectionChanged="OnOriginalSizeChanged" AutomationProperties.Name="原文字号" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="译文字号">
-                                <ComboBox x:Name="TranslationSizePicker" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="TranslationSizePicker"
                                           SelectionChanged="OnTranslationSizeChanged" AutomationProperties.Name="译文字号" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="字幕离底部的距离">
-                                <ComboBox x:Name="BottomOffsetPicker" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="BottomOffsetPicker"
                                           SelectionChanged="OnBottomOffsetChanged" AutomationProperties.Name="字幕离底部的距离" />
                             </controls:SettingsRow>
                         </StackPanel>
@@ -182,7 +182,7 @@
                         <StackPanel>
                             <controls:SettingsRow Label="原文模式下的译文"
                                                   Hint="模糊遮挡：译文模糊显示在原文下方，指向它或按 T、手柄 A 时变清楚。按需显示：按 T、手柄 A 或点“译”才出现">
-                                <ComboBox x:Name="OriginalModeTranslationPicker" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="OriginalModeTranslationPicker"
                                           SelectionChanged="OnOriginalModeTranslationChanged" AutomationProperties.Name="原文模式下的译文" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="手动暂停时自动显示译文" Hint="只显示原文时，手动暂停后当前句译文自动显示或变清楚">
@@ -198,7 +198,7 @@
                                 <ToggleSwitch x:Name="ShowCueStripToggle" Toggled="OnShowCueStripChanged" AutomationProperties.Name="显示句子条" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="句子条位置" Hint="常驻：控制栏隐藏后仍显示在画面底部">
-                                <ComboBox x:Name="CueStripPlacementPicker" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="CueStripPlacementPicker"
                                           SelectionChanged="OnCueStripPlacementChanged" AutomationProperties.Name="句子条位置" />
                             </controls:SettingsRow>
                         </StackPanel>
@@ -234,7 +234,7 @@
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
                             <controls:SettingsRow Label="服务">
-                                <ComboBox x:Name="ProviderPicker" Width="240" DisplayMemberPath="Label"
+                                <controls:DropdownBox x:Name="ProviderPicker" Width="240"
                                           SelectionChanged="OnProviderChanged" AutomationProperties.Name="服务" />
                             </controls:SettingsRow>
                             <controls:SettingsRow x:Name="BaseUrlRow" Label="接口地址">
@@ -257,8 +257,8 @@
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
                             <controls:SettingsRow Label="模型名" Hint="与翻译页的“模型”是同一份设置；deepseek-flash 即 DeepSeek V4.1 Flash">
-                                <ComboBox x:Name="ModelBox" Width="240" IsEditable="True"
-                                          SelectionChanged="OnModelSelectionChanged" LostFocus="OnModelLostFocus"
+                                <controls:DropdownBox x:Name="ModelBox" Width="240" InputPlaceholder="输入模型名"
+                                          SelectionChanged="OnModelSelectionChanged"
                                           TextSubmitted="OnModelTextSubmitted" AutomationProperties.Name="模型名" />
                             </controls:SettingsRow>
                             <controls:SettingsRow Label="思考强度" Hint="“跟随服务默认”不发送该参数；DeepSeek 默认按 high 思考">
@@ -341,7 +341,7 @@
                         <Border Style="{StaticResource CgListStyle}" Margin="0,16,0,0">
                             <StackPanel>
                                 <controls:SettingsRow Label="虚拟光标速度" Hint="推满右摇杆时光标移动的快慢">
-                                    <ComboBox x:Name="CursorSpeedPicker" DisplayMemberPath="Label"
+                                    <controls:DropdownBox x:Name="CursorSpeedPicker"
                                               SelectionChanged="OnCursorSpeedChanged" AutomationProperties.Name="虚拟光标速度" />
                                 </controls:SettingsRow>
                             </StackPanel>

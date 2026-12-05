@@ -122,13 +122,13 @@ public sealed partial class TranslationPanel : UserControl
         syncingModel = true;
         try
         {
-            var options = choice.ModelOptions;
-            ModelPicker.ItemsSource = options;
-            ModelPicker.SelectedItem = options.Contains(choice.Model, StringComparer.Ordinal) ? choice.Model : null;
-            ModelPicker.Text = choice.Model;
+            var options = choice.ModelOptions.ToList();
+            ModelPicker.Items = options.Select(model => new DropdownItem(model, Value: model)).ToArray();
+            ModelPicker.SelectedIndex = options.IndexOf(choice.Model);
+            ModelPicker.PlaceholderText = choice.Model;
             var efforts = choice.EffortOptions;
-            EffortPicker.ItemsSource = efforts;
-            EffortPicker.SelectedItem = efforts.FirstOrDefault(o => o.Value == choice.ReasoningEffort) ?? efforts[0];
+            EffortPicker.Items = efforts.Select(option => new DropdownItem(option.Label, option.Value, Value: option.Value)).ToArray();
+            EffortPicker.SelectedIndex = Math.Max(0, efforts.ToList().FindIndex(option => option.Value == choice.ReasoningEffort));
         }
         finally
         {
@@ -142,41 +142,34 @@ public sealed partial class TranslationPanel : UserControl
             return;
         ModelPicker.IsEnabled = !choice.IsLocked;
         EffortPicker.IsEnabled = !choice.IsLocked;
-        ModelHint.Text = choice.HintText;
+        ModelPicker.MenuNote = choice.HintText is TranslationModelChoice.IdleHint or TranslationModelChoice.LockedHint
+            ? null : choice.HintText;
+        ModelHint.Text = choice.IsLocked ? TranslationModelChoice.LockedHint : TranslationModelChoice.IdleHint;
         ModelLockIcon.Visibility = choice.IsLocked ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void OnModelDropDownOpened(object? sender, object e)
+    private async void OnModelOpening(object? sender, EventArgs e)
     {
         if (modelChoice is { } choice)
             await choice.LoadModelsAsync(CancellationToken.None);
     }
 
-    private void OnModelSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnModelSelectionChanged(object? sender, EventArgs e)
     {
-        if (!syncingModel && ModelPicker.SelectedItem is string model)
+        if (!syncingModel && ModelPicker.SelectedItem?.Value is string model)
             modelChoice?.SetModel(model);
     }
 
-    private void OnModelTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    private void OnModelTextSubmitted(object? sender, string text)
     {
         if (!syncingModel)
-            modelChoice?.SetModel(args.Text);
+            modelChoice?.SetModel(text);
     }
 
-    private void OnModelLostFocus(object sender, RoutedEventArgs e)
+    private void OnEffortSelectionChanged(object? sender, EventArgs e)
     {
-        if (syncingModel || modelChoice is not { } choice)
-            return;
-        choice.SetModel(ModelPicker.Text);
-        if (ModelPicker.Text != choice.Model)
-            SyncModelOptions();
-    }
-
-    private void OnEffortSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!syncingModel && EffortPicker.SelectedItem is SettingOption<string?> option)
-            modelChoice?.SetEffort(option.Value);
+        if (!syncingModel && EffortPicker.SelectedItem is { } item)
+            modelChoice?.SetEffort(item.Value as string);
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Render();

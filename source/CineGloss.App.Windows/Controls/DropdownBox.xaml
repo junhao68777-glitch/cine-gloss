@@ -1,0 +1,63 @@
+<UserControl
+    x:Class="CineGloss.App.Windows.Controls.DropdownBox"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="DropdownPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="DropdownRowContainer" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
+    </UserControl.Resources>
+    <Button x:Name="Trigger" Style="{StaticResource CgButtonStyle}" Background="{StaticResource CgFill1Brush}"
+            Height="Auto" MinHeight="34" Padding="12,6" CornerRadius="9" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch" Click="OnTriggerClick">
+        <FlyoutBase.AttachedFlyout>
+            <Flyout x:Name="Menu" Placement="BottomEdgeAlignedLeft" FlyoutPresenterStyle="{StaticResource DropdownPresenter}"
+                    Opening="OnOpening" Opened="OnOpened" Closed="OnClosed">
+                <StackPanel x:Name="MenuPanel" Padding="6" PreviewKeyDown="OnMenuKeyDown">
+                    <TextBlock x:Name="NoteText" FontSize="11" Foreground="{StaticResource CgFaintBrush}"
+                               TextWrapping="Wrap" Margin="8,4,8,6" Visibility="Collapsed" />
+                    <ListView x:Name="Rows" SelectionMode="None" IsTabStop="False" MaxHeight="288"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto" ItemContainerStyle="{StaticResource DropdownRowContainer}">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                    </ListView>
+                    <Grid x:Name="InputRow" ColumnSpacing="6" Margin="4,6,4,4" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="Entry" MinWidth="100" AutomationProperties.Name="模型名" />
+                        <Button x:Name="Submit" Grid.Column="1" Content="使用" Style="{StaticResource CgSmallButtonStyle}"
+                                VerticalAlignment="Center" Click="OnSubmitClick" />
+                    </Grid>
+                </StackPanel>
+            </Flyout>
+        </FlyoutBase.AttachedFlyout>
+        <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="HeaderText" FontSize="10" FontWeight="Bold" Foreground="{StaticResource CgFaintBrush}" />
+                <TextBlock x:Name="ValueText" FontSize="13" Foreground="{StaticResource CgTextBrush}"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Path x:Name="Arrow" Grid.Column="1" Data="M 1,1 L 5,5 L 9,1" Stroke="{StaticResource CgSubBrush}"
+                  StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                <Path.RenderTransform><RotateTransform x:Name="ArrowRotation" /></Path.RenderTransform>
+            </Path>
+        </Grid>
+    </Button>
+</UserControl>
