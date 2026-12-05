@@ -1,3 +1,4 @@
+using CineGloss.Core.Translation.Queue;
 using System.ComponentModel;
 using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Input;
@@ -15,7 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -28,7 +31,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
-    private KeyedRows<QueueRowItem, TaskRowView>? taskRows;
+    private readonly ScanIndicatorViewModel scan;
+    private KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
     /// <summary>Scroll distance after which the top bar turns to glass (UX-NAV-01).</summary>
@@ -39,6 +43,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private IBackdropPage? backdropPage;
     private Storyboard? glassFade;
     private Storyboard? dotPulse;
+    private Storyboard? scanFade;
     private bool glassOn;
     private PageRequest? current;
     private bool picking;
@@ -50,6 +55,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         tasks = Host.Services.Provider.GetRequiredService<TranslationTasksViewModel>();
         tasks.PropertyChanged += OnTasksChanged;
         RenderTasks();
+        scan = Host.Services.Provider.GetRequiredService<ScanIndicatorViewModel>();
+        scan.PropertyChanged += OnScanChanged;
+        RenderScan();
         updates = Host.Services.Provider.GetRequiredService<UpdateViewModel>();
         updates.PropertyChanged += OnUpdatesChanged;
         RenderUpdateBanner();
@@ -62,6 +70,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         SettingsButton.LostFocus += (_, _) => SettingsIcon.PlayLeave();
         SetGlass(true, animate: false);
         FocusDriver.Track(TasksFlyout);
+        FocusDriver.Track(ScanFlyout);
         FocusDriver.Track(SearchFlyoutHost);
         SearchPanel.TitleSelected += OnSearchTitleSelected;
         SearchPanel.CloseRequested += (_, _) => SearchFlyoutHost.Hide();
@@ -125,6 +134,59 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     }
 
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
+
+    private void OnScanChanged(object? sender, PropertyChangedEventArgs e) => RenderScan();
+
+    private void OnScanPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (scan.IsVisible && !ScanFlyout.IsOpen && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            ScanFlyout.ShowAt(ScanButton, new FlyoutShowOptions { ShowMode = FlyoutShowMode.TransientWithDismissOnPointerMoveAway });
+    }
+
+    private void RenderScan()
+    {
+        if (scan.IsVisible)
+        {
+            scanFade?.Stop();
+            scanFade = null;
+            ScanButton.Visibility = Visibility.Visible;
+            ScanButton.Opacity = 1;
+            ScanBadgeText.Text = scan.Text;
+            AutomationProperties.SetName(ScanButton, scan.Text);
+            ScanRing.IsActive = scan.IsScanning;
+            ScanRing.Visibility = scan.IsScanning ? Visibility.Visible : Visibility.Collapsed;
+            ScanCheck.Visibility = scan.IsScanning ? Visibility.Collapsed : Visibility.Visible;
+            ScanListHost.Children.Clear();
+            foreach (var folder in scan.Folders)
+            {
+                var row = new StackPanel { Spacing = 3 };
+                row.Children.Add(new TextBlock { Text = folder.Path, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(new TextBlock { Text = folder.Status, FontSize = 12, Foreground = Palette.Brush("CgSubBrush") });
+                ScanListHost.Children.Add(row);
+            }
+        }
+        else if (ScanButton.Visibility == Visibility.Visible && scanFade is null)
+        {
+            ScanFlyout.Hide();
+            if (Motion.IsReduced)
+            {
+                ScanButton.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var storyboard = new Storyboard();
+            storyboard.Children.Add(Fade(ScanButton, 0));
+            storyboard.Completed += (_, _) =>
+            {
+                if (ReferenceEquals(scanFade, storyboard))
+                {
+                    ScanButton.Visibility = Visibility.Collapsed;
+                    scanFade = null;
+                }
+            };
+            scanFade = storyboard;
+            storyboard.Begin();
+        }
+    }
 
     private void OnUpdatesChanged(object? sender, PropertyChangedEventArgs e) => RenderUpdateBanner();
 
@@ -195,8 +257,8 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         TasksButton.Visibility = tasks.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         TasksBadgeText.Text = tasks.BadgeText;
         PulseDot(tasks.IsVisible && tasks.IsRunning);
-        taskRows ??= new KeyedRows<QueueRowItem, TaskRowView>(
-            TasksListHost, item => item.MediaId, CreateTaskRow, UpdateTaskRow, row => row.Root);
+        taskRows ??= new KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>(
+            TasksListHost, item => item.Key, CreateTaskRow, UpdateTaskRow, row => row.Root);
         taskRows.Show(tasks.Items);
         for (var i = 0; i < TasksListHost.Children.Count; i++)
         {
@@ -237,11 +299,18 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         var grid = new Grid { RowSpacing = 8, ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var trackLabel = new TextBlock
+        {
+            FontSize = 11, Foreground = Palette.Brush("CgFaintBrush"), MaxWidth = 132,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(trackLabel, 1);
         var status = new TextBlock { FontSize = 13, Foreground = Palette.Brush("CgSubBrush") };
-        Grid.SetColumn(status, 1);
+        Grid.SetColumn(status, 2);
         // 4px bar that only grows (UX-BRW-08): the filled column's star width is the progress.
         var bar = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = Palette.Brush("CgFill2Brush") };
         var done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
@@ -250,8 +319,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         bar.ColumnDefinitions.Add(rest);
         bar.Children.Add(new Border { Background = Palette.Brush("CgAccentBrush"), CornerRadius = new CornerRadius(2) });
         Grid.SetRow(bar, 1);
-        Grid.SetColumnSpan(bar, 2);
+        Grid.SetColumnSpan(bar, 3);
         grid.Children.Add(title);
+        grid.Children.Add(trackLabel);
         grid.Children.Add(status);
         grid.Children.Add(bar);
 
@@ -274,22 +344,24 @@ public sealed partial class ShellPage : Page, IGamepadHandler
                 await Host.OpenPathAsync(media.Path, XamlRoot, openTranslationPanel: true);
         };
         var root = new Border { BorderBrush = Palette.Brush("CgLineBrush"), Child = button };
-        return new TaskRowView(root, title, status, done, rest);
+        return new TaskRowView(root, title, trackLabel, status, done, rest);
     }
 
     private static void UpdateTaskRow(TaskRowView row, QueueRowItem item)
     {
         row.Title.Text = item.Title;
+        row.TrackLabel.Text = item.TrackLabel;
         row.Status.Text = item.StatusText;
         row.Shown = Math.Max(row.Shown, Math.Clamp(item.Progress, 0, 1));
         row.Done.Width = new GridLength(row.Shown, GridUnitType.Star);
         row.Rest.Width = new GridLength(1 - row.Shown, GridUnitType.Star);
     }
 
-    private sealed class TaskRowView(Border root, TextBlock title, TextBlock status, ColumnDefinition done, ColumnDefinition rest)
+    private sealed class TaskRowView(Border root, TextBlock title, TextBlock trackLabel, TextBlock status, ColumnDefinition done, ColumnDefinition rest)
     {
         public Border Root { get; } = root;
         public TextBlock Title { get; } = title;
+        public TextBlock TrackLabel { get; } = trackLabel;
         public TextBlock Status { get; } = status;
         public ColumnDefinition Done { get; } = done;
         public ColumnDefinition Rest { get; } = rest;

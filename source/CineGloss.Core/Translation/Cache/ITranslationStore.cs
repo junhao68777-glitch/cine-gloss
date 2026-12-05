@@ -34,6 +34,6 @@ public interface ITranslationStore
     IReadOnlyDictionary<int, CueResult> LoadResults(long revisionId);
     int CountResults(long revisionId);
     void Promote(long revisionId);
-    void LinkMedia(string mediaId, string trackId, string sourceHash);
-    string? LinkedSourceHash(string mediaId);
+    void LinkMedia(TrackLink link);
+    IReadOnlyList<TrackLink> LinkedTracks(string mediaId);
 }

@@ -184,30 +184,42 @@ public sealed class SqliteTranslationStore(SqliteDatabase database) : ITranslati
         tx.Commit();
     }
 
-    public void LinkMedia(string mediaId, string trackId, string sourceHash)
+    public void LinkMedia(TrackLink link)
     {
         using var conn = database.OpenConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO media_translation(media_id, track_id, source_hash)
-            VALUES ($mediaId, $trackId, $sourceHash)
-            ON CONFLICT(media_id) DO UPDATE SET
-                track_id = excluded.track_id,
-                source_hash = excluded.source_hash;
+            INSERT INTO media_translation(media_id, track_id, source_hash, track_label, linked_utc)
+            VALUES($mediaId, $trackId, $sourceHash, $trackLabel, $linkedUtc)
+            ON CONFLICT(media_id, track_id) DO UPDATE SET
+                source_hash = excluded.source_hash, track_label = excluded.track_label, linked_utc = excluded.linked_utc;
             """;
-        cmd.Parameters.AddWithValue("$mediaId", mediaId);
-        cmd.Parameters.AddWithValue("$trackId", trackId);
-        cmd.Parameters.AddWithValue("$sourceHash", sourceHash);
+        cmd.Parameters.AddWithValue("$mediaId", link.MediaId);
+        cmd.Parameters.AddWithValue("$trackId", link.TrackId);
+        cmd.Parameters.AddWithValue("$sourceHash", link.SourceHash);
+        cmd.Parameters.AddWithValue("$trackLabel", link.TrackLabel);
+        cmd.Parameters.AddWithValue("$linkedUtc", link.LinkedUtc.ToUnixTimeMilliseconds());
         cmd.ExecuteNonQuery();
     }
 
-    public string? LinkedSourceHash(string mediaId)
+    public IReadOnlyList<TrackLink> LinkedTracks(string mediaId)
     {
         using var conn = database.OpenConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT source_hash FROM media_translation WHERE media_id = $mediaId;";
+        cmd.CommandText = """
+            SELECT track_id, track_label, source_hash, linked_utc
+            FROM media_translation WHERE media_id = $mediaId
+            ORDER BY linked_utc DESC, track_id;
+            """;
         cmd.Parameters.AddWithValue("$mediaId", mediaId);
-        return cmd.ExecuteScalar() as string;
+        using var reader = cmd.ExecuteReader();
+        var links = new List<TrackLink>();
+        while (reader.Read())
+        {
+            links.Add(new TrackLink(mediaId, reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3))));
+        }
+        return links;
     }
 
     private static TranslationRevision ReadRevision(SqliteDataReader reader)

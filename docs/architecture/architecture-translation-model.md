@@ -41,5 +41,5 @@ V1 只有一个模型配置（配置 ID `default`）。它包含：服务类型�
 - 翻译面板汇总卡片里有“模型”（可输入的下拉框）和“思考强度”两项，由 `TranslationModelChoice` 提供数据。它直接读写与设置页同一份 `TranslationSettings`，没有按视频的单独配置。
 - 模型选项依次为：当前模型名、该服务的预设建议、从服务读到的列表，去重。输入空白的模型名不保存。
 - 有任一翻译任务进行或排队时（`TranslationQueue.ActiveJobs` 非空）两项都锁定，提示“翻译进行中，停止后才能更换”；队列里的任务在开始时已固定自己的 `ModelProfile`，锁定是为了避免一集的译文来自两套配置，也避免界面上的缓存状态在翻译途中切换。
-- 模型或思考强度变化后，播放页调用 `PlayerTranslations.Reload()` 重新解析缓存：缓存身份包含接口主机名和模型名、不含思考强度（[architecture-translation.md](architecture-translation.md) 第 5.1 节），所以换模型后已有译文立即显示为“来自旧配置”，只改思考强度不改变缓存状态。
+- 模型或思考强度变化后，播放页调用 `PlayerTranslations.Reload()` 重新解析缓存：缓存身份包含接口主机名和模型名、不含思考强度（[architecture-translation-cache.md](architecture-translation-cache.md) 第 1 节），所以换模型后已有译文立即显示为“来自旧配置”，只改思考强度不改变缓存状态。
 - 播放页的键盘快捷键在焦点位于文本框时不处理，输入模型名的字母不会触发播放操作。

@@ -1,7 +1,7 @@
 # 架构：媒体库
 
-用途：媒体库的技术方案：数据模型、扫描、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
-更新：2026-12-05（电影文件名识别括号里的年份）。
+用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
+更新：2026-12-05，v1.0（第 2.1 节按实现记录扫描进度与顶栏标记；此前补全电影文件名括号年份识别、TMDB 标语和标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
 
 ## 1. 数据模型（LIB-01、LIB-03）
 
@@ -22,6 +22,15 @@
 - **移动后重新关联**：索引里没有的文件，如果某个旧条目的文件名（不含目录，忽略大小写）、大小、修改时间都相同，而旧路径的文件已不存在，就把旧条目改到新路径和新根目录；多个候选取最早创建的。移动硬盘换盘符、改文件夹名后，历史和资料都跟着条目走。
 - **时机**：添加文件夹后立即扫描；每次启动扫描全部根目录；“立即重新扫描”扫描全部。所有扫描串行，在后台执行，不阻塞界面；同一根目录排队中的请求合并。
 - **监视**：每个根目录一个 `FileSystemWatcher`（含子目录，缓冲 64 KB），只关心目录和 `.mkv` / `.mp4` 文件的事件；事件去抖 2 秒后对整个根目录做一次增量扫描；`Error`（缓冲溢出）时立即重扫。根目录离线时不建监视器，靠下次启动的扫描补上。
+
+### 2.1 扫描进度（UX-BRW-14、设置“媒体库”的文件夹行）
+
+- **一轮扫描**：扫描队列从空变为非空时开始，到队列再次为空时结束。启动扫描、添加文件夹、立即重新扫描、监视器触发的重扫都会开始一轮；扫描进行中又来的请求并入当前这一轮。
+- Core `LibraryScanStatus(bool IsScanning, IReadOnlyList<RootScanState> Roots, int Added, int Missing)`；`RootScanState(long RootId, string Path, RootScanPhase Phase, int CheckedFiles)`，`RootScanPhase` 为 `Waiting`、`Scanning`、`Done`、`Offline`。`Roots` 只列这一轮涉及的根目录，按入队顺序。`Added`、`Missing` 是这一轮在线根目录的 `ScanApplyResult.Added`、`Missing` 之和；`Updated`、`Relinked` 不计。一轮结束后保留最后一轮的状态（`IsScanning` 为假），直到下一轮开始。
+- `ILibraryService` 加 `LibraryScanStatus ScanStatus { get; }` 和 `event EventHandler? ScanStatusChanged`（在后台线程发出）。阶段变化时立即发出；已检查文件数每 100 个发一次。不调用 `LibraryChanges.Notify()`，避免浏览页为了进度重读仓储。
+- `LibraryScanner.ScanAsync(LibraryRoot root, IProgress<int>? checkedFiles, CancellationToken ct)`：枚举时每 100 个文件（含非视频文件）报告一次累计数，结束时报告总数。根目录离线时阶段记为 `Offline`。
+- Presentation 的 `ScanIndicatorViewModel`（外壳）读 `ScanStatus`：扫描中显示“扫描媒体库”；一轮结束后显示结果 4 秒再隐藏：`Added`、`Missing` 都为 0 写“媒体库已是最新”，否则“新增 n 个视频”“移除 n 个视频”有几项写几项，用“ · ”连接；4 秒内又开始一轮时回到扫描中。浮层每个文件夹一行：`Scanning`“正在扫描 · 已检查 n 个文件”，`Waiting`“等待扫描”，`Done`“已完成”，`Offline`“无法访问，下次启动时再试”。计时用 `ITimerFactory`。播放页不显示。
+- 设置“媒体库”的文件夹行读同一个状态：这一轮里 `Scanning`、`Waiting`、`Offline` 的文件夹分别写“正在扫描 · 已检查 n 个文件”“等待扫描”“无法访问”，其余写“上次扫描：…”；“立即重新扫描”在 `IsScanning` 时不可点。
 
 ## 3. 识别（LIB-01、LIB-05）
 

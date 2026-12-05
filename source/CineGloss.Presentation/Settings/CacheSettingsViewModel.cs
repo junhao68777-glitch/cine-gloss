@@ -7,23 +7,24 @@ using CineGloss.Presentation.Text;
 
 namespace CineGloss.Presentation.Settings;
 
-public sealed record CacheVideoItem(string MediaId, string Title, string StatusText);
+public sealed record CacheVideoItem(TranslationJobKey Key, string Title, string StatusText);
 
 public sealed record CacheDeletePrompt(
-    string MediaId,
+    TranslationJobKey Key,
     string Title,
     IReadOnlyList<string> Paragraphs,
     string? GlossaryCheckboxText,
     bool StopsTranslation)
 {
-    internal IReadOnlyList<string> AffectedMediaIds { get; init; } = [MediaId];
+    internal IReadOnlyList<TranslationJobKey> AffectedKeys { get; init; } = [Key];
+    internal string SourceHash { get; init; } = string.Empty;
 }
 
 public sealed class CacheSettingsViewModel(
     ITranslationCacheMaintenance cache,
-    Func<string, VideoTranslationStatus> statusOf,
-    Func<string, TimeSpan, CancellationToken, Task<bool>> stopAndWait,
-    Action<string> forget,
+    Func<TranslationJobKey, string, VideoTranslationStatus> statusOf,
+    Func<TranslationJobKey, TimeSpan, CancellationToken, Task<bool>> stopAndWait,
+    Action<TranslationJobKey> forget,
     IAppLog log)
 {
     private const long OneMegabyte = 1_048_576;
@@ -44,22 +45,24 @@ public sealed class CacheSettingsViewModel(
         for (var i = 0; i < videos.Count; i++)
         {
             var video = videos[i];
-            var status = statusOf(video.MediaId);
-            items[i] = new CacheVideoItem(video.MediaId, FormatTitle(video), FormatStatus(status));
+            var status = statusOf(video.Key, video.SourceHash);
+            items[i] = new CacheVideoItem(video.Key, FormatTitle(video), $"{TrackLabel(video)} · {FormatStatus(status)}");
         }
         Items = items;
     }
 
-    public CacheDeletePrompt? PrepareDelete(string mediaId)
+    public CacheDeletePrompt? PrepareDelete(TranslationJobKey key)
     {
-        var plan = cache.Plan(mediaId);
+        var plan = cache.Plan(key);
         if (plan is null)
             return null;
 
         var title = FormatTitle(plan.Video);
+        var hasOtherTracks = cache.ListVideos().Any(video => video.MediaId == key.MediaId && video.SourceHash != plan.Video.SourceHash);
+        var otherTracksNote = hasOtherTracks ? "；这个视频的其他字幕轨不受影响" : "";
         var paragraphs = new List<string>
         {
-            $"删除后，‘{title}’的译文和本句释义需要重新翻译，会重新请求 AI 接口。"
+            $"删除后，‘{title}’的字幕轨‘{TrackLabel(plan.Video)}’的译文和本句释义需要重新翻译，会重新请求 AI 接口{otherTracksNote}。"
         };
 
         if (plan.SharedWith.Count > 0)
@@ -69,10 +72,10 @@ public sealed class CacheSettingsViewModel(
             paragraphs.Add($"另有 {plan.SharedWith.Count} 个视频使用同一份字幕，它们的译文会一起删除：{names}{suffix}");
         }
 
-        var affected = new List<string>(1 + plan.SharedWith.Count) { plan.Video.MediaId };
-        affected.AddRange(plan.SharedWith.Select(v => v.MediaId));
+        var affected = new List<TranslationJobKey>(1 + plan.SharedWith.Count) { key };
+        affected.AddRange(plan.SharedWith.Select(v => v.Key));
 
-        var stopsTranslation = affected.Any(id => statusOf(id).IsActive);
+        var stopsTranslation = affected.Any(affectedKey => statusOf(affectedKey, plan.Video.SourceHash).IsActive);
         if (stopsTranslation)
             paragraphs.Add("这个视频正在翻译，删除前会先停止翻译。");
 
@@ -90,9 +93,10 @@ public sealed class CacheSettingsViewModel(
             }
         }
 
-        return new CacheDeletePrompt(plan.Video.MediaId, title, paragraphs, checkbox, stopsTranslation)
+        return new CacheDeletePrompt(key, title, paragraphs, checkbox, stopsTranslation)
         {
-            AffectedMediaIds = affected
+            AffectedKeys = affected,
+            SourceHash = plan.Video.SourceHash
         };
     }
 
@@ -100,22 +104,22 @@ public sealed class CacheSettingsViewModel(
     {
         ArgumentNullException.ThrowIfNull(prompt);
 
-        foreach (var id in prompt.AffectedMediaIds)
+        foreach (var key in prompt.AffectedKeys)
         {
-            if (statusOf(id).IsActive)
+            if (statusOf(key, prompt.SourceHash).IsActive)
             {
-                var stopped = await stopAndWait(id, TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+                var stopped = await stopAndWait(key, TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
                 if (!stopped)
                     return "停止翻译超时，没有删除缓存，请稍后再试。";
             }
         }
 
         var sw = Stopwatch.StartNew();
-        var result = cache.Delete(prompt.MediaId, deleteGlossary);
+        var result = cache.Delete(prompt.Key, deleteGlossary);
         sw.Stop();
 
-        foreach (var id in prompt.AffectedMediaIds)
-            forget(id);
+        foreach (var key in prompt.AffectedKeys)
+            forget(key);
 
         log.Write("cache", FormattableString.Invariant($"cache delete {result.Revisions} {result.Videos} {result.Glossaries} {sw.ElapsedMilliseconds}"));
         Reload();
@@ -136,8 +140,13 @@ public sealed class CacheSettingsViewModel(
             ? FormattableString.Invariant($"{video.SeriesTitle} 第 {s} 季 第 {e} 集")
             : video.Title;
 
+    private static string TrackLabel(CachedVideo video) =>
+        string.IsNullOrWhiteSpace(video.TrackLabel) ? "英语字幕" : video.TrackLabel;
+
     private static string FormatStatus(VideoTranslationStatus status)
     {
+        if (status.IsQueued)
+            return "排队中";
         if (status.IsActive)
             return TranslationText.VideoStatus(status);
         return status.State switch

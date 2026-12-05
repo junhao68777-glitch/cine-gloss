@@ -1,7 +1,7 @@
 # 架构：构建、发布与更新
 
 用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标、安装程序；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
-更新：2026-11-29，v1.2（加第 10 节安装程序，第 3、7、8 节随之改写；v1.1 加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
+更新：2026-12-05，v1.4（第 6 节记录安装版默认后台下载和关闭开关后的手动流程；v1.3 第 6 节加自动下载更新的目标规则；v1.2 加第 10 节安装程序，第 3、7、8 节随之改写；v1.1 加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
 
 ## 1. CI
 
@@ -67,14 +67,19 @@ GitHub Actions，`windows-latest`：
 
 ## 6. 自动更新
 
-已实现（M7 T05）。
-
 - 更新源：GitHub Release（`https://github.com/junhao68777-glitch/cine-gloss`，不带令牌，只看正式版）。环境变量 `CINEGLOSS_UPDATE_SOURCE` 为一个已存在的本地目录的绝对路径时，改用该目录（Velopack `SimpleFileSource`），用于本机测试。
 - 只有安装版检查更新：便携版（`UpdateManager.IsPortable`）和开发构建（未安装）都不检查，“关于”页说明原因。
 - 启动 10 秒后在后台检查一次；失败不提示。“关于”页可手动检查（D16）。
-- 有新版时在浏览页顶部提示；用户点“下载更新”后下载完整包。下载完成后，下次启动时由 `VelopackApp` 自动安装；点“立即重启”时调用 `WaitExitThenApplyUpdates(静默, 重启)`，再正常关闭窗口。
+- 检查发现新版时按“自动下载更新”设置决定何时下载完整包。下载完成后，下次启动时由 `VelopackApp` 自动安装。点“立即重启”时调用 `WaitExitThenApplyUpdates(静默, 重启)`，再正常关闭窗口。
 - 接口：`IAppUpdater`（Core）由 App.Windows 的 `VelopackAppUpdater` 实现；状态与文案在 Presentation 的 `UpdateViewModel`。
 - 日志只写 `update check <ok|none|failed> <毫秒>`、`update download <ok|failed> <毫秒>`，不写 URL。
+
+### 6.1 自动下载（NFR-09、UX-SET-07）
+
+- 设置 `AppSettings.Update.AutoDownload`（`UpdateSettings` 记录，默认 `true`），“关于”页的“自动下载更新”开关只在安装版显示。
+- 打开时：启动检查或手动检查发现新版本后，`UpdateViewModel` 直接开始下载，记为静默下载。静默下载进行中和失败时 `IsBannerVisible` 为假，“关于”页照常显示进度和“下载更新失败，请重试”；下载完成显示“已下载”提示条。关闭时先在浏览页显示“发现新版本”，用户点“下载更新”后再下载，下载失败时显示可重试的提示条。
+- 下载好的包不用另外处理：`VelopackApp.Build().Run()` 默认在下次启动时自动安装（`SetAutoApplyOnStartup` 默认开），`Program.cs` 不改。
+- 播放页时 `RootFrame` 换成 `PlayerPage`，外壳的提示条本来不在播放页出现；回到浏览页时按当前状态显示。
 
 ## 7. 安装位置与便携版
 

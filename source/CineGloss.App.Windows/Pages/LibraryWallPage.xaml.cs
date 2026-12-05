@@ -38,11 +38,12 @@ public sealed partial class LibraryWallPage : Page
     {
         kind = e.Parameter is MediaKind k ? k : MediaKind.Movie;
         var services = ((App)Application.Current).Services.Provider;
+        var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
         viewModel = new PosterWallViewModel(
             kind,
             services.GetRequiredService<ILibraryRepository>(),
             services.GetRequiredService<LibraryImages>(),
-            queue.StatusOf);
+            id => queue.StatusOf(id, choices.Find(id)?.TrackId));
 
         PageTitle.Text = kind == MediaKind.Tv ? "电视剧" : "电影";
         EmptyMessage.Text = kind == MediaKind.Tv ? "还没有电视剧" : "还没有电影";

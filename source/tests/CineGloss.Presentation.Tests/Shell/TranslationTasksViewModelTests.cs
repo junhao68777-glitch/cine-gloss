@@ -32,6 +32,19 @@ public sealed class TranslationTasksViewModelTests
     }
 
     [Fact]
+    public void Rows_show_track_label()
+    {
+        var transport = new FakeChatTransport();
+        transport.EnqueueHang();
+        using var queue = CreateQueue(transport);
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false) { TrackLabel = "SDH · SRT" });
+
+        Assert.Equal("SDH · SRT", Assert.Single(vm.Items).TrackLabel);
+    }
+
+    [Fact]
     public async Task Badge_counts_active_jobs()
     {
         var transport = new FakeChatTransport();

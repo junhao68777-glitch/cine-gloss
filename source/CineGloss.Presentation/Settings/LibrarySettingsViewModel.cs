@@ -1,6 +1,7 @@
 using System.Globalization;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Presentation.Shell;
 using CineGloss.Presentation.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -19,7 +20,9 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
     private readonly IMetadataService metadata;
 
     private IReadOnlyList<LibraryFolderItem> folders = [];
+    private IReadOnlyList<LibraryRoot> roots = [];
     private bool isScanning;
+    private bool disposed;
 
     public LibrarySettingsViewModel(
         ILibraryService library,
@@ -38,6 +41,7 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
         this.secrets = secrets;
         this.metadata = metadata;
         this.changes.Changed += OnLibraryChanged;
+        library.ScanStatusChanged += OnScanStatusChanged;
         Reload();
     }
 
@@ -92,15 +96,31 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
 
     public void Reload()
     {
-        var items = library.Roots
-            .Select(root => new LibraryFolderItem(root.Id, root.Path, FormatDetail(root)))
-            .ToArray();
-        Folders = items;
-        IsScanning = library.IsScanning;
+        if (disposed)
+            return;
+        roots = library.Roots;
+        RefreshScanStatus();
     }
 
-    private string FormatDetail(LibraryRoot root)
+    private void RefreshScanStatus()
     {
+        if (disposed)
+            return;
+        var status = library.ScanStatus;
+        var items = roots
+            .Select(root => new LibraryFolderItem(root.Id, root.Path, FormatDetail(root, status.Roots.FirstOrDefault(state => state.RootId == root.Id))))
+            .ToArray();
+        if (!Folders.SequenceEqual(items))
+            Folders = items;
+        IsScanning = status.IsScanning;
+    }
+
+    private string FormatDetail(LibraryRoot root, RootScanState? state)
+    {
+        if (state?.Phase is RootScanPhase.Waiting or RootScanPhase.Scanning)
+            return $"{root.ItemCount} 个视频 · {ScanIndicatorViewModel.FolderStatusText(state)}";
+        if (state?.Phase == RootScanPhase.Offline)
+            return $"{root.ItemCount} 个视频 · 无法访问";
         var prefix = directoryExists(root.Path) ? string.Empty : "离线 · ";
         if (root.LastScanUtc is { } lastScan)
         {
@@ -113,5 +133,12 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
 
     private void OnLibraryChanged(object? sender, EventArgs e) => dispatcher.Post(Reload);
 
-    public void Dispose() => changes.Changed -= OnLibraryChanged;
+    private void OnScanStatusChanged(object? sender, EventArgs e) => dispatcher.Post(RefreshScanStatus);
+
+    public void Dispose()
+    {
+        disposed = true;
+        changes.Changed -= OnLibraryChanged;
+        library.ScanStatusChanged -= OnScanStatusChanged;
+    }
 }

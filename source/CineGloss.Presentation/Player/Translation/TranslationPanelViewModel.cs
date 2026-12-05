@@ -53,15 +53,18 @@ public sealed record BatchRowItem(
 public sealed record StatTile(string Label, string Value);
 
 public sealed record QueueRowItem(
-    string MediaId,
+    TranslationJobKey Key,
     string Title,
+    string TrackLabel,
     string StatusText,
     double Progress,
-    bool IsCurrentVideo);
+    bool IsCurrentVideo)
+{
+    public string MediaId => Key.MediaId;
+}
 
 public sealed partial class TranslationPanelViewModel : ObservableObject, IDisposable
 {
-    private readonly string mediaId;
     private readonly TranslationQueue queue;
     private readonly PlayerTranslations translations;
     private readonly Func<bool, TranslationJobRequest?> createRequest;
@@ -101,14 +104,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
     [ObservableProperty] public partial long? ContextTraceId { get; private set; }
 
     public TranslationPanelViewModel(
-        string mediaId,
         TranslationQueue queue,
         PlayerTranslations translations,
         Func<bool, TranslationJobRequest?> createRequest,
         IUiDispatcher dispatcher,
         IRequestTraceStore? traces = null)
     {
-        this.mediaId = mediaId;
         this.queue = queue;
         this.translations = translations;
         this.createRequest = createRequest;
@@ -167,10 +168,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                     Start(req);
                 return null;
             case MainActionKind.Stop:
-                queue.Stop(mediaId);
+                if (translations.Key is { } stopKey)
+                    queue.Stop(stopKey);
                 return "已停止";
             case MainActionKind.RetryFailed:
-                queue.RetryFailed(mediaId);
+                if (translations.Key is { } retryKey)
+                    queue.RetryFailed(retryKey);
                 return null;
             default:
                 return null;
@@ -193,14 +196,18 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         return new($"{request.Title}.zh-en.{extension}", extension, content);
     }
 
-    public void RetryBatch(string label) => queue.RetryBatch(mediaId, label);
+    public void RetryBatch(string label)
+    {
+        if (translations.Key is { } key)
+            queue.RetryBatch(key, label);
+    }
 
     public void Refresh()
     {
         if (disposed)
             return;
 
-        var snap = queue.Snapshot(mediaId);
+        var snap = translations.Key is { } key ? queue.Snapshot(key) : null;
         var display = translations.Display;
         var track = translations.Track;
         var totalCues = snap?.TotalCues ?? track?.Cues.Count ?? display.Revision?.CueCount ?? 0;
@@ -264,15 +271,9 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         }
         else if (snap is { State: JobState.Queued })
         {
-            var ahead = 0;
-            foreach (var active in queue.ActiveJobs)
-            {
-                if (string.Equals(active.MediaId, mediaId, StringComparison.Ordinal))
-                    break;
-                ahead++;
-            }
+            var ahead = queue.AheadOf(snap.Key);
             Title = "排队中";
-            Description = $"前面还有 {ahead} 个视频";
+            Description = $"前面还有 {ahead} 个翻译任务";
         }
         else if (snap is { State: JobState.Running })
         {
@@ -334,7 +335,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         CanRetranslate = configured && !isActive && track is { Cues.Count: > 0 };
         CanExport = track is { Cues.Count: > 0 } && display.Results.Values.Any(result => !string.IsNullOrWhiteSpace(result.Translation));
         var fullBatches = track is { Cues.Count: > 0 } ? queue.PlanFullTrackBatchCount(track.Cues, currentCue ?? 0) : 0;
-        RetranslateConfirmText = $"会重新请求全部 {fullBatches} 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。";
+        RetranslateConfirmText = track is null ? "" :
+            $"会重新请求‘{SubtitleTrackLabel.Name(track.Track)}’的全部 {fullBatches} 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。";
 
         MainButtonText = nextButtonText;
         IsMainEnabled = nextMainEnabled;
@@ -623,8 +625,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         var currentIncluded = false;
         foreach (var job in active)
         {
-            var isCurrent = string.Equals(job.MediaId, mediaId, StringComparison.Ordinal);
-            if (isCurrent)
+            var isCurrent = job.MediaId == translations.Key?.MediaId;
+            if (job.Key == translations.Key)
                 currentIncluded = true;
             var title = isCurrent ? $"{job.Title}（本集）" : job.Title;
             var status = job.State switch
@@ -635,14 +637,14 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
                 _ => "未进行"
             };
             var progress = job.TotalCues > 0 ? Math.Clamp((double)job.DoneCues / job.TotalCues, 0, 1) : 0;
-            list.Add(new QueueRowItem(job.MediaId, title, status, progress, isCurrent));
+            list.Add(new QueueRowItem(job.Key, title, job.TrackLabel, status, progress, isCurrent));
         }
 
-        if (!currentIncluded && queue.Snapshot(mediaId) is { } own)
+        if (!currentIncluded && translations.Key is { } key && queue.Snapshot(key) is { } own)
         {
             var status = own.State == JobState.Completed ? "已完成" : "未进行";
             var progress = own.TotalCues > 0 ? Math.Clamp((double)own.DoneCues / own.TotalCues, 0, 1) : 0;
-            list.Add(new QueueRowItem(own.MediaId, $"{own.Title}（本集）", status, progress, true));
+            list.Add(new QueueRowItem(own.Key, $"{own.Title}（本集）", own.TrackLabel, status, progress, true));
         }
         return list;
     }

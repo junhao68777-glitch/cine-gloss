@@ -145,7 +145,7 @@ public sealed class RealTranslationTrial
             queue.Changed += (_, e) =>
             {
                 if (e.MediaId != media.Id) return;
-                var snap = queue.Snapshot(media.Id);
+                var snap = queue.Snapshot(new TranslationJobKey(media.Id, trackId));
                 if (snap is not null && snap.State is JobState.Completed or JobState.CompletedWithFailures or JobState.ConfigurationError or JobState.Stopped)
                     doneTcs.TrySetResult(snap);
             };

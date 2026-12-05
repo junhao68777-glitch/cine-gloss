@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Input;
+using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Threading;
@@ -62,6 +64,7 @@ public sealed partial class PlayerPage : Page
     private TranslationModelChoice? modelChoice;
     private TranslationQueue? translationQueue;
     private int? lastReportedCue;
+    private TranslationJobKey? lastReportedTrack;
     private FlyoutBase? openFlyout;
     private Storyboard? controlsAnimation;
     private bool syncingVolume;
@@ -78,6 +81,7 @@ public sealed partial class PlayerPage : Page
     private bool closingForExit;
 
     private static MainWindow HostWindow => ((App)Application.Current).MainWindow;
+    private static bool IsFullScreen => HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
     public PlayerPage()
     {
@@ -209,7 +213,6 @@ public sealed partial class PlayerPage : Page
             translations.ResultFor, () => translations.Glossary);
         translations.Changed += OnTranslationsChanged;
         var panelVm = new TranslationPanelViewModel(
-            opening.MediaId,
             translationQueue,
             translations,
             retranslate => translations.CreateRequest(opening.Title, subtitles.CurrentListIndex ?? 0, retranslate),
@@ -218,6 +221,7 @@ public sealed partial class PlayerPage : Page
         translationPanel = panelVm;
         panelVm.PropertyChanged += OnTranslationPanelChanged;
         SidePanel.TranslationPanel.Bind(panelVm);
+        SidePanel.TranslationPanel.BindSubtitles(subtitles);
         var choice = new TranslationModelChoice(settingsStore, translationQueue,
             services.GetRequiredService<IModelCatalog>(), uiDispatcher);
         modelChoice = choice;
@@ -326,11 +330,12 @@ public sealed partial class PlayerPage : Page
             SidePanel.SetItems(subs.ListItems);
             SidePanel.SetCurrentIndex(subs.CurrentListIndex);
             translationPanel?.SetCurrentCue(subs.CurrentListIndex);
-            if (subs.CurrentListIndex is { } cueIdx && session is { } curSession &&
-                (lastReportedCue is null || Math.Abs(cueIdx - lastReportedCue.Value) > 1))
+            if (subs.CurrentListIndex is { } cueIdx && playerTranslations?.Key is { } key &&
+                (key != lastReportedTrack || lastReportedCue is null || Math.Abs(cueIdx - lastReportedCue.Value) > 1))
             {
+                lastReportedTrack = key;
                 lastReportedCue = cueIdx;
-                translationQueue?.UpdatePosition(curSession.MediaId, cueIdx);
+                translationQueue?.UpdatePosition(key, cueIdx);
             }
         }
         UpdateTranslationControls();
@@ -446,7 +451,7 @@ public sealed partial class PlayerPage : Page
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ElementTheme.Dark,
-            Title = "重新翻译整集？",
+            Title = "重新翻译这条字幕轨？",
             Content = panel.RetranslateConfirmText,
             PrimaryButtonText = "重新翻译",
             CloseButtonText = "取消",
@@ -830,57 +835,43 @@ public sealed partial class PlayerPage : Page
         vm.SetMenuOpen(true);
         if (flyout == AudioMenu)
         {
-            AudioMenu.Items.Clear();
+            AudioMenuRows.Children.Clear();
             if (vm.AudioOutputText is { } output)
             {
-                AudioMenu.Items.Add(new MenuFlyoutItem { Text = output, IsEnabled = false });
-                AudioMenu.Items.Add(new MenuFlyoutSeparator());
+                AddAudioMenuText(output);
+                AddAudioMenuDivider();
             }
             foreach (var track in vm.AudioTracks)
-            {
-                var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Audio", IsChecked = track.IsSelected };
-                item.Click += (_, _) => vm.SelectAudioTrack(track.Id);
-                AudioMenu.Items.Add(item);
-            }
+                AddAudioMenuChoice(new DropdownItem(track.Label), track.IsSelected, () => vm.SelectAudioTrack(track.Id));
             if (vm.Subtitles is { } subs)
             {
-                if (AudioMenu.Items.Count > 0)
-                    AudioMenu.Items.Add(new MenuFlyoutSeparator());
-                AudioMenu.Items.Add(new MenuFlyoutItem { Text = "英文字幕轨（用来翻译和查词）", IsEnabled = false });
+                if (vm.AudioTracks.Count > 0)
+                    AddAudioMenuDivider();
+                AddAudioMenuText("英文字幕轨（用来翻译和查词）");
                 if (subs.Status == SubtitleLoadStatus.Loading)
                 {
                     var pct = (int)Math.Round((subs.LoadProgress ?? 0) * 100);
-                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = $"正在读取字幕… {pct}%", IsEnabled = false });
+                    AddAudioMenuText($"正在读取字幕… {pct}%");
                 }
                 else if (subs.TrackItems.Count == 0)
                 {
-                    AudioMenu.Items.Add(new MenuFlyoutItem { Text = "没有英文文字字幕", IsEnabled = false });
+                    AddAudioMenuText("没有英文文字字幕");
                 }
                 else
                 {
                     foreach (var track in subs.TrackItems)
                     {
                         if (track.IsEnabled)
-                        {
-                            var item = new RadioMenuFlyoutItem { Text = track.Label, GroupName = "Subtitle", IsChecked = track.IsSelected };
-                            item.Click += (_, _) => vm.SelectSubtitleTrack(track.Id);
-                            AudioMenu.Items.Add(item);
-                        }
+                            AddAudioMenuChoice(new DropdownItem(track.Label, track.Badge, DropdownBox.MarkFor(track.BadgeKind)),
+                                track.IsSelected, () => vm.SelectSubtitleTrack(track.Id));
                         else
-                        {
-                            AudioMenu.Items.Add(new MenuFlyoutItem { Text = track.Label, IsEnabled = false });
-                        }
+                            AddAudioMenuText(track.Label);
                     }
                     if (subs.CanUseOriginalAssStyle)
                     {
-                        AudioMenu.Items.Add(new MenuFlyoutSeparator());
-                        var toggle = new ToggleMenuFlyoutItem
-                        {
-                            Text = "原样显示 ASS 样式（不能查词）",
-                            IsChecked = subs.IsOriginalAssStyle
-                        };
-                        toggle.Click += (_, _) => vm.ToggleOriginalAssStyle();
-                        AudioMenu.Items.Add(toggle);
+                        AddAudioMenuDivider();
+                        AddAudioMenuChoice(new DropdownItem("原样显示 ASS 样式（不能查词）"),
+                            subs.IsOriginalAssStyle, vm.ToggleOriginalAssStyle);
                     }
                 }
             }
@@ -899,6 +890,27 @@ public sealed partial class PlayerPage : Page
             }
         }
     }
+
+    private void AddAudioMenuChoice(DropdownItem item, bool selected, Action action)
+    {
+        var row = DropdownBox.CreateRow(item, selected);
+        row.Click += (_, _) =>
+        {
+            AudioMenu.Hide();
+            action();
+        };
+        AudioMenuRows.Children.Add(row);
+    }
+
+    private void AddAudioMenuText(string text) => AudioMenuRows.Children.Add(new TextBlock
+    {
+        Text = text, FontSize = 12, Foreground = Palette.Brush("CgSubBrush"), Margin = new Thickness(6, 5, 6, 5)
+    });
+
+    private void AddAudioMenuDivider() => AudioMenuRows.Children.Add(new Border
+    {
+        Height = 1, Background = Palette.Brush("CgLineBrush"), Margin = new Thickness(6, 3, 6, 3)
+    });
 
     private void OnFlyoutClosed(object sender, object e)
     {
@@ -925,23 +937,19 @@ public sealed partial class PlayerPage : Page
         }
         if (viewModel is not { } vm)
             return;
-        if (openFlyout is not null)
+        if (e.Key == VirtualKey.Escape)
         {
-            if (e.Key == VirtualKey.Escape)
-            {
-                e.Handled = true;
-                ApplyAction(vm.Back());
-            }
+            e.Handled = true;
+            BackFromInput(vm);
             return;
         }
-        // Typing into a text field (e.g. the editable model box on the translation panel) must not trigger shortcuts.
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+        if (openFlyout is not null || FocusManager.GetFocusedElement(XamlRoot) is TextBox)
             return;
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
         if (VirtualKeyMap.ToChord(e.Key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
             return;
         e.Handled = true;
-        ApplyAction(vm.Handle(command));
+        ApplyAction(vm.Handle(command, IsFullScreen));
     }
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));
@@ -949,9 +957,16 @@ public sealed partial class PlayerPage : Page
     private void OnNextCueClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.NextCue));
     private void OnPanelClick(object sender, RoutedEventArgs e) => viewModel?.ToggleSidePanel();
     private void OnSidePanelCueClicked(int cueIndex) => viewModel?.JumpToCue(cueIndex);
-    private void OnBackClick(object sender, RoutedEventArgs e) => ApplyAction(viewModel?.Back() ?? PlayerViewAction.ExitPlayer);
+    private void OnBackClick(object sender, RoutedEventArgs e) =>
+        ApplyAction(viewModel?.Back(isFullScreen: false) ?? PlayerViewAction.ExitPlayer);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
     private void OnVideoDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ToggleFullscreen();
+
+    private void BackFromInput(PlayerViewModel vm)
+    {
+        if (vm.Lookup?.Card is not null || !FocusDriver.ClosePopup(XamlRoot))
+            ApplyAction(vm.Back(IsFullScreen));
+    }
 
     private void ApplyAction(PlayerViewAction action)
     {
@@ -960,11 +975,15 @@ public sealed partial class PlayerPage : Page
             case PlayerViewAction.ToggleFullScreen:
                 ToggleFullscreen();
                 break;
+            case PlayerViewAction.ExitFullScreen:
+                if (IsFullScreen)
+                    ToggleFullscreen();
+                break;
             case PlayerViewAction.CloseMenu:
                 openFlyout?.Hide();
                 break;
             case PlayerViewAction.ExitPlayer:
-                if (HostWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+                if (IsFullScreen)
                     ToggleFullscreen();
                 HostWindow.Navigator.GoBack();
                 break;
@@ -1099,6 +1118,7 @@ public sealed partial class PlayerPage : Page
             SidePanel.TranslationPanel.RetranslateRequested -= OnRetranslateRequested;
             SidePanel.TranslationPanel.ToastRequested -= OnPanelToastRequested;
             SidePanel.TranslationPanel.TraceRequested -= OnTraceRequested;
+            SidePanel.TranslationPanel.BindSubtitles(null);
             SidePanel.TranslationPanel.Bind(null);
             panel.Dispose();
         }

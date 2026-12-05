@@ -36,14 +36,14 @@ public sealed class PlayerViewModelPanelTests
         vm.SetMenuOpen(true);
         vm.ToggleSidePanel();
 
-        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back());
+        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back(isFullScreen: false));
         Assert.True(vm.IsSidePanelOpen);
 
         vm.SetMenuOpen(false);
-        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: false));
         Assert.False(vm.IsSidePanelOpen);
 
-        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back());
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back(isFullScreen: false));
     }
 
     private sealed class StubVideoSource : IVideoSource

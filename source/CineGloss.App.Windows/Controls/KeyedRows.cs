@@ -7,26 +7,26 @@ namespace CineGloss.App.Windows.Controls;
 /// Keeps one row element per key inside a panel and updates rows in place, so controls such as
 /// <see cref="ProgressBar"/> are not recreated (and do not restart from zero) on every refresh.
 /// </summary>
-internal sealed class KeyedRows<TItem, TRow>(
+internal sealed class KeyedRows<TKey, TItem, TRow>(
     Panel host,
-    Func<TItem, string> keyOf,
+    Func<TItem, TKey> keyOf,
     Func<TItem, TRow> create,
     Action<TRow, TItem> update,
-    Func<TRow, UIElement> elementOf)
+    Func<TRow, UIElement> elementOf) where TKey : notnull
 {
-    private readonly List<string> order = [];
-    private readonly Dictionary<string, TRow> rows = new(StringComparer.Ordinal);
+    private readonly List<TKey> order = [];
+    private readonly Dictionary<TKey, TRow> rows = new();
 
     public void Show(IReadOnlyList<TItem> items)
     {
-        var keys = new List<string>(items.Count);
+        var keys = new List<TKey>(items.Count);
         foreach (var item in items)
             keys.Add(keyOf(item));
 
-        if (!keys.SequenceEqual(order, StringComparer.Ordinal))
+        if (!keys.SequenceEqual(order))
         {
             host.Children.Clear();
-            var kept = new Dictionary<string, TRow>(StringComparer.Ordinal);
+            var kept = new Dictionary<TKey, TRow>();
             for (var i = 0; i < items.Count; i++)
             {
                 if (kept.ContainsKey(keys[i]))

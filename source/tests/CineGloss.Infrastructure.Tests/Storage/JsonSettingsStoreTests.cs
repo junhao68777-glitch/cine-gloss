@@ -28,6 +28,21 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal(GamepadCursorSpeed.Fast, new JsonSettingsStore(SettingsFile).Current.Gamepad.CursorSpeed);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"update\":{}}")]
+    [InlineData("{\"update\":null}")]
+    public void Missing_update_preference_defaults_on_and_can_be_disabled(string json)
+    {
+        File.WriteAllText(SettingsFile, json);
+        var store = new JsonSettingsStore(SettingsFile);
+        Assert.True(store.Current.Update.AutoDownload);
+
+        store.Update(settings => settings with { Update = new() { AutoDownload = false } });
+
+        Assert.False(new JsonSettingsStore(SettingsFile).Current.Update.AutoDownload);
+    }
+
     [Fact]
     public void Missing_file_gives_defaults() =>
         Assert.Equal(3, new JsonSettingsStore(SettingsFile).Current.Playback.WatchedThresholdPercent);

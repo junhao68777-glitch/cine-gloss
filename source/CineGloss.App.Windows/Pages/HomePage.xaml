@@ -101,26 +101,38 @@
                 <!-- UX-BRW-02: the shelves move up into the image's lower gradient. -->
                 <StackPanel x:Name="Shelves" Padding="0,0,0,80">
                     <StackPanel x:Name="ContinueSection" Margin="0,0,0,18" Visibility="Collapsed">
-                        <TextBlock Text="继续观看" Style="{StaticResource CgSectionTitleStyle}" Margin="56,0,56,4" />
-                        <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                        <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="继续观看" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                            <controls:ShelfPager Grid.Column="1" Target="{x:Bind ContinueScroll}" />
+                        </Grid>
+                        <ScrollViewer x:Name="ContinueScroll" Style="{StaticResource ShelfRowStyle}">
                             <StackPanel x:Name="ContinueRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                         </ScrollViewer>
                     </StackPanel>
                     <StackPanel x:Name="ShowsSection" Margin="0,0,0,18" Visibility="Collapsed">
-                        <Grid Margin="56,0,48,4">
-                            <TextBlock Text="最近添加的电视剧" Style="{StaticResource CgSectionTitleStyle}" />
-                            <Button Content="全部 ›" Style="{StaticResource ShelfAllStyle}" Click="OnAllShows" />
+                        <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="最近添加的电视剧" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="全部 ›" Style="{StaticResource ShelfAllStyle}" Click="OnAllShows" />
+                            <controls:ShelfPager Grid.Column="2" Target="{x:Bind ShowsScroll}" />
                         </Grid>
-                        <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                        <ScrollViewer x:Name="ShowsScroll" Style="{StaticResource ShelfRowStyle}">
                             <StackPanel x:Name="ShowsRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                         </ScrollViewer>
                     </StackPanel>
                     <StackPanel x:Name="MoviesSection" Margin="0,0,0,18" Visibility="Collapsed">
-                        <Grid Margin="56,0,48,4">
-                            <TextBlock Text="最近添加的电影" Style="{StaticResource CgSectionTitleStyle}" />
-                            <Button Content="全部 ›" Style="{StaticResource ShelfAllStyle}" Click="OnAllMovies" />
+                        <Grid Margin="56,0,56,4" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="最近添加的电影" Style="{StaticResource CgSectionTitleStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="全部 ›" Style="{StaticResource ShelfAllStyle}" Click="OnAllMovies" />
+                            <controls:ShelfPager Grid.Column="2" Target="{x:Bind MoviesScroll}" />
                         </Grid>
-                        <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                        <ScrollViewer x:Name="MoviesScroll" Style="{StaticResource ShelfRowStyle}">
                             <StackPanel x:Name="MoviesRow" Orientation="Horizontal" Spacing="22" Padding="56,14,56,22" />
                         </ScrollViewer>
                     </StackPanel>

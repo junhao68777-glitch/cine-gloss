@@ -113,7 +113,11 @@
                                         AutomationProperties.Name="音轨和字幕轨" ToolTipService.ToolTip="音轨和字幕轨">
                                     <controls:IconView Kind="captions" />
                                     <Button.Flyout>
-                                        <MenuFlyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed" />
+                                        <Flyout x:Name="AudioMenu" Placement="Top" Opening="OnFlyoutOpening" Closed="OnFlyoutClosed">
+                                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                                                <StackPanel x:Name="AudioMenuRows" MinWidth="250" Spacing="2" />
+                                            </ScrollViewer>
+                                        </Flyout>
                                     </Button.Flyout>
                                 </Button>
                                 <Button x:Name="SpeedButton" Style="{StaticResource PlayerIconButtonStyle}" Width="NaN" Padding="10,0" CornerRadius="10"

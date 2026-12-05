@@ -23,6 +23,8 @@ public sealed record TranslationJobRequest(
     int StartCueIndex,
     bool Retranslate)
 {
+    public string TrackLabel { get; init; } = string.Empty;
+    public TranslationJobKey Key => new(MediaId, TrackId);
     public SeriesRequest? Series { get; init; }
     public bool AllowSearch { get; init; }
     public int? Season { get; init; }
@@ -94,6 +96,9 @@ public sealed record JobSnapshot(
     int? ConfigurationStatus,
     ContextState Context)
 {
+    public string TrackId { get; init; } = string.Empty;
+    public string TrackLabel { get; init; } = string.Empty;
+    public TranslationJobKey Key => new(MediaId, TrackId);
     public SeriesContextRecord? ContextRecord { get; init; }
     public ChatUsage? ContextUsage { get; init; }
     public long? RevisionId { get; init; }
@@ -112,10 +117,16 @@ public sealed record TranslationChanged(
     string MediaId,
     TranslationChangeKind Kind,
     string? BatchLabel,
-    IReadOnlyList<int>? CueIndices);
+    IReadOnlyList<int>? CueIndices)
+{
+    public string TrackId { get; init; } = string.Empty;
+}
 
 public sealed record VideoTranslationStatus(
     Cache.VideoTranslationState State,
     int Done,
     int Total,
-    bool IsActive);
+    bool IsActive)
+{
+    public bool IsQueued { get; init; }
+}

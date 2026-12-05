@@ -51,8 +51,7 @@ public sealed partial class PlayerPage : IGamepadHandler
 
         if (command.Action == InputAction.Back)
         {
-            if (!FocusDriver.ClosePopup(XamlRoot))
-                ApplyAction(vm.Back());
+            BackFromInput(vm);
             return;
         }
 

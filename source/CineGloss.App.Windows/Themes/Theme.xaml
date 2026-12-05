@@ -206,10 +206,6 @@
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#33FFFFFF" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#5B8CFF" />
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-            <SolidColorBrush x:Key="ComboBoxBackground" Color="#1FFFFFFF" />
-            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#33FFFFFF" />
-            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#00FFFFFF" />
-            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#00FFFFFF" />
             <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#33FFFFFF" />
             <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#40FFFFFF" />
             <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#00FFFFFF" />

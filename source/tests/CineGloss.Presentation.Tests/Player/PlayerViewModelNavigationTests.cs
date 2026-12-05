@@ -217,12 +217,33 @@ public sealed class PlayerViewModelNavigationTests
         vm.OpenSidePanel();
         vm.Handle(new(InputAction.ToggleControls));
         vm.SetMenuOpen(true);
-        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back());
+        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back(isFullScreen: false));
         vm.SetMenuOpen(false);
-        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: false));
         Assert.Equal(PlayerFocusArea.Panel, vm.Focus.Area);
-        Assert.Equal(PlayerViewAction.None, vm.Back());
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: false));
         Assert.False(vm.IsSidePanelOpen);
-        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back());
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back(isFullScreen: false));
+    }
+
+    [Fact]
+    public async Task Back_exits_full_screen_before_player()
+    {
+        var (vm, _) = await CreateWithCuesAsync();
+        await using var lifetime = vm;
+        vm.OpenSidePanel();
+
+        Assert.Equal(PlayerViewAction.None, vm.Back(isFullScreen: true));
+        Assert.False(vm.IsSidePanelOpen);
+        Assert.Equal(PlayerViewAction.ExitFullScreen, vm.Handle(new(InputAction.Back), isFullScreen: true));
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back(isFullScreen: false));
+    }
+
+    [Fact]
+    public async Task Back_skips_full_screen_when_windowed()
+    {
+        var (vm, _) = await CreateWithCuesAsync();
+        await using var lifetime = vm;
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back(isFullScreen: false));
     }
 }

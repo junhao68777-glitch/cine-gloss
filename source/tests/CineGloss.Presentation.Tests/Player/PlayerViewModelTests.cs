@@ -92,9 +92,9 @@ public sealed class PlayerViewModelTests
     {
         await using var vm = Create();
         vm.SetMenuOpen(true);
-        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back());
+        Assert.Equal(PlayerViewAction.CloseMenu, vm.Back(isFullScreen: false));
         vm.SetMenuOpen(false);
-        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back());
+        Assert.Equal(PlayerViewAction.ExitPlayer, vm.Back(isFullScreen: false));
     }
 
     [Fact]

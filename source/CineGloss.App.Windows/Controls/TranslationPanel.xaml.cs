@@ -5,6 +5,7 @@ using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Player.Translation.Trace;
 using CineGloss.Presentation.Settings;
@@ -40,6 +41,7 @@ public sealed partial class TranslationPanel : UserControl
 
     private readonly HashSet<string> expandedLabels = new(StringComparer.Ordinal);
     private TranslationPanelViewModel? viewModel;
+    private PlayerSubtitles? subtitles;
     private TranslationModelChoice? modelChoice;
     private bool syncingModel;
     private SeriesContextRecord? renderedContext;
@@ -53,13 +55,13 @@ public sealed partial class TranslationPanel : UserControl
     public event Action<string>? ToastRequested;
     public event Action<TraceTarget, UIElement>? TraceRequested;
 
-    private readonly KeyedRows<QueueRowItem, QueueRowView> queueRows;
+    private readonly KeyedRows<TranslationJobKey, QueueRowItem, QueueRowView> queueRows;
 
     public TranslationPanel()
     {
         InitializeComponent();
-        queueRows = new KeyedRows<QueueRowItem, QueueRowView>(
-            QueueListHost, item => item.MediaId, CreateQueueRow, UpdateQueueRow, row => row.Root);
+        queueRows = new KeyedRows<TranslationJobKey, QueueRowItem, QueueRowView>(
+            QueueListHost, item => item.Key, CreateQueueRow, UpdateQueueRow, row => row.Root);
         FocusDriver.Track(MoreMenu);
         FilterSwitch.Items = ["全部", "进行中", "失败", "已完成"];
         FilterSwitch.SelectedIndex = 0;
@@ -107,9 +109,41 @@ public sealed partial class TranslationPanel : UserControl
         SyncModelLock();
     }
 
+    public void BindSubtitles(PlayerSubtitles? value)
+    {
+        if (subtitles is not null)
+            subtitles.PropertyChanged -= OnSubtitlesChanged;
+        subtitles = value;
+        if (subtitles is not null)
+            subtitles.PropertyChanged += OnSubtitlesChanged;
+        SyncTracks();
+    }
+
+    private void OnSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PlayerSubtitles.TrackItems) or nameof(PlayerSubtitles.Status))
+            SyncTracks();
+    }
+
+    private void SyncTracks()
+    {
+        var tracks = subtitles?.TrackItems.Where(track => track.IsEnabled).ToList() ?? [];
+        TrackPicker.Items = tracks.Select(track =>
+            new DropdownItem(track.Label, track.Badge, DropdownBox.MarkFor(track.BadgeKind), track.Id)).ToArray();
+        TrackPicker.SelectedIndex = tracks.FindIndex(track => track.IsSelected);
+        TrackPicker.CanOpen = tracks.Count > 1;
+        TrackPicker.PlaceholderText = subtitles?.Status == SubtitleLoadStatus.Loading ? "正在读取字幕…" : "没有可用的英文字幕轨";
+    }
+
+    private void OnTrackSelectionChanged(object? sender, EventArgs e)
+    {
+        if (TrackPicker.SelectedItem?.Value is string id && subtitles?.SelectTrack(id) is { } hint)
+            ToastRequested?.Invoke(hint);
+    }
+
     private void OnModelChoiceChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TranslationModelChoice.IsLocked) or nameof(TranslationModelChoice.HintText))
+        if (e.PropertyName is nameof(TranslationModelChoice.IsLocked) or nameof(TranslationModelChoice.ModelMenuNote))
             SyncModelLock();
         else
             SyncModelOptions();
@@ -122,13 +156,13 @@ public sealed partial class TranslationPanel : UserControl
         syncingModel = true;
         try
         {
-            var options = choice.ModelOptions;
-            ModelPicker.ItemsSource = options;
-            ModelPicker.SelectedItem = options.Contains(choice.Model, StringComparer.Ordinal) ? choice.Model : null;
-            ModelPicker.Text = choice.Model;
+            var options = choice.ModelOptions.ToList();
+            ModelPicker.Items = options.Select(model => new DropdownItem(model, Value: model)).ToArray();
+            ModelPicker.SelectedIndex = options.IndexOf(choice.Model);
+            ModelPicker.PlaceholderText = choice.Model;
             var efforts = choice.EffortOptions;
-            EffortPicker.ItemsSource = efforts;
-            EffortPicker.SelectedItem = efforts.FirstOrDefault(o => o.Value == choice.ReasoningEffort) ?? efforts[0];
+            EffortPicker.Items = efforts.Select(option => new DropdownItem(option.Label, option.Value, Value: option.Value)).ToArray();
+            EffortPicker.SelectedIndex = Math.Max(0, efforts.ToList().FindIndex(option => option.Value == choice.ReasoningEffort));
         }
         finally
         {
@@ -142,41 +176,33 @@ public sealed partial class TranslationPanel : UserControl
             return;
         ModelPicker.IsEnabled = !choice.IsLocked;
         EffortPicker.IsEnabled = !choice.IsLocked;
-        ModelHint.Text = choice.HintText;
+        ModelPicker.MenuNote = choice.ModelMenuNote;
+        ModelHint.Text = choice.IsLocked ? TranslationModelChoice.LockedHint : TranslationModelChoice.IdleHint;
         ModelLockIcon.Visibility = choice.IsLocked ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void OnModelDropDownOpened(object? sender, object e)
+    private async void OnModelOpening(object? sender, EventArgs e)
     {
         if (modelChoice is { } choice)
             await choice.LoadModelsAsync(CancellationToken.None);
     }
 
-    private void OnModelSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnModelSelectionChanged(object? sender, EventArgs e)
     {
-        if (!syncingModel && ModelPicker.SelectedItem is string model)
+        if (!syncingModel && ModelPicker.SelectedItem?.Value is string model)
             modelChoice?.SetModel(model);
     }
 
-    private void OnModelTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    private void OnModelTextSubmitted(object? sender, string text)
     {
         if (!syncingModel)
-            modelChoice?.SetModel(args.Text);
+            modelChoice?.SetModel(text);
     }
 
-    private void OnModelLostFocus(object sender, RoutedEventArgs e)
+    private void OnEffortSelectionChanged(object? sender, EventArgs e)
     {
-        if (syncingModel || modelChoice is not { } choice)
-            return;
-        choice.SetModel(ModelPicker.Text);
-        if (ModelPicker.Text != choice.Model)
-            SyncModelOptions();
-    }
-
-    private void OnEffortSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!syncingModel && EffortPicker.SelectedItem is SettingOption<string?> option)
-            modelChoice?.SetEffort(option.Value);
+        if (!syncingModel && EffortPicker.SelectedItem is { } item)
+            modelChoice?.SetEffort(item.Value as string);
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Render();
@@ -506,16 +532,24 @@ public sealed partial class TranslationPanel : UserControl
         var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var name = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        top.Children.Add(name);
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var trackLabel = new TextBlock
+        {
+            FontSize = 11, Foreground = SubtleBrush, MaxWidth = 132,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(trackLabel, 1);
+        top.Children.Add(title);
+        top.Children.Add(trackLabel);
         var status = new TextBlock { FontSize = 13, Foreground = MutedBrush };
-        Grid.SetColumn(status, 1);
+        Grid.SetColumn(status, 2);
         top.Children.Add(status);
         stack.Children.Add(top);
         var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = WaitBg };
         var fill = new Border { Background = RunBrush, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, CornerRadius = new CornerRadius(2) };
         track.Children.Add(fill);
-        var view = new QueueRowView(stack, name, status, track, fill);
+        var view = new QueueRowView(stack, title, trackLabel, status, track, fill);
         track.SizeChanged += (_, _) => view.Layout();
         stack.Children.Add(track);
         return view;
@@ -523,14 +557,15 @@ public sealed partial class TranslationPanel : UserControl
 
     private static void UpdateQueueRow(QueueRowView row, QueueRowItem item)
     {
-        row.Name.Text = item.Title;
+        row.Title.Text = item.Title;
+        row.TrackLabel.Text = item.TrackLabel;
         row.Status.Text = $"{item.StatusText} · {(int)Math.Round(item.Progress * 100)}%";
         // Progress only grows (UX-TRN-10): a refresh never redraws the bar from zero.
         row.Progress = Math.Max(row.Progress, item.Progress);
         row.Layout();
     }
 
-    private sealed record QueueRowView(StackPanel Root, TextBlock Name, TextBlock Status, Grid Track, Border Fill)
+    private sealed record QueueRowView(StackPanel Root, TextBlock Title, TextBlock TrackLabel, TextBlock Status, Grid Track, Border Fill)
     {
         public double Progress { get; set; }
 

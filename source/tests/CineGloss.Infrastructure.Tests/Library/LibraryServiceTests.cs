@@ -117,6 +117,43 @@ public sealed class LibraryServiceTests : IDisposable
         Assert.Equal(2, countingRepo.ScanCount);
     }
 
+    [Fact]
+    public async Task Scan_status_tracks_a_round()
+    {
+        var mediaDir = Path.Combine(directory, "media");
+        Directory.CreateDirectory(mediaDir);
+        File.WriteAllText(Path.Combine(mediaDir, "Alpha.2020.mkv"), "");
+        var online = repository.AddRoot(mediaDir, BaseTime);
+        var offline = repository.AddRoot(Path.Combine(directory, "offline"), BaseTime);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var changes = new LibraryChanges();
+        var contentNotifications = 0;
+        changes.Changed += (_, _) => Interlocked.Increment(ref contentNotifications);
+        var scanner = new LibraryScanner(repository, new BlockingIdentifier(started, release), new FixedClock(BaseTime));
+        using var service = new LibraryService(repository, scanner, changes, new ManualDelay(), new NullLog(), _ => new FakeWatcher());
+        var statusNotifications = 0;
+        service.ScanStatusChanged += (_, _) => Interlocked.Increment(ref statusNotifications);
+
+        service.Start();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var scanning = service.ScanStatus;
+        release.TrySetResult();
+        await service.WhenIdleAsync();
+
+        Assert.True(scanning.IsScanning);
+        Assert.Collection(scanning.Roots,
+            root => Assert.Equal((online.Id, RootScanPhase.Scanning, 1), (root.RootId, root.Phase, root.CheckedFiles)),
+            root => Assert.Equal((offline.Id, RootScanPhase.Waiting), (root.RootId, root.Phase)));
+        var finished = service.ScanStatus;
+        Assert.False(finished.IsScanning);
+        Assert.Equal(1, finished.Added);
+        Assert.Equal(0, finished.Missing);
+        Assert.Equal([RootScanPhase.Done, RootScanPhase.Offline], finished.Roots.Select(root => root.Phase));
+        Assert.True(statusNotifications > 2);
+        Assert.Equal(2, contentNotifications);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

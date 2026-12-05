@@ -1,0 +1,16 @@
+<UserControl
+    x:Class="CineGloss.App.Windows.Controls.ShelfPager"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CineGloss.App.Windows.Controls">
+    <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Visibility="Collapsed">
+        <Button x:Name="PreviousButton" Style="{StaticResource CgSmallIconButtonStyle}" IsTabStop="False"
+                AllowFocusOnInteraction="False" AutomationProperties.Name="向左翻页" Click="OnPreviousClick">
+            <controls:IconView Kind="chevL" Size="17" />
+        </Button>
+        <Button x:Name="NextButton" Style="{StaticResource CgSmallIconButtonStyle}" IsTabStop="False"
+                AllowFocusOnInteraction="False" AutomationProperties.Name="向右翻页" Click="OnNextClick">
+            <controls:IconView Kind="chevR" Size="17" />
+        </Button>
+    </StackPanel>
+</UserControl>

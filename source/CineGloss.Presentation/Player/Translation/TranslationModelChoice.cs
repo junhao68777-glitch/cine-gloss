@@ -80,6 +80,11 @@ public sealed partial class TranslationModelChoice : ObservableObject, IDisposab
         : loadFailed ? LoadFailedHint
         : IdleHint;
 
+    public string? ModelMenuNote => loading ? LoadingHint
+        : loadFailed ? LoadFailedHint
+        : fetchedFor == CatalogKey() ? $"从服务读取到 {fetched.Count} 个模型 · 也可以直接输入"
+        : null;
+
     public void SetModel(string? text)
     {
         var trimmed = (text ?? string.Empty).Trim();
@@ -106,6 +111,7 @@ public sealed partial class TranslationModelChoice : ObservableObject, IDisposab
         loading = true;
         loadFailed = false;
         OnPropertyChanged(nameof(HintText));
+        OnPropertyChanged(nameof(ModelMenuNote));
         try
         {
             var models = await catalog.ListModelsAsync(profile, ct);
@@ -130,6 +136,7 @@ public sealed partial class TranslationModelChoice : ObservableObject, IDisposab
         {
             OnPropertyChanged(nameof(ModelOptions));
             OnPropertyChanged(nameof(HintText));
+            OnPropertyChanged(nameof(ModelMenuNote));
         }
     }
 
@@ -156,6 +163,7 @@ public sealed partial class TranslationModelChoice : ObservableObject, IDisposab
         OnPropertyChanged(nameof(ModelOptions));
         OnPropertyChanged(nameof(EffortOptions));
         OnPropertyChanged(nameof(ReasoningEffort));
+        OnPropertyChanged(nameof(ModelMenuNote));
     });
 
     private void OnQueueChanged(object? sender, TranslationChanged e) => dispatcher.Post(() =>

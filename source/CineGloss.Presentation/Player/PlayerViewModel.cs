@@ -84,7 +84,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     public Task OpenAsync(CancellationToken ct) => engine.OpenAsync(session.Source, session.StartAt, ct).AsTask();
 
-    public PlayerViewAction Handle(InputCommand command)
+    public PlayerViewAction Handle(InputCommand command, bool isFullScreen = false)
     {
         if (InputActionTraits.ShowsControls(command.Action))
             ReportActivity();
@@ -145,7 +145,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 ToggleSidePanel();
                 break;
             case InputAction.ToggleFullScreen: return PlayerViewAction.ToggleFullScreen;
-            case InputAction.Back: return Back();
+            case InputAction.Back: return Back(isFullScreen);
         }
         return PlayerViewAction.None;
     }
@@ -164,7 +164,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             engine.SetPaused(false);
     }
 
-    public PlayerViewAction Back()
+    public PlayerViewAction Back(bool isFullScreen)
     {
         if (lookup?.CloseCard() == true)
             return PlayerViewAction.None;
@@ -180,7 +180,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             IsSidePanelOpen = false;
             return PlayerViewAction.None;
         }
-        return PlayerViewAction.ExitPlayer;
+        return isFullScreen ? PlayerViewAction.ExitFullScreen : PlayerViewAction.ExitPlayer;
     }
 
     public void ReleaseHeldInput()

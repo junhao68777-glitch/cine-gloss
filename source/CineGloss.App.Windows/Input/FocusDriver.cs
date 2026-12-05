@@ -19,7 +19,7 @@ internal static class FocusDriver
     {
         var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
         if ((focused != scope && IsWithin(focused, scope)) || OpenDialog(root) is not null ||
-            IsWithin(OpenFlyout(root)?.Target, scope) || IsWithin(OpenComboBox(focused), scope))
+            IsWithin(OpenFlyout(root)?.Target, scope))
             return false;
 
         placeFocus();
@@ -32,17 +32,6 @@ internal static class FocusDriver
             return true;
 
         var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
-        if (OpenComboBox(focused) is { } combo)
-        {
-            var index = ComboIndex(combo, focused);
-            if (direction is InputDirection.Up or InputDirection.Down)
-            {
-                var next = index < 0 ? Math.Max(combo.SelectedIndex, 0) : index + (direction == InputDirection.Up ? -1 : 1);
-                FocusComboItem(combo, next);
-            }
-            return true;
-        }
-
         var focusDirection = direction switch
         {
             InputDirection.Left => FocusNavigationDirection.Left,
@@ -73,21 +62,6 @@ internal static class FocusDriver
             return false;
         if (Ancestors(focused).OfType<IGamepadTarget>().Any(target => target.TryConfirm(focused)))
             return true;
-
-        if (OpenComboBox(focused) is { } openCombo)
-        {
-            var index = ComboIndex(openCombo, focused);
-            if (index >= 0)
-                openCombo.SelectedIndex = index;
-            CloseComboBox(openCombo);
-            return true;
-        }
-        if (focused is ComboBox { IsEnabled: true } combo)
-        {
-            combo.IsDropDownOpen = true;
-            FocusComboItem(combo, Math.Max(combo.SelectedIndex, 0));
-            return true;
-        }
 
         return Activate(focused);
     }
@@ -129,8 +103,6 @@ internal static class FocusDriver
             dialog.Hide();
         else if (OpenFlyout(root) is { } flyout)
             flyout.Hide();
-        else if (OpenComboBox(FocusManager.GetFocusedElement(root) as DependencyObject) is { } combo)
-            CloseComboBox(combo);
         else
             return false;
         return true;
@@ -165,30 +137,6 @@ internal static class FocusDriver
         VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Select(popup => popup.Child).OfType<ContentDialog>().LastOrDefault();
 
     private static FlyoutBase? OpenFlyout(XamlRoot root) => OpenFlyouts.FindLast(flyout => flyout.XamlRoot == root);
-
-    private static ComboBox? OpenComboBox(DependencyObject? focused)
-    {
-        var item = Ancestors(focused).OfType<ComboBoxItem>().FirstOrDefault();
-        var combo = item is null
-            ? Ancestors(focused).OfType<ComboBox>().FirstOrDefault()
-            : ItemsControl.ItemsControlFromItemContainer(item) as ComboBox;
-        return combo is { IsDropDownOpen: true } ? combo : null;
-    }
-
-    private static int ComboIndex(ComboBox combo, DependencyObject? focused) =>
-        Ancestors(focused).OfType<ComboBoxItem>().FirstOrDefault() is { } item ? combo.IndexFromContainer(item) : -1;
-
-    private static void FocusComboItem(ComboBox combo, int index)
-    {
-        if (index >= 0 && index < combo.Items.Count && combo.ContainerFromIndex(index) is ComboBoxItem item)
-            item.Focus(FocusState.Keyboard);
-    }
-
-    private static void CloseComboBox(ComboBox combo)
-    {
-        combo.IsDropDownOpen = false;
-        combo.Focus(FocusState.Keyboard);
-    }
 
     private static bool IsWithin(DependencyObject? element, DependencyObject scope) => Ancestors(element).Contains(scope);
 

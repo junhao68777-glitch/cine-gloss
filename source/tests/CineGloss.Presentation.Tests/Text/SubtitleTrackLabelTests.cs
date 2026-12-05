@@ -6,6 +6,15 @@ namespace CineGloss.Presentation.Tests.Text;
 public sealed class SubtitleTrackLabelTests
 {
     [Fact]
+    public void Short_labels()
+    {
+        Assert.Equal("SDH · SRT", SubtitleTrackLabel.Short(new("mkv:4", "en", "SDH", false, SubtitleFormat.Srt)));
+        Assert.Equal("英语 · ASS", SubtitleTrackLabel.Short(new("mkv:5", "eng", null, false, SubtitleFormat.Ass)));
+        Assert.Equal("外挂 srt", SubtitleTrackLabel.Short(
+            new("file:ep.en.srt", "en", "ep.en.srt", false, SubtitleFormat.Srt) { IsExternal = true }));
+    }
+
+    [Fact]
     public void Formats_labels_according_to_spec()
     {
         var full = new SubtitleTrack("mkv:4", "en", "Full", false, SubtitleFormat.Srt);

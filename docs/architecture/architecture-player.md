@@ -112,7 +112,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 - **学习模式**（默认，SUB-04）：mpv 不画字幕，由应用用 XAML 排版原文和译文（字体、颜色、字号按 UX-SUB-01）。
 - **原样模式**（只对 ASS 轨开放）：设 `sid=<轨道>`、`sub-visibility=yes`，由 mpv 的 libass 渲染；应用不画原文，也不能查词。控制栏显示时按“控制栏盖住画面的高度 ÷ 画面高度”设 `sub-pos`（淡出后回到 100），让底部对齐的行让开进度条；libass 不移动顶部对齐或用 `\pos` 定位的行。
 - **当前条目**：在按开始时间排序的数组上二分查找 `time-pos`；同时有多条重叠时按开始时间从上到下排列。位置更新来自 `time-pos` 属性变化，界面在两次更新之间按播放速度插值，保证换句时机误差不超过一帧。
-- **译文来源**：译文和本句释义从当前视频的翻译结果读取，结果的选取规则见 [architecture-translation.md](architecture-translation.md) 第 5 节。
+- **译文来源**：译文和本句释义从当前视频的翻译结果读取，结果的选取规则见 [architecture-translation-cache.md](architecture-translation-cache.md) 第 2 节。
 - **字幕列表**（SUB-09）：用虚拟化的 `ListView`，数据源就是条目数组。
 - **换行合并**（UX-SUB-15）：Core 的 `CueText.JoinDisplayLines(string displayText) -> string` 在 `CueText.ForDisplay` 之后、分词之前处理：先去掉各行首尾空白和空行；以 `-` 开头的行开始一个新段，其他行并入上一段（第一行不以 `-` 开头时它自成第一段）。第一行以 `-` 开头且有两段以上时是多人对话，各段之间保留一个换行；否则全部合并成一段。段内的行合并时，前一行末字符或后一行首字符是 ASCII 字符就用一个空格连接，否则直接相连（中文）。`SubtitleLinePresenter` 对原文和译文都调用它。它只用于显示；`Cue.Text`、`source_hash`、翻译请求和导出不变。原文的 `TextBlock` 已是 `TextWrapping.Wrap`、最大宽度为视频宽的 82%，合并后自动折行。
 - **模糊遮挡**（UX-SUB-16～UX-SUB-18）：设置 `SubtitleSettings.OriginalModeTranslation`（`OriginalModeTranslation.Blur` 默认 / `OnDemand`）。原文模式、该句已翻译且译文没有被揭开时，`SubtitleLinePresenter` 给出带 `TranslationBlurred = true` 的行。界面上译文 `TextBlock` 的 `Opacity` 为 0，在它下层用合成 `DropShadow`（`Mask = TextBlock.GetAlphaMask()`，颜色同译文 #FFE9A8，`BlurRadius` 12，不透明度 0.85，无偏移）画出模糊的字形，并隐藏这一行的黑色描边阴影（`TextShadow`，否则描边会透出字形）。不需要 Win2D 或自写特效。揭开时文字 `Opacity` 0→1、模糊层 0.85→0，描边恢复，150 ms 合成动画；“减少动画”时直接切换。揭开有两种来源：按键（`LineTranslationReveal`，规则同按需显示，保持到这一句结束）和指向（界面层：鼠标或虚拟光标在模糊行的范围加 8 px 内即揭开，离开 300 ms 后恢复，不改 `LineTranslationReveal`）。模糊行的范围由 `SubtitleOverlay` 与单词矩形一起算出，按字幕层坐标保存。

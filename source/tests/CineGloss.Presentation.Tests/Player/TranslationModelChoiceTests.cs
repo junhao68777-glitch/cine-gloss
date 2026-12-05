@@ -95,12 +95,14 @@ public sealed class TranslationModelChoiceTests
         await choice.LoadModelsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, catalog.Calls);
+        Assert.Equal($"从服务读取到 {catalog.Models.Count} 个模型 · 也可以直接输入", choice.ModelMenuNote);
         Assert.Contains("deepseek-r9", choice.ModelOptions);
         Assert.Equal(settings.Current.Translation.Model, choice.ModelOptions[0]);
         Assert.Equal(choice.ModelOptions.Count, choice.ModelOptions.Distinct().Count());
 
         settings.Update(s => s with { Translation = s.Translation with { BaseUrl = "https://example.test/v1" } });
         Assert.DoesNotContain("deepseek-r9", choice.ModelOptions);
+        Assert.Null(choice.ModelMenuNote);
     }
 
     [Fact]
@@ -113,6 +115,7 @@ public sealed class TranslationModelChoiceTests
 
         await choice.LoadModelsAsync(TestContext.Current.CancellationToken);
         Assert.Equal(TranslationModelChoice.LoadFailedHint, choice.HintText);
+        Assert.Equal(TranslationModelChoice.LoadFailedHint, choice.ModelMenuNote);
 
         catalog.Error = null;
         await choice.LoadModelsAsync(TestContext.Current.CancellationToken);

@@ -90,7 +90,10 @@ internal sealed class TranslationJob
         cachedSnapshot = BuildSnapshotLocked();
     }
 
-    public string MediaId => request.MediaId;
+    public TranslationJobKey Key => request.Key;
+
+    private void Notify(TranslationChangeKind kind, string? label, IReadOnlyList<int>? indices) =>
+        notify(new TranslationChanged(request.MediaId, kind, label, indices) { TrackId = request.TrackId });
 
     public JobSnapshot Snapshot
     {
@@ -137,7 +140,7 @@ internal sealed class TranslationJob
         if (markImmediately)
         {
             LogJobState();
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+            Notify(TranslationChangeKind.JobState, null, null);
         }
     }
 
@@ -176,7 +179,7 @@ internal sealed class TranslationJob
         }
 
         LogJobState();
-        notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+        Notify(TranslationChangeKind.JobState, null, null);
         return true;
     }
 
@@ -237,7 +240,7 @@ internal sealed class TranslationJob
                 cachedSnapshot = BuildSnapshotLocked();
             }
             LogJobState();
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+            Notify(TranslationChangeKind.JobState, null, null);
             return false;
         }
 
@@ -256,7 +259,7 @@ internal sealed class TranslationJob
                 cachedSnapshot = BuildSnapshotLocked();
             }
             LogJobState();
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+            Notify(TranslationChangeKind.JobState, null, null);
             return false;
         }
 
@@ -347,7 +350,7 @@ internal sealed class TranslationJob
         if (passthroughToSave.Count > 0)
         {
             RebuildSnapshot();
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.Results, null, passthroughToSave.Select(p => p.CueIndex).ToArray()));
+            Notify(TranslationChangeKind.Results, null, passthroughToSave.Select(p => p.CueIndex).ToArray());
         }
 
         if (!planned.Any(r => r.Kind == TranslationRowKind.Batch))
@@ -430,7 +433,7 @@ internal sealed class TranslationJob
                 cachedSnapshot = BuildSnapshotLocked();
             }
             LogJobState();
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+            Notify(TranslationChangeKind.JobState, null, null);
             return;
         }
 
@@ -492,7 +495,7 @@ internal sealed class TranslationJob
         CancellationToken ct,
         Action onConfigError)
     {
-        notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+        Notify(TranslationChangeKind.Batch, target.Row.Label, null);
 
         var missingIds = target.Row.CueIds.Where(id =>
         {
@@ -506,7 +509,7 @@ internal sealed class TranslationJob
                 target.State = BatchState.Succeeded;
                 cachedSnapshot = BuildSnapshotLocked();
             }
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+            Notify(TranslationChangeKind.Batch, target.Row.Label, null);
             return;
         }
 
@@ -549,7 +552,7 @@ internal sealed class TranslationJob
                     target.State = BatchState.Cancelled;
                 cachedSnapshot = BuildSnapshotLocked();
             }
-            notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+            Notify(TranslationChangeKind.Batch, target.Row.Label, null);
             throw;
         }
 
@@ -561,7 +564,7 @@ internal sealed class TranslationJob
                     target.State = BatchState.Succeeded;
                     cachedSnapshot = BuildSnapshotLocked();
                 }
-                notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+                Notify(TranslationChangeKind.Batch, target.Row.Label, null);
                 break;
 
             case BatchOutcome.Split split:
@@ -583,7 +586,7 @@ internal sealed class TranslationJob
                     }
                     cachedSnapshot = BuildSnapshotLocked();
                 }
-                notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+                Notify(TranslationChangeKind.Batch, target.Row.Label, null);
                 break;
 
             case BatchOutcome.Failed failed:
@@ -598,7 +601,7 @@ internal sealed class TranslationJob
                     }
                     cachedSnapshot = BuildSnapshotLocked();
                 }
-                notify(new TranslationChanged(MediaId, TranslationChangeKind.Batch, target.Row.Label, null));
+                Notify(TranslationChangeKind.Batch, target.Row.Label, null);
                 if (failed.IsConfigurationError)
                     onConfigError();
                 break;
@@ -622,7 +625,7 @@ internal sealed class TranslationJob
             cachedSnapshot = BuildSnapshotLocked();
         }
         LogJobState();
-        notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+        Notify(TranslationChangeKind.JobState, null, null);
     }
 
     private void SetState(JobState newState)
@@ -633,7 +636,7 @@ internal sealed class TranslationJob
             cachedSnapshot = BuildSnapshotLocked();
         }
         LogJobState();
-        notify(new TranslationChanged(MediaId, TranslationChangeKind.JobState, null, null));
+        Notify(TranslationChangeKind.JobState, null, null);
     }
 
     private void RebuildSnapshot()
@@ -648,7 +651,7 @@ internal sealed class TranslationJob
         log.Write(
             "translation.job",
             FormattableString.Invariant(
-                $"media={MediaId} state={snap.State.ToString().ToLowerInvariant()} done={snap.DoneCues} total={snap.TotalCues}"));
+                $"media={request.MediaId} state={snap.State.ToString().ToLowerInvariant()} done={snap.DoneCues} total={snap.TotalCues}"));
     }
 
     private JobSnapshot BuildSnapshotLocked()
@@ -692,7 +695,7 @@ internal sealed class TranslationJob
         }
 
         return new JobSnapshot(
-            MediaId,
+            request.MediaId,
             request.Title,
             request.SourceHash,
             state,
@@ -707,6 +710,8 @@ internal sealed class TranslationJob
             configStatus,
             contextState)
         {
+            TrackId = request.TrackId,
+            TrackLabel = request.TrackLabel,
             ContextRecord = contextRecord,
             ContextUsage = contextUsage,
             RevisionId = activeRevisionId
@@ -739,7 +744,7 @@ internal sealed class TranslationJob
                 row.State = isRetry ? BatchState.Retrying : BatchState.Requesting;
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+            job.Notify(TranslationChangeKind.Batch, row.Row.Label, null);
         }
 
         public void Received(int itemCount)
@@ -749,7 +754,7 @@ internal sealed class TranslationJob
                 row.Received = itemCount;
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+            job.Notify(TranslationChangeKind.Batch, row.Row.Label, null);
         }
 
         public void Accepted(IReadOnlyList<CueResult> results)
@@ -768,7 +773,7 @@ internal sealed class TranslationJob
                 }
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Results, row.Row.Label, ids));
+            job.Notify(TranslationChangeKind.Results, row.Row.Label, ids);
         }
 
         public void Usage(BatchAttemptUsage usage)
@@ -778,7 +783,7 @@ internal sealed class TranslationJob
                 row.Usages.Add(usage);
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+            job.Notify(TranslationChangeKind.Batch, row.Row.Label, null);
         }
 
         public void AttemptFailed(BatchAttemptFailure failure)
@@ -788,7 +793,7 @@ internal sealed class TranslationJob
                 row.Failures.Add(failure);
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+            job.Notify(TranslationChangeKind.Batch, row.Row.Label, null);
         }
 
         public void TraceSaved(long traceId)
@@ -798,7 +803,7 @@ internal sealed class TranslationJob
                 row.TraceIds.Add(traceId);
                 job.cachedSnapshot = job.BuildSnapshotLocked();
             }
-            job.notify(new TranslationChanged(job.MediaId, TranslationChangeKind.Batch, row.Row.Label, null));
+            job.Notify(TranslationChangeKind.Batch, row.Row.Label, null);
         }
     }
 }

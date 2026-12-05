@@ -25,24 +25,29 @@ public sealed class UpdateViewModel : ObservableObject
     private readonly IUiDispatcher dispatcher;
     private readonly IDelay delay;
     private readonly IAppLog log;
+    private readonly ISettingsStore settings;
     private readonly Func<int> activeTranslations;
 
     private UpdateStage stage;
     private AvailableUpdate? available;
     private int downloadProgress;
     private bool bannerDismissed;
+    private bool silentDownload;
+    private int operationInProgress;
 
     public UpdateViewModel(
         IAppUpdater updater,
         IUiDispatcher dispatcher,
         IDelay delay,
         IAppLog log,
+        ISettingsStore settings,
         Func<int> activeTranslations)
     {
         this.updater = updater;
         this.dispatcher = dispatcher;
         this.delay = delay;
         this.log = log;
+        this.settings = settings;
         this.activeTranslations = activeTranslations;
 
         if (updater.Support != UpdateSupport.Installed)
@@ -61,6 +66,20 @@ public sealed class UpdateViewModel : ObservableObject
     }
 
     public UpdateStage Stage => stage;
+
+    public bool ShowsAutoDownload => updater.Support == UpdateSupport.Installed;
+
+    public bool AutoDownload
+    {
+        get => settings.Current.Update.AutoDownload;
+        set
+        {
+            if (AutoDownload == value)
+                return;
+            settings.Update(current => current with { Update = current.Update with { AutoDownload = value } });
+            OnPropertyChanged();
+        }
+    }
 
     public string StatusText => stage switch
     {
@@ -84,8 +103,8 @@ public sealed class UpdateViewModel : ObservableObject
     public bool CanRestart => updater.Support == UpdateSupport.Installed &&
                               stage == UpdateStage.Downloaded;
 
-    public bool IsBannerVisible => !bannerDismissed &&
-                                   stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Downloaded or UpdateStage.DownloadFailed;
+    public bool IsBannerVisible => !bannerDismissed && (stage == UpdateStage.Downloaded ||
+        !silentDownload && stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.DownloadFailed);
 
     public string BannerText => stage switch
     {
@@ -134,13 +153,13 @@ public sealed class UpdateViewModel : ObservableObject
         await CheckCoreAsync(silent: true, ct).ConfigureAwait(false);
     }
 
-    public Task CheckAsync(CancellationToken ct) =>
-        updater.Support != UpdateSupport.Installed || stage is UpdateStage.Checking or UpdateStage.Downloading
-            ? Task.CompletedTask
-            : CheckCoreAsync(silent: false, ct);
+    public Task CheckAsync(CancellationToken ct) => CheckCoreAsync(silent: false, ct);
 
     private async Task CheckCoreAsync(bool silent, CancellationToken ct)
     {
+        if (!ShowsAutoDownload || stage == UpdateStage.Downloaded ||
+            Interlocked.CompareExchange(ref operationInProgress, 1, 0) != 0)
+            return;
         if (!silent)
             PostUpdate(() => stage = UpdateStage.Checking);
 
@@ -152,11 +171,17 @@ public sealed class UpdateViewModel : ObservableObject
             if (found is not null)
             {
                 log.Write("update", FormattableString.Invariant($"update check ok {sw.ElapsedMilliseconds}"));
-                PostUpdate(() =>
+                if (AutoDownload)
+                    await DownloadCoreAsync(found, silent: true, ct).ConfigureAwait(false);
+                else
                 {
-                    available = found;
-                    stage = UpdateStage.Available;
-                });
+                    PostUpdate(() =>
+                    {
+                        available = found;
+                        silentDownload = false;
+                        stage = UpdateStage.Available;
+                    });
+                }
             }
             else
             {
@@ -175,15 +200,33 @@ public sealed class UpdateViewModel : ObservableObject
             log.Write("update", FormattableString.Invariant($"update check failed {sw.ElapsedMilliseconds}"));
             PostUpdate(() => stage = silent ? UpdateStage.Idle : UpdateStage.CheckFailed);
         }
+        finally
+        {
+            Interlocked.Exchange(ref operationInProgress, 0);
+        }
     }
 
     public async Task DownloadAsync(CancellationToken ct)
     {
-        if (updater.Support != UpdateSupport.Installed || available is not { } target || stage == UpdateStage.Downloading)
+        if (!CanDownload || available is not { } target ||
+            Interlocked.CompareExchange(ref operationInProgress, 1, 0) != 0)
             return;
+        try
+        {
+            await DownloadCoreAsync(target, silent: silentDownload && AutoDownload, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref operationInProgress, 0);
+        }
+    }
 
+    private async Task DownloadCoreAsync(AvailableUpdate target, bool silent, CancellationToken ct)
+    {
         PostUpdate(() =>
         {
+            available = target;
+            silentDownload = silent;
             downloadProgress = 0;
             stage = UpdateStage.Downloading;
         });

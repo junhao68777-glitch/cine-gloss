@@ -1,13 +1,20 @@
+using CineGloss.Core.Translation.Queue;
+
 namespace CineGloss.Core.Translation.Cache;
 
 public sealed record CachedVideo(
     string MediaId,
+    string TrackId,
+    string TrackLabel,
     string Title,
     string? SeriesTitle,
     int? Season,
     int? Episode,
     string SourceHash,
-    DateTimeOffset LastTranslatedUtc);
+    DateTimeOffset LastTranslatedUtc)
+{
+    public TranslationJobKey Key => new(MediaId, TrackId);
+}
 
 public sealed record CacheTotals(int VideoCount, long Bytes);
 
@@ -24,6 +31,6 @@ public interface ITranslationCacheMaintenance
 {
     IReadOnlyList<CachedVideo> ListVideos();
     CacheTotals Totals();
-    CacheDeletionPlan? Plan(string mediaId);
-    CacheDeletionResult Delete(string mediaId, bool deleteUnusedGlossaries);
+    CacheDeletionPlan? Plan(TranslationJobKey key);
+    CacheDeletionResult Delete(TranslationJobKey key, bool deleteUnusedGlossaries);
 }
