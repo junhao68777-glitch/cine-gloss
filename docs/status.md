@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-05。
+更新：2026-12-05（登记 TRN-24 实片验收结果）。
 
 ## 阶段
 
@@ -23,11 +23,13 @@
 - 断网后查看请求记录、手柄关闭详情页和界面观感只由用户检查（[TRN-22 验收](tasks/2026-12-01-translation-trace/acceptance.md)）。
 - 仓库社交预览图（`docs/images/social-preview.jpg`）要在 GitHub 仓库的 Settings → General → Social preview 手动上传。
 - 体验改进的横排卡片滚轮和触摸板横扫、下拉框动画、手柄操作、字幕轨圆点和任务行列宽、安装版真实自动下载留待用户检查。见[体验改进验收](tasks/2026-12-05-polish/acceptance.md)。
+- 参考译文的手柄操作、外挂字幕时间对不上时的界面、原型观感和译文自然度留待用户检查。见[参考译文验收](tasks/2026-12-05-reference/acceptance.md#用户检查)。
 
 ## 进行中任务
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
+- 参考译文（TRN-24）实现及本地自动测试通过，S06E03 真实翻译含一次补跑后缓存 606 / 613 条，剩 7 条未通过换行校验。整轨验收待通过后开 PR，交互与自然度等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
 
 ## 下一步
 
-参考译文（TRN-24，用视频自带的中文字幕作翻译参考）的需求、产品设计（原型 [reference.html](product-design/prototypes/reference.html)）和实现方案（[architecture-translation-reference.md](architecture/architecture-translation-reference.md)）已定稿，为目标规则；它依赖体验改进里的按字幕轨分别翻译（TRN-23），排在体验改进之后。写计划前的[小试验](tasks/2026-12-05-reference-spike/record.md)已完成，结论已写回实现方案（时间对不上的门槛改为 0.8，`source` 放在 `id` 后面）；体验改进完成后写实施计划。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。
+自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。

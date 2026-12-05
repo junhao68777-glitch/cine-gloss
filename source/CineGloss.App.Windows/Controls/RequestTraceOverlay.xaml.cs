@@ -948,9 +948,8 @@ public sealed partial class RequestTraceOverlay : UserControl
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = isOpen ? Palette.Brush("CgFill2Brush") : Palette.Brush("CgFill1Brush"),
-                BorderBrush = key == TracePartKey.Reference ? Palette.Brush("CgRefBrush")
-                    : isOpen ? Palette.Brush("CgAccentBrush") : TransparentBrush,
-                BorderThickness = isOpen || key == TracePartKey.Reference ? new Thickness(1.5) : new Thickness(0),
+                BorderBrush = isOpen ? Palette.Brush("CgAccentBrush") : TransparentBrush,
+                BorderThickness = isOpen ? new Thickness(1.5) : new Thickness(0),
                 Content = content
             };
             btn.Click += (_, _) =>
@@ -961,6 +960,20 @@ public sealed partial class RequestTraceOverlay : UserControl
             Grid.SetRow(btn, i / cols);
             Grid.SetColumn(btn, i % cols);
             RequestPartsGrid.Children.Add(btn);
+            if (key == TracePartKey.Reference)
+            {
+                // CgButtonStyle's template does not draw the button's border.
+                var outline = new Border
+                {
+                    BorderBrush = Palette.Brush("CgRefBrush"),
+                    BorderThickness = new Thickness(1.5),
+                    CornerRadius = btn.CornerRadius,
+                    IsHitTestVisible = false
+                };
+                Grid.SetRow(outline, Grid.GetRow(btn));
+                Grid.SetColumn(outline, Grid.GetColumn(btn));
+                RequestPartsGrid.Children.Add(outline);
+            }
         }
     }
 

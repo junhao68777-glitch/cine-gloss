@@ -1,7 +1,7 @@
 # 架构：翻译请求记录
 
 用途：翻译请求记录（TRN-22）的技术方案：记录什么、在哪里收集、怎么存、怎么和批次对应、什么时候删除，以及“请求与回复”详情页的数据怎么算；翻译流程见 [architecture-translation.md](architecture-translation.md)，界面见 [product-design-player-translation-trace.md](../product-design/product-design-player-translation-trace.md)。
-更新：2026-12-05，v1.3（第 2 节加参考译文的记录内容（TRN-24，目标规则）；界面链接改到 product-design-player-translation-trace.md；v1.2 第 5 节缓存行查询改为区间相交且包含 `repair_next` 部分写入批次；第 8 节时间线逐条校验超过 5 条时自动折叠明细；v1.1 按实现定稿：删去“尚未实现”标注，补充 S06E03 实测压缩大小、改用 `BuildUserWithParts` 与 `batch_key` 索引、补充无进行中任务时的缓存行规则与“重试失败的批次”来由；v1.0 新建）。
+更新：2026-12-05，v1.4（按实现更新参考译文的记录字段；v1.3 第 2 节加参考译文的记录内容（TRN-24，目标规则）；界面链接改到 product-design-player-translation-trace.md；v1.2 第 5 节缓存行查询改为区间相交且包含 `repair_next` 部分写入批次；第 8 节时间线逐条校验超过 5 条时自动折叠明细；v1.1 按实现定稿：删去“尚未实现”标注，补充 S06E03 实测压缩大小、改用 `BuildUserWithParts` 与 `batch_key` 索引、补充无进行中任务时的缓存行规则与“重试失败的批次”来由；v1.0 新建）。
 
 ## 1. 范围
 
@@ -24,7 +24,7 @@
 | 请求组成 | 系统消息的字符数；用户消息里剧集背景、对照表、参考译文（带参考时，`TracePartName.Reference`）、前文、本批原文、后文各自的起止位置（字符）和条数；不发送的条目（序号、原文、原因：不含字母，或修补请求里上一次已合格） |
 | 请求 | 方法和地址；请求头（不含 `Authorization`，见第 6 节）；请求正文原样（UTF-8 文本） |
 | 回复 | HTTP 状态码；错误时的部分响应头（`Content-Type`、`Retry-After`、`retry-after-ms`）和正文前 4 KB；流式时每个 SSE 事件的 `data` 原文和离发出的毫秒数；第一段数据到达的毫秒数；拼好的正文；`finish_reason`；服务返回的用量（输入、输出、思考、缓存命中和未命中）；总耗时 |
-| 参考译文 | 目标规则，尚未实现（TRN-24）。带参考时：参考轨标签、偏移毫秒、参考指纹、本次窗口里的参考条目（`rid`、文本）；不带参考时为空，并记下原因（没有中文字幕、不使用参考、读取失败、时间对不上、窗口里没有参考句）。见 [architecture-translation-reference.md](architecture-translation-reference.md) 第 9 节 |
+| 参考译文 | 带参考时（TRN-24），记录参考轨标签、偏移毫秒、参考指纹、本次窗口里的参考条目（`rid`、文本）；不带参考时为空，并记下原因（没有中文字幕、不使用参考、读取失败、时间对不上、窗口里没有参考句）。见 [architecture-translation-reference-request.md](architecture-translation-reference-request.md) 第 9 节 |
 | 结果 | 这次尝试的结论（成功、校验有缺失并转修补、整批重试、截断并拆分、失败、已取消）和失败分类（同 `BatchAttemptFailure`）；能否解析成 `{"items": [...]}` 及其条数；多出的 ID 个数；逐条结果（见下） |
 
 **逐条结果**：本批每个核心条目一项：

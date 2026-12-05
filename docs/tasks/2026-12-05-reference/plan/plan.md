@@ -26,7 +26,7 @@
 
 **创建时间：** 2026-12-05 21:09（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** T09 整轨验收未通过（2026-12-05）。已执行首次翻译和计划内的一次补跑，余 7 条未通过换行校验。详见[验收](../acceptance.md)。
 
 ## 规格依据
 
@@ -601,7 +601,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 带参考的批次在“请求与回复”页显示紫色参考段、“官方参考译文”部分、每条对应的官方句、来源标记和三个新筛选，头部第二行加“参考：…”；不带参考的批次与现在完全相同。
 
-**结果：**
+**结果：** c18d881；Debug 构建 0 警告，21 项请求详情定向测试通过。
 
 **阅读入口：** `product-design-player-translation-trace.md` UX-TRN-17、UX-TRN-18、UX-TRN-18a；原型 `reference.html` 场景 2（CSS 第 117～158 行的 `.lg`、`.part`、`.part-body`、`.offl`、`.src`，脚本 `PARTS`、`PART_BTNS`、`renderRows()`）；本计划规格依据第 9、12 条；`source/CineGloss.Presentation/Player/Translation/Trace/` 下 `TraceViewTypes.cs`、`CompositionBand.cs`、`TraceRequestParts.cs`、`CueComparison.cs`、`RequestTraceViewModel.cs`（`BuildHeader`、筛选）；`source/CineGloss.App.Windows/Controls/RequestTraceOverlay.xaml.cs` 的 `RenderCompareTab`、`RenderRequestParts`、`RenderOpenPartBody`、`BuildCueRowElement`、`SliceBrush`、`OnCueFilterChanged`，以及图例的渲染处；测试样本 `source/tests/CineGloss.Presentation.Tests/Player/Trace/TraceSamples.cs`。
 
@@ -658,19 +658,19 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 全量测试通过；真实片源上带参考翻完一整轨，参考选择块、换参考、重新打开和请求记录都按规格表现，截图与原型对照无明显差异；外挂字幕整体错开 3 秒的情形在真实字幕上找回偏移；规格去掉“尚未实现”并改写为现状；登记验收、开 PR，把用户检查清单交给用户。
 
-**结果：**
+**结果：** 本地构建、1,260 项自动测试和实片偏移测试通过；真实翻译缓存 606 / 613 条，重开和切换参考期间请求记录数不变。整轨未通过，PR 和 CI 待验收通过后进行。见[验收](../acceptance.md)和[记录](../record.md)。
 
 ### 实施步骤
 
-- [ ] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
-- [ ] **步骤 2：真实片源显式测试**：新建 `source/tests/CineGloss.Infrastructure.Tests/Translation/RealReferenceTrial.cs`，`[Fact(Explicit = true)]`，片源路径读环境变量 `CINEGLOSS_REAL_MKV`（写法照同目录 `RealTranslationTrial.cs`）。用 `LocalSubtitleSource` 读 S06E03 的 `mkv:13`（英文）和 `mkv:4`（简体）：
+- [x] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
+- [x] **步骤 2：真实片源显式测试**：新建 `source/tests/CineGloss.Infrastructure.Tests/Translation/RealReferenceTrial.cs`，`[Fact(Explicit = true)]`，片源路径读环境变量 `CINEGLOSS_REAL_MKV`（写法照同目录 `RealTranslationTrial.cs`）。用 `LocalSubtitleSource` 读 S06E03 的 `mkv:13`（英文）和 `mkv:4`（简体）：
   1. 直接 `ReferencePreparation.Prepare` → `Ready`，`Offset == 0`；
   2. 把 `mkv:4` 每条加 3 秒写成 SRT 文本、用 GB18030 编码存到 `TestPaths.NewTempDirectory()` 下，再经 `SubtitleFileDecoder.Decode` 和 `SrtParser` 读回 → `Ready`，`|Offset + 3 秒| <= 100 毫秒`；
   3. 时间镜像后的同一条 → `Unavailable(TimingMismatch)`；
   4. 测试结束删除临时目录。
 
   运行：`$env:CINEGLOSS_REAL_MKV = '<S06E03 完整路径>'; dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~RealReferenceTrial" -- --explicit only`（参数写法以 `RealTranslationTrial` 现有的运行方式为准）。判据：三项断言通过。
-- [ ] **步骤 3：用旧数据启动**：`Remove-Item -Recurse -Force tmp/appdata-reference -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-m4-t12 tmp/appdata-reference`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-reference'`；新建 `tmp/reference-shots/`。`scripts/Start-App.ps1 -File "<S06E03 完整路径>"`（后台），打开“翻译”页。判据：
+- [x] **步骤 3：用旧数据启动**：`Remove-Item -Recurse -Force tmp/appdata-reference -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-m4-t12 tmp/appdata-reference`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-reference'`；新建 `tmp/reference-shots/`。`scripts/Start-App.ps1 -File "<S06E03 完整路径>"`（后台），打开“翻译”页。判据：
   - 启动不报错；
   - 参考块显示 `mkv:4` 的名称“Simplified, Singapore · 内封 · n 条 · 自动选择”，说明行“沿用官方说法，只在对不上英文时自己翻”（截图 `ref-auto`）；
   - 点开菜单：三条中文轨，右侧小字“简体 · 自动选择”“繁体”“繁体”，分隔线下“不使用参考 / 按原来的方式翻译”（截图 `ref-menu`）；
@@ -690,8 +690,8 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - 在参考块选“不使用参考”：提示“已改为不使用参考：点“重新翻译”才会按新设置翻译”；状态行为“已翻译（来自旧配置：换了参考译文，点“重新翻译”才按新参考翻译）”，若旧数据里本来就有不带参考的译文则为“已翻译”；说明行“按原来的方式翻译”（截图 `ref-off`）；请求记录数不变。
   - 选 `mkv:5`（繁体）：说明行末尾多“；繁体参考会改成简体和大陆用法”（截图 `ref-trad`）。
   - 选回自动那条：状态“已翻译”，不发请求。
-- [ ] **步骤 6：结束应用**，按进程 ID 结束本次启动的 CineGloss 进程。
-- [ ] **步骤 7：文档登记**：
+- [x] **步骤 6：结束应用**，按进程 ID 结束本次启动的 CineGloss 进程。
+- [x] **步骤 7：文档登记**：
   - `architecture-translation-reference.md` 现为约 18.6 KB，先按主题拆分再改：第 7～9 节（请求、缓存、请求记录）移到新文件 `architecture-translation-reference-request.md`（开头两行写用途和更新日期），原文件保留第 1～6、10 节并在第 1 节和用途行链接新文件；所有指向原第 7～9 节的链接（`architecture-translation.md`、`architecture-translation-cache.md`、`architecture-translation-trace.md`、`product-design-*` 和本计划集以外的文档）改到新文件。
   - 删去两份文件和其他规格文档里本计划已实现的“目标规则，尚未实现”（`architecture-translation-cache.md` 第 1、3.1、3.3 节的 TRN-24 段，`architecture-translation.md` 第 1、3 节的 TRN-24 段，`architecture-translation-trace.md` 第 2 节“参考译文”一行，`architecture.md` 第 4.1 节四行的“目标规则”，`product-design-player-translation.md` 开头的标注行，`product-design-player-translation-trace.md` 开头的标注行），按实现改写为现状：规格依据第 1～6、8、9、12～15 条写进对应小节（第 1 条改写第 6 节“后台提取参考轨”一句；第 2、3 条写进第 2.2、2.4 节；第 4 条写进第 3 节；第 5、6 条写进第 4 节、第 7.4 节；第 12 条写进 `product-design-player-translation-trace.md` UX-TRN-17；第 10 条的文案取舍写进 UX-TRN-06d）。`architecture-translation-reference.md` 第 10.2 节改写为小试验已完成并链接记录。
   - `E:\watch\AGENTS.md` 文档索引表参考译文那一格加新文件的链接（本机文件，不提交）。
@@ -700,7 +700,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - `docs/status.md`：“进行中任务”加本任务一行并注明“等用户检查”；“下一步”删去参考译文那一段；“未完成”加“参考译文的手柄操作、外挂字幕时间对不上时的界面只由用户检查”。
   - 本计划：勾选、各任务“结果”行、计划状态。
 - [ ] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；按“全局约束”第 1 条确定 base；`git push -u origin feat/reference`；`gh pr create --base <main 或 feat/polish> --title "feat: use the video's Chinese subtitles as translation reference (TRN-24)"`，正文写做了什么、需求 ID（TRN-24）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
-- [ ] **步骤 9：交给用户检查**：在回复里列出：
+- [x] **步骤 9：交给用户检查**：在回复里列出：
   1. “翻译”页参考块和说明行的观感，与原型 `reference.html` 场景 1 各案例对照；菜单的分隔线、右侧小字。
   2. 手柄：A 打开参考菜单、方向键跳过分隔线、A 选中、B 关闭；翻译中参考块不能被选中。
   3. 外挂中文字幕：在任意自有视频旁放一份整体错开几秒的 `.zh.srt`，参考块显示外挂轨并正常带参考；放一份完全不对应的，说明行出现琥珀色“参考未使用：时间对不上…”，点“开始翻译”出现提示“参考未使用：时间对不上，这次按原来的方式翻译”。

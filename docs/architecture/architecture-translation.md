@@ -1,7 +1,7 @@
 # 架构：AI 翻译
 
 用途：翻译流程的技术方案，包括请求协议、批次规划、校验、重试、缓存、队列、剧集背景和进度事件；缓存与字幕轨见 [architecture-translation-cache.md](architecture-translation-cache.md)，模型配置见 [architecture-translation-model.md](architecture-translation-model.md)，请求记录（TRN-22）见 [architecture-translation-trace.md](architecture-translation-trace.md)，参考译文（TRN-24）见 [architecture-translation-reference.md](architecture-translation-reference.md)，总览见 [architecture.md](architecture.md)。
-更新：2026-12-05，v1.11（第 7.2 节记录按视频与字幕轨组合键排队；v1.10 第 1、3 节加参考译文的链接（TRN-24，目标规则）；v1.9 第 5 节缓存移到 architecture-translation-cache.md；第 7.2 节加按字幕轨排队的目标规则；v1.8 第 6.2 节补充带说话人破折号对话字幕按说话人段校验规则；v1.7 用途行加请求记录文档的链接；v1.6 第 2 节模型配置移到 architecture-translation-model.md；v1.5 为写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
+更新：2026-12-05，v1.12（记录参考译文的缓存与请求；v1.11 第 7.2 节记录按视频与字幕轨组合键排队；v1.10 第 1、3 节加参考译文的链接（TRN-24，目标规则）；v1.9 第 5 节缓存移到 architecture-translation-cache.md；第 7.2 节加按字幕轨排队的目标规则；v1.8 第 6.2 节补充带说话人破折号对话字幕按说话人段校验规则；v1.7 用途行加请求记录文档的链接；v1.6 第 2 节模型配置移到 architecture-translation-model.md；v1.5 为写 M6 计划时第 8 节加回退键查找和 `tmdb` 输入字段；v1.4 为按 M4 T07 真实接口试验结果更新 DeepSeek 默认思考强度为 `none`、`q_out` 初始值为 40、思考预留表为实测 1.5 倍向上取整到 1024 倍数；v1.3 按 DeepSeek 官方文档核实预设与参数）。
 
 依据：旧项目规则 T08（L01～L18）、批次与调用层 T09（B01～B10）、决定 D06、D09～D13、D18、D19。
 
@@ -36,7 +36,7 @@
   - 输出格式见 3.2；
   - 本句释义规则见 3.3；
   - 人名、地名优先使用对照表的译名。
-  - 带参考译文时（TRN-24，目标规则），系统消息后面再接参考规则，用户消息加 `reference` 字段、`items` 加 `ref`，输出加 `source`，见 [architecture-translation-reference.md](architecture-translation-reference.md) 第 7 节；不带参考时请求与本节完全相同。
+  - 带参考译文时（TRN-24），系统消息后面再接参考规则，用户消息加 `reference` 字段、`items` 加 `ref`，输出加 `source`，见 [architecture-translation-reference-request.md](architecture-translation-reference-request.md) 第 7 节；不带参考时请求与本节完全相同。
 - **用户消息**：一个 JSON 对象。字段固定，按以下顺序写入，固定内容在前，便于命中服务端的前缀缓存（T09）：
 
 ```json
