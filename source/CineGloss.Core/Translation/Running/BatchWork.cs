@@ -1,6 +1,7 @@
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Batching;
 using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Core.Translation.Validation;
 
@@ -16,6 +17,8 @@ public sealed record BatchWork(
     string ProfileFingerprint)
 {
     public BatchTraceContext? Trace { get; init; }
+    public PreparedReference? Reference { get; init; }
+    public ReferenceSkipReason? ReferenceSkip { get; init; }
 }
 
 public enum BatchFailureKind

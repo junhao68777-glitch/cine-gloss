@@ -28,7 +28,7 @@ public sealed record BatchValidation(
 
 public sealed class BatchResponseValidator(GlossFilter filter)
 {
-    public BatchValidation Validate(string content, IReadOnlyList<TranslationItem> items)
+    public BatchValidation Validate(string content, IReadOnlyList<TranslationItem> items, bool readSource = true)
     {
         ArgumentNullException.ThrowIfNull(items);
 
@@ -125,6 +125,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                 }
 
                 var entry = rawEntries[expected.Id];
+                var source = readSource ? ReadSource(entry) : CueSource.Unmarked;
                 if (!entry.TryGetProperty("translation", out var transEl) ||
                     transEl.ValueKind != JsonValueKind.String)
                 {
@@ -138,7 +139,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                         sourceLines,
                         null,
                         [],
-                        []));
+                        []) { Source = source });
                     continue;
                 }
 
@@ -158,7 +159,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                         sourceLines,
                         transLines,
                         [],
-                        []));
+                        []) { Source = source });
                     continue;
                 }
 
@@ -176,7 +177,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                         sourceLines,
                         transLines,
                         [],
-                        []));
+                        []) { Source = source });
                     continue;
                 }
 
@@ -196,7 +197,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                         sourceLines,
                         transLines,
                         [],
-                        []));
+                        []) { Source = source });
                     continue;
                 }
 
@@ -214,7 +215,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                         sourceLines,
                         transLines,
                         [],
-                        []));
+                        []) { Source = source });
                     continue;
                 }
 
@@ -222,7 +223,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                 if (filterResult.CapHit)
                     glossCapHits++;
 
-                accepted.Add(new CueResult(expected.Id, repaired, filterResult.Kept));
+                accepted.Add(new CueResult(expected.Id, repaired, filterResult.Kept) { Source = source });
                 var traceKept = filterResult.Kept.Count == 0
                     ? Array.Empty<TraceGloss>()
                     : filterResult.Kept.Select(g => new TraceGloss(g.Term, g.Meaning)).ToArray();
@@ -235,7 +236,7 @@ public sealed class BatchResponseValidator(GlossFilter filter)
                     sourceLines,
                     transLines,
                     traceKept,
-                    filterResult.Dropped));
+                    filterResult.Dropped) { Source = source });
             }
 
             return new BatchValidation(true, accepted, failed, extraIds, glossCapHits)
@@ -245,6 +246,11 @@ public sealed class BatchResponseValidator(GlossFilter filter)
             };
         }
     }
+
+    private static CueSource ReadSource(JsonElement entry) =>
+        entry.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
+            ? source.GetString() switch { "official" => CueSource.Official, "own" => CueSource.Own, _ => CueSource.Unmarked }
+            : CueSource.Unmarked;
 
     private static int CountLineBreaks(string text)
     {

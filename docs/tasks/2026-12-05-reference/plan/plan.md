@@ -289,7 +289,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 参考选择按视频保存；修订、链接、逐条结果带上参考列，旧数据升级后照常显示；不带参考时缓存键与现在逐字节相同。
 
-**结果：**
+**结果：** d9cfa14。Debug 构建 0 警告，62 项定向测试通过。
 
 **阅读入口：** `architecture-translation-reference.md` 第 5、8 节和第 7.3 节第 3 条；`architecture-translation-cache.md` 第 1 节；`source/CineGloss.Infrastructure/Storage/SqliteSubtitleChoiceRepository.cs`（照它写选择仓储）、`SqliteTranslationStore.cs`；`source/CineGloss.Core/Translation/Cache/`；`source/tests/Shared/TranslationFakes.cs` 的 `MemoryTranslationStore`；`SqliteTranslationStoreTests.Migration_0012_keeps_existing_links`（迁移测试的写法）。
 
@@ -410,9 +410,9 @@ public sealed record TraceReference(string TrackLabel, long OffsetMs, string Fin
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。先写 `System_prompt_matches_fixture` 的前两条断言和 `Without_reference_output_is_unchanged`，在未改动的代码上运行一次确认夹具正确；不相等时以当前代码的实际输出为准替换夹具，并在“结果”行注明。
-- [ ] **步骤 2：实现**上列改动。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**。先写 `System_prompt_matches_fixture` 的前两条断言和 `Without_reference_output_is_unchanged`，在未改动的代码上运行一次确认夹具正确；不相等时以当前代码的实际输出为准替换夹具，并在“结果”行注明。
+- [x] **步骤 2：实现**上列改动。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
