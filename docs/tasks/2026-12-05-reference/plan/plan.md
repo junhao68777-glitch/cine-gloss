@@ -427,7 +427,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 带参考的任务用含参考指纹的缓存键建修订、写链接、按 `q_ref` 分批；显示和状态按当前参考指纹（或链接记下的指纹）解析。
 
-**结果：**
+**结果：** 6f1b935；Debug 构建 0 警告，102 项定向测试通过。
 
 **阅读入口：** `architecture-translation-reference.md` 第 6、7.4、8 节；`architecture-translation-cache.md` 第 3.3 节；本计划规格依据第 6、15 条；`source/CineGloss.Core/Translation/Queue/TranslationJob.cs`（`InitializeFirstRunAsync`、第 536 行 `new BatchWork`）、`TranslationQueue.cs`（`CurrentCacheKey`、`Display`、`CanSearchFor`、`Start`、`TrackStatus`、`StatusOf`、`CachedStatus`）；`Batching/BatchPlanner.cs`（`ComputeBatchCount`）、`TokenEstimator.cs`。
 
@@ -549,9 +549,9 @@ public sealed partial class PlayerReference : ObservableObject, IDisposable
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。
-- [ ] **步骤 2：实现**上列类型和改动。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**。
+- [x] **步骤 2：实现**上列类型和改动。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

@@ -7,6 +7,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Tests.Fakes;
@@ -325,6 +326,38 @@ public sealed class TranslationPanelViewModelTests
 
         Assert.Equal("已翻译（来自旧配置：换了模型或软件更新，点“重新翻译”可按当前配置重翻）", vm.Title);
         Assert.Equal(MainActionKind.Translated, vm.MainAction);
+    }
+
+    [Theory]
+    [InlineData(true, "已翻译（来自旧配置：换了参考译文，点“重新翻译”才按新参考翻译）")]
+    [InlineData(false, "已翻译（来自旧配置：翻译时未带参考，想要带参考的版本，点“重新翻译”）")]
+    public void Old_config_title_explains_reference_change(bool oldUsesReference, string title)
+    {
+        var (vm, queue, _, store, _, _, player) = Create();
+        using var queueScope = queue;
+        using var playerScope = player;
+        using var vmScope = vm;
+        var oldReference = oldUsesReference ? new RevisionReference("old", "旧参考") : null;
+        var revision = store.CreateBuilding("h1", "old-fp", "old-key", null, 2, DateTimeOffset.UnixEpoch, oldReference);
+        store.Promote(revision.Id);
+        player.SetReference(oldUsesReference
+            ? new ReferenceState.Unavailable(ReferenceSkipReason.UserDisabled)
+            : new ReferenceState.Ready(new PreparedReference("zh", "简体中文", [], TimeSpan.Zero, "current")));
+
+        Assert.Equal(title, vm.Title);
+    }
+
+    [Fact]
+    public void Start_with_timing_mismatch_returns_toast()
+    {
+        var (vm, queue, transport, _, _, _, player) = Create();
+        using var queueScope = queue;
+        using var playerScope = player;
+        using var vmScope = vm;
+        transport.EnqueueHang();
+        player.SetReference(new ReferenceState.Unavailable(ReferenceSkipReason.TimingMismatch));
+
+        Assert.Equal("参考未使用：时间对不上，这次按原来的方式翻译", vm.ExecuteMain());
     }
 
     [Fact]

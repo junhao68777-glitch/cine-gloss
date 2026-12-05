@@ -23,6 +23,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private readonly ISubtitleChoiceRepository choices;
     private readonly ISettingsStore settings;
     private readonly PlayerTranslations? translations;
+    private readonly PlayerReference? reference;
     private readonly LineTranslationReveal? reveal;
     private readonly SubtitleClock clock;
     private readonly ITimer tickTimer;
@@ -73,7 +74,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         ITimerFactory timers,
         Func<TimeSpan> elapsed,
         PlayerTranslations? translations = null,
-        LineTranslationReveal? reveal = null)
+        LineTranslationReveal? reveal = null,
+        PlayerReference? reference = null)
     {
         this.session = session;
         this.source = source;
@@ -85,6 +87,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         this.settings = settings;
         this.translations = translations;
         this.reveal = reveal;
+        this.reference = reference;
         clock = new SubtitleClock(elapsed);
         Style = settings.Current.Subtitle;
         Mode = Style.DisplayMode;
@@ -400,6 +403,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         LoadProgress = null;
         Status = SubtitleLoadStatus.Failed;
         TrackItems = [];
+        reference?.SetSource(null, null);
         UpdateStatusText();
         log.Write("subtitle.failed", $"track=all reason={ex.GetType().Name}");
     }
@@ -411,6 +415,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         Timeline = track is not null ? new CueTimeline(track.Cues) : null;
         aligner = track is { Track.IsExternal: false } ? new CueTimeAligner(track.Cues) : null;
         translations?.SetTrack(track);
+        reference?.SetSource(Result, track);
         RebuildListItems();
     }
 

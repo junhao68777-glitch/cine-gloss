@@ -4,6 +4,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Tests.Fakes;
 
@@ -11,6 +12,25 @@ namespace CineGloss.Presentation.Tests.Player;
 
 public sealed class PlayerTranslationsTests
 {
+    [Fact]
+    public void Request_carries_reference()
+    {
+        var (queue, _, _, _) = CreateQueue();
+        using var queueScope = queue;
+        using var translations = new PlayerTranslations("m1", queue, new ImmediateDispatcher());
+        translations.SetTrack(SampleTrack());
+        var reference = new PreparedReference("zh", "简体中文", [], TimeSpan.Zero, "fp");
+        translations.SetReference(new ReferenceState.Ready(reference));
+        var withReference = Assert.IsType<TranslationJobRequest>(translations.CreateRequest("Episode", 0, false));
+        Assert.Same(reference, withReference.Reference);
+        Assert.Null(withReference.ReferenceSkip);
+
+        translations.SetReference(new ReferenceState.Unavailable(ReferenceSkipReason.TimingMismatch));
+        var skipped = Assert.IsType<TranslationJobRequest>(translations.CreateRequest("Episode", 0, false));
+        Assert.Null(skipped.Reference);
+        Assert.Equal(ReferenceSkipReason.TimingMismatch, skipped.ReferenceSkip);
+    }
+
     private static LoadedSubtitleTrack SampleTrack(string hash = "hash-1")
     {
         var track = new SubtitleTrack("t1", "eng", "English", false, SubtitleFormat.Srt);
