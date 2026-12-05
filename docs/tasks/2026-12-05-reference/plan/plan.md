@@ -127,7 +127,7 @@
 
 **目标与验收：** 第 2.1～2.3、3、4、6（指纹）、7.1（窗口）节的规则都由 Core 纯函数实现并有测试；英文轨自动选择排除按内容是中文的未标注轨。
 
-**结果：**
+**结果：** 296f7e5；Debug 构建 0 警告，48 项定向测试通过。
 
 **阅读入口：** `architecture-translation-reference.md` 第 2～4 节、第 6 节、第 7.1 节、第 10.1 节 Core 部分；本计划规格依据第 3～9 条；`source/CineGloss.Core/Subtitles/SubtitleTrackScorer.cs`、`CueText.cs`、`Cue.cs`、`AssText.cs`；`source/CineGloss.Core/Translation/Requests/TranslationItems.cs`（`IsPassthrough`）。
 
@@ -270,9 +270,9 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**，按上列测试名写关键断言。
-- [ ] **步骤 2：实现**上列改动。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**，按上列测试名写关键断言。
+- [x] **步骤 2：实现**上列改动。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

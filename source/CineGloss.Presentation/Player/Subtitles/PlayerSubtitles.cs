@@ -35,6 +35,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private string? appliedEngineTrackId;
     private bool? appliedEngineVisible;
     private CueTimeAligner? aligner;
+    private IReadOnlyDictionary<string, CueContentStats>? trackStatistics;
     private int lastProgressPercent = -1;
     private int[] lastActiveIndices = [];
     private SubtitleDisplayMode lastLinesMode;
@@ -186,6 +187,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     {
         if (Result is null ||
             !Result.Loaded.TryGetValue(trackId, out var loaded) ||
+            !IsTranslationTrack(loaded.Track) ||
             string.Equals(SelectedTrack?.Track.Id, trackId, StringComparison.Ordinal))
             return null;
 
@@ -349,12 +351,13 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         Result = result;
 
         var cueCounts = result.Loaded.ToDictionary(kv => kv.Key, kv => kv.Value.Cues.Count, StringComparer.Ordinal);
-        AutoTrackId = SubtitleTrackScorer.Choose(result.Tracks, cueCounts);
+        trackStatistics = result.Loaded.ToDictionary(kv => kv.Key, kv => CueContentStats.From(kv.Value.Cues), StringComparer.Ordinal);
+        AutoTrackId = SubtitleTrackScorer.Choose(result.Tracks, cueCounts, trackStatistics);
 
         LoadedSubtitleTrack? chosen = null;
         var saved = choices.Find(session.MediaId);
         var restoreOriginalAss = false;
-        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack))
+        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack) && IsTranslationTrack(savedTrack.Track))
         {
             chosen = savedTrack;
             restoreOriginalAss = saved.UseOriginalAssStyle &&
@@ -368,7 +371,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         {
             foreach (var track in result.Tracks)
             {
-                if (result.Loaded.TryGetValue(track.Id, out var fallback))
+                if (IsTranslationTrack(track) && result.Loaded.TryGetValue(track.Id, out var fallback))
                 {
                     chosen = fallback;
                     break;
@@ -378,9 +381,10 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
         IsOriginalAssStyle = restoreOriginalAss;
         SetSelectedTrack(chosen);
+        var failed = result.Tracks.Any(track => IsTranslationTrack(track) && result.Failed.Contains(track.Id));
         Status = chosen is not null
             ? SubtitleLoadStatus.Ready
-            : (result.Failed.Count > 0 ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
+            : (failed ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
 
         UpdateStatusText();
         RebuildTrackItems();
@@ -516,7 +520,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         var items = new List<SubtitleTrackItem>();
         foreach (var track in Result.Tracks)
         {
-            if (!SubtitleLanguage.IsEnglishOrUnknown(track.Language))
+            if (!IsTranslationTrack(track))
                 continue;
             var isLoaded = Result.Loaded.TryGetValue(track.Id, out var loaded);
             var isFailed = failedSet.Contains(track.Id);
@@ -533,6 +537,10 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (!TrackItems.SequenceEqual(items))
             TrackItems = items;
     }
+
+    private bool IsTranslationTrack(SubtitleTrack track) =>
+        SubtitleLanguage.IsEnglish(track.Language) ||
+        (SubtitleLanguage.IsUnknown(track.Language) && trackStatistics?.GetValueOrDefault(track.Id)?.LooksChinese != true);
 
     private void SyncEngine()
     {

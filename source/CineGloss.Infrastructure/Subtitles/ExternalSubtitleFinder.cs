@@ -23,12 +23,12 @@ public static class ExternalSubtitleFinder
             if (ext.Equals(".srt", StringComparison.OrdinalIgnoreCase))
             {
                 format = SubtitleFormat.Srt;
-                version = "srt-1";
+                version = "srt-2";
             }
             else if (ext.Equals(".ass", StringComparison.OrdinalIgnoreCase))
             {
                 format = SubtitleFormat.Ass;
-                version = "ass-1";
+                version = "ass-2";
             }
             else
             {
@@ -75,7 +75,8 @@ public static class ExternalSubtitleFinder
             {
                 IsExternal = true,
                 ExternalPath = fullPath,
-                ExtractorVersion = version
+                ExternalSuffix = fileName[stem.Length..],
+                ExtractorVersion = version,
             });
         }
 
