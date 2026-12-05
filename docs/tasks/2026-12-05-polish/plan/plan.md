@@ -25,7 +25,7 @@
 
 **创建时间：** 2026-12-05 15:58（UTC+08:00）
 
-**计划状态：** 执行中（T09 本机验收通过，待 PR 检查）
+**计划状态：** 已完成（2026-12-05，f258002）
 
 ## 规格依据
 
@@ -436,7 +436,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **目标与验收：** 全量测试通过；用真实片源和旧数据目录走一遍各项主流程；规格去掉“尚未实现”并改写为现状；登记验收、开 PR，把用户检查清单交给用户。
 
-**结果：** Debug 构建 0 警告、0 错误。全量测试 1192 通过，7 项显式测试跳过。旧缓存、下拉菜单位置、扫描标记和结果、Esc 及左右翻页已验证。S06E03 补验确认了真实排队、在第 2 批成功后手动停止、切轨恢复译文和单轨删除。修正后台任务行长片名截断轨名后，构建和 34 项定向测试通过。见[验收](../acceptance.md)。
+**结果：** f258002。Debug 构建 0 警告、0 错误。全量测试 1192 通过，7 项显式测试跳过。旧缓存、下拉菜单位置、扫描标记和结果、Esc 及左右翻页已验证。S06E03 补验确认了真实排队、在第 2 批成功后手动停止、切轨恢复译文和单轨删除。修正后台任务行长片名截断轨名后，构建和 34 项定向测试通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 通过。见[验收](../acceptance.md)。
 
 ### 实施步骤
 
@@ -451,8 +451,8 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - 新建 `docs/tasks/2026-12-05-polish/acceptance.md`（用途、日期两行；表格 A01～A08 对应 T01～T08 的自动检查，A09 为本任务步骤 2～5，每项“通过 / 失败 / 未验证”、日期、依据；“用户检查”一节列出步骤 9 的清单）；`record.md` 补上遇到的问题和偏差，开头写 3～5 行摘要。
   - `docs/status.md`：“进行中任务”保留本任务一行并注明“等用户检查”；“下一步”删去本任务那一段；“未完成”加“横排卡片滚轮手感、下拉框动画、手柄操作下拉框只由用户检查”。
   - 本计划：勾选、各任务“结果”行、计划状态。
-- [ ] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/polish`；`gh pr create --base main --title "feat: per-track translation, back key, auto update, scan marker, dropdowns and shelf paging"`，正文写做了什么、需求 ID（TRN-15、TRN-19、TRN-23、LIB-01、NFR-09、INP-01、INP-02）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
-- [ ] **步骤 9：交给用户检查**：在回复里列出：
+- [x] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/polish`；`gh pr create --base main --title "feat: per-track translation, back key, auto update, scan marker, dropdowns and shelf paging"`，正文写做了什么、需求 ID（TRN-15、TRN-19、TRN-23、LIB-01、NFR-09、INP-01、INP-02）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
+- [x] **步骤 9：交给用户检查**：在回复里列出：
   1. 指针停在卡片行上滚动鼠标滚轮，整页上下滚动，不再横滚；触摸板两指横扫仍能横滚。
   2. 下拉框：从框下方弹出、不盖住框，动画顺滑；“翻译”页的模型框点击时文字不变蓝；手柄 A 打开、方向键移动、A 选中、B 关闭。
   3. 手柄 B：全屏时先退出全屏，再按一次退出播放页。
