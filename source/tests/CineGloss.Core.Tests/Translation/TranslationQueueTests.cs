@@ -7,6 +7,7 @@ using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Reference;
 using CineGloss.Core.Translation.Tracing;
 using Xunit;
 
@@ -88,6 +89,57 @@ public sealed class TranslationQueueTests
         {
             queue.Changed -= Handler;
         }
+    }
+
+    [Fact]
+    public async Task Reference_changes_cache_key_and_display()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            var request = ReferenceRequest();
+            transport.Enqueue(req => AnswerAll(req));
+            queue.Start(request);
+            await WaitForStateAsync(queue, "m1", job => job?.State == JobState.Completed);
+
+            var display = queue.Display(request.SourceHash, "r1");
+            Assert.Equal(DisplaySource.CurrentReady, display.Source);
+            Assert.Equal(new RevisionReference("r1", "简体中文 · 内封"), display.Revision?.Reference);
+            Assert.Equal("r1", queue.LinkedReferenceFingerprint("m1", "t1"));
+            Assert.Equal(DisplaySource.OldConfig, queue.Display(request.SourceHash, "").Source);
+            Assert.Equal(VideoTranslationState.Translated, queue.StatusOf("m1", "t1").State);
+        }
+    }
+
+    [Fact]
+    public async Task Retranslate_without_reference_keeps_reference_cache()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            var request = ReferenceRequest();
+            transport.Enqueue(req => AnswerAll(req));
+            queue.Start(request);
+            var first = await WaitForStateAsync(queue, "m1", job => job?.State == JobState.Completed);
+            transport.Enqueue(req => AnswerAll(req));
+            queue.Start(request with { Reference = null, Retranslate = true });
+            await WaitForStateAsync(queue, "m1", job => job?.State == JobState.Completed && job.RevisionId != first.RevisionId);
+
+            Assert.Equal(DisplaySource.CurrentReady, queue.Display(request.SourceHash, "").Source);
+            Assert.Equal(DisplaySource.CurrentReady, queue.Display(request.SourceHash, "r1").Source);
+            Assert.Equal("", queue.LinkedReferenceFingerprint("m1", "t1"));
+        }
+    }
+
+    private static TranslationJobRequest ReferenceRequest()
+    {
+        var cues = MakeCues(2);
+        var reference = new PreparedReference("zh", "简体中文 · 内封",
+            cues.Select(cue => new ReferenceCue(cue.Index, cue.Start, cue.End, "官方句")).ToArray(), TimeSpan.Zero, "r1")
+        {
+            CharsPerCue = 3,
+        };
+        return new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false) { Reference = reference };
     }
 
     [Fact]
@@ -225,7 +277,7 @@ public sealed class TranslationQueueTests
 
         Assert.Equal(JobState.Queued, queue.Snapshot(second.Key)?.State);
         Assert.Equal(1, queue.AheadOf(second.Key));
-        Assert.True(queue.TrackStatus(second.Key, second.SourceHash).IsQueued);
+        Assert.True(queue.TrackStatus(second.Key, second.SourceHash, null).IsQueued);
         Assert.Equal(2, queue.ActiveJobs.Count);
     }
 
@@ -295,7 +347,7 @@ public sealed class TranslationQueueTests
         queue.Stop(new TranslationJobKey("m1", "t1"));
         await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped);
 
-        var doneBeforeContinue = queue.Display("hash1").Results.Keys.ToHashSet();
+        var doneBeforeContinue = queue.Display("hash1", "").Results.Keys.ToHashSet();
         Assert.True(doneBeforeContinue.Count >= 10);
         var requestsBeforeContinue = gated.Requests.Count;
 
@@ -305,7 +357,7 @@ public sealed class TranslationQueueTests
 
         var requestedAfter = gated.Requests.Skip(requestsBeforeContinue).SelectMany(ItemIds).ToList();
         Assert.DoesNotContain(requestedAfter, id => doneBeforeContinue.Contains(id));
-        Assert.Equal(30, queue.Display("hash1").Results.Count);
+        Assert.Equal(30, queue.Display("hash1", "").Results.Count);
     }
 
     [Fact]
@@ -341,7 +393,7 @@ public sealed class TranslationQueueTests
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
 
             Assert.Empty(transport.Requests);
-            var display = queue.Display("hash-pt");
+            var display = queue.Display("hash-pt", "");
             Assert.Equal(DisplaySource.CurrentReady, display.Source);
             Assert.Equal("♪ ♪", display.Results[0].Translation);
             Assert.Equal("1984", display.Results[1].Translation);
@@ -361,17 +413,17 @@ public sealed class TranslationQueueTests
         var cues = MakeCues(10);
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
         await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
-        var firstRevId = queue.Display("hash1").Revision!.Id;
+        var firstRevId = queue.Display("hash1", "").Revision!.Id;
 
         gated.AutoRelease = false;
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, Retranslate: true));
         await gated.WaitForInFlightCountAsync(1);
 
-        Assert.Equal(firstRevId, queue.Display("hash1").Revision!.Id);
+        Assert.Equal(firstRevId, queue.Display("hash1", "").Revision!.Id);
 
         gated.ReleaseAll();
         await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
-        Assert.NotEqual(firstRevId, queue.Display("hash1").Revision!.Id);
+        Assert.NotEqual(firstRevId, queue.Display("hash1", "").Revision!.Id);
     }
 
     [Fact]
@@ -384,14 +436,14 @@ public sealed class TranslationQueueTests
             var cues = MakeCues(10);
             queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, false));
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
-            var firstRevId = queue.Display("hash1").Revision!.Id;
+            var firstRevId = queue.Display("hash1", "").Revision!.Id;
 
             transport.Fallback = null;
             transport.EnqueueError(ChatErrorKind.BadRequest, 400);
             queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", cues, "hash1", 0, Retranslate: true));
             await WaitForStateAsync(queue, "m1", s => s?.State == JobState.CompletedWithFailures);
 
-            Assert.Equal(firstRevId, queue.Display("hash1").Revision!.Id);
+            Assert.Equal(firstRevId, queue.Display("hash1", "").Revision!.Id);
         }
     }
 
@@ -457,7 +509,7 @@ public sealed class TranslationQueueTests
             {
                 if (e.Kind == TranslationChangeKind.Results && e.CueIndices is { Count: > 0 })
                 {
-                    var display = queue.Display("hash1");
+                    var display = queue.Display("hash1", "");
                     var allPresent = e.CueIndices.All(id => display.Results.ContainsKey(id));
                     verified.TrySetResult(allPresent);
                 }
@@ -546,7 +598,7 @@ public sealed class TranslationQueueTests
         using var firstBody = JsonDocument.Parse(transport.Requests[1].UserContent);
         using var secondBody = JsonDocument.Parse(transport.Requests[2].UserContent);
         Assert.Equal(firstBody.RootElement.GetProperty("glossary").GetRawText(), secondBody.RootElement.GetProperty("glossary").GetRawText());
-        Assert.Equal(new GlossaryLock(series.SeriesKey, 1), store.Find(queue.CurrentCacheKey("h2")!, RevisionState.Ready)?.Glossary);
+        Assert.Equal(new GlossaryLock(series.SeriesKey, 1), store.Find(queue.CurrentCacheKey("h2", "")!, RevisionState.Ready)?.Glossary);
     }
 
     [Fact]
@@ -573,7 +625,7 @@ public sealed class TranslationQueueTests
             queue.Start(request);
             await requestSent.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
             Assert.Equal(ContextState.FailedSkipped, queue.Snapshot(new TranslationJobKey("m1", "t1"))?.Context);
-            Assert.Null(store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Building)!.Glossary);
+            Assert.Null(store.Find(queue.CurrentCacheKey("h1", "")!, RevisionState.Building)!.Glossary);
             queue.Stop(new TranslationJobKey("m1", "t1"));
         }
         finally
@@ -586,7 +638,7 @@ public sealed class TranslationQueueTests
         var finished = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
         Assert.Equal(ContextState.FailedSkipped, finished.Context);
         Assert.Equal(3, transport.Requests.Count);
-        Assert.Null(store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Ready)!.Glossary);
+        Assert.Null(store.Find(queue.CurrentCacheKey("h1", "")!, RevisionState.Ready)!.Glossary);
     }
 
     private sealed class UnusedSearch : ISearchProvider
@@ -751,7 +803,7 @@ public sealed class TranslationQueueTests
 
             var done = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Completed);
             Assert.All(done.Rows.Where(r => r.Kind == Core.Translation.Batching.TranslationRowKind.Batch), r => Assert.NotEmpty(r.TraceIds));
-            var ready = store.Find(queue.CurrentCacheKey("h1")!, RevisionState.Ready);
+            var ready = store.Find(queue.CurrentCacheKey("h1", "")!, RevisionState.Ready);
             Assert.NotNull(ready);
             Assert.Equal(ready.Id, done.RevisionId);
             Assert.Equal([ready.Id], traces.Pruned);

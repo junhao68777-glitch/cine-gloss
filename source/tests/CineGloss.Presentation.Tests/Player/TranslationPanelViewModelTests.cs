@@ -74,7 +74,7 @@ public sealed class TranslationPanelViewModelTests
         using var ownedTranslations = translations;
         using var ownedVm = vm;
         var track = MakeTrack();
-        var revision = store.CreateBuilding(track.SourceHash, "fp", queue.CurrentCacheKey(track.SourceHash)!, null, 2, DateTimeOffset.UnixEpoch, null);
+        var revision = store.CreateBuilding(track.SourceHash, "fp", queue.CurrentCacheKey(track.SourceHash, "")!, null, 2, DateTimeOffset.UnixEpoch, null);
         store.SaveResults(revision.Id, [new(0, "你好", [])]);
         translations.SetTrack(track);
         Assert.True(vm.CanExport);
@@ -588,7 +588,7 @@ public sealed class TranslationPanelViewModelTests
         using var _2 = pt;
         using var _3 = queue;
 
-        var key = queue.CurrentCacheKey("h1")!;
+        var key = queue.CurrentCacheKey("h1", "")!;
         var rev = store.CreateBuilding("h1", "fp", key, null, 80, DateTimeOffset.UtcNow, null);
         store.SaveResults(rev.Id, Enumerable.Range(0, 80).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
         store.Promote(rev.Id);
@@ -617,7 +617,7 @@ public sealed class TranslationPanelViewModelTests
 
         Assert.Empty(vm.Rows);
 
-        var key = queue.CurrentCacheKey("h1")!;
+        var key = queue.CurrentCacheKey("h1", "")!;
         var rev = store.CreateBuilding("h1", "fp", key, null, 120, DateTimeOffset.UtcNow, null);
         store.SaveResults(rev.Id, Enumerable.Range(0, 120).Select(i => new CueResult(i, $"译{i}", [])).ToArray());
         store.Promote(rev.Id);

@@ -92,7 +92,7 @@ public sealed class PlayerTranslations : IDisposable
     }
 
     public VideoTranslationStatus StatusFor(string trackId, string sourceHash) =>
-        queue.TrackStatus(new TranslationJobKey(mediaId, trackId), sourceHash);
+        queue.TrackStatus(new TranslationJobKey(mediaId, trackId), sourceHash, null);
 
     public CueResult? ResultFor(int cueIndex) =>
         Display.Results.TryGetValue(cueIndex, out var result) ? result : null;
@@ -136,7 +136,7 @@ public sealed class PlayerTranslations : IDisposable
     private void RefreshDisplay()
     {
         Display = Track is { } track
-            ? queue.Display(track.SourceHash)
+            ? queue.Display(track.SourceHash, "")
             : EmptyDisplay;
         LockedContext = queue.LockedContext(Display.Revision);
         Segments = BuildSegments();

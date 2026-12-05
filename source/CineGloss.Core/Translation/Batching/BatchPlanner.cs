@@ -189,11 +189,12 @@ public static class BatchPlanner
             beforeTokens += TokenEstimator.InputTokens(cues[i].Text);
 
         var batchInputTokens = 0;
+        var referenceTokens = (int)Math.Ceiling(limits.ReferencePerCue);
         var chosen = 0;
         for (var n = 1; n <= maxCandidates; n++)
         {
             var cuePos = cuePosByIndex[run[cursor + n - 1]];
-            batchInputTokens += TokenEstimator.InputTokens(cues[cuePos].Text);
+            batchInputTokens += TokenEstimator.InputTokens(cues[cuePos].Text) + referenceTokens;
 
             var afterEnd = Math.Min(cues.Count - 1, cuePos + limits.ContextCues);
             var afterTokens = 0;

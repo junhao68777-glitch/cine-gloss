@@ -373,7 +373,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **目标与验收：** 带参考的批次在系统消息后接参考规则、用户消息里有 `reference` 和 `ref`；回复的 `source` 被解析并写进逐条结果和请求记录；不带参考或窗口为空时请求与现在逐字节相同。
 
-**结果：**
+**结果：** bc50479。Debug 构建 0 警告，83 项定向测试通过，无参考的系统消息与用户消息均通过原实现夹具。
 
 **阅读入口：** `architecture-translation-reference.md` 第 7.1～7.3 节、第 9 节；`architecture-translation-trace.md` 第 2 节；本计划规格依据第 13、14 条；`source/CineGloss.Core/Translation/Requests/TranslationRequestBuilder.cs`、`Validation/BatchResponseValidator.cs`、`Running/BatchRunner.cs`（`RunAsync` 第 40～60 行、`SaveTrace`）、`Tracing/TraceRecord.cs`；测试替身 `tests/Shared/TranslationFakes.cs` 的 `FakeChatTransport`。
 
@@ -451,9 +451,9 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。
-- [ ] **步骤 2：实现**上列改动并改调用方签名。
-- [ ] **步骤 3：运行**（目录 `E:\watch`）：
+- [x] **步骤 1：写测试**。
+- [x] **步骤 2：实现**上列改动并改调用方签名。
+- [x] **步骤 3：运行**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug

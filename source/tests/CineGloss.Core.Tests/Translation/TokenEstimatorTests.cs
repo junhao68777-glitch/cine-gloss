@@ -7,6 +7,9 @@ namespace CineGloss.Core.Tests.Translation;
 public sealed class TokenEstimatorTests
 {
     [Fact]
+    public void Reference_per_cue_formula() => Assert.Equal(24.75, TokenEstimator.ReferencePerCue(12.5));
+
+    [Fact]
     public void Input_tokens_divides_by_4_ceil_plus_10()
     {
         Assert.Equal(10, TokenEstimator.InputTokens(""));
