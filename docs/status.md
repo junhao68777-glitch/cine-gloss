@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-05（登记 TRN-24 实片验收结果）。
+更新：2026-12-06（登记 TRN-24 整轨与缓存验收结果）。
 
 ## 阶段
 
@@ -28,7 +28,7 @@
 ## 进行中任务
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
-- 参考译文（TRN-24）实现及本地自动测试通过，S06E03 真实翻译含一次补跑后缓存 606 / 613 条，剩 7 条未通过换行校验。整轨验收待通过后开 PR，交互与自然度等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
+- 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
 
 ## 下一步
 
