@@ -22,11 +22,11 @@
 - 浏览页滚动后，正好停在静止鼠标下的卡片可能保持放大，直到鼠标再移动；只在脚本控制鼠标时见过，真实鼠标未确认。
 - 断网后查看请求记录、手柄关闭详情页和界面观感只由用户检查（[TRN-22 验收](tasks/2026-12-01-translation-trace/acceptance.md)）。
 - 仓库社交预览图（`docs/images/social-preview.jpg`）要在 GitHub 仓库的 Settings → General → Social preview 手动上传。
-- 体验改进的横排卡片滚轮手感和触摸板横扫、下拉框动画、手柄操作下拉框和退出全屏、字幕轨状态圆点及安装版真实自动下载留待用户检查。见[体验改进验收](tasks/2026-12-05-polish/acceptance.md)。
+- 体验改进的横排卡片滚轮和触摸板横扫、下拉框动画、手柄操作、字幕轨圆点和任务行列宽、安装版真实自动下载留待用户检查。见[体验改进验收](tasks/2026-12-05-polish/acceptance.md)。
 
 ## 进行中任务
 
-- 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）代码已在 `feat/polish` 提交，全量测试通过。S06E03 实片确认了切轨读取缓存、独立删除和翻译失败红点。首次切轨时普通英语轨已翻完，SDH 轨第 2 批校验失败。真实排队和第 2 批成功后手动停止待补验，PR 待开。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
+- 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 
 ## 下一步
 

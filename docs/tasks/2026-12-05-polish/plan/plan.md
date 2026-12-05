@@ -25,7 +25,7 @@
 
 **创建时间：** 2026-12-05 15:58（UTC+08:00）
 
-**计划状态：** 执行中（T09 真实排队和第 2 批成功后手动停止待补验）
+**计划状态：** 已完成（2026-12-05，f258002）
 
 ## 规格依据
 
@@ -58,6 +58,7 @@
   - 新建 `feat/polish` 分支并在上面提交；T09 推送该分支、开一个 PR、等 CI；
   - 在本机启动、关闭 CineGloss 开发构建，用 `scripts/Invoke-AppWindow.ps1` 操作它；在 `tmp/` 下复制、删除本计划用的数据目录；只读打开用户提供的第六季片源目录中的 `Game.of.Thrones.S06E03.Oathbreaker.2160p.Max.WEB-DL.DDP.5.1.Atmos.DoVi.HDR.H.265-BlackTV.mkv`。原定的 S05E02 已缺失，用户于 2026-12-05 确认替换。
   - T09 用应用里已配置的 DeepSeek Key 对 S06E03 的两条英文字幕轨各真实翻译一次。第一条整集，第二条翻译到第 2 批成功后停止。模型和思考强度沿用数据目录里的设置。
+  - 用户于 2026-12-05 授权以同一片源和配置补跑一轮。
 - 不做：合并 PR、推 tag、发布、改仓库设置或系统设置、在设置里改模型或打开联网搜索、对其他集发起翻译、真实下载或安装更新。
 - 必须停下的情况，仅限：
   1. 需要执行本清单以外的操作，或超出写入范围；
@@ -435,13 +436,13 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **目标与验收：** 全量测试通过；用真实片源和旧数据目录走一遍各项主流程；规格去掉“尚未实现”并改写为现状；登记验收、开 PR，把用户检查清单交给用户。
 
-**结果：** Debug 构建 0 警告、0 错误。全量测试 1192 通过，7 项显式测试跳过。旧缓存、设置页下拉菜单、测试素材的扫描标记和结果、Esc 及左右翻页已验证。S06E03 普通英语轨完成并可从缓存读取，删除 SDH 缓存后仍可用。第一条轨在切轨前已完成，SDH 轨第 2 批校验失败。真实排队、第 2 批成功后手动停止及 PR 待完成。见[验收](../acceptance.md)。
+**结果：** f258002。Debug 构建 0 警告、0 错误。全量测试 1192 通过，7 项显式测试跳过。旧缓存、下拉菜单位置、扫描标记和结果、Esc 及左右翻页已验证。S06E03 补验确认了真实排队、在第 2 批成功后手动停止、切轨恢复译文和单轨删除。修正后台任务行长片名截断轨名后，构建和 34 项定向测试通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 通过。见[验收](../acceptance.md)。
 
 ### 实施步骤
 
 - [x] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
 - [x] **步骤 2：用旧数据启动**：`Remove-Item -Recurse -Force tmp/appdata-polish -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-m4-t12 tmp/appdata-polish`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-polish'`；新建 `tmp/polish-shots/`。`scripts/Start-App.ps1`（后台）。判据：启动不报错；浏览页顶栏出现扫描胶囊，结束后显示结果文字并消失（截图 `t09-scan`、`t09-scan-done`）；设置 → 缓存列表的旧条目仍在，第二行为“英语字幕 · …”（截图 `t09-cache-old`）；设置页各下拉框从框下方弹出（截图 `t09-dropdown`）。
-- [ ] **步骤 3：两条字幕轨**：打开 S06E03（`scripts/Start-App.ps1 -File "<完整路径>"`）；在“翻译”页记下当前轨，点“开始翻译”；第 2 批成功后在选择块里换到另一条英文轨（截图 `t09-track-menu`，菜单里第一条显示“翻译中 xx%”），点“开始翻译”：判据为状态“排队中”、说明“前面还有 1 个翻译任务”（截图 `t09-queued`）；第一条翻完后第二条开始，第 2 批成功后点“停止翻译”；切回第一条：直接显示译文、状态“已翻译”，不再发请求（截图 `t09-track-back`）；字幕菜单两条轨分别为“已翻译”“xx%”（截图 `t09-subtitle-menu`）；设置 → 缓存有这一集的两行，删除第二条那一行后第一条仍是“已翻译”（截图 `t09-cache-tracks`）。数据目录提示未配置 Key 时按“执行授权”第 3 条停下。
+- [x] **步骤 3：两条字幕轨**：打开 S06E03（`scripts/Start-App.ps1 -File "<完整路径>"`）；在“翻译”页记下当前轨，点“开始翻译”；第 2 批成功后在选择块里换到另一条英文轨（截图 `t09-track-menu`，菜单里第一条显示“翻译中 xx%”），点“开始翻译”：判据为状态“排队中”、说明“前面还有 1 个翻译任务”（截图 `t09-queued`）；第一条翻完后第二条开始，第 2 批成功后点“停止翻译”；切回第一条：直接显示译文、状态“已翻译”，不再发请求（截图 `t09-rerun-track-back`）；字幕菜单两条轨分别为“已翻译”“xx%”（截图 `t09-rerun-subtitle-menu`）；设置 → 缓存有这一集的两行，删除第二条那一行后第一条仍是“已翻译”（截图 `t09-rerun-cache-tracks`）。数据目录提示未配置 Key 时按“执行授权”第 3 条停下。
 - [x] **步骤 4：返回键**：播放中按 F 全屏，按 Esc：仍在播放页且退出全屏；再按 Esc 回到浏览页（截图 `t09-esc`）。
 - [x] **步骤 5：横排翻页**：首页把指针停在“最近添加的电视剧”行上滚动鼠标滚轮（`Invoke-AppWindow.ps1` 不支持滚轮时，此项记“未验证（用户检查）”）；点右翻页按钮、左翻页按钮各一次（截图 `t09-shelf-next`、`t09-shelf-prev`），判据按 UX-VIS-25。滚轮仍横滚时执行 T06 步骤 3 的预案并重跑本步。
 - [x] **步骤 6：结束应用**，按进程 ID 结束本次启动的 CineGloss 进程。
@@ -450,12 +451,12 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - 新建 `docs/tasks/2026-12-05-polish/acceptance.md`（用途、日期两行；表格 A01～A08 对应 T01～T08 的自动检查，A09 为本任务步骤 2～5，每项“通过 / 失败 / 未验证”、日期、依据；“用户检查”一节列出步骤 9 的清单）；`record.md` 补上遇到的问题和偏差，开头写 3～5 行摘要。
   - `docs/status.md`：“进行中任务”保留本任务一行并注明“等用户检查”；“下一步”删去本任务那一段；“未完成”加“横排卡片滚轮手感、下拉框动画、手柄操作下拉框只由用户检查”。
   - 本计划：勾选、各任务“结果”行、计划状态。
-- [ ] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/polish`；`gh pr create --base main --title "feat: per-track translation, back key, auto update, scan marker, dropdowns and shelf paging"`，正文写做了什么、需求 ID（TRN-15、TRN-19、TRN-23、LIB-01、NFR-09、INP-01、INP-02）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
-- [ ] **步骤 9：交给用户检查**：在回复里列出：
+- [x] **步骤 8：提交并开 PR**：只暂存本任务改动的路径，提交；`git push -u origin feat/polish`；`gh pr create --base main --title "feat: per-track translation, back key, auto update, scan marker, dropdowns and shelf paging"`，正文写做了什么、需求 ID（TRN-15、TRN-19、TRN-23、LIB-01、NFR-09、INP-01、INP-02）、实际验证了什么（引用 acceptance.md 的编号）、哪些未验证、改写了哪些测试，不署名。等 CI：失败按全局约束修复后推送。CI 绿灯后结束，不合并。
+- [x] **步骤 9：交给用户检查**：在回复里列出：
   1. 指针停在卡片行上滚动鼠标滚轮，整页上下滚动，不再横滚；触摸板两指横扫仍能横滚。
   2. 下拉框：从框下方弹出、不盖住框，动画顺滑；“翻译”页的模型框点击时文字不变蓝；手柄 A 打开、方向键移动、A 选中、B 关闭。
   3. 手柄 B：全屏时先退出全屏，再按一次退出播放页。
-  4. “字幕轨”选择块和字幕菜单的状态圆点颜色、“翻译中”蓝点闪烁是否和原型一致。
+  4. “字幕轨”选择块和字幕菜单的状态圆点颜色、“翻译中”蓝点闪烁是否和原型一致。有长片名任务时核对后台任务列表仍能显示字幕轨简称。
   5. 安装版的自动下载要等下一个正式版发布后，在已安装的旧版本上确认：发现新版本后不弹“发现新版本”，下载完成后出现“已下载，下次启动时安装”，重启后是新版本。
 
 ## 执行交接约定

@@ -19,7 +19,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -300,15 +299,18 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         var grid = new Grid { RowSpacing = 8, ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var name = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        var title = new Run();
-        var trackLabel = new Run { FontSize = 11, Foreground = Palette.Brush("CgFaintBrush") };
-        name.Inlines.Add(title);
-        name.Inlines.Add(trackLabel);
+        var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var trackLabel = new TextBlock
+        {
+            FontSize = 11, Foreground = Palette.Brush("CgFaintBrush"), MaxWidth = 132,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(trackLabel, 1);
         var status = new TextBlock { FontSize = 13, Foreground = Palette.Brush("CgSubBrush") };
-        Grid.SetColumn(status, 1);
+        Grid.SetColumn(status, 2);
         // 4px bar that only grows (UX-BRW-08): the filled column's star width is the progress.
         var bar = new Grid { Height = 4, CornerRadius = new CornerRadius(2), Background = Palette.Brush("CgFill2Brush") };
         var done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
@@ -317,8 +319,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler
         bar.ColumnDefinitions.Add(rest);
         bar.Children.Add(new Border { Background = Palette.Brush("CgAccentBrush"), CornerRadius = new CornerRadius(2) });
         Grid.SetRow(bar, 1);
-        Grid.SetColumnSpan(bar, 2);
-        grid.Children.Add(name);
+        Grid.SetColumnSpan(bar, 3);
+        grid.Children.Add(title);
+        grid.Children.Add(trackLabel);
         grid.Children.Add(status);
         grid.Children.Add(bar);
 
@@ -347,18 +350,18 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private static void UpdateTaskRow(TaskRowView row, QueueRowItem item)
     {
         row.Title.Text = item.Title;
-        row.TrackLabel.Text = string.IsNullOrEmpty(item.TrackLabel) ? "" : $"  {item.TrackLabel}";
+        row.TrackLabel.Text = item.TrackLabel;
         row.Status.Text = item.StatusText;
         row.Shown = Math.Max(row.Shown, Math.Clamp(item.Progress, 0, 1));
         row.Done.Width = new GridLength(row.Shown, GridUnitType.Star);
         row.Rest.Width = new GridLength(1 - row.Shown, GridUnitType.Star);
     }
 
-    private sealed class TaskRowView(Border root, Run title, Run trackLabel, TextBlock status, ColumnDefinition done, ColumnDefinition rest)
+    private sealed class TaskRowView(Border root, TextBlock title, TextBlock trackLabel, TextBlock status, ColumnDefinition done, ColumnDefinition rest)
     {
         public Border Root { get; } = root;
-        public Run Title { get; } = title;
-        public Run TrackLabel { get; } = trackLabel;
+        public TextBlock Title { get; } = title;
+        public TextBlock TrackLabel { get; } = trackLabel;
         public TextBlock Status { get; } = status;
         public ColumnDefinition Done { get; } = done;
         public ColumnDefinition Rest { get; } = rest;
