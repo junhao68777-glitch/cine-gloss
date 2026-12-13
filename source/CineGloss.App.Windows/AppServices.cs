@@ -96,7 +96,9 @@ internal sealed class AppServices : IDisposable
                 return states;
             })
             .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, services.GetRequiredService<IMediaServerRepository>()))
-            .AddSingleton<IPendingProgressReplayer, EmptyPendingProgressReplayer>()
+            .AddSingleton<ServerPlaybackReporter>()
+            .AddSingleton<IPendingProgressReplayer>(services => services.GetRequiredService<ServerPlaybackReporter>())
+            .AddSingleton<IPlaybackReporter>(services => services.GetRequiredService<ServerPlaybackReporter>())
             .AddSingleton<IServerSyncRunner, MediaServerSyncService>()
             .AddSingleton<LibraryChanges>()
             .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))

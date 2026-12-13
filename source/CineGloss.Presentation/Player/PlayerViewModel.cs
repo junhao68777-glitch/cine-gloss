@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using CineGloss.Core.Input;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Playback;
@@ -47,6 +48,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool AreControlsVisible { get; private set; }
     [ObservableProperty] public partial bool IsSidePanelOpen { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
+    [ObservableProperty] public partial ServerNotice? Notice { get; set; }
 
     public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null, GamepadCursor? cursor = null)
     {

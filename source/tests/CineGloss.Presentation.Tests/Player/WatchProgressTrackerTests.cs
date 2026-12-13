@@ -1,3 +1,5 @@
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Tests.Fakes;
@@ -76,4 +78,46 @@ public sealed class WatchProgressTrackerTests
     }
 
     private WatchProgressTracker Create() => new(Id, history, settings, new FixedClock(), timers);
+
+    [Fact]
+    public void Reports_start_pause_and_stop()
+    {
+        var reporter = new Reporter();
+        var tracker = new WatchProgressTracker(Id, history, settings, new FixedClock(), timers, reporter);
+        var playing = Ready with { HasStarted = true };
+        tracker.Update(playing);
+        tracker.Update(playing with { IsPaused = true });
+        tracker.Stop();
+        Assert.Equal(["started", "paused", "stopped"], reporter.Events);
+    }
+
+    [Fact]
+    public void Reports_progress_every_thirty_seconds()
+    {
+        var clock = new Clock();
+        var reporter = new Reporter();
+        var tracker = new WatchProgressTracker(Id, history, settings, clock, timers, reporter);
+        tracker.Update(Ready with { HasStarted = true });
+        for (var i = 0; i < 7; i++)
+        {
+            clock.UtcNow += TimeSpan.FromSeconds(5);
+            timers.Advance(TimeSpan.FromSeconds(5));
+        }
+        Assert.Equal(["started", "progress"], reporter.Events);
+        tracker.Stop();
+    }
+
+    private sealed class Clock : IClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UnixEpoch;
+    }
+
+    private sealed class Reporter : IPlaybackReporter
+    {
+        public List<string> Events { get; } = [];
+        public event EventHandler<ServerNotice>? Notice { add { } remove { } }
+        public void Started(string mediaId, TimeSpan position) => Events.Add("started");
+        public void Progress(string mediaId, TimeSpan position, bool paused) => Events.Add(paused ? "paused" : "progress");
+        public void Stopped(string mediaId, TimeSpan position, bool completed) => Events.Add("stopped");
+    }
 }

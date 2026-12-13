@@ -865,7 +865,7 @@ public static class ExternalSubtitleFile
 
 **失败与回滚：** 修复后重跑本任务检查。拆分 `LocalSubtitleSource` 后若既有字幕测试失败，以既有测试为准修改新代码，不改既有测试的断言。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `0437eef`，58 项基础设施测试、6 项启动器测试通过，显式测试 1 项跳过，Debug 构建 0 警告、0 错误。
 
 ### 实施步骤
 
@@ -934,7 +934,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `WatchProgressTrackerTests.Reports_start_pause_and_stop`；
   - `WatchProgressTrackerTests.Reports_progress_every_thirty_seconds`（假时钟加假定时器，35 秒内只报一次进度）；
   - `ServerPlaybackReporterTests.Local_media_sends_nothing`；
@@ -943,8 +943,8 @@ dotnet build source/CineGloss.slnx -c Debug
   - `Unauthorized_marks_expired_and_notifies`；
   - `Replay_discards_when_watched_elsewhere`；
   - `Replay_sends_start_and_stop_then_deletes`。
-- [ ] **步骤 2：实现**并注册。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**并注册。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~WatchProgressTracker"

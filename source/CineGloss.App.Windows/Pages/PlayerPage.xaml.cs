@@ -1,3 +1,5 @@
+using CineGloss.Core.MediaServers;
+using CineGloss.Infrastructure.MediaServers;
 using System.ComponentModel;
 using System.Globalization;
 using CineGloss.App.Windows.Controls;
@@ -41,6 +43,8 @@ namespace CineGloss.App.Windows.Pages;
 
 public sealed partial class PlayerPage : Page
 {
+    private IPlaybackReporter? serverReporter;
+    private EventHandler<ServerNotice>? serverNoticeHandler;
     private static readonly SolidColorBrush SegDoneBrush = new(Color.FromArgb(0xB3, 0x3C, 0xCF, 0x7F));
     private static readonly SolidColorBrush SegActiveBrush = new(Color.FromArgb(0xFF, 0x4C, 0x7D, 0xFF));
     private static readonly SolidColorBrush SegFailedBrush = new(Color.FromArgb(0xFF, 0xFF, 0x6B, 0x6B));
@@ -197,8 +201,18 @@ public sealed partial class PlayerPage : Page
         })));
         var timers = services.GetRequiredService<ITimerFactory>();
         var uiDispatcher = services.GetRequiredService<IUiDispatcher>();
+        if (opening.Source is ServerVideoSource remote)
+        {
+            serverReporter = services.GetRequiredService<IPlaybackReporter>();
+            serverNoticeHandler = (_, notice) =>
+            {
+                if (notice.ServerRowId == remote.Media.ServerRowId)
+                    uiDispatcher.Post(() => { if (viewModel is { } player) player.Notice = notice; });
+            };
+            serverReporter.Notice += serverNoticeHandler;
+        }
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
-            services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
+            services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers, serverReporter);
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
         var clockWatch = Stopwatch.StartNew();
         var translationQueue = services.GetRequiredService<TranslationQueue>();
@@ -1095,6 +1109,10 @@ public sealed partial class PlayerPage : Page
 
     private async Task CloseCoreAsync()
     {
+        if (serverReporter is not null)
+            serverReporter.Notice -= serverNoticeHandler;
+        serverReporter = null;
+        serverNoticeHandler = null;
         session = null;
         audioRetry?.Cancel();
         controlsAnimation?.Stop();
