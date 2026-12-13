@@ -49,6 +49,21 @@ public sealed class PlayerSubtitlesTrackChoiceTests
 
     private static PlayerSession CreateSession() => new("m1", "Sample", new StubVideoSource(), null);
 
+    private static FakeSubtitleSource ChineseSource(bool withEnglish = false, string? language = "chi")
+    {
+        var source = new FakeSubtitleSource
+        {
+            Tracks = [new("mkv:3", language, null, false, SubtitleFormat.Srt)],
+        };
+        source.Cues["mkv:3"] = MakeCues(20).Select(cue => cue with { Text = "灯塔" }).ToArray();
+        if (withEnglish)
+        {
+            source.Tracks = [.. source.Tracks, new("mkv:4", "en", "English", false, SubtitleFormat.Srt)];
+            source.Cues["mkv:4"] = MakeCues(20);
+        }
+        return source;
+    }
+
     [Fact]
     public async Task Uses_scorer_when_no_saved_choice()
     {
@@ -94,18 +109,103 @@ public sealed class PlayerSubtitlesTrackChoiceTests
     [Theory]
     [InlineData("chi")]
     [InlineData(null)]
-    public async Task Fallback_never_picks_chinese_track(string? language)
+    public async Task Auto_selects_chinese_track_when_no_english(string? language)
     {
-        var source = new FakeSubtitleSource { Tracks = [new("zh", language, null, false, SubtitleFormat.Srt)] };
-        source.Cues["zh"] = MakeCues(20).Select(cue => cue with { Text = "灯塔" }).ToArray();
         var log = new RecordingLog();
-        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+        await using var subs = new PlayerSubtitles(CreateSession(), ChineseSource(language: language), new SubtitleLoader(new MemorySubtitleCache(), log),
             new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
         subs.Start();
         await WaitUntilAsync(() => subs.Status != SubtitleLoadStatus.Loading);
 
-        Assert.Null(subs.SelectedTrack);
-        Assert.Equal(SubtitleLoadStatus.NoCandidates, subs.Status);
+        Assert.Equal(SubtitleLoadStatus.Ready, subs.Status);
+        Assert.Equal("mkv:3", subs.SelectedTrack!.Track.Id);
+        Assert.True(subs.IsDisplayOnly);
+        Assert.Null(subs.AutoTrackId);
+    }
+
+    [Fact]
+    public async Task Lists_display_only_tracks_after_translation_tracks()
+    {
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), ChineseSource(withEnglish: true), new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.TrackItems.Count == 2);
+
+        Assert.Collection(subs.TrackItems,
+            item => Assert.Equal(("mkv:4", false), (item.Id, item.IsDisplayOnly)),
+            item =>
+            {
+                Assert.Equal(("mkv:3", true), (item.Id, item.IsDisplayOnly));
+                Assert.Equal("中文 · SRT · 20 条", item.Label);
+                Assert.Null(item.Badge);
+            });
+    }
+
+    [Fact]
+    public async Task Selecting_chinese_track_disables_translation()
+    {
+        var log = new RecordingLog();
+        var settings = new MemorySettings();
+        var dispatcher = new ImmediateDispatcher();
+        using var queue = new TranslationQueue(new FakeChatTransport(), new MemoryTranslationStore(), () => null, settings,
+            new MemorySecretStore(), new ManualDelay(), new FixedClock(), log, () => 0.5);
+        using var translations = new PlayerTranslations("m1", queue, dispatcher);
+        await using var subs = new PlayerSubtitles(CreateSession(), ChineseSource(withEnglish: true), new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), dispatcher, log, new MemorySubtitleChoices(), settings, new ManualTimerFactory(), () => TimeSpan.Zero, translations);
+        subs.Start();
+        await WaitUntilAsync(() => subs.TrackItems.Count == 2);
+        subs.OnPlaybackState(PlaybackState.Initial with { Position = TimeSpan.FromSeconds(3) });
+
+        Assert.StartsWith("字幕：", subs.SelectTrack("mkv:3"));
+        Assert.Null(translations.Track);
+        Assert.True(translations.IsDisplayOnly);
+        Assert.Equal(SubtitleDisplayMode.Original, subs.EffectiveMode);
+        var line = Assert.Single(subs.CurrentLines);
+        Assert.Null(line.Translation);
+        Assert.Null(line.StatusText);
+
+        subs.SelectTrack("mkv:4");
+        Assert.False(subs.IsDisplayOnly);
+        Assert.False(translations.IsDisplayOnly);
+        Assert.Equal("mkv:4", translations.Track!.Track.Id);
+    }
+
+    [Fact]
+    public async Task Display_only_track_forces_original_mode()
+    {
+        var log = new RecordingLog();
+        var settings = new MemorySettings();
+        settings.Update(current => current with { Subtitle = current.Subtitle with { DisplayMode = SubtitleDisplayMode.Bilingual } });
+        await using var subs = new PlayerSubtitles(CreateSession(), ChineseSource(withEnglish: true), new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), settings, new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.TrackItems.Count == 2);
+
+        subs.SelectTrack("mkv:3");
+        Assert.Equal(SubtitleDisplayMode.Original, subs.EffectiveMode);
+        Assert.Equal("中文字幕只显示原文", subs.CycleMode());
+        Assert.Equal("中文字幕只显示原文", subs.SetMode(SubtitleDisplayMode.Translation));
+        Assert.Equal(SubtitleDisplayMode.Bilingual, settings.Current.Subtitle.DisplayMode);
+        Assert.Equal("中文字幕没有译文", subs.ToggleLineTranslation());
+
+        subs.SelectTrack("mkv:4");
+        Assert.Equal(SubtitleDisplayMode.Bilingual, subs.EffectiveMode);
+    }
+
+    [Fact]
+    public async Task Restores_saved_chinese_track()
+    {
+        var log = new RecordingLog();
+        var choices = new MemorySubtitleChoices();
+        choices.Save(new SubtitleChoice("m1", "mkv:3", false));
+        await using var subs = new PlayerSubtitles(CreateSession(), ChineseSource(withEnglish: true), new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices, new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
+
+        Assert.Equal("mkv:3", subs.SelectedTrack!.Track.Id);
+        Assert.Equal("mkv:4", subs.AutoTrackId);
     }
 
     [Fact]

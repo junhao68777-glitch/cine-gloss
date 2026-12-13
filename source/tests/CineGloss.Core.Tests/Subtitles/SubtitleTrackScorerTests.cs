@@ -91,4 +91,30 @@ public sealed class SubtitleTrackScorerTests
         Assert.Equal("2", SubtitleTrackScorer.Choose(tracks, counts));
         Assert.Equal("1", SubtitleTrackScorer.Choose(tracks, counts, stats));
     }
+
+    [Theory]
+    [InlineData("zh", false, SubtitleFormat.Srt, true)]
+    [InlineData("chi", false, SubtitleFormat.Srt, true)]
+    [InlineData("zh-Hans", false, SubtitleFormat.Srt, true)]
+    [InlineData("und", true, SubtitleFormat.Srt, true)]
+    [InlineData("und", false, SubtitleFormat.Srt, false)]
+    [InlineData("en", true, SubtitleFormat.Srt, false)]
+    [InlineData("zh", true, SubtitleFormat.Graphic, false)]
+    public void Display_only_track_classification(string language, bool looksChinese, SubtitleFormat format, bool expected)
+    {
+        CueContentStats? stats = looksChinese ? new(150, 150, 150, 0, 0, 0, 1) : null;
+        Assert.Equal(expected, SubtitleTrackScorer.IsDisplayOnlyCandidate(Track("1", null, language, format: format), stats));
+    }
+
+    [Fact]
+    public void ChooseDisplayOnly_picks_most_cues_skipping_forced()
+    {
+        SubtitleTrack[] tracks = [Track("1", "Forced", "chi"), Track("2", null, "zh"), Track("3", null, "zh-Hans")];
+        var counts = new Dictionary<string, int> { ["1"] = 300, ["2"] = 280, ["3"] = 280, ["4"] = 300 };
+
+        Assert.Equal("2", SubtitleTrackScorer.ChooseDisplayOnly(tracks, counts, stats: null));
+        Assert.Null(SubtitleTrackScorer.ChooseDisplayOnly(tracks,
+            new Dictionary<string, int> { ["1"] = 0, ["2"] = 0, ["3"] = 0 }, stats: null));
+        Assert.Null(SubtitleTrackScorer.ChooseDisplayOnly([Track("4", null)], counts, stats: null));
+    }
 }
