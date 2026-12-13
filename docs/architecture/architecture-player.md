@@ -107,8 +107,6 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 用户改选后记进 `media_subtitle_choice`，下次打开沿用。
 
-目标规则，尚未实现。
-
 - `SubtitleTrackScorer` 增加只显示轨：格式为文字且语言是中文，或语言未知而 `CueContentStats.LooksChinese` 为真。与现有可翻译轨互斥。选择时优先恢复已保存且可用的轨道，然后用现有 `Choose` 选可翻译轨，最后用 `ChooseDisplayOnly` 从有条目的只显示轨中排除 `LooksForced`，取条目最多的一条，同条目数时取靠前轨道。`AutoTrackId` 只记可翻译轨的自动结果。
 - 两类轨都参与可用轨与读取失败判定。选中任意一条时状态为 `Ready`，无可用轨时沿用 `NoCandidates`、`Failed` 判定。无标题的中文语言轨标为“中文”。
 - 选中只显示轨后，`PlayerSubtitles` 对 `PlayerTranslations.SetTrack` 和 `PlayerReference.SetSource` 的当前轨参数传空，查词也收空行。`EffectiveMode` 固定为 `Original`，保存的模式不变。该轨道仍可保存和恢复。

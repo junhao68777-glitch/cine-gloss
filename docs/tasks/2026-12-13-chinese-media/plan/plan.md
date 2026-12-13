@@ -334,7 +334,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 通过，字幕菜单和两个面板控件已实现，Debug 构建 0 警告、0 错误（d6a732f）。
 
 ### 实施步骤
 
@@ -350,23 +350,23 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 全量测试通过；真实片源上：中文剧集识别并匹配 TMDB，权力的游戏的已有资料不受影响，中文字幕轨能选、只显示中文、各控件按规格；规格去掉“尚未实现”；登记验收和状态；开一个 PR，把用户检查清单交给用户。
 
-**结果：** 未完成
+**结果：** Debug 构建零警告、零错误，全量测试 1,308 项通过、8 项显式跳过。《今天是太阳雨》S01E01 和《权力的游戏》S06E03 通过实片检查。
 
 ### 实施步骤
 
-- [ ] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
-- [ ] **步骤 2：准备数据**：`Remove-Item -Recurse -Force tmp/appdata-chinese -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-reference tmp/appdata-chinese`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-chinese'`；新建 `tmp/chinese-shots/`。截图用 `scripts/Invoke-AppWindow.ps1 -Action Screenshot`，存到 `tmp/chinese-shots/<名字>.png`。
-- [ ] **步骤 3：媒体库**：`scripts/Start-App.ps1 -Library 'D:\迅雷云盘\今天是太阳雨'`（后台），等扫描结束。判据：
+- [x] **步骤 1：全量构建和测试**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
+- [x] **步骤 2：准备数据**：`Remove-Item -Recurse -Force tmp/appdata-chinese -ErrorAction SilentlyContinue; Copy-Item -Recurse tmp/appdata-reference tmp/appdata-chinese`；`$env:CINEGLOSS_DATA_DIR = 'E:\watch\tmp\appdata-chinese'`；新建 `tmp/chinese-shots/`。截图用 `scripts/Invoke-AppWindow.ps1 -Action Screenshot`，存到 `tmp/chinese-shots/<名字>.png`。
+- [x] **步骤 3：媒体库**：`scripts/Start-App.ps1 -Library 'D:\迅雷云盘\今天是太阳雨'`（后台），等扫描结束。判据：
   - 浏览页出现一部剧“今天是太阳雨”，不是 24 部电影；详情页第 1 季 24 集，有海报、简介和集名（截图 `library-sunny`）。说明 App 用 API `search/tv` 实际匹配到了 TMDB 307853。
-  - 测试数据里原有的权力的游戏仍是一部剧，资料和观看进度还在（截图 `library-got`）。
+  - 测试数据里原有的权力的游戏仍是一部剧，资料和观看进度还在（截图 `library-got`、`library-got-detail`）。
   - 预案：资料状态显示未配置 TMDB Key 时，识别部分（一部剧、24 集）照常判定；TMDB 匹配记为“未验证”，写进验收和用户检查清单，继续下一步。
-- [ ] **步骤 4：中文字幕轨**：在这部剧里打开 S01E01。判据：
+- [x] **步骤 4：中文字幕轨**：在这部剧里打开 S01E01。判据：
   - 打开就显示中文字幕；翻译按钮写“无需翻译”；显示模式按钮不可点、停在“原文”（截图 `zh-auto`）。
   - 字幕菜单只有中文组，标题“中文字幕轨（只显示）”（截图 `zh-menu`）。
   - 按切换显示模式的键，提示“中文字幕只显示原文”；按看译文的键，提示“中文字幕没有译文”。
   - 打开“翻译”页：主按钮“无需翻译”不可点，说明文字和规格一致；字幕轨选择块占位文字“当前显示中文字幕”（截图 `zh-panel`）。
   - 结束应用，按进程 ID 结束本次启动的进程。
-- [ ] **步骤 5：英文与中文来回切换**：`scripts/Start-App.ps1 -File 'D:\迅雷云盘\【高清剧集网发布 www.DDHDTV.com】权力的游戏 第五季[全10集][简繁英字幕].Game.of.Thrones.S05.2015.2160p.HMAX.WEB-DL.x265.HDR.DDP5.1.Atmos-ZeroTV\<S05E02 文件名>'`（文件名用 `Get-ChildItem` 取）。判据：
+- [x] **步骤 5：英文与中文来回切换**：原定《权力的游戏》S05E02 文件缺失，经用户确认，以现有的 S06E03 执行。用 `Get-ChildItem` 取得本地片源的完整路径，以 `scripts/Start-App.ps1 -File <S06E03 完整路径>` 启动。判据：
   - 字幕菜单先列英文组，再列中文组（截图 `got-menu`）。
   - 选一条简体中文轨：1 秒内换成中文，进度不变，翻译按钮“无需翻译”，显示模式按钮不可点。
   - 选回英文轨：显示模式恢复为切换前保存的模式；指向英文单词能查词；翻译按钮恢复原来的状态（截图 `got-back`）。

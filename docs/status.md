@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-13（需求 v2.2，登记中文影视与中文字幕轨任务）。
+更新：2026-12-13（需求 v2.2，中文影视与中文字幕轨通过集成验收）。
 
 ## 阶段
 
@@ -24,13 +24,14 @@
 - 仓库社交预览图（`docs/images/social-preview.jpg`）要在 GitHub 仓库的 Settings → General → Social preview 手动上传。
 - 体验改进的横排卡片滚轮和触摸板横扫、下拉框动画、手柄操作、字幕轨圆点和任务行列宽、安装版真实自动下载留待用户检查。见[体验改进验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文的手柄操作、外挂字幕时间对不上时的界面、原型观感和译文自然度留待用户检查。见[参考译文验收](tasks/2026-12-05-reference/acceptance.md#用户检查)。
+- 中文字幕轨的手柄选择、中文字幕字号行距和位置的观感、其他中文命名剧集的识别留待用户检查。见[中文影视验收](tasks/2026-12-13-chinese-media/acceptance.md#用户检查)。
 
 ## 进行中任务
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
 
-- 中文影视识别与中文字幕轨（LIB-01、SUB-01、PLY-05）实施中。见[计划](tasks/2026-12-13-chinese-media/plan/plan.md)和[验收](tasks/2026-12-13-chinese-media/acceptance.md)。
+- 中文影视识别与中文字幕轨（LIB-01、SUB-01、PLY-05）通过全量测试、《今天是太阳雨》S01E01 和《权力的游戏》S06E03 实片验收，等用户检查。见[计划](tasks/2026-12-13-chinese-media/plan/plan.md)和[验收](tasks/2026-12-13-chinese-media/acceptance.md)。
 
 ## 下一步
 
