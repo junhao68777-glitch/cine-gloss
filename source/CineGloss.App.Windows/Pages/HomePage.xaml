@@ -16,17 +16,17 @@
             <Setter Property="VerticalScrollMode" Value="Disabled" />
         </Style>
         <Style x:Key="EmptyCardStyle" TargetType="Button" BasedOn="{StaticResource CgButtonStyle}">
-            <Setter Property="Width" Value="300" />
             <Setter Property="Height" Value="Auto" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="32,30" />
             <Setter Property="CornerRadius" Value="20" />
             <Setter Property="Background" Value="{StaticResource CgFill1Brush}" />
         </Style>
     </Page.Resources>
     <Grid>
-        <!-- UX-NAV-10: an empty library shows only the two large cards. -->
-        <StackPanel x:Name="EmptyState" Orientation="Horizontal" Spacing="24"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+        <Grid x:Name="EmptyState" ColumnDefinitions="*,*,*" ColumnSpacing="16"
+              MaxWidth="948" Margin="24" VerticalAlignment="Center" Visibility="Collapsed">
             <Button x:Name="EmptyOpenButton" Style="{StaticResource EmptyCardStyle}" Click="OnOpen">
                 <StackPanel Spacing="10" HorizontalAlignment="Center">
                     <controls:IconView Kind="file" Size="30" HorizontalAlignment="Center" />
@@ -35,7 +35,7 @@
                                TextWrapping="Wrap" Foreground="{StaticResource CgSubBrush}" />
                 </StackPanel>
             </Button>
-            <Button x:Name="EmptyAddFolderButton" Style="{StaticResource EmptyCardStyle}" Click="OnAddFolder">
+            <Button x:Name="EmptyAddFolderButton" Grid.Column="1" Style="{StaticResource EmptyCardStyle}" Click="OnAddFolder">
                 <StackPanel Spacing="10" HorizontalAlignment="Center">
                     <controls:IconView Kind="folder" Size="30" HorizontalAlignment="Center" />
                     <TextBlock Text="添加文件夹" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
@@ -43,7 +43,15 @@
                                TextWrapping="Wrap" Foreground="{StaticResource CgSubBrush}" />
                 </StackPanel>
             </Button>
-        </StackPanel>
+            <Button x:Name="EmptyConnectButton" Grid.Column="2" Style="{StaticResource EmptyCardStyle}" Click="OnConnectServer">
+                <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <FontIcon Glyph="&#xE8F1;" FontSize="28" HorizontalAlignment="Center" />
+                    <TextBlock Text="连接媒体服务器" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Text="浏览 Jellyfin 或 Emby 服务器上的电影和剧集，播放进度和服务器同步" FontSize="13" FontWeight="Normal"
+                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource CgSubBrush}" />
+                </StackPanel>
+            </Button>
+        </Grid>
 
         <ScrollViewer x:Name="ContentState" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
                       ViewChanged="OnViewChanged">

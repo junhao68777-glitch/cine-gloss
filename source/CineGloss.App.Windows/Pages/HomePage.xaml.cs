@@ -344,4 +344,7 @@ public sealed partial class HomePage : Page, IBackdropPage
 
     private async void OnAddFolder(object sender, RoutedEventArgs e) =>
         await ((App)Application.Current).AddLibraryFolderAsync();
+
+    private async void OnConnectServer(object sender, RoutedEventArgs e) =>
+        await ConnectServerDialog.ShowAsync(XamlRoot);
 }

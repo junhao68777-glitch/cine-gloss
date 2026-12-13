@@ -930,7 +930,7 @@ dotnet build source/CineGloss.slnx -c Debug
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `846adf4`，8 项 Presentation 和 9 项 Infrastructure 定向测试通过。
 
 ### 实施步骤
 
@@ -1033,7 +1033,7 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `ConnectServerViewModelTests`：
     - `Typing_address_clears_discovered_selection`；
     - `Probe_errors_map_to_spec_text`（`Unreachable`、`NotMediaServer` 两种）；
@@ -1046,8 +1046,8 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
     - `Libraries_mode_keeps_stored_selection_and_hides_progress`。
   - `ServerStatusTextTests`：四种状态各一条，检查文字。
   - `RelativeTimeTextTests`：30 秒、5 分钟、3 小时、2 天各一条。
-- [ ] **步骤 2：实现** ViewModel、XAML 和注册。对话框宽约 520px、三段进度条、底部左侧的手柄 B 提示，照原型。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现** ViewModel、XAML 和注册。对话框宽约 520px、三段进度条、底部左侧的手柄 B 提示，照原型。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj --filter "FullyQualifiedName~MediaServers|FullyQualifiedName~LibrarySettings|FullyQualifiedName~HomeViewModel|FullyQualifiedName~RelativeTimeText"

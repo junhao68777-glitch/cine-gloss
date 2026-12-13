@@ -4,6 +4,7 @@ using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Security;
 using CineGloss.App.Windows.Updates;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
@@ -75,6 +76,8 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<EmbyClient>()
             .AddSingleton<IMediaServerClients, MediaServerClients>()
             .AddSingleton<IServerProbe, ServerTypeProbe>()
+            .AddTransient<ConnectServerViewModel>()
+            .AddTransient<MediaServerListViewModel>()
             .AddSingleton(services => new HttpChatTransport(
                 HttpChatTransport.CreateHandler(),
                 services.GetRequiredService<ISecretStore>(),
@@ -229,7 +232,8 @@ internal sealed class AppServices : IDisposable
                     services.GetRequiredService<LibraryImages>(),
                     id => queue.StatusOf(id, choices.Find(id)?.TrackId),
                     File.Exists,
-                    TimeZoneInfo.Local);
+                    TimeZoneInfo.Local,
+                    services.GetRequiredService<IMediaServerRepository>());
             })
             .AddTransient(services =>
             {

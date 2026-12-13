@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Translation.Queue;
 using System.Globalization;
 using CineGloss.Core.Playback;
@@ -14,7 +15,8 @@ public sealed class HomeViewModel(
     LibraryImages images,
     Func<string, VideoTranslationStatus> statusOf,
     Func<string, bool> fileExists,
-    TimeZoneInfo timeZone) : ObservableObject
+    TimeZoneInfo timeZone,
+    IMediaServerRepository? servers = null) : ObservableObject
 {
     private const int RowLimit = 20;
     /// <summary>The large image rotates through at most this many items (UX-BRW-01).</summary>
@@ -59,7 +61,7 @@ public sealed class HomeViewModel(
     public void Reload()
     {
         _ = timeZone;
-        IsLibraryEmpty = library.ListRoots().Count == 0;
+        IsLibraryEmpty = library.ListRoots().Count == 0 && (servers?.List().Count ?? 0) == 0;
         if (IsLibraryEmpty)
         {
             ContinueWatching = [];
