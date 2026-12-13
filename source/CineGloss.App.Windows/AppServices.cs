@@ -15,6 +15,7 @@ using Microsoft.UI.Dispatching;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Lexicon;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
@@ -24,6 +25,7 @@ using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Library;
+using CineGloss.Infrastructure.MediaServers.Http;
 using CineGloss.Infrastructure.Metadata;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Mpv;
@@ -52,6 +54,26 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IAppLog>(services => new FileAppLog(paths.LogsDirectory, services.GetRequiredService<IClock>()))
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton<ISecretStore>(_ => new CredentialSecretStore(Environment.GetEnvironmentVariable("CINEGLOSS_CREDENTIAL_SCOPE")))
+            .AddSingleton(_ => new MediaServerHttp())
+            .AddSingleton(services =>
+            {
+                var settings = services.GetRequiredService<ISettingsStore>();
+                var deviceId = new Lazy<string>(() =>
+                {
+                    if (settings.Current.MediaServer.DeviceId is { Length: > 0 } existing)
+                        return existing;
+                    settings.Update(current => current with
+                    {
+                        MediaServer = current.MediaServer with { DeviceId = Guid.NewGuid().ToString("N") }
+                    });
+                    return settings.Current.MediaServer.DeviceId!;
+                });
+                return new MediaBrowserClientOptions(Environment.MachineName, AppVersion.Informational, () => deviceId.Value);
+            })
+            .AddSingleton<JellyfinClient>()
+            .AddSingleton<EmbyClient>()
+            .AddSingleton<IMediaServerClients, MediaServerClients>()
+            .AddSingleton<IServerProbe, ServerTypeProbe>()
             .AddSingleton(services => new HttpChatTransport(
                 HttpChatTransport.CreateHandler(),
                 services.GetRequiredService<ISecretStore>(),

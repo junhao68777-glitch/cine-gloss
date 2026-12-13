@@ -562,7 +562,7 @@ CREATE TABLE server_pending_progress (
 
 **失败与回滚：** 修复后重跑本任务检查。迁移一经提交不再改写已有内容，改错时在同一任务内直接修 `0015`（尚未发布）。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `4e736eb`，115 项存储测试通过。
 
 ### 实施步骤
 
@@ -663,7 +663,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。假 handler 记录每个请求的方法、URL、头、正文，按路径返回夹具。至少包括：
+- [x] **步骤 1：写测试**。假 handler 记录每个请求的方法、URL、头、正文，按路径返回夹具。至少包括：
   - `Jellyfin_login_sends_authorization_header_and_parses_token`；
   - `Emby_login_uses_emby_prefix_and_x_emby_authorization`；
   - `Jellyfin_items_use_new_routes`（URL 以 `/Items?userId=` 开头，不含 `/Users/`）；
@@ -679,8 +679,8 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
   - `Probe_rejects_old_version`；
   - `Probe_normalizes_bare_host`（`192.168.1.10` → `http://192.168.1.10:8096`）；
   - `Parse_reply_reads_address_id_name`。
-- [ ] **步骤 2：实现**，并在 `AppServices.cs` 注册 `MediaServerHttp`、`IMediaServerClients`、`IServerProbe`。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**，并在 `AppServices.cs` 注册 `MediaServerHttp`、`IMediaServerClients`、`IServerProbe`。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~MediaServers"
