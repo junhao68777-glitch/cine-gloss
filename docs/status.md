@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-13（需求 v2.2：远程视频来源定为先接 Jellyfin、Emby。媒体服务器产品设计与技术方案定稿）。
+更新：2026-12-13（SRC-01 Jellyfin、Emby 接入完成，本机集成验收已登记）。
 
 ## 阶段
 
@@ -24,12 +24,15 @@
 - 仓库社交预览图（`docs/images/social-preview.jpg`）要在 GitHub 仓库的 Settings → General → Social preview 手动上传。
 - 体验改进的横排卡片滚轮和触摸板横扫、下拉框动画、手柄操作、字幕轨圆点和任务行列宽、安装版真实自动下载留待用户检查。见[体验改进验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文的手柄操作、外挂字幕时间对不上时的界面、原型观感和译文自然度留待用户检查。见[参考译文验收](tasks/2026-12-05-reference/acceptance.md#用户检查)。
+- 媒体服务器的异机发现和进度同步、手柄操作、离线提示观感、大库同步耗时和 HDR 输出留待用户检查。见 [SRC-01 验收](tasks/2026-12-13-media-server/acceptance.md#用户检查)。
+- [roadmap.md](roadmap.md) 已超过 20KB，下次增补前按主题拆分。
 
 ## 进行中任务
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
+- 媒体服务器（SRC-01）通过 Jellyfin 12.4.0 和 Emby 4.10.3.0 本机验收，等用户检查。见[计划](tasks/2026-12-13-media-server/plan/plan.md)和[验收](tasks/2026-12-13-media-server/acceptance.md)。
 
 ## 下一步
 
-自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。远程视频来源（SRC-01 Jellyfin、Emby）的产品设计（[product-design-sources.md](product-design/product-design-sources.md)）和技术方案（[architecture-sources.md](architecture/architecture-sources.md)）已定稿，下一步写开发计划（`docs/tasks/`），并准备一台 Jellyfin 和一台 Emby 测试服务器。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。

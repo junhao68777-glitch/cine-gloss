@@ -24,7 +24,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\media-server`（原项目根下已被 Git 忽略的 `tmp/`，与项目里其他 worktree 同处；建立方式见“执行交接约定”）
 
-**任务分支与基线：** `feat/media-server`；基线：`74245b6`
+**任务分支与基线：** `feat/media-server`；初始基线 `74245b6`，交付基线 `62f8094`。
 
 **本计划：** 规划时写在 `E:\watch-sources\docs\tasks\2026-12-13-media-server\plan\plan.md`（规划用的 worktree，任务分支 `feat/media-server`）；执行开始后以执行目录下同一相对路径 `docs\tasks\2026-12-13-media-server\plan\plan.md` 为准
 
@@ -1137,7 +1137,7 @@ public sealed class ServerReconnectMonitor(Func<CancellationToken, Task> ping, I
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `013d521`，479 项 Presentation 测试通过，Debug 构建 0 警告、0 错误。
 
 ### 实施步骤
 
@@ -1169,20 +1169,21 @@ dotnet build source/CineGloss.slnx -c Debug
 
 **目标与验收：** 任务分支变基到最新 `origin/main` 后全量测试通过；在本机的 Jellyfin 12.4 和 Emby 4.10.3.0 上按 SRC-01 验收标准各走一遍，确认方案中标“待实测”的 Emby 行为；规格去掉“尚未实现”；登记验收、索引和状态；开一个 PR，把用户检查清单交给用户。
 
-**结果：** 未完成
+**结果：** 已变基并重跑全量构建和测试，1,342 项通过、8 项显式跳过。Jellyfin 12.4.0 使用用户授权只读的第六季及临时测试密码，验证合并、字幕、续播和断线补写。Emby 4.10.3.0 使用合成剧集，验证字幕接口、进度和翻译复用。HDR 输出等用户检查项详见 [验收表](../acceptance.md)。
 
 ### 实施步骤
 
-- [ ] **步骤 0：变基**：`git fetch origin` 后 `git rebase origin/main`，冲突按“执行交接约定”的并行现场预案处理。
-- [ ] **步骤 1：全量构建和测试**（目录为执行目录）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
-- [ ] **步骤 2：准备测试服务器**（全部在 `E:\watch\tmp\worktrees\media-server\tmp\servers\`）：
+- [x] **步骤 0：变基**：`git fetch origin` 后 `git rebase origin/main`，冲突按“执行交接约定”的并行现场预案处理。
+- [x] **步骤 1：全量构建和测试**（目录为执行目录）：`dotnet build source/CineGloss.slnx -c Debug` 0 警告；`dotnet test source/CineGloss.slnx` 全部通过（显式测试除外）。失败时回到对应任务修复，只重跑失败项。
+- [x] **步骤 2：准备测试服务器**（全部在 `E:\watch\tmp\worktrees\media-server\tmp\servers\`）：
   - 下载与解压：
     - Jellyfin：`curl -L -o jellyfin.zip https://repo.jellyfin.org/files/server/windows/latest-stable/amd64/jellyfin_12.4-amd64.zip`，然后 `Expand-Archive jellyfin.zip jellyfin`。
     - Emby：`gh release download 4.10.3.0 -R MediaBrowser/Emby.Releases -p "embyserver-win-x64-4.10.3.0.7z"`，然后 `D:\Docker\7zr.exe x embyserver-win-x64-4.10.3.0.7z -oemby`。
   - 媒体：`Copy-Item -Recurse E:\watch\tmp\samples\library media`（合成样片）。
   - 判据：两个程序目录里各能找到 `jellyfin.exe` 和 `EmbyServer.exe`（路径以实际解压结果为准）。
   - 预案：下载超时时给 `curl` 和 `gh` 走 `127.0.0.1:10808` 代理重试；`jellyfin.exe` 旁没有 `ffmpeg.exe` 时，启动参数加 `--ffmpeg E:\watch\tmp\deps\ffmpeg\…\ffmpeg.exe`（用 `Get-ChildItem -Recurse -Filter ffmpeg.exe` 取路径）。
-- [ ] **步骤 3：Jellyfin 检查**。
+- [x] **步骤 3：Jellyfin 检查**。
+  - **替代片源**：按用户确认，只读使用 `D:\迅雷云盘` 中的《权力的游戏》第六季。步骤中的第五季目录改为第六季，S05E02 改为 S06E02。原参考数据的第五季译文不能作为第六季缓存验证的输入。如果第六季缺少同集已有译文，Jellyfin 的实片缓存复用记“未验证”。其余合并、字幕、同集画质和进度检查照常。
   - **启动**：后台运行 `jellyfin.exe --datadir tmp\servers\jf-data --cachedir tmp\servers\jf-cache --logdir tmp\servers\jf-log`，记下进程 ID。`http://localhost:8096/System/Info/Public` 返回 200 后继续。
   - **启动向导**：用 `Invoke-RestMethod` 依次请求：
     - `POST /Startup/Configuration`，正文 `{"UICulture":"zh-CN","MetadataCountryCode":"CN","PreferredMetadataLanguage":"zh"}`；
@@ -1208,7 +1209,7 @@ dotnet build source/CineGloss.slnx -c Debug
     - **进度同步**：播到 1 分钟后暂停并退出，`GET /UserItems/{集 ID}/UserData?userId=` 的 `PlaybackPositionTicks` 约为 1 分钟（误差 35 秒内）。在 Jellyfin 端用 `POST /UserPlayedItems/{另一集 ID}?userId=` 标已看，点“立即重新扫描”后，应用的最近观看出现那一集，写“在其他设备上观看”。
     - **离线和补写**：播放服务器上的一集时结束 Jellyfin 进程。约 15 秒内出现“正在重新连接…”，之后出现“服务器连接中断”对话框（截图 `reconnect-lost`）；退出播放后卡片标“离线”（截图 `card-offline`）。此时打开测试数据里的一部本地影片，照常播放（SRC-01 验收：本地媒体库照常可用）。重启 Jellyfin，点“立即重新扫描”，卡片恢复，`UserData` 位置更新为离线时记下的位置。
     - 结束应用和 Jellyfin，都按进程 ID 结束。
-- [ ] **步骤 4：Emby 检查**。
+- [x] **步骤 4：Emby 检查**。
   - **启动**：后台运行 `EmbyServer.exe -programdata E:\watch\tmp\worktrees\media-server\tmp\servers\emby-data`（可执行文件在解压目录的 `system\` 下），等 `http://localhost:8096/emby/System/Info/Public` 返回 200。
   - **启动向导**：用内置浏览器打开 `http://localhost:8096`，完成向导：用户 `cgtest`、密码留空、不开启远程访问；电影库指向 `tmp\servers\media\Movies`，剧集库指向 `tmp\servers\media\Shows`。预案：向导要求填写密码时，按“执行授权”第 3 类停下。
   - **应用判据**：
@@ -1223,7 +1224,7 @@ dotnet build source/CineGloss.slnx -c Debug
     - 外挂字幕按原格式请求时，返回的是不是原文件（与样片的 `clip.srt` 逐字节比较）；
     - 类型判断走的是哪条分支；
     - Sessions 上报后位置是否正确。
-- [ ] **步骤 5：文档登记**：
+- [x] **步骤 5：文档登记**：
   - 删去产品设计 `product-design-sources.md`、方案两份、`product-design-settings.md`、`product-design.md`（UX-NAV-10）中本次实现的“目标规则，尚未实现”标注，按实现改写为现状；“待实测”按步骤 4 的结果改写为事实。
   - `acceptance.md` 逐项写“通过 / 失败 / 未验证”和日期，截图只写文件名（不链接 `tmp/`），写明两台服务器的版本。
   - `record.md` 写过程中的决定和问题，开头写 3～5 行摘要。

@@ -1,15 +1,13 @@
 # 架构：媒体服务器
 
 用途：接入 Jellyfin、Emby 媒体服务器（SRC-01）的技术方案：接口与版本、连接与凭据、数据模型和作品合并、播放、字幕读取、离线与出错、代码位置和测试；同步与进度规则见 [architecture-sources-sync.md](architecture-sources-sync.md)；界面见 [product-design-sources.md](../product-design/product-design-sources.md)，媒体库见 [architecture-library.md](architecture-library.md)，总览见 [architecture.md](architecture.md)。
-更新：2026-12-13，v1.1（细化请求头、可用性、来源偏好和服务器字幕缓存，拆分同步与进度同步规则）。
-
-全文为目标规则，尚未实现。
+更新：2026-12-13，v1.2（记录两款服务器的实际行为及远程跳转断线处理）。
 
 ## 1. 接口与版本
 
-- **支持范围**：Jellyfin 10.9 及以后（10.9 起有不带 `userId` 路径的新路由，见下文；截至 2026-12 GitHub 上的最新发布为 v12.4）；Emby 4.8 及以后。低于这些版本时，连接对话框第 1 步提示“服务器版本过旧”。
+- **支持范围**：Jellyfin 10.9 及以后（10.9 起有不带 `userId` 路径的新路由，见下文）；Emby 4.8 及以后。低于这些版本时，连接对话框第 1 步提示“服务器版本过旧”。
 - **不引入 SDK**：官方 Jellyfin SDK 只覆盖 Jellyfin，Emby 也没有维护中的 .NET 客户端；要用的接口约十几个，两家的数据结构同源（`BaseItemDto`、`MediaSourceInfo`、`MediaStream`、`UserItemDataDto`）。所以自写一个基于 `HttpClient` 和 `System.Text.Json` 源生成的客户端：DTO 和解析共用，路由和认证头按服务器类型分开（第 1.1 节）。
-- **依据**：Jellyfin 的路由、认证、字幕直出行为核对了 GitHub 上 `jellyfin/jellyfin` 主分支源码（`PlaystateController`、`ItemsController`、`SubtitleController`、`SubtitleEncoder`、`AuthorizationContext`、`AutoDiscoveryHost`，2026-12-13）。Emby 服务端闭源，依据是 [Emby 开发者文档](https://dev.emby.media/doc/restapi/User-Authentication.html)、[服务器发现说明](https://dev.emby.media/doc/restapi/Locating-the-Server.html)和社区帖；标“待实测”的项开发时先在真实 Emby 服务器上确认。
+- **依据**：Jellyfin 的路由、认证、字幕直出行为核对了 `jellyfin/jellyfin` 源码中的 `PlaystateController`、`ItemsController`、`SubtitleController`、`SubtitleEncoder`、`AuthorizationContext` 和 `AutoDiscoveryHost`。Emby 的接口依据 [开发者文档](https://dev.emby.media/doc/restapi/User-Authentication.html)和[服务器发现说明](https://dev.emby.media/doc/restapi/Locating-the-Server.html)。实测版本为 Jellyfin 12.4.0 和 Emby 4.10.3.0。
 
 ### 1.1 两家的差异
 
@@ -17,7 +15,7 @@
 | --- | --- | --- |
 | 局域网发现 | UDP 广播到 7359，内容 `who is JellyfinServer?` | UDP 广播到 7359，内容 `who is EmbyServer?` |
 | 认证头 | `Authorization: MediaBrowser Client="CineGloss", Device="<计算机名>", DeviceId="<设备 ID>", Version="<版本>"`，登录后加 `Token="<令牌>"`。服务器默认关闭 `EnableLegacyAuthorization`，`X-Emby-Token` 和 `api_key` 不可用 | 登录用 `X-Emby-Authorization`（值同左）；之后带 `X-Emby-Token: <令牌>` |
-| 路径前缀 | 无 | `/emby`（待实测：不带前缀是否也可用） |
+| 路径前缀 | 无 | 应用使用 `/emby`。4.10.3.0 的公开信息路由带和不带前缀均返回 200。 |
 | 媒体库 | `GET /UserViews?userId=` | `GET /Users/{userId}/Views` |
 | 影片列表 | `GET /Items?userId=&parentId=…` | `GET /Users/{userId}/Items?ParentId=…` |
 | 标为已看 | `POST /UserPlayedItems/{id}?userId=` | `POST /Users/{userId}/PlayedItems/{id}` |
@@ -28,6 +26,8 @@
 ### 1.2 判断服务器类型
 
 请求 `{地址}/System/Info/Public`：返回里 `ProductName` 含 `Jellyfin` 即为 Jellyfin；否则请求 `{地址}/emby/System/Info/Public`，返回含 `Id` 和 `Version` 即为 Emby；都不是时提示“这个地址上不是 Jellyfin 或 Emby 服务器”。连接失败、超时（10 秒）提示“连不上这个地址”。版本号低于第 1 节的下限时提示版本过旧。用户输入的地址去掉末尾的 `/`；只填主机时补 `http://` 和端口 8096。
+
+Emby 4.10.3.0 的公开信息响应缺少 `ProductName`，应用通过带 `/emby` 前缀的请求识别类型。
 
 ## 2. 连接与凭据
 
@@ -83,13 +83,13 @@
 
 - `ServerVideoSource : IVideoSource`：`PlaybackUri` 为 `{地址}[/emby]/Videos/{条目 ID}/stream?static=true&mediaSourceId={媒体源 ID}`，服务器原样发送文件（`static=true`），不转码、不封装。`Identity` 用第 3.2 节的路径、大小和修改时间。另有只读属性 `Container`，供字幕读取选读取器。
 - **令牌不进 URL**：`IVideoSource` 提供默认成员 `IReadOnlyList<KeyValuePair<string, string>> HttpHeaders => [];`。在 `loadfile` 前，`MpvPlaybackEngine` 先执行 `change-list http-header-fields clr ""`，再对每个请求头执行 `change-list http-header-fields append "<名称>: <值>"`。`append` 将整段值作为一项，因此 Jellyfin 的 `Authorization: MediaBrowser Client=…, Token=…` 中逗号不会被拆分；Emby 使用 `X-Emby-Token: <令牌>`。本地文件的空请求头会清除前一次服务器播放留下的值。mpv 和应用的日志都不写请求头。
-- **断网**（UX-SRC-22）：mpv 的 `paused-for-cache` 变为真且缓存耗尽，或者 `end-file` 带网络错误时，`PlayerViewModel` 进入 `Reconnecting`：显示提示，每 3 秒试一次 `GET /System/Info/Public`；能连上时从断开的位置重新 `loadfile`；15 秒仍不通时进入 `ConnectionLost`，弹对话框。“重试”重复一轮，“退出播放”照常保存观看进度。
+- **断网**（UX-SRC-22）：mpv 因缓存暂停超过 5 秒、收到带错误的 `end-file`，或远程流提前到达 EOF 时，`PlayerViewModel` 进入 `Reconnecting`。远程跳转在 mpv 重启播放、脱离跳转与 EOF 状态、缓存数据覆盖新位置后更新进度。若跳转期间收到 EOF，缓存未到达片尾时沿用最后确认的位置并触发重连。重连每 3 秒试一次 `GET /System/Info/Public`；流已失败时从断开的位置重新 `loadfile`。15 秒仍不通时显示对话框，“重试”重复一轮，“退出播放”照常保存观看进度。
 - Core 的 `IMediaAvailability.Check(string path)` 返回 `Available`、`MissingFile`、`ServerOffline` 或 `ServerExpired`，后两种包含服务器名。`PlaybackLauncher`、`HomeViewModel`、`RecentViewModel`、`TitleDetailViewModel` 共用此判断。`IVideoSourceFactory` 按 `media_item.server_id` 选择本地或服务器来源；不可用时界面按 UX-SRC-19、UX-SRC-25 提示，不进入播放页。
 
 ## 6. 字幕读取
 
 - **内封字幕**：沿用现有的 MKV、MP4 读取器，读的流换成 `HttpRangeStream`。它是可定位的只读 `Stream`，长度取媒体源的 `Size`，每次读按 1 MiB 对齐发 `Range: bytes=a-b` 请求，最近用过的 16 块放内存。MKV 读取器有 `Cues` 时只读字幕所在的块，一条 600 句的轨大约读几十块；没有 `Cues` 时要顺序读完整个文件，读取进度照常显示，可以取消。
-- **外挂字幕**：从 `MediaStreams` 里取 `Type = Subtitle`、`IsExternal`、文字格式（`srt`、`ass`、`ssa`）的条目，按原格式请求 `…/Subtitles/{index}/Stream.{原格式}`，下载到 `Cache\server-subtitles\<服务器行 ID>-<条目 ID>-<流序号>.<格式>`。`SubtitleTrack.ExternalPath` 指向缓存文件，读条目和 ASS 原样模式（`AddSubtitleFile`）都使用这个本地路径。Jellyfin 对“请求格式与原格式相同”的外挂字幕直接返回原文件（只转成 UTF-8，见 `SubtitleEncoder.GetSubtitles`）；Emby 待实测。轨道 ID 用 `file:<文件名>`（`Path` 可读时），否则 `ext:<index>`。
+- **外挂字幕**：从 `MediaStreams` 里取 `Type = Subtitle`、`IsExternal`、文字格式（`srt`、`ass`、`ssa`）的条目，按原格式请求 `…/Subtitles/{index}/Stream.{原格式}`，下载到 `Cache\server-subtitles\<服务器行 ID>-<条目 ID>-<流序号>.<格式>`。`SubtitleTrack.ExternalPath` 指向缓存文件，读条目和 ASS 原样模式（`AddSubtitleFile`）都使用这个本地路径。Jellyfin 对同格式请求返回转为 UTF-8 的源字幕（见 `SubtitleEncoder.GetSubtitles`）。Emby 4.10.3.0 实测返回的 SRT 换行为 LF，统一换行后内容与源文件逐字节相同。轨道 ID 用 `file:<文件名>`（`Path` 可读时），否则 `ext:<index>`。
 - **代码组织**：从 `LocalSubtitleSource` 拆出 `EmbeddedSubtitleReader`（给定流和容器格式，列轨、读条目）。`LocalSubtitleSource` 组合它和 `ExternalSubtitleFinder`；新的 `ServerSubtitleSource` 组合它和服务器外挂字幕。`ISubtitleSourceFactory` 按视频来源的类型选实现。两种来源读出的同一条轨，条目和 `source_hash` 必须一致（第 9 节用合成样片验证）。
 - 服务器的字幕接口不用于内封字幕：它要先在服务器上用 ffmpeg 抽出整条轨（第一次要读完整个文件），并按自己的格式重新输出，文本可能与本地读出的不同，译文就不能共用。
 
@@ -116,4 +116,4 @@
 | Core | `TitleMergePlanner`：有无 TMDB ID、本地后匹配合并、重新匹配后归位、多台服务器；`ProgressConflictResolver`：服务器更新、本机更新、本机写上去的、离线补写时被别处覆盖 |
 | Infrastructure | 两家客户端用假 `HttpMessageHandler` 和自写的 JSON 夹具（虚构片名），检查路由、认证头、分页、401、类型判断；`HttpRangeStream` 用内存里的假服务器检查分段、缓存和越界；用 `scripts/` 生成的合成 MKV、MP4 样片，分别经本地文件流和 `HttpRangeStream` 读取，条目和 `source_hash` 必须相同；发现报文的解析；迁移 `0015` |
 | Presentation | 连接对话框状态机、设置服务器行的各种状态、离线时的卡片和播放按钮、重连状态的计时（假时钟） |
-| 真实服务器 | 手动验收：将 Jellyfin 12.4 和 Emby 4.10.3.0 免安装包解压到 `tmp/servers/`，依次占用 `localhost:8096`；按 SRC-01 的验收标准走一遍，并确认本文标“待实测”的 Emby 行为。使用合成测试媒体和只读片源，数据留在 `tmp/servers/`，不进仓库 |
+| 真实服务器 | 使用 Jellyfin 12.4.0 和 Emby 4.10.3.0、合成样片与只读片源，验证登录、同步、原文件播放、字幕、译文缓存和进度。详见 [SRC-01 验收](../tasks/2026-12-13-media-server/acceptance.md)。 |

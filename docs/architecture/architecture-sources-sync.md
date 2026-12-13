@@ -1,9 +1,7 @@
 # 架构：媒体服务器同步与进度
 
 用途：定义 Jellyfin、Emby 媒体条目的同步、资料与图片缓存、观看进度上报、冲突处理和离线补写；服务器接入总方案见 [architecture-sources.md](architecture-sources.md)。
-更新：2026-12-13，v1.0（拆分媒体服务器同步和进度同步规则）。
-
-全文为目标规则，尚未实现。
+更新：2026-12-13，v1.1（补充续播阈值实测）。
 
 ## 1. 同步
 
@@ -32,7 +30,7 @@
 
 - Core 新增 `IPlaybackReporter`：`Started(string mediaId, TimeSpan position)`、`Progress(mediaId, position, bool paused)`、`Stopped(mediaId, position, bool completed)`。`WatchProgressTracker` 在开始播放、暂停、结束、退出和每 30 秒时调用它；本地文件用空实现。
 - 服务器实现 `ServerPlaybackReporter` 把调用排进这台服务器的发送队列（串行，不阻塞界面），分别发 `Sessions/Playing`、`Sessions/Playing/Progress`、`Sessions/Playing/Stopped`，正文带 `ItemId`、`MediaSourceId`、`PositionTicks`、`IsPaused`、`PlayMethod = DirectPlay`、`PlaySessionId`（每次播放一个新 GUID）。`completed` 为真时另发“标为已看”。成功后写 `watch_history.pushed_utc`。
-- 服务器自己也会在停止时按它的阈值（默认播到 90% 后）标为已看；与本机的阈值不同时以先到的为准，不再纠正。
+- 服务器停止播放时按媒体库自己的阈值保存续播位置或标为已看。Jellyfin 12.4.0 的测试库默认清除了约 1 分钟的续播位置，7 分 58 秒可以保留。Emby 4.10.3.0 的测试剧集库将最短续播时长设为 0 后，Sessions 上报的 5 秒位置可在 `UserData` 读回。
 
 ### 2.2 读回与冲突
 
