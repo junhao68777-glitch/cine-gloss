@@ -6,6 +6,8 @@ param(
     [string] $Exe,
     [string] $UpdateSource,
     [switch] $MpvLog,
+    # Background test input: the CineGloss.TestInput pipe (keys, pointer) and gamepad emulation, both usable without the foreground window.
+    [switch] $TestInput,
     [ValidateSet('warn', 'v', 'debug')] [string] $MpvLogLevel = 'warn'
 )
 
@@ -29,6 +31,10 @@ if ($MpvLog) {
     $start.Environment['CINEGLOSS_MPV_LOG'] = '1'
     $start.Environment['CINEGLOSS_MPV_LOG_LEVEL'] = $MpvLogLevel
 }
+if ($TestInput) {
+    $start.Environment['CINEGLOSS_TEST_INPUT'] = '1'
+    $start.Environment['CINEGLOSS_GAMEPAD_EMULATION'] = '1'
+}
 if ($Library) {
     $start.Environment['CINEGLOSS_DEV_LIBRARY'] = $Library
 }
@@ -40,5 +46,18 @@ if ($File) {
 }
 
 $process = [System.Diagnostics.Process]::Start($start)
-try { $process.Id }
+try {
+    if ($TestInput) {
+        # Keep the test window behind the user's windows; it never takes the foreground.
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        while ($process.MainWindowHandle -eq 0 -and -not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 200
+            $process.Refresh()
+        }
+        if ($process.MainWindowHandle -ne 0) {
+            & (Join-Path $PSScriptRoot 'Invoke-AppWindow.ps1') -Action SendToBack -ProcessId $process.Id
+        }
+    }
+    $process.Id
+}
 finally { $process.Dispose() }

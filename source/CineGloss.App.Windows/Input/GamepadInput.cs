@@ -58,9 +58,9 @@ internal sealed class GamepadInput : IDisposable
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
             windowActive = false;
-            StopReading();
             ReleaseActiveHandler();
             interpreter.Reset();
+            UpdateTimerState();
         }
         else
         {
@@ -96,7 +96,8 @@ internal sealed class GamepadInput : IDisposable
 
     private void UpdateTimerState()
     {
-        var shouldRun = !disposed && windowActive && (currentGamepad is not null || emulation);
+        // Emulated input keeps working in the background, so test scripts need not take the foreground window.
+        var shouldRun = !disposed && (emulation || (windowActive && currentGamepad is not null));
         if (shouldRun && !reading)
         {
             lastTick = clock.Elapsed;
@@ -120,7 +121,7 @@ internal sealed class GamepadInput : IDisposable
     // One reading per rendered frame keeps cursor steps even (a 16 ms dispatcher tick fired every 15-31 ms).
     private void OnRendering(object? sender, object args)
     {
-        if (disposed || !windowActive)
+        if (disposed || !(windowActive || emulation))
             return;
 
         var now = clock.Elapsed;
@@ -159,7 +160,7 @@ internal sealed class GamepadInput : IDisposable
     private GamepadReading ReadMerged()
     {
         var real = default(GamepadReading);
-        if (currentGamepad is { } pad)
+        if (windowActive && currentGamepad is { } pad)
         {
             var r = pad.GetCurrentReading();
             real = new GamepadReading(

@@ -557,12 +557,14 @@ public sealed partial class PlayerPage : Page
 
     private void OnPointerPressedActivity(object sender, PointerRoutedEventArgs e) => HandlePointer(e, pressed: true);
 
-    private void HandlePointer(PointerRoutedEventArgs e, bool pressed)
+    private void HandlePointer(PointerRoutedEventArgs e, bool pressed) => HandlePointerAt(e.GetCurrentPoint(PlayerRoot).Position, pressed);
+
+    private void HandlePointerAt(Point inPlayerRoot, bool pressed)
     {
         HostWindow.Gamepad.MarkOtherInput();
         gamepadCursor?.Hide();
         pointerInRoot = true;
-        lastPointerInRoot = e.GetCurrentPoint(PlayerRoot).Position;
+        lastPointerInRoot = inPlayerRoot;
         var inSubtitles = InSubtitleArea(lastPointerInRoot);
         shiftLock.SetPointerInside(inSubtitles);
         // Moving over the subtitles, or toward them while the bar is hidden, is reading; a click still asks for the controls.
@@ -571,7 +573,9 @@ public sealed partial class PlayerPage : Page
         UpdateHover();
     }
 
-    private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
+    private void OnRootPointerExited(object sender, PointerRoutedEventArgs e) => PointerLeftRoot();
+
+    private void PointerLeftRoot()
     {
         pointerInRoot = false;
         shiftLock.SetPointerInside(false);
@@ -930,31 +934,34 @@ public sealed partial class PlayerPage : Page
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (HandleKey(e.Key, control))
+            e.Handled = true;
+    }
+
+    public bool HandleKey(VirtualKey key, bool control)
+    {
         HostWindow.Gamepad.MarkOtherInput();
         if (TraceOverlay.IsOpen)
         {
-            if (e.Key == VirtualKey.Escape)
-            {
-                e.Handled = true;
-                TraceOverlay.Close();
-            }
-            return;
+            if (key != VirtualKey.Escape)
+                return false;
+            TraceOverlay.Close();
+            return true;
         }
         if (viewModel is not { } vm)
-            return;
-        if (e.Key == VirtualKey.Escape)
+            return false;
+        if (key == VirtualKey.Escape)
         {
-            e.Handled = true;
             BackFromInput(vm);
-            return;
+            return true;
         }
         if (openFlyout is not null || FocusManager.GetFocusedElement(XamlRoot) is TextBox)
-            return;
-        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        if (VirtualKeyMap.ToChord(e.Key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
-            return;
-        e.Handled = true;
+            return false;
+        if (VirtualKeyMap.ToChord(key, control) is not { } chord || !KeyboardBindings.Default.TryGetValue(chord, out var command))
+            return false;
         ApplyAction(vm.Handle(command, IsFullScreen));
+        return true;
     }
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel?.Handle(new(InputAction.TogglePlay));

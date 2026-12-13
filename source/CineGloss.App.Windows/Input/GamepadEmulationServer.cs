@@ -7,7 +7,8 @@ namespace CineGloss.App.Windows.Input;
 
 internal sealed class GamepadEmulationServer : IDisposable
 {
-    public const string PipeName = "CineGloss.GamepadEmulation";
+    /// <summary>One pipe per process, so parallel test runs each drive their own window.</summary>
+    public static string PipeName { get; } = $"CineGloss.GamepadEmulation.{Environment.ProcessId}";
 
     private readonly object gate = new();
     private readonly CancellationTokenSource cts = new();

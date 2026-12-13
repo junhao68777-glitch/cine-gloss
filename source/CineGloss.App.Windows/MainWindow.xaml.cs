@@ -15,6 +15,7 @@ namespace CineGloss.App.Windows;
 public sealed partial class MainWindow : Window
 {
     private bool closing;
+    private readonly TestInputServer? testInput;
     internal Frame ContentRoot => RootFrame;
     internal PageNavigator Navigator { get; }
     internal GamepadInput Gamepad { get; }
@@ -29,6 +30,8 @@ public sealed partial class MainWindow : Window
         var emulation = Environment.GetEnvironmentVariable("CINEGLOSS_GAMEPAD_EMULATION") == "1";
         Gamepad = new GamepadInput(this, DispatcherQueue, () => RootFrame.Content as IGamepadHandler, emulation);
         FocusDriver.IsGamepadInput = () => Gamepad.LastInputWasGamepad;
+        if (Environment.GetEnvironmentVariable("CINEGLOSS_TEST_INPUT") == "1")
+            testInput = new TestInputServer(DispatcherQueue, new TestInputDriver(RootFrame, Gamepad).Execute);
         RootFrame.Navigated += OnRootNavigated;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
@@ -55,6 +58,7 @@ public sealed partial class MainWindow : Window
     {
         RootFrame.Navigated -= OnRootNavigated;
         Gamepad.Dispose();
+        testInput?.Dispose();
         if (RootFrame.Content is PlayerPage player)
             await player.CloseAsync();
     }

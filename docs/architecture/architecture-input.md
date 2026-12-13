@@ -1,7 +1,7 @@
 # 架构：输入
 
-用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标、下拉框和横排卡片翻页；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
-更新：2026-12-05，v1.4（记录退出全屏、DropdownBox 的实际接口和横排滚轮处理；v1.3 加第 1.2 节返回顺序里的“退出全屏”、第 5 节下拉框和横排卡片翻页的目标规则；v1.2 `TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
+用途：键盘、手柄和虚拟光标的技术方案：统一动作与上下文、控制栏唤出、手柄读取、焦点导航、虚拟光标、下拉框和横排卡片翻页、后台测试输入；字幕命中表和查词卡片见 [architecture-player.md](architecture-player.md) 3.5，总览见 [architecture.md](architecture.md)。
+更新：2026-12-13，v1.5（加第 6 节后台测试输入，手柄模拟管道按进程区分并在窗口失活时照常读取；v1.4 记录退出全屏、DropdownBox 的实际接口和横排滚轮处理；v1.3 加第 1.2 节返回顺序里的“退出全屏”、第 5 节下拉框和横排卡片翻页的目标规则；v1.2 `TogglePlay` 和暂停状态不再唤出或锁定控制栏；v1.1 控制栏淡出后鼠标和虚拟光标只在唤出范围里唤出控制栏；v1.0 从 architecture-player.md 第 5 节移出；加控制栏唤出规则，手柄改为按帧读取，虚拟光标去掉吸附）。
 
 ## 1. 统一动作与上下文（INP 系列）
 
@@ -28,7 +28,7 @@
 - 窗口激活时按帧读取：订阅 `Microsoft.UI.Xaml.Media.CompositionTarget.Rendering`，每帧读一次（16 ms 的 `DispatcherQueueTimer` 实际间隔在 15～31 ms 之间跳动，光标移动不匀，所以不用它）。两次读取的间隔用单调时钟计算。Core 的 `GamepadInterpreter` 把读数转成按下、连发、松开：扳机 ≥ 0.5 按下、< 0.3 松开；左摇杆按主轴转成四个方向，幅度 ≥ 0.5 按下、< 0.3 松开；方向键和左摇杆方向按住 400 ms 后每 100 ms 连发一次，其余按键不连发。连发按时间判断，与读取频率无关。
 - 窗口失活、手柄断开、换页时释放持续动作并取消订阅；恢复后以当前读数为基线，按住的键要先松开才会再次触发。
 - 不启用 WinUI 的手柄转键盘路由（`GamepadKeyRouting`）。XAML 收不到手柄按键，焦点移动和确认由第 3 节的焦点驱动完成。
-- 开发调试：环境变量 `CINEGLOSS_GAMEPAD_EMULATION=1` 时，应用从命名管道 `CineGloss.GamepadEmulation` 读入模拟按键（脚本 `scripts/Send-Gamepad.ps1`），与真实读数合并后走同一条路径；没有真手柄时也照常按帧读取；未设置时不建管道。
+- 开发调试：环境变量 `CINEGLOSS_GAMEPAD_EMULATION=1` 时，应用从命名管道 `CineGloss.GamepadEmulation.<进程号>` 读入模拟按键（脚本 `scripts/Send-Gamepad.ps1`），与真实读数合并后走同一条路径；没有真手柄、窗口失活时也照常按帧读取，失活期间只用模拟读数，不读真手柄；未设置时不建管道。用法见第 6 节。
 
 ## 3. 焦点导航（UX-NAV-09、UX-VIS-03）
 
@@ -66,3 +66,21 @@
   - `Previous(cards, offset, viewport, margin)`：设当前第一张完整可见的卡片为 j，目标 = `cards[j].Start + cards[j].Width + margin − viewport`，返回第一张 `Start − margin ≥ 目标 − 1` 的卡片的 `Start − margin`，不小于 0；j 因此成为最后一张完整可见的卡片。
   - 滚动用 `ChangeView` 带动画（约 400 ms）；`ViewChanged`、`SizeChanged` 时刷新按钮可用状态（`offset > 1` 可向左，`offset < maxOffset − 1` 可向右）。
 - 焦点移到看不全的卡片时的自动滚动不变（UX-VIS-04）。
+
+## 6. 后台测试输入（开发调试）
+
+测试脚本操作应用时不动用户的真实鼠标、键盘焦点和前台窗口，用户可以照常用电脑。只在开发和测试时开启，正式使用不建管道。
+
+- 启动：`scripts/Start-App.ps1 -TestInput` 设置 `CINEGLOSS_TEST_INPUT=1` 和 `CINEGLOSS_GAMEPAD_EMULATION=1`，等窗口出现后把它放到所有窗口最底层（不激活），输出进程号。要拿进程号时在同一个 PowerShell 里用 `& scripts/Start-App.ps1` 调用；另起 `pwsh` 并把输出赋给变量会一直等到应用退出，因为应用继承了输出管道。
+- 操作：`scripts/Invoke-AppWindow.ps1 -Action <动作> -ProcessId <进程号>`，同时开着多个 CineGloss 窗口时必须给进程号（并行会话各测各的）。
+  - `Screenshot`：`scripts/Capture-Window.cs` 用 Windows.Graphics.Capture 截这个窗口，窗口被遮住也能截到，包括 SwapChainPanel 里的视频，不画鼠标指针；输出灰度均值和标准差。最小化的窗口截不到，脚本先把它不激活地还原到最底层再截。图片必须放在 `tmp/` 下。
+  - `Resize`、`SendToBack`：改窗口大小（物理像素）、放到最底层，都不激活窗口。
+  - `Click`、`MoveCursor`、`Leave`、`Key`、`Type`、`State`：经命名管道 `CineGloss.TestInput.<进程号>` 发给应用，每行一条命令，应用回一行 `ok …` 或 `error …`，脚本遇到 `error` 抛出异常。坐标是相对窗口左上角的像素，与截图一致。
+  - `CursorState`：读系统指针是否显示，只读。
+- 应用内实现：`TestInputServer` 负责管道收发，把每行交给界面线程上的 `TestInputDriver` 执行。
+  - 按键：先交给当前页面的 `IKeyHandler.HandleKey(key, control)`（`ShellPage`、`PlayerPage` 的真实按键处理也走这个方法），页面不处理时再按焦点元素处理：Tab 和方向键用 `FocusManager.TryMoveFocus`，Enter、Space 走第 3 节的确认，Esc 关闭弹出层。文本框里只模拟 Space、Tab、Esc；Enter 等文本框自己的按键处理不模拟，回复里注明未处理。
+  - 输入文字：替换焦点文本框的选中内容；焦点不在文本框时回复 `error`。
+  - 点击：`VisualTreeHelper.FindElementsInHostCoordinates` 先查打开的弹出层，再查页面，取最上层的元素，沿父级找第一个能确认（第 3 节的自动化接口）或能获得焦点的元素，先聚焦再确认。点在对话框外不做任何事，点在弹出菜单外关闭它。`PlayerPage` 另外收到一次按下（`ITestPointerHandler`），与真实点击一样报告活动。
+  - 指针移动：只有 `PlayerPage` 处理（`ITestPointerHandler`），换算到 `PlayerRoot` 坐标后与真实指针事件走同一个方法（控制栏唤出、字幕悬停查词、模糊行指向）；是否进入控制栏、查词卡片按命中测试判断。其他页面只记一次非手柄输入。`Leave` 等同指针离开播放页。
+  - `State` 回复当前页面、焦点元素、打开的弹出层数和缩放比例，不截图也能确认操作结果。
+- 局限：管道不经过系统输入，以下仍需真实输入或人工检查：XAML 控件自带的按键行为（文本框里的 Enter、滑块和列表的方向键）、悬停提示和悬停动画、进度条拖动、双击全屏。

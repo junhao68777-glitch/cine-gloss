@@ -70,8 +70,7 @@ internal static class FocusDriver
     {
         if (target is Control { IsEnabled: false })
             return false;
-        var peer = FrameworkElementAutomationPeer.FromElement(target) ?? FrameworkElementAutomationPeer.CreatePeerForElement(target);
-        switch (peer)
+        switch (Peer(target))
         {
             case IInvokeProvider invoke:
                 invoke.Invoke();
@@ -92,6 +91,14 @@ internal static class FocusDriver
                 return false;
         }
     }
+
+    /// <summary>Whether <see cref="Activate"/> has an action for the element.</summary>
+    internal static bool CanActivate(FrameworkElement target) =>
+        target is not Control { IsEnabled: false } &&
+        Peer(target) is IInvokeProvider or IToggleProvider or IExpandCollapseProvider or ISelectionItemProvider;
+
+    private static AutomationPeer? Peer(FrameworkElement target) =>
+        FrameworkElementAutomationPeer.FromElement(target) ?? FrameworkElementAutomationPeer.CreatePeerForElement(target);
 
     public static bool More(XamlRoot root) =>
         FocusManager.GetFocusedElement(root) is DependencyObject focused &&

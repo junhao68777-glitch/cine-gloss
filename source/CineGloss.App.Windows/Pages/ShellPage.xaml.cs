@@ -27,7 +27,7 @@ using CoreKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 
 namespace CineGloss.App.Windows.Pages;
 
-public sealed partial class ShellPage : Page, IGamepadHandler
+public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
 {
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
@@ -433,25 +433,33 @@ public sealed partial class ShellPage : Page, IGamepadHandler
     private void OnTv(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Tv), true);
     private void OnSettings(object sender, RoutedEventArgs e) => Host.MainWindow.Navigator.Navigate(new PageRequest(PageKey.Settings), true);
 
-    private async void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreKeyStates.Down);
+        if (HandleKey(e.Key, control))
+            e.Handled = true;
+    }
+
+    public bool HandleKey(VirtualKey key, bool control)
     {
         Host.MainWindow.Gamepad.MarkOtherInput();
-        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreKeyStates.Down);
-        if (!control && MoveFromButton(e.Key))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (VirtualKeyMap.ToChord(e.Key, control) is not { } key ||
-            !KeyboardBindings.Default.TryGetValue(key, out var command) ||
+        if (!control && MoveFromButton(key))
+            return true;
+        if (VirtualKeyMap.ToChord(key, control) is not { } chord ||
+            !KeyboardBindings.Default.TryGetValue(chord, out var command) ||
             command.Action is not (InputAction.OpenFile or InputAction.Back or InputAction.Search))
-            return;
-        e.Handled = true;
-        if (command.Action == InputAction.OpenFile)
+            return false;
+        RunKeyCommand(command.Action);
+        return true;
+    }
+
+    private async void RunKeyCommand(InputAction action)
+    {
+        if (action == InputAction.OpenFile)
             await OpenFileAsync();
-        else if (command.Action == InputAction.Search)
+        else if (action == InputAction.Search)
             OpenSearch();
-        else if (command.Action == InputAction.Back)
+        else if (action == InputAction.Back)
         {
             if (!FocusDriver.ClosePopup(XamlRoot))
                 Host.MainWindow.Navigator.GoBack();

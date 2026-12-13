@@ -1,17 +1,25 @@
 param(
     [Parameter(Mandatory)]
-    [string[]] $Commands
+    [string[]] $Commands,
+    # The app's process id, as printed by scripts/Start-App.ps1. Required when several CineGloss windows are open.
+    [int] $ProcessId
 )
 
 $ErrorActionPreference = 'Stop'
 
-$pipe = [System.IO.Pipes.NamedPipeClientStream]::new('.', 'CineGloss.GamepadEmulation', [System.IO.Pipes.PipeDirection]::Out)
+if (-not $ProcessId) {
+    $apps = @(Get-Process -Name CineGloss -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0)
+    if ($apps.Count -ne 1) { throw "Found $($apps.Count) CineGloss windows; pass -ProcessId (scripts/Start-App.ps1 prints it)." }
+    $ProcessId = $apps[0].Id
+}
+$pipeName = 'CineGloss.GamepadEmulation.{0}' -f $ProcessId
+$pipe = [System.IO.Pipes.NamedPipeClientStream]::new('.', $pipeName, [System.IO.Pipes.PipeDirection]::Out)
 try {
     try {
         $pipe.Connect(3000)
     }
     catch {
-        throw 'Gamepad emulation pipe not found. Start the app with CINEGLOSS_GAMEPAD_EMULATION=1.'
+        throw "Gamepad emulation pipe $pipeName not found. Start the app with scripts/Start-App.ps1 -TestInput (CINEGLOSS_GAMEPAD_EMULATION=1)."
     }
 
     $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
