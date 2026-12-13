@@ -231,6 +231,7 @@ public sealed class LibraryServiceTests : IDisposable
         }
         public IReadOnlyList<LibraryTitleSummary> ListTitles(MediaKind kind) => inner.ListTitles(kind);
         public LibraryTitleDetail? GetTitle(long titleId) => inner.GetTitle(titleId);
+        public void SetPreferredSource(long titleId, string? source) => inner.SetPreferredSource(titleId, source);
         public IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit) => inner.ListProbePending(version, limit);
         public void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version) =>
             inner.SaveProbe(mediaId, tech, frameFile, version);

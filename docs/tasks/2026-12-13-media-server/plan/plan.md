@@ -457,7 +457,7 @@ public static class ServerTechMapper
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `68811fb`，39 项定向测试通过。
 
 ### 实施步骤
 
@@ -566,7 +566,7 @@ CREATE TABLE server_pending_progress (
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试** `SqliteMediaServerRepositoryTests`（临时目录里的新数据库）：
+- [x] **步骤 1：写测试** `SqliteMediaServerRepositoryTests`（临时目录里的新数据库）：
   - `Apply_sync_attaches_to_local_title_with_same_tmdb`：本地作品 `tmdb_id = 1399`，服务器剧 TMDB 1399 → 单集挂在本地作品下，没有新建作品。
   - `Apply_sync_creates_server_title_without_tmdb`：`group_key` 为 `srv:...`，`source = 'server'`。
   - `Apply_sync_marks_unseen_items_missing`。
@@ -575,8 +575,8 @@ CREATE TABLE server_pending_progress (
   - `Reconnect_restores_items_by_path`。
   - `Server_items_are_listed_but_not_probed_or_queued`：`ListTitles` 有，`ListProbePending`、`ListMetadataPending` 没有。
   - `Pending_progress_keeps_latest_per_media`。
-- [ ] **步骤 2：实现**迁移和仓储改动。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**迁移和仓储改动。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~Storage"

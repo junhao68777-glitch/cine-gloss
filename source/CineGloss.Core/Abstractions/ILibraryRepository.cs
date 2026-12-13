@@ -11,6 +11,7 @@ public interface ILibraryRepository
     ScanApplyResult ApplyScan(long rootId, ScanChanges changes, Func<string, bool> fileExists, DateTimeOffset scannedUtc);
     IReadOnlyList<LibraryTitleSummary> ListTitles(MediaKind kind);
     LibraryTitleDetail? GetTitle(long titleId);
+    void SetPreferredSource(long titleId, string? source);
     IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit);
     void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version);
     IReadOnlyList<MetadataTarget> ListMetadataPending(bool includeFailed);
