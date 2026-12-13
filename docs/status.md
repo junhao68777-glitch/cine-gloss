@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-13（需求 v2.2：远程视频来源定为先接 Jellyfin、Emby。媒体服务器产品设计定稿）。
+更新：2026-12-13（需求 v2.2：远程视频来源定为先接 Jellyfin、Emby。媒体服务器产品设计与技术方案定稿）。
 
 ## 阶段
 
@@ -32,4 +32,4 @@
 
 ## 下一步
 
-自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。远程视频来源（SRC-01 Jellyfin、Emby）的产品设计已定稿（[product-design-sources.md](product-design/product-design-sources.md)），下一步按两家的最新接口文档在 `architecture/` 写实现方案。
+自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）立项前另行规划。远程视频来源（SRC-01 Jellyfin、Emby）的产品设计（[product-design-sources.md](product-design/product-design-sources.md)）和技术方案（[architecture-sources.md](architecture/architecture-sources.md)）已定稿，下一步写开发计划（`docs/tasks/`），并准备一台 Jellyfin 和一台 Emby 测试服务器。
