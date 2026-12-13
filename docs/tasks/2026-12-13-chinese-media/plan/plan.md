@@ -164,7 +164,7 @@
 
 **失败与回滚：** 纯文档改动，修正后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 通过，规格和验收骨架已登记，文档大小与相对链接检查通过（60555ef）。
 
 ### 实施步骤
 
@@ -209,8 +209,8 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：写 `ChineseNumberTests`**：`[Theory]` `Parses`：`("一",1)`、`("两",2)`、`("十",10)`、`("十二",12)`、`("二十",20)`、`("二十三",23)`、`("九十九",99)`、`("12",12)`；`[Theory]` `Rejects` 返回 null：`""`、`"零"`、`"十十"`、`"一百"`、`"二三"`。阿拉伯数字也由 `Parse` 处理（`int.TryParse` 用 `NumberStyles.None` 和不变区域）。
-- [ ] **步骤 2：在 `FileNameIdentifierTests` 加用例**（原有用例一字不改）：
+- [x] **步骤 1：写 `ChineseNumberTests`**：`[Theory]` `Parses`：`("一",1)`、`("两",2)`、`("十",10)`、`("十二",12)`、`("二十",20)`、`("二十三",23)`、`("九十九",99)`、`("12",12)`；`[Theory]` `Rejects` 返回 null：`""`、`"零"`、`"十十"`、`"一百"`、`"二三"`。阿拉伯数字也由 `Parse` 处理（`int.TryParse` 用 `NumberStyles.None` 和不变区域）。
+- [x] **步骤 2：在 `FileNameIdentifierTests` 加用例**（原有用例一字不改）：
 
 ```csharp
 [Theory]
@@ -234,15 +234,15 @@ public void Identifies_chinese_episodes(string path, string title, string key, i
   - `Rejects_mismatched_chinese_season`：`@"D:\剧\某剧\第二季\某剧.S01E05.mkv"` → null；`@"D:\剧\某剧\S03\第一季 第5集.mkv"` → null。
   - `Rejects_episode_without_any_title`：`@"D:\S01E01.mkv"` → null（只有盘符，没有片名文件夹）。
   - `Version_is_3`：`Assert.Equal(3, FileNameIdentifier.Version)`。
-- [ ] **步骤 3：实现 `ChineseNumber.Parse`**，按规格依据 A 第 6 条。
-- [ ] **步骤 4：改 `FileNameIdentifier`**，按规格依据 A 第 1～8 条：
+- [x] **步骤 3：实现 `ChineseNumber.Parse`**，按规格依据 A 第 6 条。
+- [x] **步骤 4：改 `FileNameIdentifier`**，按规格依据 A 第 1～8 条：
   - 正则边界改为 `(?<![A-Za-z0-9])` / `(?![A-Za-z0-9])`（`SeasonEpisode`、`AlternateSeasonEpisode`、`EpisodeOnly`、`ReleaseTag`）。
   - `SeasonDirectory` 扩成三种写法。
   - 新增 `[GeneratedRegex]`：`BracketSegment`（`【[^【】]*】|\[[^\[\]]*\]`）、`ChineseEpisode`（`第\s*([0-9]{1,3}|[零〇一二两三四五六七八九十]{1,3})\s*[集话話]`）、`ChineseSeason`（`第\s*([0-9]{1,2}|[零〇一二两三四五六七八九十]{1,3})\s*季`）、`EpisodeTag`（`EP([0-9]{1,3})`，不区分大小写）、`StandaloneSeason`（`S([0-9]{1,2})`，带边界，不区分大小写）、`TotalEpisodes`（`全\s*[0-9]+\s*集`）。
   - 私有辅助方法：`StripBrackets(string)`、`FolderTitle(string[] parts, bool parentIsSeason, out int? year)`、`TrimSeasonSuffix(string)`。
   - `Tv(...)` 增加“剧名为空时取文件夹名”的分支和文件夹年份；键的规则不变（`tv:` + `Normalize(title)`）。
   - `Version = 3`。
-- [ ] **步骤 5：编译和定向测试**（目录 `E:\watch`）：
+- [x] **步骤 5：编译和定向测试**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
