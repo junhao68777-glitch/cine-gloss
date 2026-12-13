@@ -3,7 +3,10 @@ using CineGloss.Core.Playback;
 
 namespace CineGloss.Core.Abstractions;
 
-public sealed record WatchHistoryEntry(MediaItem Item, WatchRecord Record);
+public sealed record WatchHistoryEntry(MediaItem Item, WatchRecord Record)
+{
+    public bool FromOtherDevice { get; init; }
+}
 
 public interface IWatchHistoryRepository
 {

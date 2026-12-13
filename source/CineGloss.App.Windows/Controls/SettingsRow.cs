@@ -13,7 +13,7 @@ namespace CineGloss.App.Windows.Controls;
 public sealed partial class SettingsRow : UserControl
 {
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
-        nameof(Label), typeof(string), typeof(SettingsRow), new PropertyMetadata(string.Empty, (d, e) => ((SettingsRow)d).label.Text = (string)e.NewValue));
+        nameof(Label), typeof(string), typeof(SettingsRow), new PropertyMetadata(string.Empty, (d, e) => ((SettingsRow)d).UpdateLabel((string)e.NewValue)));
 
     public static readonly DependencyProperty HintProperty = DependencyProperty.Register(
         nameof(Hint), typeof(string), typeof(SettingsRow), new PropertyMetadata(null, (d, _) => ((SettingsRow)d).UpdateHint()));
@@ -25,9 +25,14 @@ public sealed partial class SettingsRow : UserControl
         nameof(Control), typeof(UIElement), typeof(SettingsRow), new PropertyMetadata(null, (d, e) => ((SettingsRow)d).host.Content = e.NewValue));
 
     private readonly Grid root = new() { ColumnSpacing = 14, MinHeight = 54, Padding = new Thickness(18, 10, 18, 10) };
-    private readonly TextBlock label = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock label = new()
+    {
+        FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed
+    };
     private readonly TextBlock hint = new() { Margin = new Thickness(0, 3, 0, 0), Visibility = Visibility.Collapsed };
     private readonly ContentPresenter host = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+    internal ContentPresenter Details { get; } = new();
 
     public SettingsRow()
     {
@@ -37,6 +42,7 @@ public sealed partial class SettingsRow : UserControl
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(label);
         text.Children.Add(hint);
+        text.Children.Add(Details);
         root.Children.Add(text);
         Grid.SetColumn(host, 1);
         root.Children.Add(host);
@@ -85,6 +91,12 @@ public sealed partial class SettingsRow : UserControl
         hint.Text = Hint ?? string.Empty;
         hint.Visibility = string.IsNullOrEmpty(Hint) ? Visibility.Collapsed : Visibility.Visible;
         hint.Foreground = Palette.Brush(HintIsError ? "CgDangerTextBrush" : "CgFaintBrush");
+    }
+
+    private void UpdateLabel(string text)
+    {
+        label.Text = text;
+        label.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>

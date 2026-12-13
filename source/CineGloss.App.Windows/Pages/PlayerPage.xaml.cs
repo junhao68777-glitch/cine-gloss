@@ -1,3 +1,5 @@
+using CineGloss.Core.MediaServers;
+using CineGloss.Infrastructure.MediaServers;
 using System.ComponentModel;
 using System.Globalization;
 using CineGloss.App.Windows.Controls;
@@ -5,6 +7,9 @@ using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
@@ -41,6 +46,11 @@ namespace CineGloss.App.Windows.Pages;
 
 public sealed partial class PlayerPage : Page
 {
+    private IPlaybackReporter? serverReporter;
+    private EventHandler<ServerNotice>? serverNoticeHandler;
+    private ServerNoticeViewModel? serverNotices;
+    private ContentDialog? reconnectDialog;
+    private string? serverName;
     private static readonly SolidColorBrush SegDoneBrush = new(Color.FromArgb(0xB3, 0x3C, 0xCF, 0x7F));
     private static readonly SolidColorBrush SegActiveBrush = new(Color.FromArgb(0xFF, 0x4C, 0x7D, 0xFF));
     private static readonly SolidColorBrush SegFailedBrush = new(Color.FromArgb(0xFF, 0xFF, 0x6B, 0x6B));
@@ -197,8 +207,32 @@ public sealed partial class PlayerPage : Page
         })));
         var timers = services.GetRequiredService<ITimerFactory>();
         var uiDispatcher = services.GetRequiredService<IUiDispatcher>();
+        var clock = services.GetRequiredService<IClock>();
+        serverNotices = services.GetRequiredService<ServerNoticeViewModel>();
+        serverNotices.PropertyChanged += OnServerNoticeChanged;
+        RenderServerNotices();
+        ServerReconnectMonitor? reconnect = null;
+        if (opening.Source is ServerVideoSource remote)
+        {
+            var info = services.GetRequiredService<IMediaServerRepository>().Find(remote.Media.ServerRowId);
+            serverName = info?.Name ?? "媒体服务器";
+            var item = services.GetRequiredService<IMediaItemRepository>().Find(opening.MediaId);
+            var detail = item?.Binding is { } binding
+                ? services.GetRequiredService<ILibraryRepository>().GetTitle(binding.TitleId)
+                : null;
+            var tech = detail?.Files.FirstOrDefault(file => file.MediaId == opening.MediaId)?.Tech;
+            SidePanel.SetSource($"{serverName} · {remote.Connection.Kind}", MediaTechText.OriginalServerFile(tech));
+            reconnect = new(ct => remote.Client.PingAsync(remote.Connection, ct), timers, clock);
+            serverReporter = services.GetRequiredService<IPlaybackReporter>();
+            serverNoticeHandler = (_, notice) =>
+            {
+                if (notice.ServerRowId == remote.Media.ServerRowId)
+                    uiDispatcher.Post(() => { if (viewModel is { } player) player.Notice = notice; });
+            };
+            serverReporter.Notice += serverNoticeHandler;
+        }
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
-            services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(), timers);
+            services.GetRequiredService<ISettingsStore>(), clock, timers, serverReporter);
         var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
         var clockWatch = Stopwatch.StartNew();
         var translationQueue = services.GetRequiredService<TranslationQueue>();
@@ -238,7 +272,7 @@ public sealed partial class PlayerPage : Page
         SidePanel.TranslationPanel.TraceRequested += OnTraceRequested;
         TraceOverlay.Closed += OnTraceOverlayClosed;
         var cursor = AttachGamepadCursor(lookup, settingsStore);
-        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup, cursor);
+        viewModel = new PlayerViewModel(opening, active, uiDispatcher, timers, tracker, subtitles, lookup, cursor, reconnect);
         if (opening.OpenTranslationPanel)
         {
             SidePanel.ShowTranslationTab();
@@ -273,7 +307,12 @@ public sealed partial class PlayerPage : Page
         {
             var reason = error.Message.Replace(opening.Source.Identity.Path, "<file>", StringComparison.OrdinalIgnoreCase);
             log.Write("playback.failed", $"reason={reason}");
-            var dialog = new ContentDialog { Title = "无法播放这个文件", Content = error.Message, CloseButtonText = "确定", XamlRoot = XamlRoot };
+            var dialog = new ContentDialog
+            {
+                Title = "无法播放这个文件", Content = error.Message, CloseButtonText = "确定",
+                CloseButtonStyle = (Style)Application.Current.Resources["CgPrimaryButtonStyle"],
+                Background = Palette.Brush("CgOverlayBrush"), XamlRoot = XamlRoot
+            };
             await dialog.ShowAsync();
             if (engine == active)
                 HostWindow.Navigator.GoBack();
@@ -281,7 +320,65 @@ public sealed partial class PlayerPage : Page
         catch (PlaybackOpenException) when (engine != active) { }
     }
 
-    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => UpdateView();
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.ConnectionPhase) && viewModel is { } player)
+            _ = RenderReconnectAsync(player);
+        if (e.PropertyName == nameof(PlayerViewModel.Notice))
+            RenderServerNotices();
+        UpdateView();
+    }
+
+    private void OnServerNoticeChanged(object? sender, PropertyChangedEventArgs e) => RenderServerNotices();
+
+    private void RenderServerNotices()
+    {
+        ServerBanner.Message = serverNotices?.ExpiredText ?? "";
+        ServerBanner.IsOpen = serverNotices?.ExpiredText is not null;
+        var progress = ServerNoticeViewModel.ProgressText(viewModel?.Notice);
+        ProgressDeferredBanner.Message = progress ?? "";
+        ProgressDeferredBanner.IsOpen = progress is not null;
+    }
+
+    private void OnServerRelogin(object sender, RoutedEventArgs e)
+    {
+        var host = HostWindow;
+        if (host.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+            ToggleFullscreen();
+        host.Navigator.GoBack();
+        ((App)Application.Current).OpenLibrarySettings();
+    }
+
+    private async Task RenderReconnectAsync(PlayerViewModel player)
+    {
+        var reconnecting = player.ConnectionPhase == ReconnectPhase.Reconnecting;
+        ReconnectOverlay.Visibility = reconnecting ? Visibility.Visible : Visibility.Collapsed;
+        ReconnectRing.IsActive = reconnecting;
+        ReconnectText.Text = $"与服务器‘{serverName}’的连接中断";
+        if (player.ConnectionPhase == ReconnectPhase.Connected && player.Notice?.Kind == ServerNoticeKind.ProgressDeferred)
+            player.Notice = null;
+        if (player.ConnectionPhase != ReconnectPhase.ConnectionLost || reconnectDialog is not null || XamlRoot is null)
+            return;
+
+        var dialog = new ContentDialog
+        {
+            Title = "服务器连接中断",
+            Content = $"连不上‘{serverName}’。已记下播放位置 {TimeText.Format(player.ReconnectPosition)}，下次可以从这里继续。",
+            PrimaryButtonText = "重试", CloseButtonText = "退出播放", DefaultButton = ContentDialogButton.Primary,
+            Background = Palette.Brush("CgOverlayBrush"),
+            XamlRoot = XamlRoot
+        };
+        reconnectDialog = dialog;
+        ContentDialogResult result;
+        try { result = await dialog.ShowAsync(); }
+        finally { reconnectDialog = null; }
+        if (viewModel != player)
+            return;
+        if (result == ContentDialogResult.Primary)
+            player.RetryConnection();
+        else
+            ApplyAction(PlayerViewAction.ExitPlayer);
+    }
 
     private void OnModelChoiceChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -456,6 +553,7 @@ public sealed partial class PlayerPage : Page
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ElementTheme.Dark,
+            Background = Palette.Brush("CgOverlayBrush"),
             Title = "重新翻译这条字幕轨？",
             Content = panel.RetranslateConfirmText,
             PrimaryButtonText = "重新翻译",
@@ -1113,6 +1211,13 @@ public sealed partial class PlayerPage : Page
 
     private async Task CloseCoreAsync()
     {
+        if (serverNotices is not null)
+            serverNotices.PropertyChanged -= OnServerNoticeChanged;
+        serverNotices = null;
+        if (serverReporter is not null)
+            serverReporter.Notice -= serverNoticeHandler;
+        serverReporter = null;
+        serverNoticeHandler = null;
         session = null;
         audioRetry?.Cancel();
         controlsAnimation?.Stop();
@@ -1126,6 +1231,7 @@ public sealed partial class PlayerPage : Page
         if (viewModel is { } vm)
         {
             viewModel = null;
+            reconnectDialog?.Hide();
             vm.Focus.PropertyChanged -= OnPlayerFocusChanged;
             vm.PropertyChanged -= OnViewModelChanged;
             if (vm.Subtitles is { } subs)

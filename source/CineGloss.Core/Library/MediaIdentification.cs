@@ -11,6 +11,19 @@ public static partial class FileNameIdentifier
 {
     public const int Version = 3;
 
+    public static string SeriesKeyFor(MediaKind kind, string title, int? year)
+    {
+        var key = Normalize(title);
+        if (key.Length == 0)
+            return string.Empty;
+
+        return kind == MediaKind.Tv
+            ? $"tv:{key}"
+            : year is null
+                ? $"movie:{key}"
+                : FormattableString.Invariant($"movie:{key} {year}");
+    }
+
     public static MediaIdentification? Identify(string path)
     {
         var parts = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
@@ -44,9 +57,8 @@ public static partial class FileNameIdentifier
             name = GroupSuffix().Replace(name, "");
 
         var title = SplitTrailingYear(TrimTitleEnd(CleanTitle(name)), out var year);
-        var key = Normalize(title);
-        return key.Length == 0 ? null : new(MediaKind.Movie, title, year, null, null,
-            year is null ? $"movie:{key}" : FormattableString.Invariant($"movie:{key} {year}"));
+        var key = SeriesKeyFor(MediaKind.Movie, title, year);
+        return key.Length == 0 ? null : new(MediaKind.Movie, title, year, null, null, key);
     }
 
     private static MediaIdentification? Tv(string name, string[] parts, int? folderSeason, int? explicitSeason, int? episode)
@@ -60,8 +72,8 @@ public static partial class FileNameIdentifier
             title = FolderTitle(parts, folderSeason is not null, out year);
         else
             year = Number(TrailingYear().Match(title).Groups[1].Value);
-        var key = Normalize(title);
-        return key.Length == 0 ? null : new(MediaKind.Tv, title, year, explicitSeason ?? folderSeason ?? 1, episode, $"tv:{key}");
+        var key = SeriesKeyFor(MediaKind.Tv, title, null);
+        return key.Length == 0 ? null : new(MediaKind.Tv, title, year, explicitSeason ?? folderSeason ?? 1, episode, key);
     }
 
     private static int? ReadFolderSeason(string directory)

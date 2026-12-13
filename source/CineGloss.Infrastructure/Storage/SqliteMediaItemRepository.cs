@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using Microsoft.Data.Sqlite;
 
@@ -13,13 +14,23 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
     private const string ItemSelect = """
         SELECT m.id, m.path, m.size, m.last_write_utc, m.title,
                m.kind, m.identified_title, m.year, m.season, m.episode, m.series_key, m.identify_version,
-               t.id, t.kind, t.tmdb_id, COALESCE(t.display_title, t.title), t.original_title, t.overview, t.characters
+               t.id, t.kind, t.tmdb_id, COALESCE(t.display_title, t.title), t.original_title, t.overview, t.characters,
+               m.server_id, m.server_item_id
         FROM media_item m
         LEFT JOIN library_title t ON t.id = m.title_id
         """;
 
     public MediaItem GetOrAdd(VideoIdentity identity)
     {
+        if (ServerItemPath.TryParse(identity.Path, out _, out _))
+        {
+            using var serverConnection = database.OpenConnection();
+            using var lookup = serverConnection.CreateCommand();
+            lookup.CommandText = $"{ItemSelect} WHERE m.path = $path AND m.server_id IS NOT NULL";
+            lookup.Parameters.AddWithValue("$path", identity.Path);
+            return ReadItem(lookup) ?? throw new InvalidOperationException("The server media item was not found.");
+        }
+
         var path = Path.GetFullPath(identity.Path);
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -81,10 +92,11 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
             item = new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2),
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4))
             {
-                Binding = binding
+                Binding = binding,
+                ServerId = reader.IsDBNull(19) ? null : reader.GetInt64(19)
             };
 
-            if (!reader.IsDBNull(11) && reader.GetInt32(11) >= FileNameIdentifier.Version)
+            if (!reader.IsDBNull(20) || (!reader.IsDBNull(11) && reader.GetInt32(11) >= FileNameIdentifier.Version))
             {
                 int? Number(int column) => reader.IsDBNull(column) ? null : reader.GetInt32(column);
                 return reader.IsDBNull(5) ? item : item with

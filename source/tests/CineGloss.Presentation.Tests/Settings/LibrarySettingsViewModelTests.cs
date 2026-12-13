@@ -146,6 +146,7 @@ public sealed class LibrarySettingsViewModelTests
         public LibraryRoot AddFolder(string path) => new(1, path, 0, null);
         public void RemoveFolder(long rootId) { }
         public void RescanAll() { }
+        public void SyncServers(IReadOnlyCollection<long>? serverRowIds = null) { }
     }
 
     private sealed class FakeMetadataService : IMetadataService

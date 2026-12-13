@@ -8,4 +8,8 @@ public sealed record RecentItem(
     double Progress,
     bool IsSourceMissing,
     string TranslationText = "未翻译",
-    string? ImagePath = null);
+    string? ImagePath = null)
+{
+    public string? ServerName { get; init; }
+    public bool IsOffline { get; init; }
+}

@@ -179,6 +179,13 @@ public sealed partial class SettingsPage : Page
 
     private void OnGroupClick(object sender, RoutedEventArgs e) => ShowGroup(groupButtons.IndexOf((Button)sender), animate: true);
 
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is true)
+            ShowGroup(groupButtons.FindIndex(button => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(button) == "媒体库"), animate: false);
+    }
+
     /// <summary>Shows one group on the right (UX-SET layout); the pill slides to its button (UX-VIS-20).</summary>
     private void ShowGroup(int index, bool animate)
     {

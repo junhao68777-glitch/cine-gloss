@@ -84,6 +84,28 @@ public static class MediaTechText
         return tags;
     }
 
+    public static string OriginalServerFile(MediaTechInfo? tech)
+    {
+        var parts = new List<string> { "原始文件", "不转码" };
+        if (tech is not null)
+        {
+            var resolution = tech.Height is > 0 ? $"{tech.Height}p" : FormatResolution(tech.Width, tech.Height);
+            var hdr = tech.DynamicRange switch
+            {
+                VideoDynamicRange.Hdr10 => "HDR10",
+                VideoDynamicRange.Hlg => "HLG",
+                VideoDynamicRange.DolbyVision => "杜比视界",
+                _ => null
+            };
+            var video = string.Join(" ", new[] { resolution, hdr }.OfType<string>());
+            if (video.Length > 0)
+                parts.Add(video);
+            if (FormatAudio(tech.AudioCodec, tech.AudioChannels) is { } audio)
+                parts.Add(audio);
+        }
+        return string.Join(" · ", parts);
+    }
+
     private static string? FormatResolution(int? width, int? height)
     {
         if (height is null && width is null)

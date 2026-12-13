@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CineGloss.App.Windows.Controls">
     <StackPanel>
-        <TextBlock Text="视频文件夹" Style="{StaticResource CgEyebrowStyle}" Margin="4,0,4,8" />
+        <TextBlock Text="文件夹" Style="{StaticResource CgEyebrowStyle}" Margin="4,0,4,8" />
         <Border x:Name="FoldersBox" Style="{StaticResource CgListStyle}">
             <StackPanel x:Name="FoldersList" />
         </Border>
@@ -24,6 +24,16 @@
             </Button>
             <TextBlock x:Name="ScanStatusText" Foreground="{StaticResource CgSubBrush}" VerticalAlignment="Center" FontSize="13" />
         </StackPanel>
+
+        <TextBlock Text="媒体服务器" Style="{StaticResource CgEyebrowStyle}" Margin="4,26,4,8" />
+        <Border x:Name="ServersBox" Style="{StaticResource CgListStyle}">
+            <StackPanel x:Name="ServersList" Spacing="4" />
+        </Border>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="4,10,4,0">
+            <TextBlock Text="启动时和点‘立即重新扫描’时同步服务器上的变化；看过的进度和‘已看’状态与服务器双向同步"
+                       Style="{StaticResource CgHintTextStyle}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="连接媒体服务器" Style="{StaticResource CgAccentButtonStyle}" Click="OnConnectClick" />
+        </Grid>
 
         <TextBlock Text="影视资料" Style="{StaticResource CgEyebrowStyle}" Margin="4,26,4,8" />
         <Border Style="{StaticResource CgListStyle}">

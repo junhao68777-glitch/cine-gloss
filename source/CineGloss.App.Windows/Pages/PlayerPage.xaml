@@ -160,6 +160,24 @@
                 </Canvas>
             </Popup>
         </Grid>
+        <StackPanel Grid.ColumnSpan="2" Margin="75,62,18,0" VerticalAlignment="Top" Spacing="6">
+            <InfoBar x:Name="ServerBanner" IsOpen="False" IsClosable="False" Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button Content="去重新登录" Style="{StaticResource CgAccentButtonStyle}" Click="OnServerRelogin" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar x:Name="ProgressDeferredBanner" IsOpen="False" IsClosable="False" Severity="Warning" />
+        </StackPanel>
+        <Border x:Name="ReconnectOverlay" Grid.Column="0" Background="{StaticResource CgOverlayBrush}"
+                BorderBrush="{StaticResource CgGlassBorderBrush}" BorderThickness="1"
+                CornerRadius="18" Padding="28,22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Visibility="Collapsed">
+            <StackPanel Spacing="8">
+                <ProgressRing x:Name="ReconnectRing" Width="26" Height="26" />
+                <TextBlock Text="正在重新连接…" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="ReconnectText" Foreground="{StaticResource CgSubBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
         <!-- UX-PLY-05: floating side sheet; the column reserves 424px. -->
         <controls:SubtitleListPanel x:Name="SidePanel" Grid.Column="1" Visibility="Collapsed" CueClicked="OnSidePanelCueClicked" />
         <controls:RequestTraceOverlay x:Name="TraceOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" />

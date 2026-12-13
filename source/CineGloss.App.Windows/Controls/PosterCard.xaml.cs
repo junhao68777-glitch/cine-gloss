@@ -59,7 +59,9 @@ public sealed partial class PosterCard : UserControl
             PlaceholderText.Visibility = Visibility.Visible;
         }
 
-        Badge.Status = item.Status;
+        PosterImage.Opacity = item.IsOffline ? 0.45 : 1;
+        PlaceholderText.Opacity = item.IsOffline ? 0.45 : 1;
+        Badge.Status = item.IsOffline ? new StatusTag("离线", StatusTone.Warning) : item.Status;
         if (!string.IsNullOrWhiteSpace(item.RatingText))
         {
             RatingText.Text = "★ " + item.RatingText;

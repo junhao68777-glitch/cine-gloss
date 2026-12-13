@@ -237,7 +237,7 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 | 扩展 | 接入位置 | V1 状态 |
 | --- | --- | --- |
 | OCR、语音识别字幕（SUB-05、SUB-06） | 新的 `ISubtitleSource` 实现，输出同样的 `Cue` | 只有接口 |
-| 远程视频来源（SRC-01、NFR-07） | 新的 `IVideoSource` 实现 | 只有本地文件 |
+| 远程视频来源（SRC-01、NFR-07） | `ServerVideoSource`，见 [媒体服务器](architecture-sources.md)、[媒体服务器同步与进度](architecture-sources-sync.md) | 已接入 Jellyfin、Emby |
 | AI 搜索刮削（LIB-05） | 新的 `IMediaIdentifier`，排在 `FileNameIdentifier` 之后 | 只有接口 |
 | 第二家搜索服务 | 新的 `ISearchProvider` | 只有 DeepSeek |
 | 安卓（S3） | 复用 Core、Infrastructure，新写宿主和 `IPlaybackEngine` 适配 | 安卓立项时选播放内核（T04） |

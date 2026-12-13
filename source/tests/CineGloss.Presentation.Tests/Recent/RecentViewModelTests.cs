@@ -1,4 +1,7 @@
 using CineGloss.Core.Playback;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Tests.Fakes;
 
@@ -12,7 +15,7 @@ public sealed class RecentViewModelTests
         var store = new MemoryHistory();
         var id = Add(store, "sample.mkv");
         var zone = TimeZoneInfo.CreateCustomTimeZone("utc8", TimeSpan.FromHours(8), "utc8", "utc8");
-        var vm = new RecentViewModel(store, _ => false, zone);
+        var vm = new RecentViewModel(store, new TestMediaAvailability(_ => false), zone);
         vm.Reload();
         var row = Assert.Single(vm.Items);
         Assert.Equal(id, row.MediaId);
@@ -27,7 +30,7 @@ public sealed class RecentViewModelTests
         var store = new MemoryHistory();
         var id = Add(store, "one.mkv");
         Add(store, "two.mkv");
-        var vm = new RecentViewModel(store, _ => true, TimeZoneInfo.Utc);
+        var vm = new RecentViewModel(store, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc);
         vm.Reload();
         vm.Delete(id);
         Assert.Equal("two", Assert.Single(vm.Items).Title);
@@ -48,7 +51,7 @@ public sealed class RecentViewModelTests
             [id2] = "已翻译",
             [id3] = "部分翻译"
         };
-        var vm = new RecentViewModel(store, _ => true, TimeZoneInfo.Utc, id => map[id]);
+        var vm = new RecentViewModel(store, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc, id => map[id]);
         vm.Reload();
         var byId = vm.Items.ToDictionary(x => x.MediaId);
         Assert.EndsWith(" · 翻译中 40%", byId[id1].Detail);
@@ -61,11 +64,37 @@ public sealed class RecentViewModelTests
     {
         var store = new MemoryHistory();
         var id = Add(store, "thumb.mkv");
-        var vm = new RecentViewModel(store, _ => true, TimeZoneInfo.Utc, frameImage: mid => $@"E:\frames\{mid}.jpg");
+        var vm = new RecentViewModel(store, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc, frameImage: mid => $@"E:\frames\{mid}.jpg");
 
         vm.Reload();
 
         Assert.Equal($@"E:\frames\{id}.jpg", Assert.Single(vm.Items).ImagePath);
+    }
+
+    [Fact]
+    public void Server_item_shows_server_name_and_other_device()
+    {
+        var clock = new FixedClock();
+        var item = new MediaItem("remote", "server://test/1", 1, clock.UtcNow, "Sample") { ServerId = 1 };
+        var watch = new WatchRecord(item.Id, clock.UtcNow.AddHours(-1), TimeSpan.FromMinutes(1), TimeSpan.FromHours(1), false);
+        var history = new ServerHistory(new(item, watch) { FromOtherDevice = true });
+        var states = new MediaServerStates();
+        states.Set(new(1, "test", "Jellyfin 家里", ServerKind.Jellyfin, ServerState.Online));
+        var vm = new RecentViewModel(history, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc, states: states, clock: clock);
+        vm.Reload();
+        var row = Assert.Single(vm.Items);
+        Assert.Equal("Jellyfin 家里", row.ServerName);
+        Assert.Contains("1 小时前", row.Detail);
+        Assert.EndsWith("在其他设备上观看", row.Detail);
+    }
+
+    private sealed class ServerHistory(WatchHistoryEntry row) : IWatchHistoryRepository
+    {
+        public IReadOnlyList<WatchHistoryEntry> List() => [row];
+        public WatchRecord? Find(string mediaId) => row.Record;
+        public void Save(WatchRecord record) => throw new NotSupportedException();
+        public void Delete(string mediaId) => throw new NotSupportedException();
+        public void Clear() => throw new NotSupportedException();
     }
 
     private static string Add(MemoryHistory store, string name)

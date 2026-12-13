@@ -1,3 +1,4 @@
+using CineGloss.Core.MediaServers;
 using System.Text.Json;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
@@ -7,6 +8,15 @@ namespace CineGloss.Infrastructure.Storage;
 
 public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryRepository
 {
+    private const string InLibrary = "(m.root_id IS NOT NULL OR m.server_id IS NOT NULL) AND m.is_missing = 0";
+    private const string SourceSummary = $"""
+        NOT EXISTS (SELECT 1 FROM media_item local
+            WHERE local.title_id = t.id AND local.root_id IS NOT NULL AND local.is_missing = 0),
+        (SELECT s.name FROM media_item m
+            JOIN media_server s ON s.id = m.server_id
+            WHERE m.title_id = t.id AND {InLibrary}
+            ORDER BY s.id LIMIT 1)
+        """;
     private static readonly JsonSerializerOptions ProbeJsonOptions = new(JsonSerializerDefaults.Web);
     public IReadOnlyList<LibraryRoot> ListRoots()
     {
@@ -196,14 +206,14 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         var framesByTitle = ReadLatestFramesByTitle(connection, kindText);
 
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT t.id, t.kind, COALESCE(t.display_title, t.title) AS display_name, t.year,
                    MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count,
                    t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
-                   t.runtime_minutes, t.season_count
+                   t.runtime_minutes, t.season_count, {SourceSummary}
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
-            WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0
+            WHERE t.kind = $kind AND {InLibrary}
             GROUP BY t.id, t.kind, display_name, t.year, t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
                      t.runtime_minutes, t.season_count
             ORDER BY added_utc DESC, t.id DESC;
@@ -231,7 +241,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null,
                 IsMatched = reader.GetString(10) == "matched",
                 RuntimeMinutes = reader.IsDBNull(11) ? null : reader.GetInt32(11),
-                SeasonCount = reader.IsDBNull(12) ? null : reader.GetInt32(12)
+                SeasonCount = reader.IsDBNull(12) ? null : reader.GetInt32(12),
+                IsServerOnly = reader.GetBoolean(13),
+                ServerName = reader.IsDBNull(14) ? null : reader.GetString(14)
             });
         }
         return titles;
@@ -241,7 +253,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT t.id, t.kind, COALESCE(t.display_title, t.title), t.year,
                    t.original_title, t.overview, t.rating, t.genres, t.release_date,
                    t.runtime_minutes, t.season_count, t.poster_file, t.backdrop_file,
@@ -249,11 +261,17 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                    m.id, m.path, m.season, m.episode, m.created_utc, m.frame_file, m.probe,
                    e.name, e.overview, e.runtime_minutes,
                    t.logo_file, t.tagline, t.tagline_en, t.certification, t.certification_region, t.vote_count,
-                   t.countries, t.directors, t.writers, t.composers, t.creators, t.cast_members
+                   t.countries, t.directors, t.writers, t.composers, t.creators, t.cast_members,
+                   t.preferred_source, t.source, m.server_id, m.is_missing, srv.address, lib.name, srv.name
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
             LEFT JOIN library_episode_name e ON e.title_id = t.id AND e.season = m.season AND e.episode = m.episode
-            WHERE t.id = $titleId AND m.root_id IS NOT NULL AND m.is_missing = 0
+            LEFT JOIN media_server srv ON srv.id = m.server_id
+            LEFT JOIN media_server_library lib ON lib.server_row_id = m.server_id AND lib.library_id = m.server_library_id
+            WHERE t.id = $titleId AND (({InLibrary}) OR
+                (m.root_id IS NOT NULL AND m.is_missing = 1 AND EXISTS (
+                    SELECT 1 FROM media_item server_copy WHERE server_copy.title_id = t.id
+                    AND server_copy.server_id IS NOT NULL AND server_copy.is_missing = 0)))
             ORDER BY m.season IS NULL, m.season ASC, m.episode IS NULL, m.episode ASC, m.path COLLATE NOCASE ASC;
             """;
         command.Parameters.AddWithValue("$titleId", titleId);
@@ -278,6 +296,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         int? tmdbId = null;
         bool isMatched = false;
         TitleCredits credits = TitleCredits.Empty;
+        string? preferredSource = null;
+        bool isServerSource = false;
+        var serverNames = new SortedDictionary<long, string>();
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -299,6 +320,8 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 tmdbId = reader.IsDBNull(13) ? null : reader.GetInt32(13);
                 isMatched = reader.GetString(14) == "matched";
                 credits = ReadCredits(reader, 25);
+                preferredSource = reader.IsDBNull(37) ? null : reader.GetString(37);
+                isServerSource = reader.GetString(38) == "server";
             }
 
             var season = reader.IsDBNull(17) ? (int?)null : reader.GetInt32(17);
@@ -310,14 +333,18 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             var episodeOverview = reader.IsDBNull(23) ? null : reader.GetString(23);
             int? episodeRuntime = reader.IsDBNull(24) ? null : reader.GetInt32(24);
 
-            if (createdMs > maxCreated)
+            var serverId = reader.IsDBNull(39) ? (long?)null : reader.GetInt64(39);
+            var isMissing = reader.GetBoolean(40);
+            if (serverId is { } rowId && !reader.IsDBNull(43))
+                serverNames[rowId] = reader.GetString(43);
+            if (!isMissing && createdMs > maxCreated)
                 maxCreated = createdMs;
-            if (frameFile is not null && createdMs >= latestFrameCreated)
+            if (!isMissing && frameFile is not null && createdMs >= latestFrameCreated)
             {
                 latestFrameCreated = createdMs;
                 latestFrameFile = frameFile;
             }
-            if (season is not null)
+            if (!isMissing && season is not null)
                 seasons.Add(season.Value);
 
             files.Add(new LibraryFileEntry(
@@ -327,6 +354,10 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 episode,
                 DateTimeOffset.FromUnixTimeMilliseconds(createdMs))
             {
+                ServerId = serverId,
+                IsMissing = isMissing,
+                ServerAddress = reader.IsDBNull(41) ? null : reader.GetString(41),
+                ServerLibraryName = reader.IsDBNull(42) ? null : reader.GetString(42),
                 FrameFile = frameFile,
                 Tech = DeserializeTech(probeJson),
                 EpisodeName = episodeName,
@@ -344,7 +375,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             title,
             year,
             DateTimeOffset.FromUnixTimeMilliseconds(maxCreated),
-            files.Count,
+            files.Count(file => !file.IsMissing),
             [.. seasons])
         {
             OriginalTitle = originalTitle,
@@ -352,10 +383,15 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             Rating = rating,
             PosterFile = posterFile,
             FrameFile = latestFrameFile,
-            IsMatched = isMatched
+            IsMatched = isMatched,
+            IsServerOnly = files.All(file => file.IsMissing || file.ServerId is not null),
+            ServerName = serverNames.Values.FirstOrDefault()
         };
         return new LibraryTitleDetail(summary, files)
         {
+            PreferredSource = preferredSource,
+            IsServerSource = isServerSource,
+            ServerName = serverNames.Count == 1 ? serverNames.Values.Single() : null,
             Overview = overview,
             Genres = genres,
             RuntimeMinutes = runtimeMinutes,
@@ -409,7 +445,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             SELECT DISTINCT t.id, t.kind, t.title, t.year, t.metadata_state, t.tmdb_id, t.is_manual
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
-            WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+            WHERE {InLibrary} AND t.source = 'local'
               AND (t.metadata_state IN ({states})
                    OR (t.metadata_state = 'matched' AND t.tmdb_id IS NOT NULL AND t.metadata_version < $version))
             ORDER BY t.id ASC;
@@ -476,7 +512,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                     composers = $composers,
                     creators = $creators,
                     cast_members = $cast
-                WHERE id = $titleId;
+                WHERE id = $titleId AND source = 'local';
                 """;
             update.Parameters.AddWithValue("$utc", utc.ToUnixTimeMilliseconds());
             update.Parameters.AddWithValue("$tmdbId", metadata.TmdbId);
@@ -506,7 +542,8 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             update.Parameters.AddWithValue("$cast", JsonSerializer.Serialize(metadata.Cast, ProbeJsonOptions));
             update.Parameters.AddWithValue("$characters", JsonSerializer.Serialize(metadata.Characters, ProbeJsonOptions));
             update.Parameters.AddWithValue("$titleId", titleId);
-            update.ExecuteNonQuery();
+            if (update.ExecuteNonQuery() == 0)
+                return;
         }
 
         using (var clearEpisodes = connection.CreateCommand())
@@ -544,7 +581,49 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             }
         }
 
+        AbsorbServerTitles(connection, transaction, titleId, metadata.TmdbId);
         transaction.Commit();
+    }
+
+    public void SetPreferredSource(long titleId, string? source)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE library_title SET preferred_source = $source WHERE id = $id;";
+        command.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
+        command.Parameters.AddWithValue("$id", titleId);
+        command.ExecuteNonQuery();
+    }
+
+    private static void AbsorbServerTitles(SqliteConnection connection, SqliteTransaction transaction, long localId, int tmdbId)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT id FROM library_title WHERE source = 'server' AND tmdb_id = $tmdb
+                AND kind = (SELECT kind FROM library_title WHERE id = $local);
+            """;
+        command.Parameters.AddWithValue("$local", localId);
+        command.Parameters.AddWithValue("$tmdb", tmdbId);
+        var candidates = new List<TitleCandidate>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                candidates.Add(new(reader.GetInt64(0), true));
+        }
+
+        command.CommandText = """
+            UPDATE library_title SET preferred_source = COALESCE(preferred_source,
+                (SELECT preferred_source FROM library_title WHERE id = $server)) WHERE id = $local;
+            UPDATE media_item SET title_id = $local WHERE title_id = $server;
+            DELETE FROM library_title WHERE id = $server;
+            """;
+        var server = command.Parameters.Add("$server", SqliteType.Integer);
+        foreach (var serverId in TitleMergePlanner.TitlesToAbsorb(localId, candidates))
+        {
+            server.Value = serverId;
+            command.ExecuteNonQuery();
+        }
     }
 
     public void SetMetadataState(long titleId, MetadataState state, DateTimeOffset utc)
@@ -584,7 +663,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         var framesByTitle = ReadAllLatestFramesByTitle(connection);
 
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT t.id, t.kind, COALESCE(t.display_title, t.title) AS display_name, t.year,
                    MAX(m.created_utc) AS added_utc, COUNT(m.id) AS file_count,
                    t.original_title, t.release_date, t.rating, t.poster_file, t.metadata_state,
@@ -592,10 +671,10 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                        WHEN COALESCE(t.display_title, t.title) LIKE $prefix ESCAPE '\'
                          OR t.title LIKE $prefix ESCAPE '\'
                        THEN 0 ELSE 1
-                   END AS rank_group
+                   END AS rank_group, {SourceSummary}
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
-            WHERE m.root_id IS NOT NULL AND m.is_missing = 0
+            WHERE {InLibrary}
               AND (
                   COALESCE(t.display_title, t.title) LIKE $pattern ESCAPE '\'
                   OR t.title LIKE $pattern ESCAPE '\'
@@ -629,7 +708,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 Rating = reader.IsDBNull(8) ? null : reader.GetDouble(8),
                 PosterFile = reader.IsDBNull(9) ? null : reader.GetString(9),
                 FrameFile = framesByTitle.TryGetValue(id, out var frame) ? frame : null,
-                IsMatched = reader.GetString(10) == "matched"
+                IsMatched = reader.GetString(10) == "matched",
+                IsServerOnly = reader.GetBoolean(12),
+                ServerName = reader.IsDBNull(13) ? null : reader.GetString(13)
             });
         }
         return titles;
@@ -638,10 +719,10 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     private static Dictionary<long, string> ReadAllLatestFramesByTitle(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT m.title_id, m.frame_file
             FROM media_item m
-            WHERE m.title_id IS NOT NULL AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.frame_file IS NOT NULL
+            WHERE m.title_id IS NOT NULL AND {InLibrary} AND m.frame_file IS NOT NULL
             ORDER BY m.created_utc DESC, m.id DESC;
             """;
         var map = new Dictionary<long, string>();
@@ -654,10 +735,10 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     private static Dictionary<long, IReadOnlyList<int>> ReadAllSeasonsByTitle(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT DISTINCT m.title_id, m.season
             FROM media_item m
-            WHERE m.title_id IS NOT NULL AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.season IS NOT NULL
+            WHERE m.title_id IS NOT NULL AND {InLibrary} AND m.season IS NOT NULL
             ORDER BY m.title_id ASC, m.season ASC;
             """;
         var map = new Dictionary<long, List<int>>();
@@ -685,8 +766,9 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         command.CommandText = """
             SELECT m.id, m.path
             FROM media_item m
-            WHERE m.is_missing = 0
-              AND (m.root_id IS NOT NULL OR EXISTS (SELECT 1 FROM watch_history h WHERE h.media_id = m.id))
+            WHERE m.is_missing = 0 AND m.server_id IS NULL
+              AND (m.root_id IS NOT NULL OR (m.server_item_id IS NULL
+                   AND EXISTS (SELECT 1 FROM watch_history h WHERE h.media_id = m.id)))
               AND (m.probe_version IS NULL OR m.probe_version < $version)
             ORDER BY m.created_utc DESC, m.id ASC
             LIMIT $limit;
@@ -722,11 +804,11 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     private static Dictionary<long, string> ReadLatestFramesByTitle(SqliteConnection connection, string kindText)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT t.id, m.frame_file
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
-            WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.frame_file IS NOT NULL
+            WHERE t.kind = $kind AND {InLibrary} AND m.frame_file IS NOT NULL
             ORDER BY m.created_utc DESC, m.id DESC;
             """;
         command.Parameters.AddWithValue("$kind", kindText);
@@ -747,11 +829,11 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     private static Dictionary<long, IReadOnlyList<int>> ReadSeasonsByTitle(SqliteConnection connection, string kindText)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT DISTINCT t.id, m.season
             FROM library_title t
             JOIN media_item m ON m.title_id = t.id
-            WHERE t.kind = $kind AND m.root_id IS NOT NULL AND m.is_missing = 0 AND m.season IS NOT NULL
+            WHERE t.kind = $kind AND {InLibrary} AND m.season IS NOT NULL
             ORDER BY t.id ASC, m.season ASC;
             """;
         command.Parameters.AddWithValue("$kind", kindText);
@@ -789,7 +871,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         command.CommandText = """
             SELECT id, path
             FROM media_item
-            WHERE size = $size AND last_write_utc = $lastWrite
+            WHERE size = $size AND last_write_utc = $lastWrite AND server_item_id IS NULL
             ORDER BY created_utc ASC, id ASC;
             """;
         command.Parameters.AddWithValue("$size", size);

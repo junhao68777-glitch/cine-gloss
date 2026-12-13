@@ -119,6 +119,14 @@
                                   ColumnSpacing="28" RowSpacing="20" />
                         </StackPanel>
 
+                        <StackPanel x:Name="PlaybackSources" Margin="0,26,0,0" Visibility="Collapsed">
+                            <TextBlock Text="来源" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock x:Name="SourceHint" Margin="56,0,56,8" TextWrapping="Wrap"
+                                       Foreground="{StaticResource CgWarningBrush}" />
+                            <ScrollViewer Style="{StaticResource ShelfRowStyle}">
+                                <StackPanel x:Name="SourceCards" Orientation="Horizontal" Spacing="12" Padding="56,4,56,8" />
+                            </ScrollViewer>
+                        </StackPanel>
                         <!-- UX-BRW-13: video, audio and subtitles of the play target, then the data source. -->
                         <StackPanel x:Name="FileInfoSection" Margin="0,26,0,0" Visibility="Collapsed">
                             <TextBlock Text="文件" Style="{StaticResource SectionTitleStyle}" />

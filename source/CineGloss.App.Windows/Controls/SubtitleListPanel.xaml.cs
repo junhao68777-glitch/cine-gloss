@@ -71,6 +71,13 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
 
     private bool TranslationSelected => Tabs.SelectedIndex == 1;
 
+    internal void SetSource(string name, string tech)
+    {
+        ServerSourceName.Text = name;
+        ServerSourceTech.Text = tech;
+        ServerSource.Visibility = TranslationSelected ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public void ShowTranslationTab()
     {
         Tabs.SelectedIndex = 1;
@@ -149,6 +156,7 @@ public sealed partial class SubtitleListPanel : UserControl, IGamepadTarget
     {
         var showTranslation = TranslationSelected;
         CueList.Visibility = showTranslation ? Visibility.Collapsed : Visibility.Visible;
+        ServerSource.Visibility = showTranslation || string.IsNullOrEmpty(ServerSourceName.Text) ? Visibility.Collapsed : Visibility.Visible;
         TranslationView.Visibility = showTranslation ? Visibility.Visible : Visibility.Collapsed;
     }
 

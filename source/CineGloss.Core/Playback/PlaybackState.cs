@@ -12,6 +12,8 @@ public sealed record PlaybackState(
     public AudioOutputInfo? AudioOutput { get; init; }
     public string? SelectedSubtitleTrackId { get; init; }
     public EngineSubtitle? EngineSubtitle { get; init; }
+    public bool IsBuffering { get; init; }
+    public bool StreamFailed { get; init; }
 
     public static PlaybackState Initial { get; } = new(
         TimeSpan.Zero, null, false, 1, 100, [], null, false, false, false, null);

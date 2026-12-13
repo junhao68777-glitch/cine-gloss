@@ -33,6 +33,12 @@ public sealed record AppSettings
     public GamepadSettings Gamepad { get; init; } = new();
     public TranslationSettings Translation { get; init; } = new();
     public UpdateSettings Update { get; init; } = new();
+    public MediaServerSettings MediaServer { get; init; } = new();
+}
+
+public sealed record MediaServerSettings
+{
+    public string? DeviceId { get; init; }
 }
 
 public sealed record UpdateSettings

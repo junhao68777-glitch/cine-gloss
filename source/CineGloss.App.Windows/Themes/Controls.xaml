@@ -151,6 +151,128 @@
         <Setter Property="Background" Value="{StaticResource CgDangerSoftBrush}" />
         <Setter Property="Foreground" Value="{StaticResource CgDangerTextBrush}" />
     </Style>
+    <Style x:Key="CgContentDialogStyle" TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
+        <Setter Property="Background" Value="{StaticResource CgGlassStrongBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource CgTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CgGlassBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource CgOverlayRadius}" />
+        <Setter Property="FontFamily" Value="{StaticResource CgFontFamily}" />
+        <Setter Property="PrimaryButtonStyle" Value="{StaticResource CgPrimaryButtonStyle}" />
+        <Setter Property="SecondaryButtonStyle" Value="{StaticResource CgButtonStyle}" />
+        <Setter Property="CloseButtonStyle" Value="{StaticResource CgButtonStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentDialog">
+                    <!-- ContentDialog uses these parts and states for modality, focus, and button results. -->
+                    <Border x:Name="Container">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="DialogShowingStates">
+                                <VisualState x:Name="DialogHidden" />
+                                <VisualState x:Name="DialogShowing">
+                                    <VisualState.Setters>
+                                        <Setter Target="LayoutRoot.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="DialogShowingWithoutSmokeLayer">
+                                    <VisualState.Setters>
+                                        <Setter Target="LayoutRoot.Visibility" Value="Visible" />
+                                        <Setter Target="SmokeLayerBackground.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ButtonsVisibilityStates">
+                                <VisualState x:Name="AllVisible" />
+                                <VisualState x:Name="NoneVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="CommandSpace.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="SecondaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryAndSecondaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryAndCloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="SecondaryAndCloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="DialogSizingStates">
+                                <VisualState x:Name="DefaultDialogSizing" />
+                                <VisualState x:Name="FullDialogSizing">
+                                    <VisualState.Setters>
+                                        <Setter Target="BackgroundElement.VerticalAlignment" Value="Stretch" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="LayoutRoot" Visibility="Collapsed">
+                            <Rectangle x:Name="SmokeLayerBackground" Fill="{StaticResource CgDialogScrimBrush}" />
+                            <Border x:Name="BackgroundElement" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" BackgroundSizing="InnerBorderEdge"
+                                    MinWidth="{ThemeResource ContentDialogMinWidth}" MaxWidth="{ThemeResource ContentDialogMaxWidth}"
+                                    MaxHeight="{ThemeResource ContentDialogMaxHeight}" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" TabFocusNavigation="Cycle">
+                                <Grid RowDefinitions="*,Auto" Padding="26,24">
+                                    <ScrollViewer x:Name="ContentScrollViewer" HorizontalScrollBarVisibility="Disabled"
+                                                  VerticalScrollBarVisibility="Auto" ZoomMode="Disabled" IsTabStop="False">
+                                        <StackPanel>
+                                            <ContentControl x:Name="Title" Content="{TemplateBinding Title}"
+                                                            ContentTemplate="{TemplateBinding TitleTemplate}" Margin="0,0,0,8"
+                                                            FontFamily="{TemplateBinding FontFamily}" FontSize="22" FontWeight="SemiBold"
+                                                            Foreground="{TemplateBinding Foreground}" IsTabStop="False" />
+                                            <ContentPresenter x:Name="Content" Content="{TemplateBinding Content}"
+                                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                              FontFamily="{TemplateBinding FontFamily}" FontSize="14"
+                                                              Foreground="{StaticResource CgSubBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                    <Grid x:Name="CommandSpace" Grid.Row="1" HorizontalAlignment="Right" Margin="0,22,0,0"
+                                          ColumnDefinitions="Auto,Auto,Auto" XYFocusKeyboardNavigation="Enabled">
+                                        <Button x:Name="PrimaryButton" Style="{TemplateBinding PrimaryButtonStyle}"
+                                                Content="{TemplateBinding PrimaryButtonText}" IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}"
+                                                Margin="0,0,8,0" MinWidth="80" />
+                                        <Button x:Name="SecondaryButton" Grid.Column="1" Style="{TemplateBinding SecondaryButtonStyle}"
+                                                Content="{TemplateBinding SecondaryButtonText}" IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}"
+                                                Margin="0,0,8,0" MinWidth="80" />
+                                        <Button x:Name="CloseButton" Grid.Column="2" Style="{TemplateBinding CloseButtonStyle}"
+                                                Content="{TemplateBinding CloseButtonText}" MinWidth="80" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ContentDialog" BasedOn="{StaticResource CgContentDialogStyle}" />
     <Style x:Key="CgIconButtonStyle" TargetType="Button" BasedOn="{StaticResource CgButtonStyle}">
         <Setter Property="Width" Value="42" />
         <Setter Property="Padding" Value="0" />

@@ -5,6 +5,12 @@ namespace CineGloss.Presentation.Tests.Fakes;
 
 internal sealed class FakeLibraryRepository : ILibraryRepository
 {
+    public void SetPreferredSource(long titleId, string? source)
+    {
+        if (GetTitle(titleId) is { } title)
+            AddTitle(title with { PreferredSource = source });
+    }
+
     public List<LibraryRoot> Roots { get; } = [];
     public Dictionary<long, LibraryTitleDetail> Details { get; } = [];
 

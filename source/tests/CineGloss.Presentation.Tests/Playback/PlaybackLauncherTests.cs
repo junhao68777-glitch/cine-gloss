@@ -1,4 +1,5 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Tests.Fakes;
@@ -7,6 +8,20 @@ namespace CineGloss.Presentation.Tests.Playback;
 
 public sealed class PlaybackLauncherTests
 {
+    [Fact]
+    public void Offline_server_returns_unavailable_with_name()
+    {
+        var store = new MemoryHistory();
+        var launcher = new PlaybackLauncher(new TestSources(), store, store, new OfflineServer());
+        var result = Assert.IsType<LaunchResult.Unavailable>(launcher.Prepare("cinegloss-server://server/video"));
+        Assert.Equal(new MediaAvailability(AvailabilityKind.ServerOffline, "NAS"), result.Availability);
+    }
+
+    private sealed class OfflineServer : IMediaAvailability
+    {
+        public MediaAvailability Check(string path) => new(AvailabilityKind.ServerOffline, "NAS");
+    }
+
     [Fact]
     public void Missing_file_is_reported()
     {

@@ -1,6 +1,7 @@
 using CineGloss.App.Windows.Controls;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Navigation;
@@ -26,6 +27,7 @@ public sealed partial class HomePage : Page, IBackdropPage
 
     private readonly HomeViewModel viewModel;
     private readonly LibraryChanges changes;
+    private readonly MediaServerStates serverStates;
     private readonly TranslationQueue queue;
     private readonly ReloadThrottle throttle;
     private DispatcherQueueTimer? heroTimer;
@@ -40,6 +42,7 @@ public sealed partial class HomePage : Page, IBackdropPage
         var services = ((App)Application.Current).Services.Provider;
         viewModel = services.GetRequiredService<HomeViewModel>();
         changes = services.GetRequiredService<LibraryChanges>();
+        serverStates = services.GetRequiredService<MediaServerStates>();
         queue = services.GetRequiredService<TranslationQueue>();
         throttle = new ReloadThrottle(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
         InitializeComponent();
@@ -55,6 +58,7 @@ public sealed partial class HomePage : Page, IBackdropPage
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         changes.Changed += OnSourceChanged;
+        serverStates.Changed += OnSourceChanged;
         queue.Changed += OnTranslationChanged;
         Refresh();
         StartHeroTimer();
@@ -63,6 +67,7 @@ public sealed partial class HomePage : Page, IBackdropPage
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         changes.Changed -= OnSourceChanged;
+        serverStates.Changed -= OnSourceChanged;
         queue.Changed -= OnTranslationChanged;
         throttle.Dispose();
         heroTimer?.Stop();
@@ -344,4 +349,7 @@ public sealed partial class HomePage : Page, IBackdropPage
 
     private async void OnAddFolder(object sender, RoutedEventArgs e) =>
         await ((App)Application.Current).AddLibraryFolderAsync();
+
+    private async void OnConnectServer(object sender, RoutedEventArgs e) =>
+        await ConnectServerDialog.ShowAsync(XamlRoot);
 }

@@ -22,12 +22,18 @@ public sealed record LibraryTitleSummary(long Id, MediaKind Kind, string Title, 
     public string? FrameFile { get; init; }
     public bool IsMatched { get; init; }
     public int? RuntimeMinutes { get; init; }
+    public bool IsServerOnly { get; init; }
+    public string? ServerName { get; init; }
     /// <summary>TMDB season count; null when not matched (callers fall back to the local seasons).</summary>
     public int? SeasonCount { get; init; }
 }
 
 public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, int? Episode, DateTimeOffset AddedUtc)
 {
+    public long? ServerId { get; init; }
+    public bool IsMissing { get; init; }
+    public string? ServerAddress { get; init; }
+    public string? ServerLibraryName { get; init; }
     public string? FrameFile { get; init; }
     public MediaTechInfo? Tech { get; init; }
     public string? EpisodeName { get; init; }
@@ -37,6 +43,9 @@ public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, 
 
 public sealed record LibraryTitleDetail(LibraryTitleSummary Summary, IReadOnlyList<LibraryFileEntry> Files)
 {
+    public string? PreferredSource { get; init; }
+    public string? ServerName { get; init; }
+    public bool IsServerSource { get; init; }
     public string? Overview { get; init; }
     public IReadOnlyList<string> Genres { get; init; } = [];
     public int? RuntimeMinutes { get; init; }

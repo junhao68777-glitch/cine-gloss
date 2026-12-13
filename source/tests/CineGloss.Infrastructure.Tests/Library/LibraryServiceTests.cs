@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -18,6 +19,44 @@ public sealed class LibraryServiceTests : IDisposable
     {
         database = new SqliteDatabase(Path.Combine(directory, "service.db"));
         repository = new SqliteLibraryRepository(database);
+    }
+
+    [Fact]
+    public async Task Rescan_queues_roots_and_online_servers()
+    {
+        var root = repository.AddRoot(directory, BaseTime);
+        var serverRepository = new SqliteMediaServerRepository(database);
+        long AddServer(string id) => serverRepository.Upsert(
+            new(new(ServerKind.Jellyfin, "http://nas.invalid", id, id, "12.4"), "u", "User", "fake"), BaseTime).Id;
+        var online = AddServer("online");
+        serverRepository.SetState(AddServer("expired"), ServerState.Expired, BaseTime);
+        var runner = new ScanServer();
+        var scanner = new LibraryScanner(repository, new FileNameMediaIdentifier(), new FixedClock(BaseTime));
+        using var service = new LibraryService(repository, scanner, new LibraryChanges(), new ManualDelay(), new NullLog(),
+            _ => new FakeWatcher(), runner, serverRepository);
+        var phases = new List<SyncPhase>();
+        service.ScanStatusChanged += (_, _) =>
+        {
+            if (service.ScanStatus.Servers.SingleOrDefault() is { } status)
+                phases.Add(status.Phase);
+        };
+        service.RescanAll();
+        await service.WhenIdleAsync();
+        Assert.Equal([online], runner.Id is { } id ? new[] { id } : []);
+        Assert.Equal(RootScanPhase.Done, Assert.Single(service.ScanStatus.Roots, state => state.RootId == root.Id).Phase);
+        Assert.Equal([SyncPhase.Waiting, SyncPhase.Syncing, SyncPhase.Done], phases.Distinct());
+        Assert.Equal(1, service.ScanStatus.Added);
+    }
+
+    private sealed class ScanServer : IServerSyncRunner
+    {
+        public long? Id { get; private set; }
+        public Task<ServerSyncResult> SyncAsync(long serverRowId, IProgress<int> readItems, CancellationToken ct)
+        {
+            Id = serverRowId;
+            readItems.Report(1);
+            return Task.FromResult(new ServerSyncResult(ServerState.Online, 1, 0, 0));
+        }
     }
 
     [Fact]
@@ -231,6 +270,7 @@ public sealed class LibraryServiceTests : IDisposable
         }
         public IReadOnlyList<LibraryTitleSummary> ListTitles(MediaKind kind) => inner.ListTitles(kind);
         public LibraryTitleDetail? GetTitle(long titleId) => inner.GetTitle(titleId);
+        public void SetPreferredSource(long titleId, string? source) => inner.SetPreferredSource(titleId, source);
         public IReadOnlyList<ProbeTarget> ListProbePending(int version, int limit) => inner.ListProbePending(version, limit);
         public void SaveProbe(string mediaId, MediaTechInfo? tech, string? frameFile, int version) =>
             inner.SaveProbe(mediaId, tech, frameFile, version);

@@ -4,6 +4,7 @@ using CineGloss.App.Windows.Input;
 using CineGloss.App.Windows.Themes;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Navigation;
@@ -25,6 +26,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
     private const double CastPhoto = 124;
 
     private readonly LibraryChanges changes;
+    private readonly MediaServerStates serverStates;
     private readonly TranslationQueue queue;
     private readonly IMetadataService metadata;
     private readonly ReloadThrottle throttle;
@@ -38,6 +40,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
     {
         var services = ((App)Application.Current).Services.Provider;
         changes = services.GetRequiredService<LibraryChanges>();
+        serverStates = services.GetRequiredService<MediaServerStates>();
         queue = services.GetRequiredService<TranslationQueue>();
         metadata = services.GetRequiredService<IMetadataService>();
         throttle = new ReloadThrottle(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
@@ -62,7 +65,8 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
             services.GetRequiredService<ILibraryRepository>(),
             services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<LibraryImages>(),
-            id => queue.StatusOf(id, choices.Find(id)?.TrackId));
+            id => queue.StatusOf(id, choices.Find(id)?.TrackId),
+            services.GetRequiredService<IMediaAvailability>(), serverStates, File.Exists);
         overviewExpanded = false;
         Refresh();
     }
@@ -70,6 +74,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         changes.Changed += OnSourceChanged;
+        serverStates.Changed += OnSourceChanged;
         queue.Changed += OnTranslationChanged;
         Refresh();
     }
@@ -77,6 +82,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         changes.Changed -= OnSourceChanged;
+        serverStates.Changed -= OnSourceChanged;
         queue.Changed -= OnTranslationChanged;
         throttle.Dispose();
     }
@@ -118,7 +124,9 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         RenderCast();
         RenderFacts();
         RenderFileInfo();
-        SourceNote.Visibility = viewModel.UsesTmdb ? Visibility.Visible : Visibility.Collapsed;
+        RenderSources();
+        SourceNote.Visibility = viewModel.UsesTmdb || viewModel.ServerMetadataNote is not null ? Visibility.Visible : Visibility.Collapsed;
+        SourceNote.Text = viewModel.ServerMetadataNote ?? "片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）";
     }
 
     // ---- Top block (UX-BRW-05) ----
@@ -258,6 +266,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         });
         TranslationButton.Visibility = viewModel.Primary is not null ? Visibility.Visible : Visibility.Collapsed;
         RematchButton.Content = viewModel.RematchLabel;
+        RematchButton.Visibility = viewModel.ServerMetadataNote is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Seasons and episodes (UX-BRW-07) ----
@@ -315,6 +324,8 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         {
             RenderSeasonsAndEpisodes();
             RenderButtons();
+            RenderSources();
+            RenderFileInfo();
             EpisodesScroll.ChangeView(0, null, null, disableAnimation: true);
         }
     }
@@ -432,6 +443,70 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         FactsSection.Visibility = Visibility.Visible;
     }
 
+    private void RenderSources()
+    {
+        if (viewModel is not { } model)
+            return;
+        SourceHint.Text = model.SourceHint ?? "";
+        SourceHint.Visibility = model.SourceHint is null ? Visibility.Collapsed : Visibility.Visible;
+        PlaybackSources.Visibility = model.Sources.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var focusedKey = XamlRoot is { } root ? (FocusManager.GetFocusedElement(root) as Button)?.Tag as string : null;
+        SourceCards.Children.Clear();
+        foreach (var source in model.Sources)
+        {
+            var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            heading.Children.Add(source.IsLocal
+                ? new IconView { Kind = "folder", Size = 16 }
+                : new FontIcon { Glyph = "\uE8F1", FontSize = 16 });
+            heading.Children.Add(new TextBlock { Text = source.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            var header = new Grid { ColumnSpacing = 12 };
+            header.ColumnDefinitions.Add(new ColumnDefinition());
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.Children.Add(heading);
+            if (source.IsSelected)
+            {
+                var selected = new TextBlock { Text = "将播放这一份", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(selected, 1);
+                header.Children.Add(selected);
+            }
+            var content = new StackPanel { Spacing = 6 };
+            content.Children.Add(header);
+            content.Children.Add(new TextBlock
+            {
+                Text = source.Location, Foreground = Palette.Brush("CgSubBrush"), FontSize = 12,
+                FontFamily = (FontFamily)Application.Current.Resources["CgMonoFontFamily"],
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = source.Specification, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                Foreground = Palette.Brush(source.IsAvailable ? "CgSubBrush" : "CgDangerTextBrush")
+            });
+            var button = new Button
+            {
+                Tag = source.Key, Width = 294, Height = double.NaN, Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(14),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = new Border
+                {
+                    Child = content, Padding = new Thickness(14), CornerRadius = new CornerRadius(14),
+                    BorderBrush = Palette.Brush(source.IsSelected ? "CgTextBrush" : "CgLineBrush"),
+                    BorderThickness = new Thickness(1)
+                },
+                Style = (Style)Application.Current.Resources["CgButtonStyle"],
+                IsEnabled = source.IsAvailable
+            };
+            button.Click += (_, _) =>
+            {
+                if (model.SelectSource(source.Key))
+                    Refresh();
+            };
+            SourceCards.Children.Add(button);
+            if (focusedKey == source.Key)
+                button.Focus(FocusState.Programmatic);
+        }
+    }
+
     private void RenderFileInfo()
     {
         FileInfoGrid.Children.Clear();
@@ -492,6 +567,8 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
         {
             RenderSeasonsAndEpisodes();
             RenderButtons();
+            RenderSources();
+            RenderFileInfo();
             EpisodesScroll.ChangeView(0, null, null, disableAnimation: true);
         }
         return true;
@@ -501,6 +578,8 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
 
     bool IGamepadTarget.TryMore(DependencyObject focused)
     {
+        if (viewModel?.ServerMetadataNote is not null)
+            return false;
         _ = OpenRematchDialogAsync();
         return true;
     }
@@ -532,7 +611,7 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
 
     private async Task OpenRematchDialogAsync()
     {
-        if (dialogOpen || viewModel is null || !viewModel.Exists)
+        if (dialogOpen || viewModel is null || !viewModel.Exists || viewModel.ServerMetadataNote is not null)
             return;
         dialogOpen = true;
         try

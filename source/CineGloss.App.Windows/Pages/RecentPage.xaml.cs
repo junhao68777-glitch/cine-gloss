@@ -1,5 +1,9 @@
 using CineGloss.App.Windows.Input;
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
+using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Recent;
+using CineGloss.Presentation.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,13 +15,34 @@ namespace CineGloss.App.Windows.Pages;
 public sealed partial class RecentPage : Page, IGamepadTarget
 {
     private readonly RecentViewModel viewModel;
+    private readonly MediaServerStates serverStates;
+    private readonly LibraryChanges libraryChanges;
+    private readonly ReloadThrottle throttle;
     private bool opening;
 
     public RecentPage()
     {
         InitializeComponent();
-        viewModel = ((App)Application.Current).Services.Provider.GetRequiredService<RecentViewModel>();
+        var services = ((App)Application.Current).Services.Provider;
+        viewModel = services.GetRequiredService<RecentViewModel>();
+        serverStates = services.GetRequiredService<MediaServerStates>();
+        libraryChanges = services.GetRequiredService<LibraryChanges>();
+        throttle = new(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
+        Loaded += (_, _) =>
+        {
+            serverStates.Changed += OnSourceChanged;
+            libraryChanges.Changed += OnSourceChanged;
+            Refresh();
+        };
+        Unloaded += (_, _) =>
+        {
+            serverStates.Changed -= OnSourceChanged;
+            libraryChanges.Changed -= OnSourceChanged;
+            throttle.Dispose();
+        };
     }
+
+    private void OnSourceChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(throttle.Request);
 
     internal void Refresh()
     {
@@ -103,7 +128,9 @@ public sealed partial class RecentPage : Page, IGamepadTarget
         {
             XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = "全部清空观看记录？",
             Content = "所有观看记录和播放位置都会被删除，翻译缓存不受影响",
-            PrimaryButtonText = "清空", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close
+            PrimaryButtonText = "清空", CloseButtonText = "取消",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["CgDangerButtonStyle"],
+            DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
@@ -115,6 +142,10 @@ public sealed partial class RecentPage : Page, IGamepadTarget
     public sealed record RecentRow(RecentItem Item)
     {
         public string MissingText => Item.IsSourceMissing ? "  源文件已移动或删除" : "";
+        public string OfflineText => Item.IsOffline ? " · 服务器离线" : "";
+        public string ServerText => Item.ServerName is { } server ? $"{server} · " : "";
+        public Visibility ServerVisibility => Item.ServerName is null ? Visibility.Collapsed : Visibility.Visible;
+        public double ContentOpacity => Item.IsOffline ? 0.58 : 1;
         public Visibility ProgressVisibility => Item.Progress > 0 ? Visibility.Visible : Visibility.Collapsed;
         public ImageSource? Thumbnail => string.IsNullOrWhiteSpace(Item.ImagePath)
             ? null

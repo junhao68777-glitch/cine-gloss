@@ -11,6 +11,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid Padding="14,14,14,10" ColumnSpacing="8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -40,6 +41,11 @@
                 </ListView.ItemTemplate>
             </ListView>
             <controls:TranslationPanel x:Name="TranslationView" Grid.Row="1" Visibility="Collapsed" />
+            <StackPanel x:Name="ServerSource" Grid.Row="2" Margin="26,4,26,18" Spacing="4" Visibility="Collapsed">
+                <TextBlock Text="来源" FontWeight="SemiBold" />
+                <TextBlock x:Name="ServerSourceName" TextWrapping="Wrap" />
+                <TextBlock x:Name="ServerSourceTech" TextWrapping="Wrap" Foreground="{StaticResource CgSubBrush}" />
+            </StackPanel>
         </Grid>
     </Border>
 </UserControl>

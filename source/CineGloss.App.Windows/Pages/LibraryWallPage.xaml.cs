@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Navigation;
@@ -14,6 +15,7 @@ namespace CineGloss.App.Windows.Pages;
 public sealed partial class LibraryWallPage : Page
 {
     private readonly LibraryChanges changes;
+    private readonly MediaServerStates serverStates;
     private readonly TranslationQueue queue;
     private readonly ReloadThrottle throttle;
     private PosterWallViewModel? viewModel;
@@ -25,6 +27,7 @@ public sealed partial class LibraryWallPage : Page
     {
         var services = ((App)Application.Current).Services.Provider;
         changes = services.GetRequiredService<LibraryChanges>();
+        serverStates = services.GetRequiredService<MediaServerStates>();
         queue = services.GetRequiredService<TranslationQueue>();
         throttle = new ReloadThrottle(services.GetRequiredService<ITimerFactory>(), TimeSpan.FromSeconds(1), Refresh);
         InitializeComponent();
@@ -43,7 +46,7 @@ public sealed partial class LibraryWallPage : Page
             kind,
             services.GetRequiredService<ILibraryRepository>(),
             services.GetRequiredService<LibraryImages>(),
-            id => queue.StatusOf(id, choices.Find(id)?.TrackId));
+            id => queue.StatusOf(id, choices.Find(id)?.TrackId), serverStates);
 
         PageTitle.Text = kind == MediaKind.Tv ? "电视剧" : "电影";
         EmptyMessage.Text = kind == MediaKind.Tv ? "还没有电视剧" : "还没有电影";
@@ -56,6 +59,7 @@ public sealed partial class LibraryWallPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         changes.Changed += OnSourceChanged;
+        serverStates.Changed += OnSourceChanged;
         queue.Changed += OnTranslationChanged;
         Refresh();
     }
@@ -63,6 +67,7 @@ public sealed partial class LibraryWallPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         changes.Changed -= OnSourceChanged;
+        serverStates.Changed -= OnSourceChanged;
         queue.Changed -= OnTranslationChanged;
         throttle.Dispose();
     }

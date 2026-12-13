@@ -6,7 +6,10 @@ public sealed record PosterCardItem(
     string Subtitle,
     string? ImagePath,
     StatusTag? Status,
-    string? RatingText);
+    string? RatingText)
+{
+    public bool IsOffline { get; init; }
+}
 
 public sealed record WideCardItem(
     string MediaId,
@@ -21,6 +24,7 @@ public sealed record WideCardItem(
     public string? Overview { get; init; }
     /// <summary>"继续观看" cards: the line under the image ("剩 xx 分钟"); Title and Detail sit on the image.</summary>
     public string? Footer { get; init; }
+    public bool IsOffline { get; init; }
 }
 
 /// <summary>

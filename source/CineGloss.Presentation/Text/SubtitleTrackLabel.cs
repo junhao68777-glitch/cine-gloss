@@ -35,7 +35,9 @@ public static class SubtitleTrackLabel
     public static string Format(SubtitleTrack track, int? cueCount, bool isAuto, bool failed)
     {
         var parts = new List<string>(6) { Name(track), FormatName(track.Format) };
-        if (track.IsExternal)
+        if (track.IsServerFile)
+            parts.Add($"外挂 · 服务器上的 .{FormatName(track.Format).ToLowerInvariant()}");
+        else if (track.IsExternal)
             parts.Add("外挂");
         if (SubtitleTrackScorer.LooksForced(track))
             parts.Add("强制");
