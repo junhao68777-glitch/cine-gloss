@@ -24,7 +24,7 @@
 
 **创建时间：** 2026-12-13 15:50（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-12-13，最终任务提交 `ed871f5`）
 
 ## 规格依据
 
@@ -350,7 +350,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 **目标与验收：** 全量测试通过；真实片源上：中文剧集识别并匹配 TMDB，权力的游戏的已有资料不受影响，中文字幕轨能选、只显示中文、各控件按规格；规格去掉“尚未实现”；登记验收和状态；开一个 PR，把用户检查清单交给用户。
 
-**结果：** Debug 构建零警告、零错误，全量测试 1,308 项通过、8 项显式跳过。《今天是太阳雨》S01E01 和《权力的游戏》S06E03 通过实片检查。
+**结果：** Debug 构建零警告、零错误，全量测试 1,308 项通过、8 项显式跳过。《今天是太阳雨》S01E01 和《权力的游戏》S06E03 通过实片检查，PR #75 的 Windows CI 通过（ed871f5）。
 
 ### 实施步骤
 
@@ -372,13 +372,13 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - 选回英文轨：显示模式恢复为切换前保存的模式；指向英文单词能查词；翻译按钮恢复原来的状态（截图 `got-back`）。
   - 选中文轨后关闭应用再打开同一集：仍选中那条中文轨。之后把它换回英文轨，免得影响以后的测试。
   - 结束应用，按进程 ID 结束本次启动的进程。
-- [ ] **步骤 6：文档登记**：
+- [x] **步骤 6：文档登记**：
   - 删去 T01 加的“目标规则，尚未实现”标注，按实现改写为现状。
   - `acceptance.md` 逐项写“通过 / 失败 / 未验证”和日期，截图写文件名（不链接 `tmp/`）。
   - `record.md` 写过程中的决定和问题，开头写 3～5 行摘要。
   - `status.md`：“进行中任务”保留这一行并写“等用户检查”；“未完成”加用户检查项；更新行写日期。
   - 本计划“计划状态”改为“已完成（日期，最终 SHA）”。
-- [ ] **步骤 7：交付**：提交文档（`docs(chinese-media): T05 record acceptance`），`git push -u origin codex/chinese-media`，`gh pr create --base main`，PR 描述写需求 ID（LIB-01、SUB-01、PLY-05）、实际验证项和未验证项，不署名。CI 失败按全局约束处理。把用户检查清单交给用户：
+- [x] **步骤 7：交付**：提交文档（`docs(chinese-media): T05 record acceptance`），`git push -u origin codex/chinese-media`，`gh pr create --base main`，PR 描述写需求 ID（LIB-01、SUB-01、PLY-05）、实际验证项和未验证项，不署名。Windows CI 通过。把用户检查清单交给用户：
   - 手柄在字幕菜单的中文组里移动和选择；
   - 中文字幕的字号、行距、位置观感（沿用英文字幕的样式）；
   - 自己媒体库里其他中文命名的剧集能否识别（用户提供更多真实文件名时补成测试用例）。
