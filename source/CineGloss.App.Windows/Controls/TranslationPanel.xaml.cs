@@ -177,18 +177,23 @@ public sealed partial class TranslationPanel : UserControl
 
     private void OnSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PlayerSubtitles.TrackItems) or nameof(PlayerSubtitles.Status))
+        if (e.PropertyName is nameof(PlayerSubtitles.TrackItems) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.IsDisplayOnly))
             SyncTracks();
     }
 
     private void SyncTracks()
     {
-        var tracks = subtitles?.TrackItems.Where(track => track.IsEnabled).ToList() ?? [];
+        var tracks = subtitles?.TrackItems.Where(track => track.IsEnabled && !track.IsDisplayOnly).ToList() ?? [];
         TrackPicker.Items = tracks.Select(track =>
             new DropdownItem(track.Label, track.Badge, DropdownBox.MarkFor(track.BadgeKind), track.Id)).ToArray();
         TrackPicker.SelectedIndex = tracks.FindIndex(track => track.IsSelected);
         TrackPicker.CanOpen = tracks.Count > 1;
-        TrackPicker.PlaceholderText = subtitles?.Status == SubtitleLoadStatus.Loading ? "正在读取字幕…" : "没有可用的英文字幕轨";
+        TrackPicker.PlaceholderText = subtitles switch
+        {
+            { Status: SubtitleLoadStatus.Loading } => "正在读取字幕…",
+            { IsDisplayOnly: true } => "当前显示中文字幕",
+            _ => "没有可用的英文字幕轨"
+        };
     }
 
     private void OnTrackSelectionChanged(object? sender, EventArgs e)

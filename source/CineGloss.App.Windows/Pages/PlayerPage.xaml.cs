@@ -319,10 +319,10 @@ public sealed partial class PlayerPage : Page
             PanelIcon.Foreground = Themes.Palette.Brush("CgAccentBrush");
         else
             PanelIcon.ClearValue(ForegroundProperty);
-        ModeSwitch.IsEnabled = vm.Subtitles is { IsOriginalAssStyle: false };
+        ModeSwitch.IsEnabled = vm.Subtitles is { IsOriginalAssStyle: false, IsDisplayOnly: false };
         if (vm.Subtitles is { } subs)
         {
-            ModeSwitch.SelectedIndex = subs.Mode switch
+            ModeSwitch.SelectedIndex = subs.EffectiveMode switch
             {
                 SubtitleDisplayMode.Bilingual => 1,
                 SubtitleDisplayMode.Translation => 2,
@@ -852,7 +852,6 @@ public sealed partial class PlayerPage : Page
             {
                 if (vm.AudioTracks.Count > 0)
                     AddAudioMenuDivider();
-                AddAudioMenuText("英文字幕轨（用来翻译和查词）");
                 if (subs.Status == SubtitleLoadStatus.Loading)
                 {
                     var pct = (int)Math.Round((subs.LoadProgress ?? 0) * 100);
@@ -860,11 +859,15 @@ public sealed partial class PlayerPage : Page
                 }
                 else if (subs.TrackItems.Count == 0)
                 {
-                    AddAudioMenuText("没有英文文字字幕");
+                    AddAudioMenuText("没有文字字幕");
                 }
                 else
                 {
-                    foreach (var track in subs.TrackItems)
+                    var englishTracks = subs.TrackItems.Where(track => !track.IsDisplayOnly).ToArray();
+                    AddAudioMenuText("英文字幕轨（用来翻译和查词）");
+                    if (englishTracks.Length == 0)
+                        AddAudioMenuText("没有英文文字字幕");
+                    foreach (var track in englishTracks)
                     {
                         if (track.IsEnabled)
                             AddAudioMenuChoice(new DropdownItem(track.Label, track.Badge, DropdownBox.MarkFor(track.BadgeKind)),
@@ -872,6 +875,21 @@ public sealed partial class PlayerPage : Page
                         else
                             AddAudioMenuText(track.Label);
                     }
+
+                    var chineseTracks = subs.TrackItems.Where(track => track.IsDisplayOnly).ToArray();
+                    if (chineseTracks.Length > 0)
+                    {
+                        AddAudioMenuDivider();
+                        AddAudioMenuText("中文字幕轨（只显示）");
+                        foreach (var track in chineseTracks)
+                        {
+                            if (track.IsEnabled)
+                                AddAudioMenuChoice(new DropdownItem(track.Label), track.IsSelected, () => vm.SelectSubtitleTrack(track.Id));
+                            else
+                                AddAudioMenuText(track.Label);
+                        }
+                    }
+
                     if (subs.CanUseOriginalAssStyle)
                     {
                         AddAudioMenuDivider();

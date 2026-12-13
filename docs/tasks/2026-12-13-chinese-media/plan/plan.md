@@ -281,7 +281,7 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 通过，只显示轨和翻译状态已实现，Debug 构建 0 警告、0 错误，121 项定向测试通过（17f8361）。
 
 ### 实施步骤
 
@@ -338,13 +338,13 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 
 ### 实施步骤
 
-- [ ] **步骤 1：字幕菜单**：
+- [x] **步骤 1：字幕菜单**：
   - 英文组只遍历 `!IsDisplayOnly` 的项。英文组为空、中文组不为空时，英文标题下写“没有英文文字字幕”；两组都为空时，整个字幕部分只写一行“没有文字字幕”。
   - 有 `IsDisplayOnly` 项时，先 `AddAudioMenuDivider()`，再 `AddAudioMenuText("中文字幕轨（只显示）")`，逐项 `AddAudioMenuChoice(new DropdownItem(track.Label), track.IsSelected, () => vm.SelectSubtitleTrack(track.Id))`；读取失败（`!IsEnabled`）的项用 `AddAudioMenuText(track.Label)`。
   - “原样显示 ASS 样式”一项放在两组之后，条件不变。
-- [ ] **步骤 2：显示模式按钮**：`ModeSwitch.IsEnabled = vm.Subtitles is { IsOriginalAssStyle: false, IsDisplayOnly: false }`；`SelectedIndex` 按 `subs.EffectiveMode` 计算。`OnModeSwitchChanged` 不用改（只显示轨时按钮不可点）。
-- [ ] **步骤 3：“翻译”页选择块**：`tracks` 过滤为 `track.IsEnabled && !track.IsDisplayOnly`；`PlaceholderText` 依次取：读取中 → “正在读取字幕…”；`subtitles.IsDisplayOnly` → “当前显示中文字幕”；否则 → “没有可用的英文字幕轨”。刷新条件加上 `nameof(PlayerSubtitles.IsDisplayOnly)`。
-- [ ] **步骤 4：编译**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`。判据：0 警告 0 错误。通过后提交（`feat(player): T04 Chinese subtitle group in the track menu`），填“结果”行，开始 T05。
+- [x] **步骤 2：显示模式按钮**：`ModeSwitch.IsEnabled = vm.Subtitles is { IsOriginalAssStyle: false, IsDisplayOnly: false }`；`SelectedIndex` 按 `subs.EffectiveMode` 计算。`OnModeSwitchChanged` 不用改（只显示轨时按钮不可点）。
+- [x] **步骤 3：“翻译”页选择块**：`tracks` 过滤为 `track.IsEnabled && !track.IsDisplayOnly`；`PlaceholderText` 依次取：读取中 → “正在读取字幕…”；`subtitles.IsDisplayOnly` → “当前显示中文字幕”；否则 → “没有可用的英文字幕轨”。刷新条件加上 `nameof(PlayerSubtitles.IsDisplayOnly)`。
+- [x] **步骤 4：编译**（目录 `E:\watch`）：`dotnet build source/CineGloss.slnx -c Debug`。判据：0 警告 0 错误。通过后提交（`feat(player): T04 Chinese subtitle group in the track menu`），填“结果”行，开始 T05。
 
 ## T05：集成检查、文档登记与 PR
 
