@@ -1,7 +1,7 @@
 # 架构：播放、字幕与输入
 
 用途：播放内核嵌入、HDR、音频、字幕提取与显示、单词命中与查词卡片的技术方案；输入（键盘、手柄、虚拟光标）见 [architecture-input.md](architecture-input.md)，总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，媒体库见 [architecture-library.md](architecture-library.md)。
-更新：2026-11-30，v1.19（第 5 节输入拆到 architecture-input.md；3.4 加换行合并、模糊遮挡、句子条，3.5 改为扩大的指向范围、字幕位置锁定和查词计时；v1.18 把第 6 节媒体库拆到 architecture-library.md）。
+更新：2026-12-13，v1.20（3.3 加中文字幕轨与自动选轨。v1.19 第 5 节输入拆到 architecture-input.md；3.4 加换行合并、模糊遮挡、句子条，3.5 改为扩大的指向范围、字幕位置锁定和查词计时；v1.18 把第 6 节媒体库拆到 architecture-library.md）。
 
 ## 1. 视频输出（PLY-01、PLY-02、PLY-09）
 
@@ -106,6 +106,12 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 - 条目数要等提取后才知道，先按标题和标志位初选，提取完成后再复核一次。
 
 用户改选后记进 `media_subtitle_choice`，下次打开沿用。
+
+目标规则，尚未实现。
+
+- `SubtitleTrackScorer` 增加只显示轨：格式为文字且语言是中文，或语言未知而 `CueContentStats.LooksChinese` 为真。与现有可翻译轨互斥。选择时优先恢复已保存且可用的轨道，然后用现有 `Choose` 选可翻译轨，最后用 `ChooseDisplayOnly` 从有条目的只显示轨中排除 `LooksForced`，取条目最多的一条，同条目数时取靠前轨道。`AutoTrackId` 只记可翻译轨的自动结果。
+- 两类轨都参与可用轨与读取失败判定。选中任意一条时状态为 `Ready`，无可用轨时沿用 `NoCandidates`、`Failed` 判定。无标题的中文语言轨标为“中文”。
+- 选中只显示轨后，`PlayerSubtitles` 对 `PlayerTranslations.SetTrack` 和 `PlayerReference.SetSource` 的当前轨参数传空，查词也收空行。`EffectiveMode` 固定为 `Original`，保存的模式不变。该轨道仍可保存和恢复。
 
 ### 3.4 显示
 
