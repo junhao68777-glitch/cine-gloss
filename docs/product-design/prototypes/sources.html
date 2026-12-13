@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CineGloss 媒体服务器原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<!-- 原型：接入 Jellyfin / Emby 媒体服务器（SRC-01）：连接与管理、与本地合并的浏览页、离线、播放中断线、进度同步。外观同 polish.html；片名、服务器、路径均为虚构示意数据。规则以 docs/product-design/product-design-sources.md 为准。 -->
+<style>
+:root{
+  --bg:#0a0a0d;--bg2:#111116;--panel:#15151a;--text:#f5f5f7;--sub:rgba(235,235,245,.66);--faint:rgba(235,235,245,.4);
+  --line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.12);--fill3:rgba(255,255,255,.2);
+  --glass:rgba(30,30,36,.56);--glass-strong:rgba(20,20,25,.86);
+  --accent:#5b8cff;--accent-soft:rgba(91,140,255,.2);
+  --ok:#3ccf7f;--warn:#f2b040;--bad:#ff6b6b;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --font:"Inter","Noto Sans SC","Microsoft YaHei UI",sans-serif;--mono:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus{outline:none}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.faint{color:var(--faint)}.sub{color:var(--sub)}
+.glass-strong{background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{height:42px;padding:0 20px;border-radius:999px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;background:var(--fill2);transition:background .15s,transform .15s var(--ease);white-space:nowrap}
+.btn:hover{background:var(--fill3)}.btn:active{transform:scale(.97)}
+.btn.accent{background:var(--accent);color:#fff}.btn.accent:hover{background:#6d99ff}
+.btn.white{background:#fff;color:#000}.btn.white:hover{background:#e6e6ea}
+.btn.danger{background:rgba(255,107,107,.16);color:#ff8a8a}
+.btn.sm{height:32px;padding:0 14px;font-size:13px}
+.btn[disabled]{opacity:.4;cursor:default;transform:none}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.run{background:var(--accent)}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fade{from{opacity:0}}
+
+.proto-nav{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100;border-radius:999px;padding:5px;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 32px);flex-wrap:wrap}
+.proto-nav .label{font-size:12px;font-weight:700;color:var(--faint);padding:0 6px 0 12px;letter-spacing:.08em}
+.proto-nav button{height:32px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--sub);font-weight:600;font-size:13px}
+.proto-nav button.on{background:var(--fill3);color:#fff}
+.scene{display:none;padding:76px 32px 48px;max-width:1280px;margin:0 auto}
+.scene.on{display:block;animation:fade .25s var(--ease)}
+.notes{margin:0 0 14px;padding:14px 18px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;color:var(--sub);font-size:13px;line-height:1.7}
+.notes b{color:var(--text)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:10px 12px;border-radius:14px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px);border:1px dashed rgba(255,255,255,.14)}
+.tools .t-label{font-size:12px;color:var(--faint);font-weight:700;margin-right:4px}
+.tools .btn.on{background:var(--accent);color:#fff}
+
+/* 浏览页外框 */
+.win{position:relative;border-radius:16px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
+.btop{position:absolute;left:0;right:0;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:26px;padding:0 0 0 22px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.btop.solid{position:relative;background:rgba(12,12,16,.72);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.logo{width:24px;height:24px;border-radius:6px;background:#111113;border:1px solid #3a3a42}
+.nav{display:flex;gap:4px}
+.nav span{height:34px;padding:0 15px;border-radius:999px;display:flex;align-items:center;color:var(--sub);font-weight:600;font-size:15px}
+.nav span.on{background:var(--fill2);color:#fff}
+.tb-r{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:16px}
+.search{height:34px;width:200px;border-radius:999px;background:var(--fill);color:var(--faint);display:flex;align-items:center;padding:0 14px;font-size:13px}
+.mark{height:34px;padding:0 13px;border-radius:999px;border:0;background:var(--fill);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;transition:opacity .4s,background .15s}
+.mark:hover{background:var(--fill2)}
+.mark[hidden]{display:none}
+.gear{width:34px;height:34px;border-radius:50%;border:0;background:var(--fill);display:grid;place-items:center}
+.pop{position:absolute;top:52px;right:60px;width:380px;border-radius:16px;padding:12px;z-index:20;display:none}
+.pop.show{display:block;animation:fade .2s}
+.pop h4{margin:2px 4px 10px;font-size:14px}
+.pop .f{padding:9px 10px;border-radius:10px;background:var(--fill);margin-bottom:6px}
+.pop .f .p{font-family:var(--mono);font-size:12px}
+.pop .f .s{font-size:12px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:6px}
+.srvtag{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+
+/* 首页 */
+.hero{height:330px;position:relative;background:radial-gradient(ellipse at 70% 30%,#3a4d63 0%,#1a2330 45%,#0d1015 100%)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,13,.85) 0%,transparent 60%),linear-gradient(0deg,var(--bg2) 0%,transparent 45%)}
+.hero .in{position:absolute;left:32px;bottom:36px;z-index:2;max-width:520px}
+.hero .k{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.06em}
+.hero h2{font-size:40px;margin:6px 0 2px;font-weight:800;letter-spacing:-.01em}
+.hero .meta{color:var(--sub);font-size:13px;display:flex;gap:8px;align-items:center;margin-top:6px}
+.hero .btns{display:flex;gap:10px;margin-top:16px}
+.hero.off{filter:saturate(.3) brightness(.7)}
+.row{padding:4px 32px 18px}
+.row h3{font-size:17px;margin:10px 0 12px;display:flex;align-items:center;gap:10px}
+.row h3 .all{margin-left:auto;font-size:13px;color:var(--sub);font-weight:600}
+.strip{display:flex;gap:14px;overflow:hidden}
+.lcard{width:250px;flex:none;cursor:pointer}
+.lcard .th{aspect-ratio:16/9;border-radius:12px;position:relative;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.lcard .th .t{position:absolute;left:12px;bottom:14px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.lcard .th .t small{display:block;font-weight:500;font-size:12px;color:var(--sub)}
+.lcard .th .pg{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}
+.lcard .th .pg i{display:block;height:100%;background:#fff}
+.lcard .cap{font-size:12px;color:var(--faint);margin-top:7px}
+.pcard{width:132px;flex:none;cursor:pointer}
+.pcard .po{aspect-ratio:2/3;border-radius:10px;position:relative;box-shadow:0 8px 20px rgba(0,0,0,.4);overflow:hidden;display:flex;align-items:flex-end;padding:10px;font-weight:800;font-size:15px;line-height:1.15;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.pcard .t1{font-size:13px;font-weight:600;margin-top:8px}
+.pcard .t2{font-size:12px;color:var(--faint);margin-top:2px}
+.tstate{position:absolute;left:7px;top:7px;font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.55);display:flex;align-items:center;gap:5px}
+.offtag{position:absolute;left:7px;top:7px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;display:none;align-items:center;gap:5px;z-index:2}
+.isoff .offtag{display:flex}
+.isoff .tstate{display:none}
+.isoff .po,.isoff .th{filter:grayscale(.85) brightness(.55)}
+.isoff .po .offtag,.isoff .th .offtag{filter:none}
+.dimwrap{position:relative}
+.dimwrap .offtag{left:7px;top:7px}
+.empty3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:100px 32px 60px}
+.ecard{border-radius:20px;background:var(--fill);padding:28px 26px;cursor:pointer;transition:background .15s,transform .2s var(--ease)}
+.ecard:hover{background:var(--fill2);transform:translateY(-2px)}
+.ecard .eic{width:48px;height:48px;border-radius:14px;background:var(--fill2);display:grid;place-items:center;margin-bottom:18px}
+.ecard b{font-size:18px;display:block}
+.ecard span{display:block;color:var(--sub);margin-top:6px;line-height:1.6;font-size:13px}
+
+/* 详情页 */
+.detail{height:640px;position:relative;background:radial-gradient(ellipse at 75% 25%,#56443a 0%,#2a211c 40%,#0e0c0b 100%)}
+.detail::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,13,.9) 0%,rgba(10,10,13,.2) 65%),linear-gradient(0deg,var(--bg2) 0%,transparent 40%)}
+.detail .in{position:absolute;left:36px;top:110px;right:36px;z-index:2}
+.detail h2{font-size:52px;margin:0;font-weight:800;letter-spacing:-.02em}
+.detail .zh{font-size:18px;color:var(--sub);margin-top:4px}
+.detail .meta{display:flex;gap:8px;align-items:center;color:var(--sub);margin-top:12px;font-size:13px}
+.chips{display:flex;gap:6px;margin-top:12px}
+.chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.28);color:var(--sub)}
+.detail .ov{max-width:560px;color:var(--sub);line-height:1.7;margin-top:14px}
+.detail .btns{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;align-items:center}
+.srcnote{font-size:12px;color:var(--faint);margin-top:12px;display:flex;align-items:center;gap:6px}
+.files{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:26px;max-width:860px}
+.fsrc{border-radius:14px;background:var(--fill);padding:12px 14px;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+.fsrc:hover{background:var(--fill2)}
+.fsrc.cur{border-color:rgba(255,255,255,.35)}
+.fsrc .h{display:flex;align-items:center;gap:8px;font-weight:700}
+.fsrc .h .pl{margin-left:auto;font-size:11px;font-weight:700;color:var(--sub)}
+.fsrc .p{font-family:var(--mono);font-size:12px;color:var(--sub);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsrc .s{font-size:12px;color:var(--faint);margin-top:4px}
+.fsrc.bad .h{color:var(--sub)}
+.fsrc.bad .s{color:#ff8a8a}
+.cap2{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--faint);margin-top:28px}
+
+/* 设置 */
+.set{display:grid;grid-template-columns:220px 1fr;gap:28px;padding:24px 28px 30px}
+.set .side h2{font-size:28px;margin:0 0 14px}
+.set .side .g{height:38px;border-radius:999px;display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--sub);font-weight:600}
+.set .side .g.on{background:var(--fill2);color:#fff}
+.cap{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--faint);margin:18px 4px 8px}
+.cap:first-child{margin-top:4px}
+.list{border-radius:14px;background:var(--fill)}
+.li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .name{flex:1;min-width:0}
+.li .name b{display:block;font-weight:600}
+.li .name small{display:block;color:var(--faint);font-size:12px;margin-top:3px;line-height:1.5}
+.li .name .p{font-family:var(--mono);font-size:12px}
+.sicon{width:36px;height:36px;border-radius:10px;background:var(--fill2);display:grid;place-items:center;flex:none}
+.state{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-top:3px}
+
+/* 连接对话框 */
+.dlg-stage{position:relative;height:620px;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#191b22,#0e0f13);border:1px solid var(--line);display:grid;place-items:center}
+.dlg-stage::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.dlg{position:relative;width:520px;border-radius:22px;padding:26px 26px 22px}
+.dlg h3{margin:0;font-size:20px}
+.dlg .stepline{display:flex;gap:6px;margin:14px 0 18px}
+.dlg .stepline i{flex:1;height:3px;border-radius:2px;background:var(--fill2)}
+.dlg .stepline i.on{background:#fff}
+.dlg .lbl{font-size:12px;color:var(--faint);font-weight:700;margin:14px 2px 8px;letter-spacing:.04em}
+.found{display:flex;flex-direction:column;gap:6px}
+.fitem{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--fill);border:0;text-align:left;width:100%}
+.fitem:hover,.fitem.sel{background:var(--fill2)}
+.fitem.sel{outline:1.5px solid rgba(255,255,255,.6)}
+.fitem .n{flex:1}
+.fitem .n b{display:block}
+.fitem .n small{color:var(--faint);font-family:var(--mono);font-size:12px}
+.inp{width:100%;height:42px;border-radius:10px;border:1px solid transparent;background:var(--fill);padding:0 14px}
+.inp:focus{border-color:rgba(255,255,255,.4);background:var(--fill2)}
+.inp.err{border-color:rgba(255,107,107,.7)}
+.errmsg{color:#ff8a8a;font-size:13px;margin-top:8px;display:flex;gap:6px;align-items:center}
+.okmsg{color:var(--sub);font-size:13px;margin-top:8px;display:flex;gap:6px;align-items:center}
+.dlg .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;align-items:center}
+.dlg .foot .l{margin-right:auto;font-size:12px;color:var(--faint)}
+.libitem{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;background:var(--fill);margin-bottom:6px;cursor:pointer}
+.cb{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--fill3);display:grid;place-items:center;flex:none}
+.libitem.on .cb{background:var(--accent);border-color:var(--accent)}
+.libitem .n{flex:1}
+.libitem .n small{display:block;color:var(--faint);font-size:12px}
+
+/* 播放页 */
+.player{display:grid;grid-template-columns:1fr 360px;gap:14px;height:600px}
+.video{position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 30% 35%,#1d2a36 0%,#0d1116 55%,#060708 100%)}
+.subline{position:absolute;left:0;right:0;bottom:110px;text-align:center;font-size:24px;font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.center{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.reconn{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 28px;border-radius:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(14px)}
+.reconn .t{font-weight:700}
+.reconn small{color:var(--sub)}
+.pdlg{position:absolute;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center}
+.pdlg .box{width:400px;max-width:90%;border-radius:20px;padding:22px}
+.pdlg .box h4{margin:0 0 8px;font-size:17px}
+.pdlg .box p{margin:0;color:var(--sub);line-height:1.6}
+.pdlg .box .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.cbar{position:absolute;left:18px;right:18px;bottom:16px;padding:12px 16px;border-radius:16px;background:rgba(20,20,25,.6);backdrop-filter:blur(20px)}
+.cbar .track{height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+.cbar .track i{display:block;height:100%;width:38%;background:#fff;border-radius:2px}
+.cbar .r2{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:8px}
+.toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:9px 10px 9px 16px;border-radius:999px;display:flex;gap:10px;align-items:center;font-weight:600;font-size:13px}
+.panel{background:var(--panel);border-radius:20px;padding:14px;overflow:auto}
+.ptabs{display:flex;background:var(--fill);border-radius:999px;padding:3px;margin-bottom:12px}
+.ptabs span{flex:1;text-align:center;height:30px;line-height:30px;border-radius:999px;font-weight:600;color:var(--sub);font-size:13px}
+.ptabs span.on{background:var(--fill3);color:#fff}
+.trk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:4px}
+.trk.cur{background:var(--fill2)}
+.trk .n{flex:1}
+.trk .n b{display:block;font-weight:600}
+.trk .n small{color:var(--faint);font-size:12px}
+.badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--fill2);color:var(--sub)}
+
+/* 最近观看 */
+.rlist{padding:20px 28px 26px}
+.rlist h2{font-size:30px;margin:0 0 16px;display:flex;align-items:center;gap:12px}
+.rlist h2 .n{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--fill2);color:var(--sub)}
+.ritem{display:flex;align-items:center;gap:16px;padding:10px;border-radius:14px}
+.ritem:hover{background:var(--fill)}
+.ritem .th{width:150px;aspect-ratio:16/9;border-radius:10px;position:relative;overflow:hidden;flex:none}
+.ritem .th .pg{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}
+.ritem .th .pg i{display:block;height:100%;background:#fff}
+.ritem .n{flex:1}
+.ritem .n b{display:block;font-size:15px}
+.ritem .n small{display:block;color:var(--sub);font-size:12px;margin-top:4px}
+.ritem .n .srv{color:var(--text)}
+.ritem.isoff .n small .offw{color:var(--warn)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.5M12 20h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M4 4v4h4M20 20v-4h-4"/></symbol>
+</svg>
+
+<nav class="proto-nav glass-strong" id="protoNav">
+  <span class="label">媒体服务器原型</span>
+  <button data-s="home" class="on">首页</button>
+  <button data-s="detail">详情页</button>
+  <button data-s="settings">设置 · 媒体库</button>
+  <button data-s="connect">连接服务器</button>
+  <button data-s="player">播放页</button>
+  <button data-s="recent">最近观看</button>
+</nav>
+
+<!-- ============ 首页 ============ -->
+<section class="scene on" id="s-home">
+  <p class="notes"><b>和本地合并</b>：服务器上的影片和本地的混在同一个首页、电影、电视剧里，海报上平时不标来源。“继续观看”里的《北境长夜》第 3 集是在电视上用 Jellyfin 客户端看的，同步回来后接着看（双向同步）。<br><b>离线</b>：服务器的卡片变暗、左上角写“离线”，仍然留在原位；只在本地的影片不受影响。<b>空媒体库</b>：两张大卡片变三张，加“连接媒体服务器”。顶栏的扫描标记在同步服务器时也会出现。</p>
+  <div class="tools">
+    <span class="t-label">状态</span>
+    <button class="btn sm" data-tog="offline">服务器离线</button>
+    <button class="btn sm" data-tog="empty">媒体库为空</button>
+    <button class="btn sm" id="simSync">启动时同步</button>
+  </div>
+  <div class="win" id="homeWin">
+    <div class="btop" id="homeTop">
+      <div class="brand"><span class="logo"></span>CineGloss</div>
+      <div class="nav"><span class="on">首页</span><span>电影</span><span>电视剧</span><span>最近观看</span></div>
+      <div class="tb-r">
+        <div class="search">搜索片名或文件名</div>
+        <button class="mark" id="scanMark" hidden></button>
+        <button class="gear" aria-label="设置">⚙</button>
+      </div>
+    </div>
+    <div class="pop glass-strong" id="scanPop"><h4>媒体库扫描</h4><div id="scanPopList"></div></div>
+    <div id="homeBody"></div>
+  </div>
+</section>
+
+<!-- ============ 详情页 ============ -->
+<section class="scene" id="s-detail">
+  <p class="notes"><b>同一部作品</b>（同一个 TMDB 条目）本地和服务器都有时合成一张卡片，详情页底部“来源”列出两份，播放按钮默认放本地；点一份来源可以改放它。本地文件不在了，自动改放服务器的。<br><b>只在服务器上</b>的影片不显示“重新匹配”，改为一行小字说明资料来自服务器。离线时播放按钮不可点。</p>
+  <div class="tools">
+    <span class="t-label">影片</span>
+    <button class="btn sm on" data-film="both">本地 + 服务器</button>
+    <button class="btn sm" data-film="server">只在服务器</button>
+    <button class="btn sm" data-film="localgone">本地文件已不在</button>
+    <span style="width:14px"></span>
+    <button class="btn sm" data-tog="offline">服务器离线</button>
+  </div>
+  <div class="win">
+    <div class="btop">
+      <div class="brand"><span class="logo"></span>CineGloss</div>
+      <div class="nav"><span>首页</span><span>电影</span><span>电视剧</span><span>最近观看</span></div>
+      <div class="tb-r"><div class="search">搜索片名或文件名</div><button class="gear">⚙</button></div>
+    </div>
+    <div class="detail" id="detailBody"></div>
+  </div>
+</section>
+
+<!-- ============ 设置 ============ -->
+<section class="scene" id="s-settings">
+  <p class="notes"><b>设置 → 媒体库</b>：原来的文件夹列表成为小节“文件夹”，下面是小节“媒体服务器”。每台服务器一行：名称和类型、地址、登录用户、状态、上次同步时间；操作是“选择媒体库”“断开”，登录失效时多一个“重新登录”。“立即重新扫描”同时同步服务器。断开时确认框写明影片会从媒体库和最近观看移除、翻译缓存保留。</p>
+  <div class="tools">
+    <span class="t-label">客厅 NAS</span>
+    <button class="btn sm on" data-srv="online">在线</button>
+    <button class="btn sm" data-srv="syncing">同步中</button>
+    <button class="btn sm" data-srv="offline">离线</button>
+    <button class="btn sm" data-srv="expired">登录已失效</button>
+  </div>
+  <div class="win">
+    <div class="btop solid">
+      <div class="brand"><span class="logo"></span>CineGloss</div>
+      <div class="nav"><span>首页</span><span>电影</span><span>电视剧</span><span>最近观看</span></div>
+      <div class="tb-r"><div class="search">搜索片名或文件名</div><button class="gear" style="background:var(--fill3)">⚙</button></div>
+    </div>
+    <div class="set">
+      <div class="side"><h2>设置</h2>
+        <div class="g">通用</div><div class="g">播放</div><div class="g">字幕</div><div class="g">查词</div><div class="g">AI 翻译</div><div class="g on">媒体库</div><div class="g">键位</div><div class="g">缓存</div><div class="g">关于</div>
+      </div>
+      <div style="max-width:760px">
+        <div class="cap">文件夹</div>
+        <div class="list">
+          <div class="li"><span class="sicon"><svg class="ic" width="18" height="18"><use href="#i-folder"/></svg></span><div class="name"><b class="p">D:\影视\电影</b><small>42 部 · 上次扫描：2 分钟前</small></div><button class="btn sm">移除</button></div>
+          <div class="li"><span class="sicon"><svg class="ic" width="18" height="18"><use href="#i-folder"/></svg></span><div class="name"><b class="p">E:\剧集</b><small>9 部 · 上次扫描：2 分钟前</small></div><button class="btn sm">移除</button></div>
+          <div class="li"><div class="name"><small>启动时自动检查新增文件，运行中文件夹有增删时自动补扫</small></div><button class="btn sm" id="rescan">立即重新扫描</button><button class="btn sm">添加文件夹</button></div>
+        </div>
+        <div class="cap">媒体服务器</div>
+        <div class="list" id="srvList"></div>
+        <div class="cap">TMDB</div>
+        <div class="list"><div class="li"><div class="name"><b>TMDB API Key</b><small>已配置。只用于本地文件夹里的影片；服务器上的影片直接用服务器整理好的资料</small></div><button class="btn sm">测试连接</button></div></div>
+      </div>
+    </div>
+    <div class="pdlg" id="discDlg" style="display:none;border-radius:16px">
+      <div class="box glass-strong">
+        <h4>断开“客厅 NAS”？</h4>
+        <p>这台服务器上的 238 部影片会从媒体库和最近观看里移除。翻译缓存保留，以后重新连接这台服务器时接着用。</p>
+        <div class="foot"><button class="btn sm" id="discNo">取消</button><button class="btn sm danger" id="discYes">断开</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 连接服务器 ============ -->
+<section class="scene" id="s-connect">
+  <p class="notes"><b>连接对话框</b>：从设置 → 媒体库的“连接媒体服务器”或首页空状态的大卡片打开，三步。①找服务器：列出局域网里自动找到的，也可以手动输入地址；是 Jellyfin 还是 Emby 由软件自己判断。②登录：用户名和密码；密码不保存，只保存登录凭证（Windows 凭据管理器）。③选媒体库：只列电影库和剧集库，默认全选。出错时在当前这一步写原因。手柄 B 关闭对话框（第一步）或回到上一步。</p>
+  <div class="tools">
+    <span class="t-label">出错演示</span>
+    <button class="btn sm" data-err="unreach">地址连不上</button>
+    <button class="btn sm" data-err="notsrv">不是 Jellyfin / Emby</button>
+    <button class="btn sm" data-err="pwd">密码错误</button>
+    <button class="btn sm" data-err="none">不出错</button>
+    <span style="width:14px"></span>
+    <button class="btn sm" id="dlgReset">从头开始</button>
+  </div>
+  <div class="dlg-stage"><div class="dlg glass-strong" id="dlg"></div></div>
+</section>
+
+<!-- ============ 播放页 ============ -->
+<section class="scene" id="s-player">
+  <p class="notes"><b>播放</b>：和本地视频同一个播放页，操作一样。右侧“字幕”页里，内封字幕和服务器上的外挂字幕都列出来，外挂的标“外挂”；翻译、参考译文、查词都和本地相同。<br><b>断网</b>：先在画面中间显示“正在重新连接…”，约 15 秒还连不上就弹窗“服务器连接中断”，可以重试或退出播放，退出时记下断开时的位置。<b>登录失效</b>：提示条附“去重新登录”，打开设置 → 媒体库。<b>进度</b>：开始、暂停、退出时和播放中约每 30 秒写回服务器；离线时先记在本机，恢复后补写。</p>
+  <div class="tools">
+    <span class="t-label">状态</span>
+    <button class="btn sm on" data-ps="normal">正常播放</button>
+    <button class="btn sm" data-ps="reconn">正在重新连接</button>
+    <button class="btn sm" data-ps="lost">连接中断</button>
+    <button class="btn sm" data-ps="expired">登录已失效</button>
+    <button class="btn sm" data-ps="queued">进度待补写</button>
+  </div>
+  <div class="player">
+    <div class="video" id="video">
+      <div class="subline">Winter is not coming. It's already here.</div>
+      <div class="cbar"><div class="track"><i></i></div><div class="r2"><span>21:14</span><span>北境长夜 · 第 1 季 第 4 集</span><span>-34:02</span></div></div>
+      <div id="pOverlay"></div>
+    </div>
+    <div class="panel">
+      <div class="ptabs"><span class="on">字幕</span><span>翻译</span></div>
+      <div class="cap" style="margin-top:2px">字幕轨</div>
+      <div class="trk cur"><div class="n"><b>English (SDH)</b><small>内封 · SRT · 612 条</small></div><span class="dot ok"></span><span class="badge">已翻译</span></div>
+      <div class="trk"><div class="n"><b>English</b><small>内封 · SRT · 590 条</small></div><span class="badge">未翻译</span></div>
+      <div class="trk"><div class="n"><b>English · Forced</b><small>外挂 · 服务器上的 .srt · 18 条</small></div><span class="badge">外挂</span></div>
+      <div class="trk"><div class="n"><b>简体中文</b><small>外挂 · 服务器上的 .ass · 可作参考译文</small></div><span class="badge">外挂</span></div>
+      <div class="cap">来源</div>
+      <div class="list"><div class="li"><span class="sicon"><svg class="ic" width="18" height="18"><use href="#i-server"/></svg></span><div class="name"><b>客厅 NAS · Jellyfin</b><small>原始文件 · 不转码 · 2160p HDR10 · E-AC3 5.1</small></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 最近观看 ============ -->
+<section class="scene" id="s-recent">
+  <p class="notes"><b>最近观看</b>：服务器上的影片也在列表里，信息行加上服务器名；在别的设备上看过的（同步回来的）同样按时间排进来。离线时这些行变暗、写“服务器离线”，不能点开播放。断开服务器后它的记录被移除。</p>
+  <div class="tools"><span class="t-label">状态</span><button class="btn sm" data-tog="offline">服务器离线</button></div>
+  <div class="win">
+    <div class="btop solid">
+      <div class="brand"><span class="logo"></span>CineGloss</div>
+      <div class="nav"><span>首页</span><span>电影</span><span>电视剧</span><span class="on">最近观看</span></div>
+      <div class="tb-r"><div class="search">搜索片名或文件名</div><button class="gear">⚙</button></div>
+    </div>
+    <div class="rlist" id="recentBody"></div>
+  </div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const ic = (id, s = 16) => `<svg class="ic" width="${s}" height="${s}"><use href="#i-${id}"/></svg>`;
+const G = { offline: false, empty: false, film: 'both', srv: 'online', err: 'none', step: 1, ps: 'normal', playSrc: 'local' };
+
+// 场景切换
+$$('#protoNav button').forEach(b => b.onclick = () => {
+  $$('#protoNav button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.scene').forEach(s => s.classList.toggle('on', s.id === 's-' + b.dataset.s));
+});
+// 全局切换
+$$('[data-tog]').forEach(b => b.onclick = () => { G[b.dataset.tog] = !G[b.dataset.tog]; renderAll(); });
+
+const art = (a, b) => `linear-gradient(160deg,${a},${b})`;
+const films = {
+  north: { t: '北境长夜', e: 'The Long North', art: art('#4c6b8a', '#141c26'), srv: true, local: false },
+  harbor: { t: '海港谜案', e: 'Harbor Case', art: art('#8a5a3c', '#20140d'), srv: false, local: true },
+  ember: { t: '余烬', e: 'Embers', art: art('#a24b3a', '#240f0b'), srv: true, local: true },
+  orbit: { t: '轨道信使', e: 'Orbit Courier', art: art('#3c6f7a', '#0d1a1d'), srv: true, local: false },
+  quiet: { t: '静水', e: 'Still Water', art: art('#5a6e4a', '#141a10'), srv: false, local: true },
+  glass: { t: '玻璃城', e: 'Glass City', art: art('#6b4c8a', '#170f20'), srv: true, local: false },
+  dune: { t: '沙丘边缘', e: 'Edge of Dunes', art: art('#9a7a42', '#211a0c'), srv: false, local: true },
+  frost: { t: '霜线', e: 'Frostline', art: art('#7a8aa0', '#151a22'), srv: true, local: false },
+};
+const offTag = `<span class="offtag">${ic('off', 12)}离线</span>`;
+const isOff = f => G.offline && f.srv && !f.local;
+
+function renderHome() {
+  const b = $('#homeBody');
+  $('#homeTop').classList.toggle('solid', G.empty);
+  if (G.empty) {
+    b.innerHTML = `<div class="empty3">
+      <div class="ecard"><div class="eic">${ic('file', 22)}</div><b>打开文件</b><span>Ctrl + O 打开本地视频播放</span></div>
+      <div class="ecard"><div class="eic">${ic('folder', 22)}</div><b>添加文件夹</b><span>扫描存放视频的文件夹，生成海报墙</span></div>
+      <div class="ecard" onclick="goConnect()"><div class="eic">${ic('server', 22)}</div><b>连接媒体服务器</b><span>浏览 Jellyfin 或 Emby 服务器上的电影和剧集，播放进度和服务器同步</span></div>
+    </div>`;
+    return;
+  }
+  const n = films.north;
+  const heroOff = isOff(n);
+  const cont = [
+    ['north', '第 1 季 第 3 集', 62, '剩 21 分钟 · 在其他设备上看到这里'],
+    ['harbor', '', 30, '剩 74 分钟'],
+    ['ember', '', 80, '剩 19 分钟'],
+    ['orbit', '第 2 季 第 1 集', 15, '剩 40 分钟'],
+  ];
+  const tv = ['north', 'orbit', 'frost'];
+  const mv = ['ember', 'harbor', 'quiet', 'dune', 'glass'];
+  const pc = k => { const f = films[k]; return `<div class="pcard ${isOff(f) ? 'isoff' : ''}"><div class="po" style="background:${f.art}">${offTag}<span class="tstate"><span class="dot ok"></span>已翻译</span>${f.e}</div><div class="t1">${f.t}</div><div class="t2">2024 · ${k === 'north' || k === 'orbit' || k === 'frost' ? '2 季' : '2 小时 6 分'}</div></div>`; };
+  b.innerHTML = `
+    <div class="hero ${heroOff ? 'off' : ''}"><div class="in">
+      <div class="k">继续观看</div><h2>The Long North</h2><div class="sub">北境长夜</div>
+      <div class="meta">第 1 季 第 3 集 · 2024 · 剧情 · ★ 8.4 ${heroOff ? '· <span style="color:var(--warn)">服务器离线</span>' : '· <span class="dot ok"></span> 已翻译'}</div>
+      <div class="btns"><button class="btn white" ${heroOff ? 'disabled' : ''}>${ic('play', 14)}继续播放</button><button class="btn">详情</button></div>
+    </div></div>
+    <div class="row"><h3>继续观看</h3><div class="strip">${cont.map(([k, ep, p, cap]) => { const f = films[k]; return `<div class="lcard ${isOff(f) ? 'isoff' : ''}"><div class="th" style="background:${f.art}">${offTag}<div class="t">${f.t}<small>${ep}</small></div><div class="pg"><i style="width:${p}%"></i></div></div><div class="cap">${isOff(f) ? '服务器离线' : cap}</div></div>`; }).join('')}</div></div>
+    <div class="row"><h3>最近添加的电视剧<span class="all">全部 ›</span></h3><div class="strip">${tv.map(pc).join('')}</div></div>
+    <div class="row"><h3>最近添加的电影<span class="all">全部 ›</span></h3><div class="strip">${mv.map(pc).join('')}</div></div>`;
+}
+
+// 启动时同步（扫描标记）
+let syncTimer;
+$('#simSync').onclick = () => {
+  clearInterval(syncTimer);
+  const mark = $('#scanMark'), pop = $('#scanPop');
+  let n = 0, k = 0;
+  mark.hidden = false; mark.style.opacity = 1;
+  const draw = done => {
+    mark.innerHTML = done ? `${ic('check', 15)}新增 3 个视频` : `<svg class="ic spin" width="15" height="15"><use href="#i-ring"/></svg>扫描媒体库`;
+    $('#scanPopList').innerHTML = [
+      ['folder', 'D:\\影视\\电影', k > 6 || done ? '已完成' : `正在扫描 · 已检查 ${Math.min(k * 9, 51)} 个文件`],
+      ['folder', 'E:\\剧集', done || k > 10 ? '已完成' : k > 6 ? `正在扫描 · 已检查 ${(k - 6) * 4} 个文件` : '等待扫描'],
+      ['server', '客厅 NAS · Jellyfin', done ? '已完成 · 新增 3 部' : k > 10 ? `正在同步 · 已读取 ${n} 部` : '等待同步'],
+    ].map(([i, p, s]) => `<div class="f"><div class="${i === 'server' ? 'srvtag' : 'p'}">${i === 'server' ? ic('server', 14) : ''}${p}</div><div class="s">${s.startsWith('正在') ? '<span class="dot run"></span>' : s.startsWith('已完成') ? '<span class="dot ok"></span>' : '<span class="dot"></span>'}${s}</div></div>`).join('');
+  };
+  pop.classList.add('show');
+  draw(false);
+  syncTimer = setInterval(() => {
+    k++; if (k > 10) n = Math.min(238, n + 40);
+    if (n >= 238) { clearInterval(syncTimer); draw(true); setTimeout(() => { mark.style.opacity = 0; pop.classList.remove('show'); setTimeout(() => mark.hidden = true, 400); }, 4000); return; }
+    draw(false);
+  }, 350);
+};
+$('#scanMark').onclick = () => $('#scanPop').classList.toggle('show');
+
+function renderDetail() {
+  const film = G.film, off = G.offline;
+  const hasLocal = film === 'both';
+  const localGone = film === 'localgone';
+  const srvOnly = film === 'server';
+  if (hasLocal && G.playSrc === 'server' && off) G.playSrc = 'local';
+  const playFrom = hasLocal ? G.playSrc : 'server';
+  const playDisabled = playFrom === 'server' && off;
+  const sources = [];
+  if (hasLocal || localGone) sources.push({ k: 'local', ic: 'folder', h: '本地', p: 'D:\\影视\\电影\\Embers (2024)\\Embers.2024.2160p.mkv', s: localGone ? '找不到源文件' : '2160p HDR10 · TrueHD 7.1 · 英文字幕 2 条', bad: localGone });
+  sources.push({ k: 'server', ic: 'server', h: 'Jellyfin · 客厅 NAS', p: 'http://192.168.1.10:8096 · 电影库', s: off ? '服务器离线' : '2160p HDR10 · E-AC3 5.1 · 英文字幕 3 条（含外挂 1 条）', bad: off });
+  const btn = playDisabled
+    ? `<button class="btn white" disabled>${ic('off', 15)}服务器离线</button>`
+    : `<button class="btn white">${ic('play', 14)}播放</button>`;
+  const rematch = srvOnly ? '' : '<button class="btn">重新匹配</button>';
+  $('#detailBody').innerHTML = `<div class="in">
+    <h2>Embers</h2><div class="zh">余烬</div>
+    <div class="meta">2024 · 电影 · 2 小时 6 分 · 剧情 · ★ 7.9</div>
+    <div class="chips"><span class="chip">4K</span><span class="chip">HDR10</span><span class="chip">${playFrom === 'local' ? 'TrueHD 7.1' : 'E-AC3 5.1'}</span><span class="chip">英文字幕</span></div>
+    <div class="ov">一座矿业小镇在山火过后重建，消防员和她疏远多年的弟弟在废墟里找到了一份失踪名单。（示意简介）</div>
+    <div class="btns">${btn}<button class="btn"><span class="dot ok"></span>已翻译</button>${rematch}</div>
+    ${srvOnly ? `<div class="srcnote">${ic('server', 13)}资料来自服务器“客厅 NAS”；要修改请在服务器上重新识别</div>` : ''}
+    ${localGone && !off ? `<div class="srcnote">${ic('alert', 13)}本地文件找不到了，改放服务器上的这一份</div>` : ''}
+    <div class="cap2">来源</div>
+    <div class="files">${sources.map(s => `<div class="fsrc ${s.k === playFrom ? 'cur' : ''} ${s.bad ? 'bad' : ''}" data-src="${s.k}"><div class="h">${ic(s.ic, 15)}${s.h}${s.k === playFrom && !playDisabled ? '<span class="pl">将播放这一份</span>' : ''}</div><div class="p">${s.p}</div><div class="s">${s.s}</div></div>`).join('')}</div>
+  </div>`;
+  $$('#detailBody .fsrc').forEach(el => el.onclick = () => {
+    if (!hasLocal) return;
+    if (el.dataset.src === 'server' && off) return;
+    G.playSrc = el.dataset.src; renderDetail();
+  });
+}
+$$('[data-film]').forEach(b => b.onclick = () => { G.film = b.dataset.film; G.playSrc = 'local'; $$('[data-film]').forEach(x => x.classList.toggle('on', x === b)); renderDetail(); });
+
+function renderSettings() {
+  const s = G.srv;
+  const state = {
+    online: '<span class="dot ok"></span>在线 · 238 部 · 上次同步：2 分钟前',
+    syncing: '<span class="dot run"></span>正在同步 · 已读取 120 部',
+    offline: '<span class="dot warn"></span>离线 · 238 部（显示上次同步的资料）· 上次同步：昨天 22:40',
+    expired: '<span class="dot bad"></span>登录已失效，请重新登录',
+  }[s];
+  $('#srvList').innerHTML = `
+    <div class="li"><span class="sicon">${ic('server', 18)}</span><div class="name"><b>客厅 NAS · Jellyfin</b><small><span class="p">http://192.168.1.10:8096</span> · 用户 alex · 电影、剧集 2 个媒体库</small><div class="state">${state}</div></div>
+      ${s === 'expired' ? '<button class="btn sm accent">重新登录</button>' : ''}<button class="btn sm" ${s === 'expired' || s === 'offline' ? 'disabled' : ''}>选择媒体库</button><button class="btn sm" id="discBtn">断开</button></div>
+    <div class="li"><span class="sicon">${ic('server', 18)}</span><div class="name"><b>书房 · Emby</b><small><span class="p">http://192.168.1.22:8096</span> · 用户 alex · 电影 1 个媒体库</small><div class="state"><span class="dot ok"></span>在线 · 61 部 · 上次同步：2 分钟前</div></div><button class="btn sm">选择媒体库</button><button class="btn sm">断开</button></div>
+    <div class="li"><div class="name"><small>启动时和点“立即重新扫描”时同步服务器上的变化；看过的进度和“已看”状态与服务器双向同步</small></div><button class="btn sm accent" onclick="goConnect()">连接媒体服务器</button></div>`;
+  $('#discBtn').onclick = () => $('#discDlg').style.display = 'grid';
+}
+$('#discNo').onclick = $('#discYes').onclick = () => $('#discDlg').style.display = 'none';
+$$('[data-srv]').forEach(b => b.onclick = () => { G.srv = b.dataset.srv; $$('[data-srv]').forEach(x => x.classList.toggle('on', x === b)); renderSettings(); });
+
+// 连接对话框
+let dlgSel = 0, dlgErr = '', libs = [true, true];
+function goConnect() { $('[data-s="connect"]').click(); G.step = 1; dlgErr = ''; renderDlg(); }
+function renderDlg() {
+  const step = G.step;
+  const head = `<h3>连接媒体服务器</h3><div class="stepline"><i class="${step >= 1 ? 'on' : ''}"></i><i class="${step >= 2 ? 'on' : ''}"></i><i class="${step >= 3 ? 'on' : ''}"></i></div>`;
+  let body = '', foot = '';
+  if (step === 1) {
+    const found = [['客厅 NAS', 'Jellyfin', 'http://192.168.1.10:8096'], ['书房', 'Emby', 'http://192.168.1.22:8096']];
+    body = `<div class="lbl">在局域网里找到的服务器</div><div class="found">${found.map((f, i) => `<button class="fitem ${dlgSel === i ? 'sel' : ''}" data-i="${i}"><span class="sicon">${ic('server', 18)}</span><span class="n"><b>${f[0]} · ${f[1]}</b><small>${f[2]}</small></span></button>`).join('')}</div>
+      <div class="lbl">或手动输入地址</div>
+      <input class="inp ${dlgErr === 'unreach' || dlgErr === 'notsrv' ? 'err' : ''}" id="addr" placeholder="例如 http://192.168.1.10:8096" value="${dlgSel === -1 ? 'http://192.168.1.30:8096' : ''}">
+      ${dlgErr === 'unreach' ? `<div class="errmsg">${ic('alert', 14)}连不上这个地址。检查地址和端口，以及电脑和服务器是否在同一个网络。</div>` : ''}
+      ${dlgErr === 'notsrv' ? `<div class="errmsg">${ic('alert', 14)}这个地址上不是 Jellyfin 或 Emby 服务器。</div>` : ''}`;
+    foot = `<span class="l">B 关闭</span><button class="btn sm" id="dCancel">取消</button><button class="btn sm accent" id="dNext">下一步</button>`;
+  } else if (step === 2) {
+    body = `<div class="okmsg">${ic('check', 14)}已找到“客厅 NAS”，是 Jellyfin 服务器</div>
+      <div class="lbl">用户名</div><input class="inp" value="alex">
+      <div class="lbl">密码</div><input class="inp ${dlgErr === 'pwd' ? 'err' : ''}" type="password" value="password">
+      ${dlgErr === 'pwd' ? `<div class="errmsg">${ic('alert', 14)}用户名或密码错误。</div>` : ''}
+      <div class="okmsg" style="color:var(--faint)">${ic('lock', 14)}密码不保存，只保存登录凭证，放在 Windows 凭据管理器</div>`;
+    foot = `<span class="l">B 上一步</span><button class="btn sm" id="dBack">上一步</button><button class="btn sm accent" id="dNext">登录</button>`;
+  } else if (step === 3) {
+    const L = [['电影', '电影库 · 177 部'], ['剧集', '剧集库 · 61 部']];
+    body = `<div class="lbl">要加入 CineGloss 的媒体库</div>${L.map((l, i) => `<div class="libitem ${libs[i] ? 'on' : ''}" data-l="${i}"><span class="cb">${libs[i] ? ic('check', 13) : ''}</span><span class="n"><b>${l[0]}</b><small>${l[1]}</small></span></div>`).join('')}
+      <div class="okmsg" style="color:var(--faint)">只列出电影库和剧集库；音乐、照片库不显示。以后可以在设置 → 媒体库里改。</div>`;
+    foot = `<span class="l">B 上一步</span><button class="btn sm" id="dBack">上一步</button><button class="btn sm accent" id="dNext" ${libs.some(Boolean) ? '' : 'disabled'}>完成</button>`;
+  } else {
+    body = `<div style="text-align:center;padding:30px 0 10px"><div style="width:56px;height:56px;border-radius:50%;background:rgba(60,207,127,.18);color:var(--ok);display:grid;place-items:center;margin:0 auto 14px">${ic('check', 26)}</div><b style="font-size:17px">已连接“客厅 NAS”</b><div class="sub" style="margin-top:8px">正在同步 238 部影片，顶栏的扫描标记会显示进度。<br>同步时浏览页照常可用。</div></div>`;
+    foot = `<button class="btn sm accent" id="dDone">好</button>`;
+  }
+  $('#dlg').innerHTML = head + body + `<div class="foot">${foot}</div>`;
+  $$('#dlg .fitem').forEach(el => el.onclick = () => { dlgSel = +el.dataset.i; dlgErr = ''; renderDlg(); });
+  const addr = $('#addr'); if (addr) addr.onfocus = () => { if (dlgSel !== -1) { dlgSel = -1; renderDlg(); $('#addr').focus(); } };
+  $$('#dlg .libitem').forEach(el => el.onclick = () => { libs[+el.dataset.l] = !libs[+el.dataset.l]; renderDlg(); });
+  const nx = $('#dNext'); if (nx) nx.onclick = () => {
+    if (G.step === 1 && (G.err === 'unreach' || G.err === 'notsrv')) { dlgErr = G.err; renderDlg(); return; }
+    if (G.step === 2 && G.err === 'pwd') { dlgErr = 'pwd'; renderDlg(); return; }
+    dlgErr = ''; G.step++; renderDlg();
+  };
+  const bk = $('#dBack'); if (bk) bk.onclick = () => { dlgErr = ''; G.step--; renderDlg(); };
+  const dn = $('#dDone'); if (dn) dn.onclick = () => { G.step = 1; renderDlg(); };
+  const cc = $('#dCancel'); if (cc) cc.onclick = () => { dlgErr = ''; renderDlg(); };
+}
+$$('[data-err]').forEach(b => b.onclick = () => { G.err = b.dataset.err; dlgErr = ''; $$('[data-err]').forEach(x => x.classList.toggle('on', x === b && G.err !== 'none')); renderDlg(); });
+$('#dlgReset').onclick = () => { G.step = 1; dlgErr = ''; dlgSel = 0; libs = [true, true]; renderDlg(); };
+
+// 播放页
+function renderPlayer() {
+  const o = $('#pOverlay');
+  o.innerHTML = {
+    normal: '',
+    reconn: `<div class="center"><div class="reconn"><svg class="ic spin" width="28" height="28"><use href="#i-ring"/></svg><span class="t">正在重新连接…</span><small>与服务器“客厅 NAS”的连接中断</small></div></div>`,
+    lost: `<div class="pdlg"><div class="box glass-strong"><h4>服务器连接中断</h4><p>连不上“客厅 NAS”。已记下播放位置 21:14，下次可以从这里继续。</p><div class="foot"><button class="btn sm">退出播放</button><button class="btn sm accent">重试</button></div></div></div>`,
+    expired: `<div class="toast glass-strong">${ic('lock', 14)}服务器“客厅 NAS”的登录已失效<button class="btn sm accent">去重新登录</button></div>`,
+    queued: `<div class="toast glass-strong">${ic('sync', 14)}服务器离线，播放进度先记在本机，恢复后自动写回</div>`,
+  }[G.ps];
+}
+$$('[data-ps]').forEach(b => b.onclick = () => { G.ps = b.dataset.ps; $$('[data-ps]').forEach(x => x.classList.toggle('on', x === b)); renderPlayer(); });
+
+function renderRecent() {
+  const R = [
+    ['north', '北境长夜', '第 1 季 第 3 集 · 看到 38:20 · 1 小时前 · 在其他设备上观看', '客厅 NAS', 62],
+    ['harbor', '海港谜案', '看到 51:02 · 昨天 · 已翻译', '', 30],
+    ['ember', '余烬', '看到 1:47:10 · 昨天 · 已翻译', '', 80],
+    ['orbit', '轨道信使', '第 2 季 第 1 集 · 看到 12:40 · 3 天前 · 部分翻译', '客厅 NAS', 15],
+    ['glass', '玻璃城', '看到 22:15 · 上周 · 未翻译', '书房', 20],
+  ];
+  $('#recentBody').innerHTML = `<h2>最近观看<span class="n">${R.length}</span><span style="margin-left:auto"><button class="btn sm">全部清空</button></span></h2>` + R.map(([k, t, m, srv, p]) => {
+    const f = films[k], off = G.offline && srv;
+    return `<div class="ritem ${off ? 'isoff' : ''}"><div class="th dimwrap" style="background:${f.art}">${off ? offTag.replace('offtag', 'offtag" style="display:flex') : ''}<div class="pg"><i style="width:${p}%"></i></div></div>
+      <div class="n"><b>${t}</b><small>${srv ? `<span class="srv">${ic('server', 12).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-1px"')} ${srv}</span> · ` : ''}${m}${off ? ' · <span class="offw">服务器离线</span>' : ''}</small></div><button class="btn sm">删除</button></div>`;
+  }).join('');
+  $$('#recentBody .ritem.isoff .th').forEach(el => el.style.filter = 'grayscale(.85) brightness(.55)');
+}
+
+function renderAll() {
+  $$('[data-tog]').forEach(b => b.classList.toggle('on', !!G[b.dataset.tog]));
+  renderHome(); renderDetail(); renderSettings(); renderRecent();
+}
+renderAll(); renderDlg(); renderPlayer();
+</script>
+</body>
+</html>
