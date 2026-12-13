@@ -79,7 +79,7 @@
 
 ## 全局约束
 
-- 分支：`feat/chinese-media`，已从 `origin/main`（`24a7fbd`）建好，目前没有提交；执行开始时如果不在这个分支上，先 `git switch feat/chinese-media`。第一个提交带上本计划文件，之后每个任务提交一次；T05 通过后开一个 PR。提交信息英文、带类型前缀和任务编号（如 `feat(library): T02 identify Chinese episode names`），不加 `Co-Authored-By` 或“Generated with”之类的署名行；PR 描述写做了什么、需求 ID、实际验证了什么、哪些未验证，也不署名。暂存时只显式列出本任务的路径，不用 `git add -A` 或 `git add .`。
+- 分支：`codex/chinese-media`，以 `24a7fbd` 为基线。执行期间经用户确认，从原 `feat/chinese-media` 分支移入 T01～T03 的本任务改动。恢复执行时如果不在交付分支上，先 `git switch codex/chinese-media`。第一个提交带上本计划文件，之后每个任务提交一次；T05 通过后开一个 PR。提交信息英文、带类型前缀和任务编号（如 `feat(library): T02 identify Chinese episode names`），不加 `Co-Authored-By` 或“Generated with”之类的署名行；PR 描述写做了什么、需求 ID、实际验证了什么、哪些未验证，也不署名。暂存时只显式列出本任务的路径，不用 `git add -A` 或 `git add .`。
 - 执行前工作区已有的、与本计划无关的改动不提交、不 stash、不还原。
 - 文档用中文，代码标识符英文；现状文档每份开头保留用途和更新日期两行，单份不超过 20KB，超过时按主题拆分，不删减仍有效的内容。
 - 写入范围：`source/` 下本计划“文件职责”表列出的文件，`docs/` 下本计划列出的文档，`tmp/`（测试数据和截图）。片源目录 `D:\迅雷云盘\…` 只读。
@@ -92,13 +92,13 @@
 用户要求“按计划执行”即授权本节全部操作，执行中不再逐步确认。
 
 - 允许的操作：
-  - 在 `feat/chinese-media` 上提交；`git push -u origin feat/chinese-media`；用 `gh pr create` 对 `main` 开一个 PR；读取 CI 日志并把修复推送到同一分支。
+  - 在 `codex/chinese-media` 上提交；`git push -u origin codex/chinese-media`；用 `gh pr create` 对 `main` 开一个 PR；读取 CI 日志并把修复推送到同一分支。
   - 复制 `tmp/appdata-reference` 到 `tmp/appdata-chinese` 作测试数据目录；用 `scripts/Start-App.ps1` 启动本地构建的应用（带 `-Library` 或 `-File`）；用 `scripts/Invoke-AppWindow.ps1` 截图和点击本次启动的窗口；按进程 ID 结束本次启动的应用。
   - 应用用测试数据目录里已保存的 TMDB Key 调用 TMDB API 扫描 `D:\迅雷云盘\今天是太阳雨`（只读片源）。
 - 必须停下的情况，仅限：
   1. 需要执行本清单以外的操作，或超出写入范围；
   2. 无备份即不可挽回、或改变真实业务状态的操作，且本清单未单独授权（例如合并 PR、发布版本）；
-  3. 现场状态与计划前提不符，且对应任务没有预案（例如 `feat/chinese-media` 上已有别人的提交，或本计划要写的文件开始时有别人未提交的改动）。
+  3. 现场状态与计划前提不符，且对应任务没有预案（例如 `codex/chinese-media` 上已有别人的提交，或本计划要写的文件开始时有别人未提交的改动）。
 - 其他失败：按该任务“失败与回滚”处理，处理完继续后续任务或结束，并在该任务“结果”行如实写一句；不停下来询问是否继续。
 
 ## 重点风险
@@ -205,7 +205,7 @@
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 通过，版本 3 已实现，Debug 构建 0 警告、0 错误，53 项定向测试通过（d0b38fc）。
 
 ### 实施步骤
 
@@ -285,18 +285,18 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
 
 ### 实施步骤
 
-- [ ] **步骤 1：Core 测试**（`SubtitleTrackScorerTests`）：
+- [x] **步骤 1：Core 测试**（`SubtitleTrackScorerTests`）：
   - `Display_only_track_classification`：`zh`、`chi`、`zh-Hans` 的 Srt 轨 → true；`und` 且 `LooksChinese` → true；`und` 不像中文 → false；`en` → false；`zh` 的 `Graphic` → false。
   - `ChooseDisplayOnly_picks_most_cues_skipping_forced`：三条中文轨，条数 300（标题含 Forced）、280、280 → 选第二条（条数相同取靠前的）；全部条数为 0 → null；没有中文轨 → null。
-- [ ] **步骤 2：Presentation 测试**（`PlayerSubtitlesTrackChoiceTests`，用 `FakeSubtitleSource`，写法照 `SampleSource`）：
+- [x] **步骤 2：Presentation 测试**（`PlayerSubtitlesTrackChoiceTests`，用 `FakeSubtitleSource`，写法照 `SampleSource`）：
   - `Auto_selects_chinese_track_when_no_english`：只有 `mkv:3`（`chi`，20 条）→ `Status == Ready`、`SelectedTrack.Track.Id == "mkv:3"`、`IsDisplayOnly`、`AutoTrackId == null`。
   - `Lists_display_only_tracks_after_translation_tracks`：`en` 轨 + `chi` 轨 → `TrackItems` 先英文（`IsDisplayOnly == false`）后中文（`IsDisplayOnly == true`），中文项 `Badge == null`。
   - `Selecting_chinese_track_disables_translation`：带 `PlayerTranslations` 构造（写法照 `PlayerSubtitlesTranslationTests`），`SelectTrack("mkv:3")` → 返回提示以“字幕：”开头；`translations.Track == null`、`translations.IsDisplayOnly`；`EffectiveMode == Original`；`CurrentLines` 的 `Translation` 和 `StatusText` 都是 null。再 `SelectTrack` 回英文轨 → `IsDisplayOnly == false`，`translations.Track` 是英文轨。
   - `Display_only_track_forces_original_mode`：设置里保存的模式为 `Bilingual`，选中中文轨 → `EffectiveMode == Original`；`CycleMode()` 返回 `"中文字幕只显示原文"`，且 `settings.Current.Subtitle.DisplayMode` 仍是 `Bilingual`；`ToggleLineTranslation()` 返回 `"中文字幕没有译文"`。
   - `Restores_saved_chinese_track`：`choices` 里存 `mkv:3` → 打开后选中 `mkv:3`。
-- [ ] **步骤 3：`TranslationPanelViewModelTests` 加 `Display_only_track_shows_no_translation_needed`**：`translations.SetTrack(null, isDisplayOnly: true)` 后 `Refresh()` → `MainButtonText == "无需翻译"`、`IsMainEnabled == false`、`ControlButtonText == "无需翻译"`、`Dot == ControlDot.None`、`Title == "无需翻译"`、`Description == "当前是中文字幕。要翻译，请在字幕菜单里换成英文字幕轨"`、`CanRetranslate == false`、`CanExport == false`。
-- [ ] **步骤 4：实现 Core**：`IsDisplayOnlyCandidate` 按规格依据 B 第 1 条；`ChooseDisplayOnly` 按第 5 条。`Choose` 不改。
-- [ ] **步骤 5：实现 `PlayerSubtitles`**：
+- [x] **步骤 3：`TranslationPanelViewModelTests` 加 `Display_only_track_shows_no_translation_needed`**：`translations.SetTrack(null, isDisplayOnly: true)` 后 `Refresh()` → `MainButtonText == "无需翻译"`、`IsMainEnabled == false`、`ControlButtonText == "无需翻译"`、`Dot == ControlDot.None`、`Title == "无需翻译"`、`Description == "当前是中文字幕。要翻译，请在字幕菜单里换成英文字幕轨"`、`CanRetranslate == false`、`CanExport == false`。
+- [x] **步骤 4：实现 Core**：`IsDisplayOnlyCandidate` 按规格依据 B 第 1 条；`ChooseDisplayOnly` 按第 5 条。`Choose` 不改。
+- [x] **步骤 5：实现 `PlayerSubtitles`**：
   - `IsDisplayOnlyTrack(SubtitleTrack)` 调用 `SubtitleTrackScorer.IsDisplayOnlyCandidate(track, trackStatistics?.GetValueOrDefault(track.Id))`；加 `IsSelectableTrack = IsTranslationTrack || IsDisplayOnlyTrack`。`SelectTrack`、`ApplyLoaded` 里恢复保存的选择、兜底遍历、`failed` 计算都改用 `IsSelectableTrack`。
   - `ApplyLoaded`：`AutoTrackId` 仍取 `Choose` 的结果；`chosen` 为空时用 `ChooseDisplayOnly` 的结果，再为空才走兜底遍历。
   - `SetSelectedTrack`：设 `IsDisplayOnly`；只显示轨时 `translations?.SetTrack(null, isDisplayOnly: true)`、`reference?.SetSource(Result, null)`，否则照旧。
@@ -304,12 +304,12 @@ dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filt
   - `CycleMode`、`SetMode`：`IsDisplayOnly` 时直接返回 `"中文字幕只显示原文"`，不改 `Mode` 和设置。`SetMode` 的返回类型仍是 `string`。
   - `ToggleLineTranslation`：`IsDisplayOnly` 时返回 `"中文字幕没有译文"`；`OnManualPause` 在 `IsDisplayOnly` 时直接返回。
   - `RebuildTrackItems`：先按轨道顺序放可翻译轨，再放只显示轨（`IsDisplayOnly: true`，`Badge` 为 null，`BadgeKind.None`）。
-- [ ] **步骤 6：实现其余文件**：
+- [x] **步骤 6：实现其余文件**：
   - `PlayerTranslations.SetTrack`：加 `isDisplayOnly` 参数并保存到属性。
   - `TranslationPanelViewModel.Refresh`：现有计算照旧（`track == null` 的路径），在方法末尾判断 `translations.IsDisplayOnly`，为 true 时用步骤 3 的值覆盖 `MainAction`（`MainActionKind.Translated`）、`MainButtonText`、`IsMainEnabled`、`ControlButtonText`、`Dot`、`Title`、`Description`、`CanRetranslate`、`CanExport`；覆盖时先设 `MainButtonText`、`IsMainEnabled`，再设 `MainAction`（和现有顺序一致）。
   - `PlayerViewModel.OnSubtitlesChanged`：`lookup?.OnLinesChanged(subtitles.IsDisplayOnly ? [] : lines, …)`；缺词典提示的判断仍用原 `lines`。
   - `SubtitleTrackLabel.Name`：没有标题且 `IsChinese(language)` 时返回 `"中文"`。
-- [ ] **步骤 7：编译和定向测试**（目录 `E:\watch`）：
+- [x] **步骤 7：编译和定向测试**（目录 `E:\watch`）：
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Debug
@@ -378,7 +378,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
   - `record.md` 写过程中的决定和问题，开头写 3～5 行摘要。
   - `status.md`：“进行中任务”保留这一行并写“等用户检查”；“未完成”加用户检查项；更新行写日期。
   - 本计划“计划状态”改为“已完成（日期，最终 SHA）”。
-- [ ] **步骤 7：交付**：提交文档（`docs(chinese-media): T05 record acceptance`），`git push -u origin feat/chinese-media`，`gh pr create --base main`，PR 描述写需求 ID（LIB-01、SUB-01、PLY-05）、实际验证项和未验证项，不署名。CI 失败按全局约束处理。把用户检查清单交给用户：
+- [ ] **步骤 7：交付**：提交文档（`docs(chinese-media): T05 record acceptance`），`git push -u origin codex/chinese-media`，`gh pr create --base main`，PR 描述写需求 ID（LIB-01、SUB-01、PLY-05）、实际验证项和未验证项，不署名。CI 失败按全局约束处理。把用户检查清单交给用户：
   - 手柄在字幕菜单的中文组里移动和选择；
   - 中文字幕的字号、行距、位置观感（沿用英文字幕的样式）；
   - 自己媒体库里其他中文命名的剧集能否识别（用户提供更多真实文件名时补成测试用例）。
@@ -393,7 +393,7 @@ dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tes
 - 登记：开始执行时把“计划状态”改为“执行中”；每完成一步勾选，每完成一个任务填写其“结果”行；全部完成后把“计划状态”改为“已完成（日期，最终 SHA）”。不另写执行日志。
 - 中断恢复：中断后以复选框和“结果”行为断点，先只读核对现场实际状态，确认哪些步骤已完成；已完成的跳过，从第一个未勾选步骤继续。
 - 汇报依据：说某项“已完成”“正在运行”“已恢复”必须有本轮实际工具结果；没有依据时写“未知”。
-- 目录与版本：在 `E:\watch` 的 `feat/chinese-media` 分支上实施全部任务，每完成一个任务提交一次；全部任务和集成检查完成后开一个 PR，不按任务分别开 PR。
+- 目录与版本：在 `E:\watch` 的 `codex/chinese-media` 分支上实施全部任务，每完成一个任务提交一次；全部任务和集成检查完成后开一个 PR，不按任务分别开 PR。
   - 只显式暂存本任务改动的路径，不用 `git add -A` 或 `git add .`；执行前已有的、与本计划无关的用户改动不提交，也不 stash 或还原。
   - 本计划文件和 T01 的状态文档改动随 T01 一起提交。
   - 提交信息写明任务编号。先提交，再把短 SHA 填进该任务“结果”行；这次计划更新随下一个任务提交。“计划状态”的最终 SHA 写最后一个任务的提交，之后把计划记录单独提交一次，使工作区不留本计划的未提交改动。

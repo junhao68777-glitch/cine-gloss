@@ -10,6 +10,8 @@ public static class SubtitleTrackLabel
             return track.Title;
         if (SubtitleLanguage.IsEnglish(track.Language))
             return "英语";
+        if (SubtitleLanguage.IsChinese(track.Language))
+            return "中文";
         if (SubtitleLanguage.IsUnknown(track.Language))
             return "未标注语言";
         return track.Language!;
