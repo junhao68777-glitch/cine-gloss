@@ -390,7 +390,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
                     Motion.Navigate(ContentFrame, typeof(TitleDetailPage), request.TitleId ?? 0L);
                     break;
                 case PageKey.Settings:
-                    Motion.Navigate(ContentFrame, typeof(SettingsPage));
+                    Motion.Navigate(ContentFrame, typeof(SettingsPage), request.OpenLibrarySettings);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(request));

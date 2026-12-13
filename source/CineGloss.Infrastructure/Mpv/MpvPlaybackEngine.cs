@@ -15,6 +15,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("sid", MpvFormat.String),
         ("sub-start", MpvFormat.Double), ("video-params", MpvFormat.String),
         ("audio-codec-name", MpvFormat.String), ("audio-out-params", MpvFormat.String),
+        ("paused-for-cache", MpvFormat.Flag),
     ];
 
     private string? audioCodecName;
@@ -30,6 +31,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     private Task? disposal;
     private PendingOpen? pending;
     private Exception? eventFailure;
+    private long? loadedEntry;
+    private volatile bool logRemotePlayback;
 
     public MpvPlaybackEngine(IEnumerable<KeyValuePair<string, string>> options, Action<string, string>? mpvLog = null, string mpvLogLevel = "warn")
     {
@@ -88,6 +91,11 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 throw new InvalidOperationException("A file is already opening.");
 
             ct.ThrowIfCancellationRequested();
+            var headers = source.HttpHeaders;
+            logRemotePlayback = headers.Count > 0;
+            MpvException.Check(MpvNative.Command(handle, ["change-list", "http-header-fields", "clr", "", null]));
+            foreach (var (name, value) in headers)
+                MpvException.Check(MpvNative.Command(handle, ["change-list", "http-header-fields", "append", $"{name}: {value}", null]));
             string?[] arguments = startAt is { } start
                 ? ["loadfile", uri, "replace", "-1", $"start={FormatNumber(start.TotalSeconds)}", null]
                 : ["loadfile", uri, "replace", null];
@@ -275,6 +283,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         switch (evt.Id)
         {
             case MpvEventId.StartFile:
+                loadedEntry = *(long*)evt.Data;
                 playbackStarted = false;
                 audioInitializationFailed = false;
                 audioCodecName = null;
@@ -301,7 +310,11 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             case MpvEventId.EndFile:
                 var end = *(MpvEventEndFile*)evt.Data;
                 if (end.Error < 0)
-                    FinishOpen(new PlaybackOpenException(MpvException.GetMessage(end.Error)), end.PlaylistEntryId);
+                {
+                    if (!FinishOpen(new PlaybackOpenException(MpvException.GetMessage(end.Error)), end.PlaylistEntryId)
+                        && loadedEntry == end.PlaylistEntryId)
+                        state.Update(previous => previous.IsLoaded ? previous with { StreamFailed = true } : previous);
+                }
                 break;
             case MpvEventId.VideoReconfig:
                 VideoReconfigured?.Invoke(this, EventArgs.Empty);
@@ -315,23 +328,25 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 var text = Marshal.PtrToStringUTF8(message.Text) ?? "";
                 if (prefix == "ao" && text.StartsWith("Failed to initialize audio driver 'wasapi'", StringComparison.Ordinal))
                     audioInitializationFailed = true;
-                mpvLog?.Invoke(prefix, text);
+                if (!logRemotePlayback)
+                    mpvLog?.Invoke(prefix, text);
                 break;
         }
     }
 
-    private void FinishOpen(PlaybackOpenException? error = null, long? failedEntryId = null)
+    private bool FinishOpen(PlaybackOpenException? error = null, long? failedEntryId = null)
     {
         lock (gate)
         {
             if (pending?.PlaylistEntryId is not { } entryId || (failedEntryId is { } failedId && failedId != entryId))
-                return;
+                return false;
 
             if (error is null)
                 pending.Completion.TrySetResult();
             else
                 pending.Completion.TrySetException(error);
             pending = null;
+            return true;
         }
     }
 
@@ -370,6 +385,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             "speed" => previous with { Speed = ReadDouble(property) ?? 1 },
             "volume" => previous with { Volume = ReadDouble(property) ?? 100 },
             "pause" => previous with { IsPaused = ReadFlag(property) },
+            "paused-for-cache" => previous with { IsBuffering = ReadFlag(property) },
             "eof-reached" => previous with { IsEnded = ReadFlag(property) },
             "track-list" => previous with { Tracks = ParseTracks(ReadString(property)) },
             "aid" => previous with { SelectedAudioTrackId = ReadString(property) is { } id && id != "no" ? id : null },

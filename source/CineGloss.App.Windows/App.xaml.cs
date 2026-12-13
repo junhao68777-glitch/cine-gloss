@@ -2,8 +2,10 @@ using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Input;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Presentation.Playback;
+using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
@@ -91,10 +93,29 @@ public partial class App : Application
 
     internal async Task OpenPathAsync(string path, XamlRoot root, Action? deleteHistory = null, bool openTranslationPanel = false, bool fromStart = false)
     {
-        if (Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path, fromStart) is LaunchResult.Ready ready)
+        var launch = Services.Provider.GetRequiredService<PlaybackLauncher>().Prepare(path, fromStart);
+        if (launch is LaunchResult.Ready ready)
         {
             var session = openTranslationPanel ? ready.Session with { OpenTranslationPanel = true } : ready.Session;
             MainWindow.Navigator.Play(session);
+            return;
+        }
+
+        if (launch is LaunchResult.Unavailable unavailable)
+        {
+            var expired = unavailable.Availability.Kind == AvailabilityKind.ServerExpired;
+            var name = unavailable.Availability.ServerName;
+            var notice = new ContentDialog
+            {
+                XamlRoot = root,
+                Title = expired ? "登录已失效" : "服务器离线",
+                Content = expired ? $"服务器“{name}”的登录已失效" : $"服务器“{name}”现在连不上",
+                CloseButtonText = "确定",
+                PrimaryButtonText = expired ? "去重新登录" : "",
+                DefaultButton = expired ? ContentDialogButton.Primary : ContentDialogButton.Close
+            };
+            if (await notice.ShowAsync() == ContentDialogResult.Primary)
+                OpenLibrarySettings();
             return;
         }
 
@@ -108,4 +129,6 @@ public partial class App : Application
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             deleteHistory?.Invoke();
     }
+
+    internal void OpenLibrarySettings() => MainWindow.Navigator.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }, true);
 }

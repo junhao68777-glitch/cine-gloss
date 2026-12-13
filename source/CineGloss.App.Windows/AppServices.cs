@@ -124,7 +124,10 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IAppLog>()))
             .AddSingleton<MetadataService>()
             .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
-            .AddSingleton<IVideoSourceFactory, LocalFileVideoSourceFactory>()
+            .AddSingleton<LocalFileVideoSourceFactory>()
+            .AddSingleton<IVideoSourceFactory, MediaVideoSourceFactory>()
+            .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
+                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
@@ -166,7 +169,7 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<SeriesContextPreparer>(),
                 services.GetRequiredService<ISeriesContextStore>(),
                 services.GetRequiredService<IRequestTraceStore>()))
-            .AddSingleton<ISubtitleSourceFactory, LocalSubtitleSourceFactory>()
+            .AddSingleton<ISubtitleSourceFactory>(_ => new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
             .AddSingleton<LexiconHandle>(services =>
             {
                 var log = services.GetRequiredService<IAppLog>();

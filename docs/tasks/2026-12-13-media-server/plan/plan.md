@@ -748,7 +748,7 @@ public sealed record LibraryScanStatus(bool IsScanning, IReadOnlyList<RootScanSt
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `648d12a`，19 项定向测试通过。
 
 ### 实施步骤
 
@@ -869,15 +869,15 @@ public static class ExternalSubtitleFile
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `HttpRangeStreamTests`：用内存字节数组的假 handler，按 `Range` 头返回 206。包括 `Reads_across_block_boundaries`、`Seeks_and_reuses_cached_blocks`（同一块只请求一次）、`Rejects_full_response_to_range_request`、`Returns_zero_past_end`、`Maps_401_to_unauthorized`。
   - `ServerSubtitleSourceTests.Embedded_tracks_match_local_read`：用 `tmp/samples/sample.mkv` 和 `sample.mp4` 的字节作假服务器，经 `ServerSubtitleSource` 读出的轨和条目，与 `LocalSubtitleSource` 读同一文件逐条相等，并比较两边的 `SourceHash.Compute(cues)`（`source/CineGloss.Core/Subtitles/SourceHash.cs`）相等。
   - `ServerSubtitleSourceTests.External_srt_downloads_to_cache_and_reads`：假服务器返回 `tmp/samples/external/clip.srt`，`ExternalPath` 在缓存目录，条目与本地读该文件相同。
   - `ServerSubtitleSourceTests.Failed_download_reports_failure_only_for_that_track`。
   - `ServerVideoSourceTests.Playback_uri_has_no_token`。
   - `PlaybackLauncherTests.Offline_server_returns_unavailable_with_name`。
-- [ ] **步骤 2：实现**以上改动和注册。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**以上改动和注册。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~MediaServers|FullyQualifiedName~Subtitles"
