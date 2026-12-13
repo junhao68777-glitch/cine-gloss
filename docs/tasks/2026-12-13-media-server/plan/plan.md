@@ -659,7 +659,7 @@ dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `0a6eb73`，10 项替身测试通过，Debug 构建 0 警告、0 错误。
 
 ### 实施步骤
 
@@ -752,7 +752,7 @@ public sealed record LibraryScanStatus(bool IsScanning, IReadOnlyList<RootScanSt
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `Sync_pages_movies_and_episodes_and_applies`（两页电影、一部剧三集，计数正确，`readItems` 报告递增）；
   - `Sync_adds_new_libraries_unselected`；
   - `Sync_skips_unchanged_images`（第二轮签名相同不下载）；
@@ -760,8 +760,8 @@ public sealed record LibraryScanStatus(bool IsScanning, IReadOnlyList<RootScanSt
   - `Keeps_items_when_server_goes_offline_mid_sync`（第二页抛 `Unreachable` → 结果 `Offline`，第一轮已有的条目仍在库）；
   - `Unauthorized_marks_expired`；
   - `LibraryServiceTests.Rescan_queues_roots_and_online_servers`（假 runner，检查 `ScanStatus.Servers` 的阶段从 `Waiting` 到 `Done`）。
-- [ ] **步骤 2：实现**并注册（`MediaServerSyncService`、`ServerImageCache`、空的 `IPendingProgressReplayer`、`MediaServerStates` 单例启动时 `Load`）。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**并注册（`MediaServerSyncService`、`ServerImageCache`、空的 `IPendingProgressReplayer`、`MediaServerStates` 单例启动时 `Load`）。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Infrastructure.Tests/CineGloss.Infrastructure.Tests.csproj --filter "FullyQualifiedName~MediaServers|FullyQualifiedName~LibraryServiceTests"

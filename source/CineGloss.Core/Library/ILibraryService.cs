@@ -9,4 +9,5 @@ public interface ILibraryService
     LibraryRoot AddFolder(string path);
     void RemoveFolder(long rootId);
     void RescanAll();
+    void SyncServers(IReadOnlyCollection<long>? serverRowIds = null);
 }

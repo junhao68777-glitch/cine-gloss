@@ -90,6 +90,7 @@ public sealed class ScanIndicatorViewModelTests
         public LibraryRoot AddFolder(string path) => throw new NotSupportedException();
         public void RemoveFolder(long rootId) => throw new NotSupportedException();
         public void RescanAll() => throw new NotSupportedException();
+        public void SyncServers(IReadOnlyCollection<long>? serverRowIds = null) => throw new NotSupportedException();
         public void Publish(LibraryScanStatus status)
         {
             ScanStatus = status;

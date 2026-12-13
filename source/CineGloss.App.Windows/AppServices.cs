@@ -25,6 +25,7 @@ using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Lexicon;
 using CineGloss.Infrastructure.Library;
+using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
 using CineGloss.Infrastructure.Metadata;
 using CineGloss.Infrastructure.Playback;
@@ -86,6 +87,17 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<ILibraryRepository, SqliteLibraryRepository>()
+            .AddSingleton<IMediaServerRepository, SqliteMediaServerRepository>()
+            .AddSingleton(services =>
+            {
+                var states = new MediaServerStates();
+                states.Load(services.GetRequiredService<IMediaServerRepository>().List().Select(server =>
+                    new ServerStatus(server.Id, server.ServerId, server.Name, server.Kind, server.State)));
+                return states;
+            })
+            .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, services.GetRequiredService<IMediaServerRepository>()))
+            .AddSingleton<IPendingProgressReplayer, EmptyPendingProgressReplayer>()
+            .AddSingleton<IServerSyncRunner, MediaServerSyncService>()
             .AddSingleton<LibraryChanges>()
             .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))
             .AddSingleton<LibraryScanner>()
@@ -95,7 +107,9 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<LibraryChanges>(),
                 services.GetRequiredService<IDelay>(),
                 services.GetRequiredService<IAppLog>(),
-                path => new FileSystemLibraryWatcher(path)))
+                path => new FileSystemLibraryWatcher(path),
+                services.GetRequiredService<IServerSyncRunner>(),
+                services.GetRequiredService<IMediaServerRepository>()))
             .AddSingleton<ILibraryService>(services => services.GetRequiredService<LibraryService>())
             .AddSingleton<IMediaProber, MpvMediaProber>()
             .AddSingleton<MediaProbeWorker>()

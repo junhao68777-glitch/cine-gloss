@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 
 namespace CineGloss.Infrastructure.Library;
 
@@ -10,13 +11,19 @@ public sealed class LibraryService(
     LibraryChanges changes,
     IDelay delay,
     IAppLog log,
-    Func<string, ILibraryWatcher> createWatcher) : ILibraryService, IDisposable
+    Func<string, ILibraryWatcher> createWatcher,
+    IServerSyncRunner? servers = null,
+    IMediaServerRepository? serverRepository = null) : ILibraryService, IDisposable
 {
     private static readonly TimeSpan DebounceInterval = TimeSpan.FromSeconds(2);
 
     private readonly object gate = new();
-    private readonly Queue<long> queue = new();
-    private readonly HashSet<long> queued = [];
+    private abstract record LibraryJob(long Id);
+    private sealed record RootJob(long RootId) : LibraryJob(RootId);
+    private sealed record ServerJob(long ServerRowId) : LibraryJob(ServerRowId);
+
+    private readonly Queue<LibraryJob> queue = new();
+    private readonly HashSet<LibraryJob> queued = [];
     private readonly Dictionary<long, ILibraryWatcher> watchers = [];
     private readonly Dictionary<long, CancellationTokenSource> debounces = [];
     private readonly CancellationTokenSource lifetime = new();
@@ -41,7 +48,7 @@ public sealed class LibraryService(
         var roots = repository.ListRoots();
         foreach (var root in roots)
             EnsureWatcher(root);
-        Enqueue(roots);
+        Enqueue(roots, EligibleServers(null));
     }
 
     public LibraryRoot AddFolder(string path)
@@ -61,7 +68,12 @@ public sealed class LibraryService(
         changes.Notify();
     }
 
-    public void RescanAll() => Enqueue(repository.ListRoots());
+    public void RescanAll() => Enqueue(repository.ListRoots(), EligibleServers(null));
+
+    public void SyncServers(IReadOnlyCollection<long>? serverRowIds = null) => Enqueue([], EligibleServers(serverRowIds));
+
+    private IReadOnlyList<MediaServerInfo> EligibleServers(IReadOnlyCollection<long>? ids) => servers is null || serverRepository is null
+        ? [] : serverRepository.List().Where(server => ids is null ? server.State != ServerState.Expired : ids.Contains(server.Id)).ToArray();
 
     public Task WhenIdleAsync()
     {
@@ -156,14 +168,14 @@ public sealed class LibraryService(
         watcher?.Dispose();
     }
 
-    private void Enqueue(IReadOnlyList<LibraryRoot> roots)
+    private void Enqueue(IReadOnlyList<LibraryRoot> roots, IReadOnlyList<MediaServerInfo>? selectedServers = null)
     {
         var startLoop = false;
         var changed = false;
         CancellationToken ct = default;
         lock (gate)
         {
-            if (disposed || roots.Count == 0)
+            if (disposed || (roots.Count == 0 && (selectedServers?.Count ?? 0) == 0))
                 return;
 
             if (!scanStatus.IsScanning)
@@ -177,9 +189,10 @@ public sealed class LibraryService(
             var states = scanStatus.Roots.ToList();
             foreach (var root in roots)
             {
-                if (!queued.Add(root.Id))
+                var job = new RootJob(root.Id);
+                if (!queued.Add(job))
                     continue;
-                queue.Enqueue(root.Id);
+                queue.Enqueue(job);
                 var index = states.FindIndex(state => state.RootId == root.Id);
                 var waiting = new RootScanState(root.Id, root.Path, RootScanPhase.Waiting, 0);
                 if (index < 0)
@@ -188,7 +201,22 @@ public sealed class LibraryService(
                     states[index] = waiting;
                 changed = true;
             }
-            scanStatus = scanStatus with { Roots = states.AsReadOnly() };
+            var remoteStates = scanStatus.Servers.ToList();
+            foreach (var server in selectedServers ?? [])
+            {
+                var job = new ServerJob(server.Id);
+                if (!queued.Add(job))
+                    continue;
+                queue.Enqueue(job);
+                var index = remoteStates.FindIndex(state => state.ServerId == server.Id);
+                var waiting = new ServerSyncState(server.Id, server.Name, server.Kind, SyncPhase.Waiting, 0);
+                if (index < 0)
+                    remoteStates.Add(waiting);
+                else if (remoteStates[index].Phase != SyncPhase.Syncing)
+                    remoteStates[index] = waiting;
+                changed = true;
+            }
+            scanStatus = scanStatus with { Roots = states.AsReadOnly(), Servers = remoteStates.AsReadOnly() };
         }
 
         if (changed)
@@ -204,7 +232,7 @@ public sealed class LibraryService(
         {
             while (true)
             {
-                long rootId;
+                LibraryJob job;
                 lock (gate)
                 {
                     if (disposed || queue.Count == 0)
@@ -212,10 +240,16 @@ public sealed class LibraryService(
                         completed = EndRound();
                         break;
                     }
-                    rootId = queue.Dequeue();
-                    queued.Remove(rootId);
+                    job = queue.Dequeue();
+                    queued.Remove(job);
                 }
 
+                if (job is ServerJob server)
+                {
+                    await SyncServerAsync(server, ct).ConfigureAwait(false);
+                    continue;
+                }
+                var rootId = job.Id;
                 var root = repository.ListRoots().FirstOrDefault(r => r.Id == rootId);
                 if (root is null)
                 {
@@ -232,7 +266,7 @@ public sealed class LibraryService(
                 watch.Stop();
 
                 var a = result.Applied;
-                SetRootStatus(rootId, state => queued.Contains(rootId)
+                SetRootStatus(rootId, state => queued.Contains(job)
                     ? state with { Phase = RootScanPhase.Waiting, CheckedFiles = 0 }
                     : state with { Phase = result.WasOffline ? RootScanPhase.Offline : RootScanPhase.Done }, a);
                 log.Write("library", FormattableString.Invariant($"scan {rootId} {a.Added}/{a.Updated}/{a.Relinked}/{a.Missing} {watch.ElapsedMilliseconds}"));
@@ -271,6 +305,38 @@ public sealed class LibraryService(
             scanStatus = scanStatus with
             {
                 Roots = Array.AsReadOnly(states),
+                Added = scanStatus.Added + (counts?.Added ?? 0),
+                Missing = scanStatus.Missing + (counts?.Missing ?? 0)
+            };
+        }
+        ScanStatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task SyncServerAsync(ServerJob job, CancellationToken ct)
+    {
+        SetServerStatus(job.Id, state => state with { Phase = SyncPhase.Syncing, ReadItems = 0 });
+        var progress = new ScanProgress(count => SetServerStatus(job.Id, state => state with { ReadItems = count }));
+        var result = await servers!.SyncAsync(job.Id, progress, ct).ConfigureAwait(false);
+        var phase = result.State switch
+        {
+            ServerState.Expired => SyncPhase.Expired,
+            ServerState.Offline => SyncPhase.Offline,
+            _ => SyncPhase.Done
+        };
+        SetServerStatus(job.Id, state => queued.Contains(job)
+            ? state with { Phase = SyncPhase.Waiting, ReadItems = 0 }
+            : state with { Phase = phase }, result);
+        if (result.Added > 0 || result.Updated > 0 || result.Missing > 0)
+            changes.Notify();
+    }
+
+    private void SetServerStatus(long id, Func<ServerSyncState, ServerSyncState> update, ServerSyncResult? counts = null)
+    {
+        lock (gate)
+        {
+            scanStatus = scanStatus with
+            {
+                Servers = Array.AsReadOnly(scanStatus.Servers.Select(state => state.ServerId == id ? update(state) : state).ToArray()),
                 Added = scanStatus.Added + (counts?.Added ?? 0),
                 Missing = scanStatus.Missing + (counts?.Missing ?? 0)
             };
