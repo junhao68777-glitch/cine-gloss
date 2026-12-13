@@ -1,7 +1,7 @@
 # 媒体服务器验收
 
 用途：记录 SRC-01（接入 Jellyfin、Emby）的自动测试、本机测试服务器检查与用户检查。
-更新：2026-12-13（本机集成验收）。
+更新：2026-12-13（本机集成验收与对话框外观复测）。
 
 本机使用 Jellyfin 12.4.0、Emby 4.10.3.0。Jellyfin 使用用户授权的《权力的游戏》第六季，Emby 使用合成样片。步骤见 [plan/plan.md](plan/plan.md)。
 
@@ -24,6 +24,7 @@
 | Emby 按原格式读取外挂 SRT | 通过。服务端返回 `1449` 字节，源文件 `1467` 字节。两者统一为 LF 后逐字节一致。 | 2026-12-13 |
 | Emby 使用 Sessions 写入进度 | 通过。测试剧集库的最短续播时长设为 0，暂停在 5 秒时 `UserData` 返回 `50000000 ticks`、`Played=false`。 | 2026-12-13 |
 | Emby 英文字幕翻译与重开复用 | 通过。S01E01 翻译 20 / 20 句，重开应用播放同一集直接显示中文。截图 `emby-translated.png`。 | 2026-12-13 |
+| 统一对话框外观 | Windows 应用 Debug 构建 0 警告、0 错误。离线提示默认聚焦“确定”，Enter 关闭；连接向导和重新匹配可用 Esc 关闭；断开确认默认聚焦“取消”，Enter 取消；清空记录确认默认聚焦“取消”，方向键可移到“清空”，Esc 取消。停服后播放页的断线弹窗默认聚焦“重试”，点击“退出播放”返回首页。截图 `dialog-offline-final.png`、`dialog-connect-final.png`、`dialog-disconnect-final.png`、`dialog-rematch-final.png`、`dialog-clear-history-final.png`、`dialog-reconnect-final.png`。 | 2026-12-13 |
 
 ## 用户检查
 

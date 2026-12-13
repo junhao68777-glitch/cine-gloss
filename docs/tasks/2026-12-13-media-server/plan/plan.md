@@ -30,7 +30,7 @@
 
 **创建时间：** 2026-12-13 17:20（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-12-13，T10 提交 `2aa9b86`），[草稿 PR #77](https://github.com/junhao68777-glitch/cine-gloss/pull/77)。
 
 ## 规格依据
 
@@ -1183,7 +1183,7 @@ dotnet build source/CineGloss.slnx -c Debug
   - 判据：两个程序目录里各能找到 `jellyfin.exe` 和 `EmbyServer.exe`（路径以实际解压结果为准）。
   - 预案：下载超时时给 `curl` 和 `gh` 走 `127.0.0.1:10808` 代理重试；`jellyfin.exe` 旁没有 `ffmpeg.exe` 时，启动参数加 `--ffmpeg E:\watch\tmp\deps\ffmpeg\…\ffmpeg.exe`（用 `Get-ChildItem -Recurse -Filter ffmpeg.exe` 取路径）。
 - [x] **步骤 3：Jellyfin 检查**。
-  - **替代片源**：按用户确认，只读使用 `D:\迅雷云盘` 中的《权力的游戏》第六季。步骤中的第五季目录改为第六季，S05E02 改为 S06E02。原参考数据的第五季译文不能作为第六季缓存验证的输入。如果第六季缺少同集已有译文，Jellyfin 的实片缓存复用记“未验证”。其余合并、字幕、同集画质和进度检查照常。
+  - **替代片源**：按用户确认，只读使用 `D:\迅雷云盘` 中的《权力的游戏》第六季。用 S06E03 的已有译文验证缓存复用，用 S06E04 复测断线补写。实测结果见 [验收表](../acceptance.md)。
   - **启动**：后台运行 `jellyfin.exe --datadir tmp\servers\jf-data --cachedir tmp\servers\jf-cache --logdir tmp\servers\jf-log`，记下进程 ID。`http://localhost:8096/System/Info/Public` 返回 200 后继续。
   - **启动向导**：用 `Invoke-RestMethod` 依次请求：
     - `POST /Startup/Configuration`，正文 `{"UICulture":"zh-CN","MetadataCountryCode":"CN","PreferredMetadataLanguage":"zh"}`；
@@ -1234,7 +1234,7 @@ dotnet build source/CineGloss.slnx -c Debug
     - `status.md`：“进行中任务”加一行指向本计划和验收，写“等用户检查”；“下一步”改写；“未完成”加用户检查项；更新行写当天日期。
   - `requirements.md` 的 SRC-01 不改（验收结果写在 `acceptance.md`）。
   - 本计划“计划状态”改为“已完成（日期，最终 SHA）”。
-- [ ] **步骤 6：交付**：
+- [x] **步骤 6：交付**：
   - 提交文档 `docs(media-server): T10 record acceptance`（暂存改过的文档，不含 `AGENTS.md`）；`git push -u origin feat/media-server`；`gh pr create --base main`。PR 描述写需求 ID（SRC-01）、实际验证项、未验证项，不署名。CI 失败按全局约束处理。
   - 把用户检查清单交给用户：
     - 在自己的 NAS 或另一台电脑上的 Jellyfin 或 Emby 上连一遍，确认局域网发现和跨设备的进度同步；

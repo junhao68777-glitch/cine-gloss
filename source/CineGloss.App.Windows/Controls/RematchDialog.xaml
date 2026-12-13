@@ -1,6 +1,7 @@
 <ContentDialog x:Class="CineGloss.App.Windows.Controls.RematchDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource CgContentDialogStyle}"
     Title="重新匹配资料" CloseButtonText="取消" DefaultButton="None">
     <StackPanel Width="460" Spacing="12">
         <Grid ColumnSpacing="8">
@@ -10,12 +11,14 @@
             </Grid.ColumnDefinitions>
             <TextBox x:Name="QueryBox" PlaceholderText="输入片名搜索 TMDB" KeyDown="OnQueryKeyDown"
                      AutomationProperties.Name="搜索片名" />
-            <Button x:Name="SearchButton" Grid.Column="1" Content="搜索" Click="OnSearchClick" />
+            <Button x:Name="SearchButton" Grid.Column="1" Content="搜索" Click="OnSearchClick"
+                    Style="{StaticResource CgSmallButtonStyle}" />
         </Grid>
         <StackPanel x:Name="StatusRow" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
             <TextBlock x:Name="StatusText" Foreground="{ThemeResource CgSubBrush}"
                        VerticalAlignment="Center" FontSize="13" />
-            <Button x:Name="GoSettingsButton" Content="去设置" Click="OnGoSettingsClick" Visibility="Collapsed" />
+            <Button x:Name="GoSettingsButton" Content="去设置" Click="OnGoSettingsClick" Visibility="Collapsed"
+                    Style="{StaticResource CgSmallButtonStyle}" />
         </StackPanel>
         <ListView x:Name="ResultsList" MaxHeight="340" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="OnResultClick">

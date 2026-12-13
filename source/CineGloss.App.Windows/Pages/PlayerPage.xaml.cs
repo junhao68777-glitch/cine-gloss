@@ -307,7 +307,12 @@ public sealed partial class PlayerPage : Page
         {
             var reason = error.Message.Replace(opening.Source.Identity.Path, "<file>", StringComparison.OrdinalIgnoreCase);
             log.Write("playback.failed", $"reason={reason}");
-            var dialog = new ContentDialog { Title = "无法播放这个文件", Content = error.Message, CloseButtonText = "确定", XamlRoot = XamlRoot };
+            var dialog = new ContentDialog
+            {
+                Title = "无法播放这个文件", Content = error.Message, CloseButtonText = "确定",
+                CloseButtonStyle = (Style)Application.Current.Resources["CgPrimaryButtonStyle"],
+                Background = Palette.Brush("CgOverlayBrush"), XamlRoot = XamlRoot
+            };
             await dialog.ShowAsync();
             if (engine == active)
                 HostWindow.Navigator.GoBack();
@@ -360,7 +365,7 @@ public sealed partial class PlayerPage : Page
             Title = "服务器连接中断",
             Content = $"连不上‘{serverName}’。已记下播放位置 {TimeText.Format(player.ReconnectPosition)}，下次可以从这里继续。",
             PrimaryButtonText = "重试", CloseButtonText = "退出播放", DefaultButton = ContentDialogButton.Primary,
-            PrimaryButtonStyle = (Style)Application.Current.Resources["CgAccentButtonStyle"],
+            Background = Palette.Brush("CgOverlayBrush"),
             XamlRoot = XamlRoot
         };
         reconnectDialog = dialog;
@@ -548,6 +553,7 @@ public sealed partial class PlayerPage : Page
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ElementTheme.Dark,
+            Background = Palette.Brush("CgOverlayBrush"),
             Title = "重新翻译这条字幕轨？",
             Content = panel.RetranslateConfirmText,
             PrimaryButtonText = "重新翻译",

@@ -111,6 +111,7 @@ public partial class App : Application
                 Title = expired ? "登录已失效" : "服务器离线",
                 Content = expired ? $"服务器“{name}”的登录已失效" : $"服务器“{name}”现在连不上",
                 CloseButtonText = "确定",
+                CloseButtonStyle = (Style)Resources[expired ? "CgButtonStyle" : "CgPrimaryButtonStyle"],
                 PrimaryButtonText = expired ? "去重新登录" : "",
                 DefaultButton = expired ? ContentDialogButton.Primary : ContentDialogButton.Close
             };
@@ -124,7 +125,10 @@ public partial class App : Application
             XamlRoot = root,
             RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
             Title = "找不到源文件", CloseButtonText = "确定",
-            PrimaryButtonText = deleteHistory is null ? "" : "删除这条记录", DefaultButton = ContentDialogButton.Close
+            CloseButtonStyle = (Style)Resources[deleteHistory is null ? "CgPrimaryButtonStyle" : "CgButtonStyle"],
+            PrimaryButtonText = deleteHistory is null ? "" : "删除这条记录",
+            PrimaryButtonStyle = (Style)Resources["CgDangerButtonStyle"],
+            DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             deleteHistory?.Invoke();

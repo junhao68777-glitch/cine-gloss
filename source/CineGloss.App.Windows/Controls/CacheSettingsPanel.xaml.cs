@@ -104,6 +104,7 @@ public sealed partial class CacheSettingsPanel : UserControl
             Title = "删除翻译缓存？",
             Content = content,
             PrimaryButtonText = "删除",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["CgDangerButtonStyle"],
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close
         };
