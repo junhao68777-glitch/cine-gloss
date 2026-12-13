@@ -207,13 +207,13 @@
 
 **失败与回滚：** 文档改错时 `git checkout -- <文件>` 后重写。复制样片失败时改为运行 `scripts/New-TestSamples.ps1 -DepsDir E:\watch\tmp\deps`。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `4f36f82`
 
 ### 实施步骤
 
 - [x] **步骤 1：准备样片并构建**（目录 `E:\watch\tmp\worktrees\media-server`）：`$env:CINEGLOSS_DEPS_DIR = 'E:\watch\tmp\deps'; Copy-Item -Recurse E:\watch\tmp\samples tmp\samples`，然后 `dotnet build source/CineGloss.slnx -c Debug`。判据：0 错误。
 - [x] **步骤 2：改写方案**。B3 改第 3.1 节的列；B2 改第 3.2 节；B1 改第 5 节；B4 改第 6 节；B5、B6 加进第 8 节的 Core 行；B7 加进第 3.2 节；B8 加进第 9 节“真实服务器”一行；移走第 4、7 节。
-- [ ] **步骤 3：检查并提交**。`wc -c` 两份方案都不超过 20480 字节；用相对链接检查脚本（逐个解析 `](...)` 并判断目标存在）检查两份方案，0 个断链。按“执行交接约定”提交 `docs(media-server): T01 refine media server design`，暂存两份方案（以及尚未入库的本计划、验收、记录）。
+- [x] **步骤 3：检查并提交**。`wc -c` 两份方案都不超过 20480 字节；用相对链接检查脚本（逐个解析 `](...)` 并判断目标存在）检查两份方案，0 个断链。按“执行交接约定”提交 `docs(media-server): T01 refine media server design`，暂存两份方案（以及尚未入库的本计划、验收、记录）。
 
 ## T02：Core 类型、接口与纯逻辑
 
@@ -461,14 +461,14 @@ public static class ServerTechMapper
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。每条规则测一两个关键情况，至少包括：
+- [x] **步骤 1：写测试**。每条规则测一两个关键情况，至少包括：
   - `TitleMergePlannerTests`：`Prefers_local_title_with_same_tmdb`、`Falls_back_to_lowest_server_title`、`Group_key_without_tmdb_uses_server_and_item`、`Local_match_absorbs_server_title`（输入一个本地 5、服务器 3 和 7，返回 `[3, 7]`）。
   - `ProgressConflictResolverTests`：`Takes_newer_remote_progress`、`Keeps_newer_local_progress`、`Ignores_own_push_within_one_minute`（`pushedUtc = T`，`LastPlayedDate = T + 30s`，本机 `T - 1h` → `KeepLocal`）、`Discards_pending_when_watched_elsewhere`、`Replays_pending_when_remote_unknown`。
   - `PlaybackCopyPickerTests`：`Prefers_local_by_default`、`Uses_preferred_server_copy`、`Falls_back_to_server_when_local_missing`（`LocalFellBack` 为真）、`Reports_offline_server_name`、`Reports_missing_file_without_server_copy`。
   - `ServerTechMapperTests`：`Maps_jellyfin_dovi_and_eac3`（`VideoRangeType = "DOVIWithHDR10"`，音频 `eac3` 6 声道）、`Maps_emby_hdr10_text`（`VideoRange = "HDR 10"`）、`Counts_english_text_subtitles_only`（英文 srt 1、英文 pgssub 1、中文 srt 1 → 1）。
   - `ServerItemPathTests`：往返、拒绝 `D:\a.mkv` 和缺段的路径。
-- [ ] **步骤 2：实现**上述类型和函数；`MediaServerStates` 用锁保护字典，事件在锁外触发。
-- [ ] **步骤 3：运行**（目录为执行目录）：
+- [x] **步骤 2：实现**上述类型和函数；`MediaServerStates` 用锁保护字典，事件在锁外触发。
+- [x] **步骤 3：运行**（目录为执行目录）：
 
 ```powershell
 dotnet test source/tests/CineGloss.Core.Tests/CineGloss.Core.Tests.csproj --filter "FullyQualifiedName~CineGloss.Core.Tests.MediaServers|FullyQualifiedName~FileNameIdentifierTests|FullyQualifiedName~ProjectDependencyTests"

@@ -28,6 +28,10 @@ public sealed record LibraryTitleSummary(long Id, MediaKind Kind, string Title, 
 
 public sealed record LibraryFileEntry(string MediaId, string Path, int? Season, int? Episode, DateTimeOffset AddedUtc)
 {
+    public long? ServerId { get; init; }
+    public bool IsMissing { get; init; }
+    public string? ServerAddress { get; init; }
+    public string? ServerLibraryName { get; init; }
     public string? FrameFile { get; init; }
     public MediaTechInfo? Tech { get; init; }
     public string? EpisodeName { get; init; }
