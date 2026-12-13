@@ -185,6 +185,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<TranslationTasksViewModel>()
             .AddSingleton<ScanIndicatorViewModel>()
+            .AddSingleton<ServerNoticeViewModel>()
             .AddSingleton<VideoFilePicker>()
             .AddSingleton<LibraryFolderPicker>()
             .AddSingleton<IAppUpdater, VelopackAppUpdater>()
@@ -231,9 +232,10 @@ internal sealed class AppServices : IDisposable
                     services.GetRequiredService<IMediaItemRepository>(),
                     services.GetRequiredService<LibraryImages>(),
                     id => queue.StatusOf(id, choices.Find(id)?.TrackId),
-                    File.Exists,
+                    services.GetRequiredService<IMediaAvailability>(),
                     TimeZoneInfo.Local,
-                    services.GetRequiredService<IMediaServerRepository>());
+                    services.GetRequiredService<IMediaServerRepository>(),
+                    services.GetRequiredService<MediaServerStates>());
             })
             .AddTransient(services =>
             {
@@ -242,10 +244,12 @@ internal sealed class AppServices : IDisposable
                 var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(),
-                    File.Exists,
+                    services.GetRequiredService<IMediaAvailability>(),
                     TimeZoneInfo.Local,
                     id => TranslationText.VideoStatus(queue.StatusOf(id, choices.Find(id)?.TrackId)),
-                    id => images.Frame($"{id}.jpg"));
+                    id => images.Frame($"{id}.jpg"),
+                    services.GetRequiredService<MediaServerStates>(),
+                    services.GetRequiredService<IClock>());
             })
             .BuildServiceProvider();
         if (migration != LegacyMigration.NotNeeded)

@@ -28,6 +28,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private readonly PlayerSubtitles? subtitles;
     private readonly PlayerLookup? lookup;
     private readonly GamepadCursor? cursor;
+    private readonly ServerReconnectMonitor? reconnect;
+    private TimeSpan reconnectPosition;
+    private bool resumeAfterReconnect;
     private IReadOnlyList<MediaTrack>? lastTracks;
     private string? lastAudioId;
     private double? speedBeforeHold;
@@ -49,8 +52,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     [ObservableProperty] public partial bool IsSidePanelOpen { get; private set; }
     [ObservableProperty] public partial string? Toast { get; private set; }
     [ObservableProperty] public partial ServerNotice? Notice { get; set; }
+    [ObservableProperty] public partial ReconnectPhase ConnectionPhase { get; private set; }
 
-    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers, WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null, GamepadCursor? cursor = null)
+    public PlayerViewModel(PlayerSession session, IPlaybackEngine engine, IUiDispatcher dispatcher, ITimerFactory timers,
+        WatchProgressTracker? tracker = null, PlayerSubtitles? subtitles = null, PlayerLookup? lookup = null,
+        GamepadCursor? cursor = null, ServerReconnectMonitor? reconnect = null)
     {
         this.session = session;
         this.engine = engine;
@@ -59,6 +65,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         this.subtitles = subtitles;
         this.lookup = lookup;
         this.cursor = cursor;
+        this.reconnect = reconnect;
+        if (reconnect is not null)
+        {
+            reconnect.PhaseChanged += OnReconnectPhase;
+            reconnect.ReopenRequested += OnReopenRequested;
+        }
         AudioTracks = [];
         controls = new ControlsAutoHide(timers);
         AreControlsVisible = controls.IsVisible;
@@ -85,6 +97,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public IReadOnlyList<double> Speeds { get; } = Array.AsReadOnly(new[] { 0.75, 1, 1.25, 1.5 });
 
     public Task OpenAsync(CancellationToken ct) => engine.OpenAsync(session.Source, session.StartAt, ct).AsTask();
+    public TimeSpan ReconnectPosition => reconnectPosition;
+    public void RetryConnection() => reconnect?.Retry();
 
     public PlayerViewAction Handle(InputCommand command, bool isFullScreen = false)
     {
@@ -99,6 +113,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         switch (command.Action)
         {
             case InputAction.TogglePlay:
+                if (ConnectionPhase != ReconnectPhase.Connected)
+                    break;
                 lookup?.NotifyManualPlayToggle();
                 var willPause = !IsPaused;
                 engine.SetPaused(willPause);
@@ -281,8 +297,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     {
         if (disposed)
             return;
-        tracker?.Update(state);
-        Position = state.Position;
+        if (ConnectionPhase == ReconnectPhase.Connected && !state.StreamFailed)
+        {
+            tracker?.Update(state);
+            Position = state.Position;
+        }
+        else if (state.IsPaused && state.IsLoaded && !state.StreamFailed && ConnectionPhase == ReconnectPhase.Reconnecting)
+        {
+            tracker?.Update(state with { Position = reconnectPosition });
+        }
         Duration = state.Duration ?? TimeSpan.Zero;
         IsPaused = state.IsPaused;
         Speed = state.Speed;
@@ -304,6 +327,38 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 }).ToArray();
         }
         subtitles?.OnPlaybackState(state);
+        reconnect?.Update(state);
+    }
+
+    private void OnReconnectPhase(object? sender, EventArgs args)
+    {
+        if (reconnect is null)
+            return;
+        if (reconnect.Phase == ReconnectPhase.Reconnecting && ConnectionPhase == ReconnectPhase.Connected)
+        {
+            reconnectPosition = Position;
+            resumeAfterReconnect = !IsPaused;
+            engine.SetPaused(true);
+        }
+        if (reconnect.Phase == ReconnectPhase.Connected)
+            engine.SetPaused(!resumeAfterReconnect);
+        ConnectionPhase = reconnect.Phase;
+    }
+
+    private async void OnReopenRequested(object? sender, EventArgs args)
+    {
+        if (reconnect is not { } monitor)
+            return;
+        var token = monitor.AttemptToken;
+        var succeeded = false;
+        try
+        {
+            await engine.OpenAsync(session.Source, reconnectPosition, token);
+            succeeded = true;
+        }
+        catch (PlaybackOpenException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { monitor.ReopenCompleted(token, succeeded); }
     }
 
     private void ShowToast(string message)
@@ -349,6 +404,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
         {
             disposed = true;
             subscription.Dispose();
+            if (reconnect is not null)
+            {
+                reconnect.PhaseChanged -= OnReconnectPhase;
+                reconnect.ReopenRequested -= OnReopenRequested;
+                reconnect.Dispose();
+            }
             controls.Changed -= OnControlsChanged;
             controls.Dispose();
             toastTimer.Tick -= OnToastTick;

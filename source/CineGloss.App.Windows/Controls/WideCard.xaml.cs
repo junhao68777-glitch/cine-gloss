@@ -94,7 +94,9 @@ public sealed partial class WideCard : UserControl
             PlaceholderIcon.Visibility = Visibility.Visible;
         }
 
-        Badge.Status = item.Status;
+        ThumbImage.Opacity = item.IsOffline ? 0.45 : 1;
+        PlaceholderIcon.Opacity = item.IsOffline ? 0.45 : 1;
+        Badge.Status = item.IsOffline ? new StatusTag("离线", StatusTone.Warning) : item.Status;
         var progress = Math.Clamp(item.Progress, 0, 1);
         ProgressDone.Width = new GridLength(progress, GridUnitType.Star);
         ProgressRest.Width = new GridLength(1 - progress, GridUnitType.Star);

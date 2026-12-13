@@ -1,4 +1,5 @@
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
@@ -318,6 +319,68 @@ public sealed class TitleDetailViewModelTests
             new FactItem("分级", "TV-MA")
         ], vm.Facts);
         Assert.Equal("简介", Assert.Single(vm.Episodes).Overview);
+    }
+
+    [Fact]
+    public void Merged_title_plays_local_by_default_and_shows_two_sources()
+    {
+        var (vm, _) = ServerMovie();
+        Assert.Equal("local-file", vm.Primary?.MediaId);
+        Assert.Equal(2, vm.Sources.Count);
+        Assert.Equal("local", Assert.Single(vm.Sources, source => source.IsSelected).Key);
+    }
+
+    [Fact]
+    public void Choosing_server_source_is_remembered()
+    {
+        var (vm, repo) = ServerMovie();
+        Assert.True(vm.SelectSource("42"));
+        Assert.Equal("42", repo.GetTitle(1)?.PreferredSource);
+        Assert.Equal("remote-file", vm.Primary?.MediaId);
+    }
+
+    [Fact]
+    public void Missing_local_falls_back_with_hint()
+    {
+        var (vm, _) = ServerMovie(localExists: false);
+        Assert.Equal("remote-file", vm.Primary?.MediaId);
+        Assert.Equal("本地文件找不到了，改放服务器上的这一份", vm.SourceHint);
+        Assert.False(vm.Sources[0].IsAvailable);
+    }
+
+    [Fact]
+    public void Server_only_title_hides_rematch()
+    {
+        var (vm, _) = ServerMovie(local: false);
+        Assert.Equal("资料来自服务器‘Test’；要修改请在服务器上重新识别", vm.ServerMetadataNote);
+        Assert.Single(vm.Sources);
+    }
+
+    [Fact]
+    public void Offline_server_disables_play()
+    {
+        var (vm, _) = ServerMovie(local: false, state: ServerState.Offline);
+        Assert.Null(vm.Primary);
+        Assert.Equal("服务器离线", vm.PrimaryLabel);
+        Assert.False(vm.SelectSource("42"));
+    }
+
+    private static (TitleDetailViewModel ViewModel, FakeLibraryRepository Repository) ServerMovie(
+        bool local = true, bool localExists = true, ServerState state = ServerState.Online)
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "Sample Movie", 2026, T0, local ? 2 : 1, []);
+        var files = new List<LibraryFileEntry>();
+        if (local)
+            files.Add(new("local-file", @"D:\Movie.mkv", null, null, T0));
+        files.Add(new("remote-file", "server://test/movie", null, null, T0) { ServerId = 42 });
+        repo.AddTitle(new(summary, files) { IsServerSource = !local, ServerName = "Test" });
+        var states = new MediaServerStates();
+        states.Set(new(42, "server", "Test", ServerKind.Jellyfin, state));
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true),
+            _ => Untranslated, new TestMediaAvailability(_ => localExists), states, _ => localExists);
+        vm.Reload();
+        return (vm, repo);
     }
 
     private static LibraryTitleDetail MakeShow()

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
@@ -14,7 +15,10 @@ public sealed class TitleDetailViewModel(
     ILibraryRepository library,
     IWatchHistoryRepository history,
     LibraryImages images,
-    Func<string, VideoTranslationStatus> statusOf) : ObservableObject
+    Func<string, VideoTranslationStatus> statusOf,
+    IMediaAvailability? availability = null,
+    MediaServerStates? states = null,
+    Func<string, bool>? fileExists = null) : ObservableObject
 {
     private LibraryTitleDetail? currentDetail;
     private bool exists;
@@ -83,6 +87,9 @@ public sealed class TitleDetailViewModel(
     public string PrimaryLabel { get => primaryLabel; private set => SetProperty(ref primaryLabel, value); }
     public PlayAction? Primary { get => primary; private set => SetProperty(ref primary, value); }
     public PlayAction? FromStart { get => fromStart; private set => SetProperty(ref fromStart, value); }
+    public IReadOnlyList<SourceCardItem> Sources { get; private set; } = [];
+    public string? SourceHint { get; private set; }
+    public string? ServerMetadataNote { get; private set; }
 
     public void Reload()
     {
@@ -117,6 +124,9 @@ public sealed class TitleDetailViewModel(
             PrimaryLabel = string.Empty;
             Primary = null;
             FromStart = null;
+            Sources = [];
+            SourceHint = null;
+            ServerMetadataNote = null;
             return;
         }
 
@@ -132,6 +142,7 @@ public sealed class TitleDetailViewModel(
         BackdropPath = images.Backdrop(detail.BackdropFile) ?? PosterPath;
         RematchLabel = detail.Summary.IsMatched ? "重新匹配" : "手动匹配资料";
         UsesTmdb = detail.Summary.IsMatched;
+        ServerMetadataNote = detail.IsServerSource ? $"资料来自服务器‘{detail.ServerName ?? detail.Summary.ServerName}’；要修改请在服务器上重新识别" : null;
         LogoPath = images.Cached(detail.LogoFile);
         Tagline = detail.Tagline;
         TaglineEn = detail.TaglineEn;
@@ -139,20 +150,14 @@ public sealed class TitleDetailViewModel(
         Cast = [.. detail.Cast.Select(c => new CastItem(c.Name, c.Character, images.Cached(c.ProfileFile)))];
         Facts = TitleFacts.Build(detail);
 
-        var (target, watch) = SelectPlayTarget(detail);
-        BuildPlayActions(detail.Summary.Kind, target, watch);
         Meta = BuildMeta(detail);
-        TechTags = MediaTechText.Tags(target.Tech);
-        SpecTags = MediaTechText.SpecTags(target.Tech, detail.Certification);
-        FileCells = MediaTechText.FileCells(target.Tech);
-        playTarget = target;
+        var (target, _) = SelectPlayTarget(detail);
 
         if (detail.Summary.Kind == MediaKind.Tv)
         {
             Seasons = detail.Summary.Seasons;
             if (SelectedSeason is null || !Seasons.Contains(SelectedSeason.Value))
                 SelectedSeason = target.Season ?? (Seasons.Count > 0 ? Seasons[0] : null);
-            RebuildEpisodes(detail);
             Files = [];
         }
         else
@@ -160,9 +165,9 @@ public sealed class TitleDetailViewModel(
             Seasons = [];
             SelectedSeason = null;
             Episodes = [];
-            Files = detail.Files.Count > 1 ? BuildMovieFiles(detail.Files) : [];
+            Files = detail.Files.Count > 1 && detail.Files.All(f => f.ServerId is null) ? BuildMovieFiles(detail.Files) : [];
         }
-        UpdateTranslationLabel(detail);
+        RebuildPlayback(detail, target);
     }
 
     private LibraryFileEntry? playTarget;
@@ -179,12 +184,10 @@ public sealed class TitleDetailViewModel(
         }
         var total = 0;
         var translated = 0;
-        foreach (var file in detail.Files)
+        foreach (var card in Episodes)
         {
-            if (file.Season != SelectedSeason)
-                continue;
             total++;
-            if (statusOf(file.MediaId).State == VideoTranslationState.Translated)
+            if (statusOf(card.MediaId).State == VideoTranslationState.Translated)
                 translated++;
         }
         TranslationLabel = FormattableString.Invariant($"本季 {translated} / {total} 集已翻译");
@@ -198,7 +201,7 @@ public sealed class TitleDetailViewModel(
         if (SelectedSeason == season)
             return true;
         SelectedSeason = season;
-        RebuildEpisodes(currentDetail);
+        RebuildPlayback(currentDetail, SelectPlayTarget(currentDetail).File);
         return true;
     }
 
@@ -219,8 +222,7 @@ public sealed class TitleDetailViewModel(
         if (index < 0 || next < 0 || next >= Seasons.Count)
             return false;
         SelectedSeason = Seasons[next];
-        RebuildEpisodes(currentDetail);
-        UpdateTranslationLabel(currentDetail);
+        RebuildPlayback(currentDetail, SelectPlayTarget(currentDetail).File);
         return true;
     }
 
@@ -233,10 +235,11 @@ public sealed class TitleDetailViewModel(
         }
 
         var list = new List<WideCardItem>();
-        foreach (var file in detail.Files)
+        foreach (var group in EpisodeGroups(detail, SelectedSeason.Value))
         {
-            if (file.Season != SelectedSeason)
-                continue;
+            var copies = group.ToArray();
+            var choice = Pick(detail, copies);
+            var file = FindCopy(copies, choice) ?? copies[0];
             var epNum = file.Episode ?? 0;
             var cardTitle = string.IsNullOrWhiteSpace(file.EpisodeName)
                 ? string.Create(CultureInfo.InvariantCulture, $"第 {epNum} 集")
@@ -244,16 +247,94 @@ public sealed class TitleDetailViewModel(
             var watch = history.Find(file.MediaId);
             var progress = ComputeProgress(watch);
             var translation = statusOf(file.MediaId);
-            var cardDetail = BuildEpisodeDetail(file.Tech?.Duration, watch,
-                translation is { IsActive: false, State: VideoTranslationState.NotTranslated });
+            var cardDetail = choice.Reason.Kind is AvailabilityKind.ServerOffline or AvailabilityKind.ServerExpired
+                ? "服务器离线"
+                : BuildEpisodeDetail(file.Tech?.Duration, watch, translation is { IsActive: false, State: VideoTranslationState.NotTranslated });
             var imagePath = images.Frame(file.FrameFile);
             var status = TitleStatus.ForFile(translation);
             list.Add(new WideCardItem(file.MediaId, file.Path, cardTitle, cardDetail, progress, imagePath, status)
             {
-                Overview = file.EpisodeOverview
+                Overview = file.EpisodeOverview,
+                IsOffline = choice.Reason.Kind is AvailabilityKind.ServerOffline or AvailabilityKind.ServerExpired
             });
         }
         Episodes = list;
+    }
+
+    private static IEnumerable<IGrouping<(int? Episode, string? UnknownId), LibraryFileEntry>> EpisodeGroups(
+        LibraryTitleDetail detail, int season) => detail.Files.Where(file => file.Season == season)
+        .GroupBy(file => (file.Episode, file.Episode is null ? file.MediaId : null))
+        .OrderBy(group => group.Key.Episode);
+
+    private bool LocalExists(string path) => fileExists?.Invoke(path)
+        ?? (availability?.Check(path).Kind ?? AvailabilityKind.Available) == AvailabilityKind.Available;
+
+    private CopyChoice Pick(LibraryTitleDetail detail, IReadOnlyList<LibraryFileEntry> entries) =>
+        PlaybackCopyPicker.Pick(entries.Select(file => new PlaybackCopy(file.MediaId, file.Path, file.ServerId, file.IsMissing)).ToArray(),
+            detail.PreferredSource, LocalExists, id => states?.Find(id));
+
+    private static LibraryFileEntry? FindCopy(IReadOnlyList<LibraryFileEntry> entries, CopyChoice choice) =>
+        choice.Copy is { } copy ? entries.First(file => file.MediaId == copy.MediaId) : null;
+
+    public bool SelectSource(string key)
+    {
+        if (!Sources.Any(source => source.Key == key && source.IsAvailable))
+            return false;
+        library.SetPreferredSource(titleId, key);
+        Reload();
+        return true;
+    }
+
+    private void RebuildPlayback(LibraryTitleDetail detail, LibraryFileEntry fallback)
+    {
+        var hasServer = detail.Files.Any(file => file.ServerId.HasValue);
+        IReadOnlyList<LibraryFileEntry> targetCopies = [fallback];
+        if (detail.Summary.Kind == MediaKind.Tv)
+        {
+            RebuildEpisodes(detail);
+            if (SelectedSeason is { } season && (hasServer || fallback.Season != season))
+            {
+                var seasonGroups = EpisodeGroups(detail, season).Select(group => group.ToArray()).ToArray();
+                targetCopies = seasonGroups.FirstOrDefault(copies => copies.All(file => history.Find(file.MediaId)?.IsCompleted != true))
+                    ?? seasonGroups.FirstOrDefault() ?? targetCopies;
+            }
+        }
+        else if (hasServer)
+        {
+            targetCopies = detail.Files;
+        }
+
+        var choice = Pick(detail, targetCopies);
+        var target = FindCopy(targetCopies, choice) ?? targetCopies[0];
+        playTarget = target;
+        TechTags = MediaTechText.Tags(target.Tech);
+        SpecTags = MediaTechText.SpecTags(target.Tech, detail.Certification);
+        FileCells = MediaTechText.FileCells(target.Tech);
+        if (choice.Copy is not null)
+            BuildPlayActions(detail.Summary.Kind, target, history.Find(target.MediaId));
+        else
+        {
+            PrimaryLabel = choice.Reason.Kind == AvailabilityKind.MissingFile ? "找不到源文件" : "服务器离线";
+            Primary = null;
+            FromStart = null;
+        }
+        SourceHint = choice.LocalFellBack ? "本地文件找不到了，改放服务器上的这一份" : null;
+        Sources = detail.Files.GroupBy(file => file.ServerId).OrderBy(group => group.Key).Select(group =>
+        {
+            var file = group.First();
+            var info = group.Key is { } id ? states?.Find(id) : null;
+            var available = group.Key is null
+                ? group.Any(entry => !entry.IsMissing && LocalExists(entry.Path))
+                : info?.State == ServerState.Online && group.Any(entry => !entry.IsMissing);
+            var label = group.Key is null ? "本地" : info is null ? detail.ServerName ?? "媒体服务器" : $"{info.Kind} · {info.Name}";
+            var location = group.Key is null ? file.Path : $"{file.ServerAddress} · {file.ServerLibraryName}";
+            var specification = available
+                ? string.Join(" · ", MediaTechText.FileCells(file.Tech).Select(cell => cell.Value))
+                : group.Key is null ? "找不到源文件" : "服务器离线";
+            return new SourceCardItem(group.Key?.ToString(CultureInfo.InvariantCulture) ?? "local", label, location,
+                specification, choice.Copy is not null && choice.Copy.ServerRowId == group.Key, available);
+        }).ToArray();
+        UpdateTranslationLabel(detail);
     }
 
     private IReadOnlyList<WideCardItem> BuildMovieFiles(IReadOnlyList<LibraryFileEntry> entries)

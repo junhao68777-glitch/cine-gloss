@@ -37,7 +37,7 @@
                 <DataTemplate>
                     <Grid ColumnSpacing="18">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Grid Background="{StaticResource CgArtBrush}" CornerRadius="10" Width="160" Height="90">
+                        <Grid Background="{StaticResource CgArtBrush}" CornerRadius="10" Width="160" Height="90" Opacity="{Binding ContentOpacity}">
                             <controls:IconView Kind="film" Size="22" Foreground="{StaticResource CgFaintBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -46,10 +46,16 @@
                                          Visibility="{Binding ProgressVisibility}" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
-                            <TextBlock TextTrimming="CharacterEllipsis" FontSize="15" Foreground="{StaticResource CgTextBrush}">
+                            <TextBlock TextTrimming="CharacterEllipsis" FontSize="15" Foreground="{StaticResource CgTextBrush}" Opacity="{Binding ContentOpacity}">
                                 <Run Text="{Binding Item.Title}" FontWeight="SemiBold" /><Run Text="{Binding MissingText}" Foreground="{StaticResource CgDangerTextBrush}" FontSize="13" />
                             </TextBlock>
-                            <TextBlock Text="{Binding Item.Detail}" FontSize="13" Foreground="{StaticResource CgSubBrush}" TextTrimming="CharacterEllipsis" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                                <FontIcon Glyph="&#xE8F1;" FontSize="13" Visibility="{Binding ServerVisibility}" Opacity="{Binding ContentOpacity}" />
+                                <TextBlock Grid.Column="1" FontSize="13" Foreground="{StaticResource CgSubBrush}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding ServerText}" /><Run Text="{Binding Item.Detail}" />
+                                    <Run Text="{Binding OfflineText}" Foreground="{StaticResource CgWarningBrush}" />
+                                </TextBlock>
+                            </Grid>
                         </StackPanel>
                         <Button Grid.Column="2" Content="删除" Style="{StaticResource CgSmallButtonStyle}" VerticalAlignment="Center" Click="OnDelete" />
                     </Grid>

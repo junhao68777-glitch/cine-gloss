@@ -1029,7 +1029,7 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，提交 `eae3368`，31 项定向测试通过，Debug 构建 0 警告、0 错误。
 
 ### 实施步骤
 
@@ -1141,7 +1141,7 @@ public sealed class ServerReconnectMonitor(Func<CancellationToken, Task> ping, I
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `ServerReconnectMonitorTests`：
     - `Buffering_for_five_seconds_starts_reconnecting`；
     - `Short_buffering_is_ignored`；
@@ -1155,8 +1155,8 @@ public sealed class ServerReconnectMonitor(Func<CancellationToken, Task> ping, I
     - `Server_only_title_hides_rematch`；
     - `Offline_server_disables_play`。
   - `RecentViewModelTests.Server_item_shows_server_name_and_other_device`。
-- [ ] **步骤 2：实现**以上改动。
-- [ ] **步骤 3：运行**：
+- [x] **步骤 2：实现**以上改动。
+- [x] **步骤 3：运行**：
 
 ```powershell
 dotnet test source/tests/CineGloss.Presentation.Tests/CineGloss.Presentation.Tests.csproj

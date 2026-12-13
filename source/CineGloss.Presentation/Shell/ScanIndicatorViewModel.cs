@@ -5,7 +5,7 @@ using ITimer = CineGloss.Presentation.Threading.ITimer;
 
 namespace CineGloss.Presentation.Shell;
 
-public sealed record ScanFolderRow(string Path, string Status);
+public sealed record ScanSourceRow(string Icon, string Label, string Status);
 
 public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposable
 {
@@ -18,7 +18,7 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
     [ObservableProperty] public partial bool IsVisible { get; private set; }
     [ObservableProperty] public partial bool IsScanning { get; private set; }
     [ObservableProperty] public partial string Text { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<ScanFolderRow> Folders { get; private set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ScanSourceRow> Sources { get; private set; } = [];
 
     public ScanIndicatorViewModel(ILibraryService library, IUiDispatcher dispatcher, ITimerFactory timers)
     {
@@ -40,7 +40,14 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
         shown = status;
         hideTimer.Stop();
         IsScanning = status.IsScanning;
-        Folders = status.Roots.Select(folder => new ScanFolderRow(folder.Path, FolderStatusText(folder))).ToArray();
+        Sources = status.Roots.Select(folder => new ScanSourceRow("folder", folder.Path, FolderStatusText(folder)))
+            .Concat(status.Servers.Select(server => new ScanSourceRow("server", $"{server.Name} · {server.Kind}", server.Phase switch
+            {
+                SyncPhase.Waiting => "等待同步",
+                SyncPhase.Syncing => $"正在同步 · 已读取 {server.ReadItems} 部",
+                SyncPhase.Offline or SyncPhase.Expired => "无法连接，下次启动时再试",
+                _ => "已完成"
+            }))).ToArray();
         if (ReferenceEquals(status, LibraryScanStatus.Idle))
             return;
 

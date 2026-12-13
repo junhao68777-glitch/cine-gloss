@@ -1,5 +1,6 @@
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 
 namespace CineGloss.Presentation.Tests.Fakes;
@@ -33,6 +34,12 @@ internal sealed class MemorySettings : ISettingsStore
 internal sealed class FixedClock : IClock
 {
     public DateTimeOffset UtcNow { get; } = new(2026, 11, 27, 18, 34, 0, TimeSpan.Zero);
+}
+
+internal sealed class TestMediaAvailability(Func<string, bool> fileExists) : IMediaAvailability
+{
+    public MediaAvailability Check(string path) => fileExists(path)
+        ? MediaAvailability.Available : new(AvailabilityKind.MissingFile);
 }
 
 internal sealed class TestSources(bool exists = true) : IVideoSourceFactory

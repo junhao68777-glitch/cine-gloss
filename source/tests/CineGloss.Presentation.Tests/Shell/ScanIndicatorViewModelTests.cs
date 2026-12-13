@@ -76,9 +76,9 @@ public sealed class ScanIndicatorViewModelTests
         ], 0, 0));
 
         Assert.Equal([
-            new("A", "等待扫描"), new("B", "正在扫描 · 已检查 100 个文件"),
-            new("C", "已完成"), new("D", "无法访问，下次启动时再试")
-        ], vm.Folders);
+            new("folder", "A", "等待扫描"), new("folder", "B", "正在扫描 · 已检查 100 个文件"),
+            new("folder", "C", "已完成"), new("folder", "D", "无法访问，下次启动时再试")
+        ], vm.Sources);
     }
 
     private sealed class FakeLibrary : ILibraryService

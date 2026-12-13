@@ -19,7 +19,7 @@ public sealed class HomeViewModelTests
         var repo = new FakeLibraryRepository();
         var history = new MemoryHistory();
         var vm = new HomeViewModel(repo, history, history, new LibraryImages(@"E:\p", @"E:\f", _ => true),
-            _ => Untranslated, _ => true, TimeZoneInfo.Utc);
+            _ => Untranslated, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc);
 
         vm.Reload();
 
@@ -45,7 +45,7 @@ public sealed class HomeViewModelTests
             new WatchRecord("m3", T0.AddMinutes(15), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(90), false));
 
         var vm = new HomeViewModel(repo, store, store, new LibraryImages(@"E:\p", @"E:\f", _ => true),
-            _ => Untranslated, p => !p.Contains("Missing"), TimeZoneInfo.Utc);
+            _ => Untranslated, new TestMediaAvailability(p => !p.Contains("Missing")), TimeZoneInfo.Utc);
 
         vm.Reload();
 
@@ -85,7 +85,7 @@ public sealed class HomeViewModelTests
         });
         var history = new FakeMediaHistory();
         var vm = new HomeViewModel(repo, history, history, new LibraryImages(@"E:\p", @"E:\f", _ => true),
-            _ => Untranslated, _ => true, TimeZoneInfo.Utc);
+            _ => Untranslated, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc);
 
         vm.Reload();
 
@@ -113,7 +113,7 @@ public sealed class HomeViewModelTests
 
         var history = new MemoryHistory();
         var vm = new HomeViewModel(repo, history, history, new LibraryImages(@"E:\p", @"E:\f", _ => true),
-            _ => Untranslated, _ => true, TimeZoneInfo.Utc);
+            _ => Untranslated, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc);
 
         vm.Reload();
 

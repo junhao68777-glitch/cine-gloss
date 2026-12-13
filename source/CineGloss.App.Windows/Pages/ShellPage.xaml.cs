@@ -32,6 +32,7 @@ public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
     private static App Host => (App)Application.Current;
     private readonly TranslationTasksViewModel tasks;
     private readonly ScanIndicatorViewModel scan;
+    private readonly ServerNoticeViewModel serverNotices;
     private KeyedRows<TranslationJobKey, QueueRowItem, TaskRowView>? taskRows;
     private readonly UpdateViewModel updates;
     private static readonly PageKey[] Sections = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
@@ -58,6 +59,9 @@ public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
         scan = Host.Services.Provider.GetRequiredService<ScanIndicatorViewModel>();
         scan.PropertyChanged += OnScanChanged;
         RenderScan();
+        serverNotices = Host.Services.Provider.GetRequiredService<ServerNoticeViewModel>();
+        serverNotices.PropertyChanged += OnServerNoticeChanged;
+        OnServerNoticeChanged(null, new(nameof(ServerNoticeViewModel.ExpiredText)));
         updates = Host.Services.Provider.GetRequiredService<UpdateViewModel>();
         updates.PropertyChanged += OnUpdatesChanged;
         RenderUpdateBanner();
@@ -136,6 +140,13 @@ public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
     private void OnTasksChanged(object? sender, PropertyChangedEventArgs e) => RenderTasks();
 
     private void OnScanChanged(object? sender, PropertyChangedEventArgs e) => RenderScan();
+    private void OnServerNoticeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        ServerBanner.Message = serverNotices.ExpiredText ?? "";
+        ServerBanner.IsOpen = serverNotices.ExpiredText is not null;
+    }
+
+    private void OnServerRelogin(object sender, RoutedEventArgs e) => Host.OpenLibrarySettings();
 
     private void OnScanPointerEntered(object sender, PointerRoutedEventArgs e)
     {
@@ -157,12 +168,19 @@ public sealed partial class ShellPage : Page, IGamepadHandler, IKeyHandler
             ScanRing.Visibility = scan.IsScanning ? Visibility.Visible : Visibility.Collapsed;
             ScanCheck.Visibility = scan.IsScanning ? Visibility.Collapsed : Visibility.Visible;
             ScanListHost.Children.Clear();
-            foreach (var folder in scan.Folders)
+            foreach (var source in scan.Sources)
             {
                 var row = new StackPanel { Spacing = 3 };
-                row.Children.Add(new TextBlock { Text = folder.Path, FontSize = 13, TextWrapping = TextWrapping.Wrap });
-                row.Children.Add(new TextBlock { Text = folder.Status, FontSize = 12, Foreground = Palette.Brush("CgSubBrush") });
-                ScanListHost.Children.Add(row);
+                row.Children.Add(new TextBlock { Text = source.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(new TextBlock { Text = source.Status, FontSize = 12, Foreground = Palette.Brush("CgSubBrush") });
+                var grid = new Grid { ColumnSpacing = 9 };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.Children.Add(source.Icon == "folder" ? new IconView { Kind = "folder", Size = 16 }
+                    : new FontIcon { Glyph = "\uE8F1", FontSize = 16 });
+                Grid.SetColumn(row, 1);
+                grid.Children.Add(row);
+                ScanListHost.Children.Add(grid);
             }
         }
         else if (ScanButton.Visibility == Visibility.Visible && scanFade is null)
