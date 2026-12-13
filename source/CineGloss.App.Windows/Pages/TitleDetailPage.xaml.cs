@@ -484,10 +484,16 @@ public sealed partial class TitleDetailPage : Page, IGamepadSwitchTarget, IGamep
             });
             var button = new Button
             {
-                Tag = source.Key, Content = content, Width = 294, Padding = new Thickness(14),
+                Tag = source.Key, Width = 294, Height = double.NaN, Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(14),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                BorderBrush = Palette.Brush(source.IsSelected ? "CgTextBrush" : "CgLineBrush"),
-                BorderThickness = new Thickness(1), Style = (Style)Application.Current.Resources["CgButtonStyle"],
+                Content = new Border
+                {
+                    Child = content, Padding = new Thickness(14), CornerRadius = new CornerRadius(14),
+                    BorderBrush = Palette.Brush(source.IsSelected ? "CgTextBrush" : "CgLineBrush"),
+                    BorderThickness = new Thickness(1)
+                },
+                Style = (Style)Application.Current.Resources["CgButtonStyle"],
                 IsEnabled = source.IsAvailable
             };
             button.Click += (_, _) =>

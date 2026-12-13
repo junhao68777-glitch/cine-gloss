@@ -297,14 +297,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     {
         if (disposed)
             return;
+        if (state.StreamFailed)
+            reconnect?.Update(state);
         if (ConnectionPhase == ReconnectPhase.Connected && !state.StreamFailed)
         {
             tracker?.Update(state);
             Position = state.Position;
         }
-        else if (state.IsPaused && state.IsLoaded && !state.StreamFailed && ConnectionPhase == ReconnectPhase.Reconnecting)
+        else if (state.IsPaused && state.IsLoaded && ConnectionPhase == ReconnectPhase.Reconnecting)
         {
-            tracker?.Update(state with { Position = reconnectPosition });
+            tracker?.Update(state with { Position = reconnectPosition, IsEnded = false });
         }
         Duration = state.Duration ?? TimeSpan.Zero;
         IsPaused = state.IsPaused;
@@ -327,7 +329,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 }).ToArray();
         }
         subtitles?.OnPlaybackState(state);
-        reconnect?.Update(state);
+        if (!state.StreamFailed)
+            reconnect?.Update(state);
     }
 
     private void OnReconnectPhase(object? sender, EventArgs args)

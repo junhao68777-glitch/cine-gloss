@@ -15,7 +15,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         ("track-list", MpvFormat.String), ("aid", MpvFormat.String), ("sid", MpvFormat.String),
         ("sub-start", MpvFormat.Double), ("video-params", MpvFormat.String),
         ("audio-codec-name", MpvFormat.String), ("audio-out-params", MpvFormat.String),
-        ("paused-for-cache", MpvFormat.Flag),
+        ("paused-for-cache", MpvFormat.Flag), ("seeking", MpvFormat.Flag),
     ];
 
     private string? audioCodecName;
@@ -23,6 +23,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     private volatile bool playbackStarted;
     private readonly object gate = new();
     private readonly StateObservable state = new();
+    private readonly MpvRemotePosition remotePosition = new();
     private readonly Action<string, string>? mpvLog;
     private readonly nint handle;
     private readonly Thread eventThread;
@@ -159,6 +160,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         {
             ThrowIfStopped();
             MpvException.Check(MpvNative.Command(handle, ["seek", FormatNumber(position.TotalSeconds), "absolute+exact", null]));
+            if (logRemotePlayback)
+                remotePosition.BeginSeek();
         }
     }
 
@@ -181,13 +184,18 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         lock (gate)
         {
             ThrowIfStopped();
-            var data = MpvNative.GetPropertyString(handle, name);
-            if (data == 0)
-                return null;
-
-            try { return Marshal.PtrToStringUTF8(data); }
-            finally { MpvNative.Free(data); }
+            return ReadPropertyString(name);
         }
+    }
+
+    private string? ReadPropertyString(string name)
+    {
+        var data = MpvNative.GetPropertyString(handle, name);
+        if (data == 0)
+            return null;
+
+        try { return Marshal.PtrToStringUTF8(data); }
+        finally { MpvNative.Free(data); }
     }
 
     public ValueTask DisposeAsync()
@@ -289,6 +297,7 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 audioCodecName = null;
                 lock (gate)
                 {
+                    remotePosition.Reset();
                     if (pending is not null)
                         pending.PlaylistEntryId = *(long*)evt.Data;
                 }
@@ -304,6 +313,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
                 FinishOpen();
                 break;
             case MpvEventId.PlaybackRestart:
+                lock (gate)
+                    remotePosition.PlaybackRestarted();
                 playbackStarted = true;
                 state.Update(previous => previous.IsLoaded ? previous with { HasStarted = true } : previous);
                 break;
@@ -377,6 +388,8 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
         var name = Marshal.PtrToStringUTF8(property.Name);
         if (name == "audio-codec-name")
             audioCodecName = ReadString(property);
+        if (logRemotePlayback && HandleRemotePositionProperty(name, property))
+            return;
 
         state.Update(previous => name switch
         {
@@ -397,6 +410,65 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
             _ => previous,
         });
     }
+
+    private bool HandleRemotePositionProperty(string? name, MpvEventProperty property)
+    {
+        switch (name)
+        {
+            case "time-pos":
+                lock (gate)
+                {
+                    if (ReadDouble(property) is not { } seconds)
+                        return true;
+
+                    if (remotePosition.IsSeeking)
+                        ConfirmRemoteSeek();
+                    else
+                        state.Update(previous => remotePosition.Update(previous, TimeSpan.FromSeconds(seconds)));
+                }
+                return true;
+            case "seeking" when property.Format == MpvFormat.Flag && !ReadFlag(property):
+                lock (gate)
+                {
+                    if (remotePosition.IsSeeking)
+                        ConfirmRemoteSeek();
+                }
+                return true;
+            case "pause" when ReadFlag(property):
+                // keep-open can send its automatic pause before the EOF property change.
+                if (ReadPropertyString("eof-reached") == "yes")
+                    UpdateRemoteEnd();
+                return false;
+            case "eof-reached" when ReadFlag(property):
+                UpdateRemoteEnd();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void ConfirmRemoteSeek()
+    {
+        if (!remotePosition.HasRestarted || ReadSeconds("time-pos") is not { } position)
+            return;
+
+        var cacheEnd = ReadSeconds("demuxer-cache-time");
+        if (ReadPropertyString("seeking") == "no" && ReadPropertyString("eof-reached") == "no")
+            state.Update(previous => remotePosition.Update(previous, position, cacheEnd));
+    }
+
+    private void UpdateRemoteEnd()
+    {
+        lock (gate)
+        {
+            var cacheEnd = ReadSeconds("demuxer-cache-time");
+            state.Update(previous => remotePosition.End(previous, cacheEnd));
+        }
+    }
+
+    private TimeSpan? ReadSeconds(string name) =>
+        double.TryParse(ReadPropertyString(name), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            ? TimeSpan.FromSeconds(seconds) : null;
 
     private static IReadOnlyList<MediaTrack> ParseTracks(string? json)
     {
