@@ -392,7 +392,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             return;
 
         var lines = subtitles.CurrentLines;
-        lookup?.OnLinesChanged(lines, subtitles.SelectedTrack?.Track.Id);
+        lookup?.OnLinesChanged(subtitles.IsDisplayOnly ? [] : lines, subtitles.SelectedTrack?.Track.Id);
         if (!missingDictionaryNotified && lookup is { IsAvailable: false } &&
             lines.Any(static line => line.Words is { Count: > 0 }))
         {

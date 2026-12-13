@@ -50,7 +50,10 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial LoadedSubtitleTrack? SelectedTrack { get; private set; }
     [ObservableProperty] public partial string? AutoTrackId { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<SubtitleTrackItem> TrackItems { get; private set; } = [];
-    [ObservableProperty] public partial SubtitleDisplayMode Mode { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EffectiveMode))]
+    public partial SubtitleDisplayMode Mode { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EffectiveMode))]
+    public partial bool IsDisplayOnly { get; private set; }
     [ObservableProperty] public partial SubtitleSettings Style { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<SubtitleLine> CurrentLines { get; private set; } = [];
     [ObservableProperty] public partial string? StatusText { get; private set; }
@@ -91,7 +94,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         clock = new SubtitleClock(elapsed);
         Style = settings.Current.Subtitle;
         Mode = Style.DisplayMode;
-        lastLinesMode = Mode;
+        lastLinesMode = EffectiveMode;
         tickTimer = timers.Create(TimeSpan.FromMilliseconds(15), repeating: true);
         tickTimer.Tick += OnTick;
         if (translations is not null)
@@ -100,21 +103,24 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
     public TimeSpan Position => clock.Now;
     public bool HasCues => Timeline is { Cues.Count: > 0 };
+    public SubtitleDisplayMode EffectiveMode => IsDisplayOnly ? SubtitleDisplayMode.Original : Mode;
 
     public string? ToggleLineTranslation()
     {
+        if (IsDisplayOnly)
+            return "中文字幕没有译文";
         if (reveal is null)
             return null;
-        var hint = reveal.Toggle(Mode, ActiveCueIndex());
+        var hint = reveal.Toggle(EffectiveMode, ActiveCueIndex());
         RefreshCurrentLines(force: true);
         return hint;
     }
 
     public void OnManualPause()
     {
-        if (reveal is null)
+        if (IsDisplayOnly || reveal is null)
             return;
-        reveal.OnManualPause(Mode, ActiveCueIndex());
+        reveal.OnManualPause(EffectiveMode, ActiveCueIndex());
         RefreshCurrentLines(force: true);
     }
 
@@ -190,7 +196,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     {
         if (Result is null ||
             !Result.Loaded.TryGetValue(trackId, out var loaded) ||
-            !IsTranslationTrack(loaded.Track) ||
+            !IsSelectableTrack(loaded.Track) ||
             string.Equals(SelectedTrack?.Track.Id, trackId, StringComparison.Ordinal))
             return null;
 
@@ -207,9 +213,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
     public string CycleMode()
     {
+        if (IsDisplayOnly)
+            return "中文字幕只显示原文";
         if (IsOriginalAssStyle)
             return "原样模式不能切换显示模式";
-        var next = Mode switch
+        var next = EffectiveMode switch
         {
             SubtitleDisplayMode.Original => SubtitleDisplayMode.Bilingual,
             SubtitleDisplayMode.Bilingual => SubtitleDisplayMode.Translation,
@@ -220,6 +228,9 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
     public string SetMode(SubtitleDisplayMode mode)
     {
+        if (IsDisplayOnly)
+            return "中文字幕只显示原文";
+
         Mode = mode;
         settings.Update(current => current with { Subtitle = current.Subtitle with { DisplayMode = mode } });
         Style = settings.Current.Subtitle;
@@ -360,7 +371,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         LoadedSubtitleTrack? chosen = null;
         var saved = choices.Find(session.MediaId);
         var restoreOriginalAss = false;
-        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack) && IsTranslationTrack(savedTrack.Track))
+        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack) && IsSelectableTrack(savedTrack.Track))
         {
             chosen = savedTrack;
             restoreOriginalAss = saved.UseOriginalAssStyle &&
@@ -370,11 +381,15 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         {
             chosen = autoTrack;
         }
+        else if (SubtitleTrackScorer.ChooseDisplayOnly(result.Tracks, cueCounts, trackStatistics) is { } displayTrackId)
+        {
+            chosen = result.Loaded[displayTrackId];
+        }
         else
         {
             foreach (var track in result.Tracks)
             {
-                if (IsTranslationTrack(track) && result.Loaded.TryGetValue(track.Id, out var fallback))
+                if (IsSelectableTrack(track) && result.Loaded.TryGetValue(track.Id, out var fallback))
                 {
                     chosen = fallback;
                     break;
@@ -384,7 +399,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
         IsOriginalAssStyle = restoreOriginalAss;
         SetSelectedTrack(chosen);
-        var failed = result.Tracks.Any(track => IsTranslationTrack(track) && result.Failed.Contains(track.Id));
+        var failed = result.Tracks.Any(track => IsSelectableTrack(track) && result.Failed.Contains(track.Id));
         Status = chosen is not null
             ? SubtitleLoadStatus.Ready
             : (failed ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
@@ -411,11 +426,15 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private void SetSelectedTrack(LoadedSubtitleTrack? track)
     {
         SelectedTrack = track;
+        IsDisplayOnly = track is not null && IsDisplayOnlyTrack(track.Track);
+        if (IsDisplayOnly)
+            reveal?.OnCurrentCueChanged(null, isPaused: false);
         CanUseOriginalAssStyle = track?.Track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
         Timeline = track is not null ? new CueTimeline(track.Cues) : null;
         aligner = track is { Track.IsExternal: false } ? new CueTimeAligner(track.Cues) : null;
-        translations?.SetTrack(track);
-        reference?.SetSource(Result, track);
+        var translationTrack = IsDisplayOnly ? null : track;
+        translations?.SetTrack(translationTrack, isDisplayOnly: IsDisplayOnly);
+        reference?.SetSource(Result, translationTrack);
         RebuildListItems();
     }
 
@@ -472,11 +491,12 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
         var active = Timeline.ActiveAt(clock.Now);
         int? activeCue = active.Count > 0 ? active[0].Index : null;
-        reveal?.OnCurrentCueChanged(activeCue, lastState?.IsPaused == true);
-        var currentRevealed = reveal?.RevealedCue;
+        if (!IsDisplayOnly)
+            reveal?.OnCurrentCueChanged(activeCue, lastState?.IsPaused == true);
+        var currentRevealed = IsDisplayOnly ? null : reveal?.RevealedCue;
 
         if (!force &&
-            lastLinesMode == Mode &&
+            lastLinesMode == EffectiveMode &&
             lastLinesOriginalAss == IsOriginalAssStyle &&
             lastOriginalModeTranslation == settings.Current.Subtitle.OriginalModeTranslation &&
             lastRevealedCue == currentRevealed &&
@@ -484,7 +504,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             return;
 
         lastActiveIndices = active.Select(c => c.Index).ToArray();
-        lastLinesMode = Mode;
+        lastLinesMode = EffectiveMode;
         lastLinesOriginalAss = IsOriginalAssStyle;
         lastOriginalModeTranslation = settings.Current.Subtitle.OriginalModeTranslation;
         lastRevealedCue = currentRevealed;
@@ -493,13 +513,16 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
     private SubtitleLine PresentCue(Cue cue, bool allowReveal)
     {
+        if (IsDisplayOnly)
+            return SubtitleLinePresenter.Present(cue, EffectiveMode, translation: null, isTranslating: false, revealed: false);
+
         var result = translations?.ResultFor(cue.Index);
         var text = result is not null ? CueText.ForDisplay(result.Translation) : null;
         var isTranslating = translations?.IsTranslating(cue.Index) == true;
         var revealed = allowReveal && reveal?.RevealedCue == cue.Index;
         // The blur only applies on screen; the subtitle list (allowReveal false) keeps original-only lines.
         var originalModeTranslation = allowReveal ? settings.Current.Subtitle.OriginalModeTranslation : OriginalModeTranslation.OnDemand;
-        return SubtitleLinePresenter.Present(cue, Mode, text, isTranslating, revealed, originalModeTranslation);
+        return SubtitleLinePresenter.Present(cue, EffectiveMode, text, isTranslating, revealed, originalModeTranslation);
     }
 
     private static bool SameIndices(int[] previous, IReadOnlyList<Cue> active)
@@ -523,9 +546,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         }
         var failedSet = new HashSet<string>(Result.Failed, StringComparer.Ordinal);
         var items = new List<SubtitleTrackItem>();
+        var displayOnlyItems = new List<SubtitleTrackItem>();
         foreach (var track in Result.Tracks)
         {
-            if (!IsTranslationTrack(track))
+            var isDisplayOnly = IsDisplayOnlyTrack(track);
+            if (!isDisplayOnly && !IsTranslationTrack(track))
                 continue;
             var isLoaded = Result.Loaded.TryGetValue(track.Id, out var loaded);
             var isFailed = failedSet.Contains(track.Id);
@@ -534,11 +559,13 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             var isEnabled = isLoaded && track.Format != SubtitleFormat.Graphic;
             var isAss = track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
             var label = SubtitleTrackLabel.Format(track, loaded?.Cues.Count, isAuto, isFailed);
-            var (badge, kind) = isEnabled && loaded is not null && translations is not null
+            var (badge, kind) = !isDisplayOnly && isEnabled && loaded is not null && translations is not null
                 ? TrackStatusText.Badge(translations.StatusFor(track.Id, loaded.SourceHash))
                 : (null, TrackBadgeKind.None);
-            items.Add(new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss, badge, kind));
+            var item = new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss, badge, kind, isDisplayOnly);
+            (isDisplayOnly ? displayOnlyItems : items).Add(item);
         }
+        items.AddRange(displayOnlyItems);
         if (!TrackItems.SequenceEqual(items))
             TrackItems = items;
     }
@@ -546,6 +573,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private bool IsTranslationTrack(SubtitleTrack track) =>
         SubtitleLanguage.IsEnglish(track.Language) ||
         (SubtitleLanguage.IsUnknown(track.Language) && trackStatistics?.GetValueOrDefault(track.Id)?.LooksChinese != true);
+
+    private bool IsDisplayOnlyTrack(SubtitleTrack track) =>
+        SubtitleTrackScorer.IsDisplayOnlyCandidate(track, trackStatistics?.GetValueOrDefault(track.Id));
+
+    private bool IsSelectableTrack(SubtitleTrack track) => IsTranslationTrack(track) || IsDisplayOnlyTrack(track);
 
     private void SyncEngine()
     {

@@ -365,6 +365,19 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             ControlButtonText = $"翻译 · {pct}%";
             Dot = ControlDot.None;
         }
+
+        if (translations.IsDisplayOnly)
+        {
+            MainButtonText = "无需翻译";
+            IsMainEnabled = false;
+            MainAction = MainActionKind.Translated;
+            ControlButtonText = "无需翻译";
+            Dot = ControlDot.None;
+            Title = "无需翻译";
+            Description = "当前是中文字幕。要翻译，请在字幕菜单里换成英文字幕轨";
+            CanRetranslate = false;
+            CanExport = false;
+        }
     }
 
     public void Dispose()

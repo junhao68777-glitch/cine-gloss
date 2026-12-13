@@ -50,9 +50,12 @@ public sealed class PlayerTranslations : IDisposable
 
     public event EventHandler? Changed;
 
-    public void SetTrack(LoadedSubtitleTrack? track)
+    public bool IsDisplayOnly { get; private set; }
+
+    public void SetTrack(LoadedSubtitleTrack? track, bool isDisplayOnly = false)
     {
         Track = track;
+        IsDisplayOnly = isDisplayOnly;
         RefreshDisplay();
         Changed?.Invoke(this, EventArgs.Empty);
     }

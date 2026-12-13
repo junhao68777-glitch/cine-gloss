@@ -65,6 +65,27 @@ public sealed class TranslationPanelViewModelTests
         Assert.Null(vm.Export("srt"));
     }
 
+    [Fact]
+    public void Display_only_track_shows_no_translation_needed()
+    {
+        var (vm, queue, _, _, _, _, translations) = Create();
+        using var ownedQueue = queue;
+        using var ownedTranslations = translations;
+        using var ownedVm = vm;
+
+        translations.SetTrack(null, isDisplayOnly: true);
+        vm.Refresh();
+
+        Assert.Equal("无需翻译", vm.MainButtonText);
+        Assert.False(vm.IsMainEnabled);
+        Assert.Equal("无需翻译", vm.ControlButtonText);
+        Assert.Equal(ControlDot.None, vm.Dot);
+        Assert.Equal("无需翻译", vm.Title);
+        Assert.Equal("当前是中文字幕。要翻译，请在字幕菜单里换成英文字幕轨", vm.Description);
+        Assert.False(vm.CanRetranslate);
+        Assert.False(vm.CanExport);
+    }
+
     [Theory]
     [InlineData("srt")]
     [InlineData("ass")]

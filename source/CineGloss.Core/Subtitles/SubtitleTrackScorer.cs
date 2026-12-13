@@ -10,6 +10,27 @@ public static partial class SubtitleTrackScorer
     public static bool LooksForced(SubtitleTrack track) =>
         track.IsForced || (track.Title?.Contains("forced", StringComparison.OrdinalIgnoreCase) ?? false);
 
+    public static bool IsDisplayOnlyCandidate(SubtitleTrack track, CueContentStats? stats) =>
+        track.Format != SubtitleFormat.Graphic &&
+        (SubtitleLanguage.IsChinese(track.Language) ||
+            (SubtitleLanguage.IsUnknown(track.Language) && stats?.LooksChinese == true));
+
+    public static string? ChooseDisplayOnly(IReadOnlyList<SubtitleTrack> tracks, IReadOnlyDictionary<string, int> cueCounts,
+        IReadOnlyDictionary<string, CueContentStats>? stats)
+    {
+        string? bestTrackId = null;
+        var bestCount = 0;
+        foreach (var track in tracks)
+        {
+            var count = cueCounts.GetValueOrDefault(track.Id);
+            if (count <= bestCount || LooksForced(track) || !IsDisplayOnlyCandidate(track, stats?.GetValueOrDefault(track.Id)))
+                continue;
+            bestTrackId = track.Id;
+            bestCount = count;
+        }
+        return bestTrackId;
+    }
+
     public static string? Choose(IReadOnlyList<SubtitleTrack> tracks, IReadOnlyDictionary<string, int>? cueCounts,
         IReadOnlyDictionary<string, CueContentStats>? stats = null)
     {
