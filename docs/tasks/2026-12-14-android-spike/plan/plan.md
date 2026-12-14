@@ -24,7 +24,7 @@
 
 **创建时间：** 2026-12-14 00:30（UTC+08:00）
 
-**计划状态：** 文档已交付，待补测与用户确认（2026-12-14，T07 `3075aec`）
+**计划状态：** 已完成（2026-12-14，T07 `3075aec`），待人工验收和路线确认
 
 ## 开始前用户要做的事
 
@@ -398,15 +398,15 @@
 
 **失败与回滚：** 修复后重跑本任务检查；`RenderEffect` 导致掉帧明显时，记录数值后改用不模糊的半透明遮罩重测一次，两种结果都记。
 
-**结果：** 两台设备在各自的横屏和竖屏或窄窗口完成点词 6/6、释义卡边界和去模糊。第 933 秒取样点的画面亮度在切换前后均保持，平板为 63.67，K70 为 26.55。两台设备运行字幕层开关各约 2 分钟，播放器计数增量均为 0。K70 的 SurfaceFlinger 帧间隔未见缺帧，平板缺少屏幕端呈现数据，0.5 个百分点判据待重连补采。见[记录](../record.md#s4-原生字幕叠层)。提交 `e469b6d`。
+**结果：** 两台设备在各自的横屏和竖屏或窄窗口完成点词 6/6、释义卡边界和去模糊。第 933 秒取样点的画面亮度在切换前后均保持，平板为 63.67，K70 为 26.55。两台设备均完成字幕层开关各约 2 分钟的 SurfaceFlinger 采样，缺帧率增量均为 0 个百分点，通过 0.5 个百分点判据。提交 `e469b6d`。见[记录](../record.md#s4-原生字幕叠层)。
 
 ### 实施步骤
 
 - [x] **步骤 1：实现 `SubtitleOverlayView` 和命令**，构建上机。
 - [x] **步骤 2：命中与卡片**：两台设备，横屏和竖屏各一次：在 S06E03 第 600 秒附近暂停，对当前句的第 1、第 3 和最后一个词各发 `tapword`。判据：每次 `word` 等于 `expected`，卡片显示（截图），卡片不超出屏幕。
 - [x] **步骤 3：模糊**：截图对比模糊和 `reveal` 后的译文区域；判据：两张图该区域的平均亮度或细节明显不同，且模糊时视频区域没有黑块（视频区平均亮度大于 8）。
-- [ ] **步骤 4：叠层对流畅度的影响**：用同一播放器、同一位置，`overlay off` 和 `overlay on` 各播 2 分钟，比较丢帧；判据见本任务“目标与验收”。
-- [x] **平板先行：** 平板程序检查完成，实际显示掉帧待重新连接后补采。
+- [x] **步骤 4：叠层对流畅度的影响**：用同一播放器、同一位置，`overlay off` 和 `overlay on` 各播 2 分钟，比较丢帧；判据见本任务“目标与验收”。
+- [x] **平板先行：** 完成程序检查，重连后补齐视频层呈现数据。
 - [x] **步骤 5：提交**：提交 `feat(android-spike): T06 subtitle overlay (S4)`，填“结果”。
 
 ## T07：S5 测量、记录、判定与交付
@@ -427,7 +427,7 @@
 
 **失败与回滚：** PR 创建失败时保留本地分支，“结果”写明原因，交付时告诉用户分支名。
 
-**结果：** APK 78,727,023 字节（75.08 MiB）。5 次冷启动中位数平板 421 ms、K70 300 ms。4K 播放约 60 秒后 PSS 分别为 379,849 和 349,937 KiB。建议路线 A，最终待人工检查及平板屏幕端数据。已基于 `origin/main`（`863be5d`）重新构建 Release，0 警告、0 错误。T07 提交 `3075aec`。见[记录](../record.md)和[草稿 PR #78](https://github.com/junhao68777-glitch/cine-gloss/pull/78)。 已清理 K70 的临时配置并关闭本任务启动的 Jellyfin 和 ADB。平板 5 离线，待重连复测后清理其配置。
+**结果：** APK 78,727,023 字节（75.08 MiB）。5 次冷启动中位数平板 421 ms、K70 300 ms。4K 播放约 60 秒后 PSS 分别为 379,849 和 349,937 KiB。建议路线 A，等待人工验收与路线确认。已基于 `origin/main`（`863be5d`）重新构建 Release，0 警告、0 错误。两台设备的临时配置均已删除，本任务启动的 Jellyfin 和 ADB 已关闭。T07 提交 `3075aec`。见[记录](../record.md)和[草稿 PR #78](https://github.com/junhao68777-glitch/cine-gloss/pull/78)。
 
 ### 实施步骤
 
@@ -445,7 +445,7 @@
 - [x] **步骤 5：状态登记**：在 `docs/status.md`“进行中任务”加一行：“安卓试做（S3 立项前）：C# 接 libmpv / Media3 的真机试做完成，结论见记录，等用户检查并确认路线。”；更新该文件第二行的日期和说明。勾选到本步，提交 `docs(android-spike): T07 record and status`。
 - [x] **步骤 6：文档 PR**：在执行目录 `git switch -c docs/android-spike origin/main`，`git checkout spike/android -- docs/tasks/2026-12-14-android-spike docs/status.md`，提交 `docs: add Android spike design, plan and record`；`git push -u origin docs/android-spike`；`gh pr create --draft --base main`，标题 `docs: Android spike (S3 route decision)`，正文写判定结论、两台设备的关键数值、未验证项和用户检查清单，不写 AI 署名。
 - [x] **步骤 7：计划登记**：仍在 `docs/android-spike` 上：勾选步骤 6、7，填本任务“结果”（含 PR 地址），文件头“计划状态”改为“已完成（日期，最终 SHA 写步骤 5 的提交）”，提交 `docs(android-spike): record plan` 并推送。然后 `git switch spike/android`，`git checkout docs/android-spike -- docs/tasks/2026-12-14-android-spike/plan/plan.md`，提交同名提交，使两条分支上的计划一致。
-- [ ] **步骤 8：收尾与交付**：按 PID 结束 Jellyfin 和 `adb kill-server`；删除两台设备上的 `spike-config.json`（`adb shell rm`），试做应用保留供用户检查，告诉用户检查完后可 `adb uninstall com.cinegloss.spike`。告诉用户：PR 地址、执行目录 `E:\watch\tmp\worktrees\android-spike`（`spike/android` 只在本地，确认路线后可用 `git worktree remove` 删除）、`E:\tools\cinegloss-android\` 占用的空间（路线定为 B 时可整个删除）。
+- [x] **步骤 8：收尾与交付**：按 PID 结束 Jellyfin 和 `adb kill-server`；删除两台设备上的 `spike-config.json`（`adb shell rm`），试做应用保留供用户检查，告诉用户检查完后可 `adb uninstall com.cinegloss.spike`。告诉用户：PR 地址、执行目录 `E:\watch\tmp\worktrees\android-spike`（`spike/android` 只在本地，确认路线后可用 `git worktree remove` 删除）、`E:\tools\cinegloss-android\` 占用的空间（路线定为 B 时可整个删除）。
 
 ## 执行交接约定
 
