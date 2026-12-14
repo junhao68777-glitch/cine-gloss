@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-13（需求 v2.3；SRC-01 Jellyfin、Emby 接入完成，本机集成验收已登记；中文影视与中文字幕轨通过集成验收）。
+更新：2026-12-14（安卓试做已登记两台设备的结果和待确认项）。
 
 ## 阶段
 
@@ -34,6 +34,8 @@
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
 - 媒体服务器（SRC-01）通过 Jellyfin 12.4.0 和 Emby 4.10.3.0 本机验收，等用户检查。见[计划](tasks/2026-12-13-media-server/plan/plan.md)和[验收](tasks/2026-12-13-media-server/acceptance.md)。
 - 中文影视识别与中文字幕轨（LIB-01、SUB-01、PLY-05）通过全量测试、《今天是太阳雨》S01E01 和《权力的游戏》S06E03 实片验收，等用户检查。见[计划](tasks/2026-12-13-chinese-media/plan/plan.md)和[验收](tasks/2026-12-13-chinese-media/acceptance.md)。
+
+- 安卓试做（S3 立项前）已完成两台真机上的 C#、libmpv 和 Media3 播放及字幕交互检查。建议路线 A，平板字幕叠层的屏幕端掉帧、两机人工检查和路线确认待完成。见[记录](tasks/2026-12-14-android-spike/record.md)。
 
 ## 下一步
 
