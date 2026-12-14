@@ -24,7 +24,7 @@
 
 **创建时间：** 2026-12-14 00:30（UTC+08:00）
 
-**计划状态：** 执行中（2026-12-14）
+**计划状态：** 文档已交付，待补测与用户确认（2026-12-14，T07 `3075aec`）
 
 ## 开始前用户要做的事
 
@@ -427,7 +427,7 @@
 
 **失败与回滚：** PR 创建失败时保留本地分支，“结果”写明原因，交付时告诉用户分支名。
 
-**结果：** APK 78,727,023 字节（75.08 MiB）。5 次冷启动中位数平板 421 ms、K70 300 ms。4K 播放约 60 秒后 PSS 分别为 379,849 和 349,937 KiB。建议路线 A，最终待人工检查及平板屏幕端数据。已基于 `origin/main`（`863be5d`）重新构建 Release，0 警告、0 错误。见[记录](../record.md)。
+**结果：** APK 78,727,023 字节（75.08 MiB）。5 次冷启动中位数平板 421 ms、K70 300 ms。4K 播放约 60 秒后 PSS 分别为 379,849 和 349,937 KiB。建议路线 A，最终待人工检查及平板屏幕端数据。已基于 `origin/main`（`863be5d`）重新构建 Release，0 警告、0 错误。T07 提交 `3075aec`。见[记录](../record.md)和[草稿 PR #78](https://github.com/junhao68777-glitch/cine-gloss/pull/78)。 已清理 K70 的临时配置并关闭本任务启动的 Jellyfin 和 ADB。平板 5 离线，待重连复测后清理其配置。
 
 ### 实施步骤
 
@@ -443,8 +443,8 @@
   - T04 步骤 6 跳过时：手动锁屏解锁 5 次。
 - [x] **步骤 4：变基与构建**：`git fetch` 后把 `spike/android` 变基到 `origin/main`，重新构建试做项目一次确认仍能编译（不重跑设备测试）。
 - [x] **步骤 5：状态登记**：在 `docs/status.md`“进行中任务”加一行：“安卓试做（S3 立项前）：C# 接 libmpv / Media3 的真机试做完成，结论见记录，等用户检查并确认路线。”；更新该文件第二行的日期和说明。勾选到本步，提交 `docs(android-spike): T07 record and status`。
-- [ ] **步骤 6：文档 PR**：在执行目录 `git switch -c docs/android-spike origin/main`，`git checkout spike/android -- docs/tasks/2026-12-14-android-spike docs/status.md`，提交 `docs: add Android spike design, plan and record`；`git push -u origin docs/android-spike`；`gh pr create --draft --base main`，标题 `docs: Android spike (S3 route decision)`，正文写判定结论、两台设备的关键数值、未验证项和用户检查清单，不写 AI 署名。
-- [ ] **步骤 7：计划登记**：仍在 `docs/android-spike` 上：勾选步骤 6、7，填本任务“结果”（含 PR 地址），文件头“计划状态”改为“已完成（日期，最终 SHA 写步骤 5 的提交）”，提交 `docs(android-spike): record plan` 并推送。然后 `git switch spike/android`，`git checkout docs/android-spike -- docs/tasks/2026-12-14-android-spike/plan/plan.md`，提交同名提交，使两条分支上的计划一致。
+- [x] **步骤 6：文档 PR**：在执行目录 `git switch -c docs/android-spike origin/main`，`git checkout spike/android -- docs/tasks/2026-12-14-android-spike docs/status.md`，提交 `docs: add Android spike design, plan and record`；`git push -u origin docs/android-spike`；`gh pr create --draft --base main`，标题 `docs: Android spike (S3 route decision)`，正文写判定结论、两台设备的关键数值、未验证项和用户检查清单，不写 AI 署名。
+- [x] **步骤 7：计划登记**：仍在 `docs/android-spike` 上：勾选步骤 6、7，填本任务“结果”（含 PR 地址），文件头“计划状态”改为“已完成（日期，最终 SHA 写步骤 5 的提交）”，提交 `docs(android-spike): record plan` 并推送。然后 `git switch spike/android`，`git checkout docs/android-spike -- docs/tasks/2026-12-14-android-spike/plan/plan.md`，提交同名提交，使两条分支上的计划一致。
 - [ ] **步骤 8：收尾与交付**：按 PID 结束 Jellyfin 和 `adb kill-server`；删除两台设备上的 `spike-config.json`（`adb shell rm`），试做应用保留供用户检查，告诉用户检查完后可 `adb uninstall com.cinegloss.spike`。告诉用户：PR 地址、执行目录 `E:\watch\tmp\worktrees\android-spike`（`spike/android` 只在本地，确认路线后可用 `git worktree remove` 删除）、`E:\tools\cinegloss-android\` 占用的空间（路线定为 B 时可整个删除）。
 
 ## 执行交接约定
