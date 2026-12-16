@@ -47,7 +47,7 @@ composition 模式下 mpv 无法查询交换链的目标显示器信息；未知
 
 ### 1.3 播放控制与状态
 
-- `IPlaybackEngine` 的实现 `MpvPlaybackEngine` 放在 Infrastructure，用自写的 P/Invoke 绑定 libmpv 的 C API，不引入第三方封装；按平台加载 `libmpv-2.dll`（以后安卓为 `libmpv.so`）。composition 交换链的挂接、缩放和 DXGI 亮度读取在 App.Windows（1.1、1.2），通过设置属性和读取 `display-swapchain` 与引擎交互。
+- `IPlaybackEngine` 的实现 `MpvPlaybackEngine` 放在 Infrastructure，用自写的 P/Invoke 绑定 libmpv 的 C API，不引入第三方封装；Windows 加载 `libmpv-2.dll`；安卓的播放内核见 [architecture-android.md](architecture-android.md) 第 4 节。composition 交换链的挂接、缩放和 DXGI 亮度读取在 App.Windows（1.1、1.2），通过设置属性和读取 `display-swapchain` 与引擎交互。
 - 用 `mpv_observe_property` 订阅 `time-pos`、`duration`、`pause`、`track-list`、`speed`、`eof-reached`、`video-params`，通过事件线程推给界面线程。
 - 切音轨、切字幕轨、调倍速都直接设置属性，不重新加载文件（PLY-05）。
 - 上一句、下一句：用应用自己的条目时间轴找到目标条目，再 `seek <Start> absolute+exact`（PLY-06）。

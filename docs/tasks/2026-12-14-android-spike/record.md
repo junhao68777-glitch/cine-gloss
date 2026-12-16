@@ -1,7 +1,7 @@
 用途：记录安卓试做 S1～S5 的真机证据、路线判定和人工检查结果。
-更新：2026-12-14，两台 Android 真机试做结果。
+更新：2026-12-16，用户确认路线 A；补充横屏遮挡、画面比例和解锁短闪的核查结果。
 
-建议路线 A（.NET for Android + 安卓原生控件），播放优先继续评估 Media3，待用户确认路线。
+路线 A（.NET for Android + 安卓原生控件），用户于 2026-12-16 确认，播放内核先按 Media3 做。后续规则见 [architecture-android.md](../../architecture/architecture-android.md)。
 小米平板 5 和红米 K70 均复用了三个 C# 共享项目。两台设备用 libmpv 和 Media3 播放 4K 实片，完成跳转、连续播放、切后台和转屏复测。
 两台设备的 Media3 人工检查均确认音画同步、解锁后可以继续播放，触屏查词与译文去模糊也符合预期。
 
@@ -93,6 +93,15 @@ S5 两台均已测。用 `embed` 播放 4K 约 60 秒后读取进程的 `TOTAL P
 按设计第 5 节，S1 和 S4 均通过，S2 与 S3 都已完成双机自动播放与恢复检查。建议路线 A。用户确认两台设备用 Media3 播放时音画同步，解锁后能继续播放。Media3 在平板 5 的日志仅覆盖 2 组锁屏恢复，K70 日志覆盖 6 组，K70 每次恢复可见短闪。保留人工锁屏 5 次的证据缺口，暂不判定 S3 完整通过。见[设计判定规则](design.md#5-判定规则)。
 
 建议正式立项时优先评估 Media3 的播放与恢复，保留 libmpv 的 ASS 和输出对照。`gpu-next` 在两机上的输出伽马为 `bt.1886`，平板 5 已用单 ASS 字幕轨副本确认置顶样式。K70 通过同一样片确认竖屏置顶和横屏黄色，横屏未显示置顶字幕，Android 与 Windows 的字形和字距有差异。`embed` 在 K70 上得到 PQ 视频层。Media3 在两机上选中同一杜比视界格式，调用的系统解码器不同。正式选型时还需对照两台设备的 HDR 观感和 ASS 样式。
+
+### 核查补充（2026-12-16）
+
+按截图、试做代码和已有日志核对，没有重新上机：
+
+- **K70 横屏顶部“裁切”是标题栏遮挡。** `k70-ass-only-top.png` 和 `comparison-1805.png` 中，系统状态栏和应用标题栏“CineGloss Android Spike”盖在视频上方。试做应用没有使用全屏、无标题栏主题，Android 16 上内容又延伸到系统栏下面，所以画面顶部、计时器和置顶 ASS 字幕被盖住。平板 5 为 Android 13，内容从标题栏下方开始，没有这个现象。
+- **K70 横屏时 `embed` 和 Media3 的画面被横向拉伸。** `SurfaceView` 铺满屏幕，代码没有按视频比例计算大小；同一帧的 `gpu-next` 两侧有黑边，比例正确。
+- **K70 解锁短闪很可能来自页面重建。** `k70-media3-lock-recheck.log` 的末 3 次解锁都有 `event=started` 和 `play.restore`，说明 Activity 重建、Media3 重新打开视频。计划要求不拦截方向变化，以便测试画面重建。前 3 次没有对应日志，改为不重建后是否消失尚未复测。
+- **平板 5 的 `SIGABRT` 仍未查明原因。** `T06/pad-concurrent-read-crash.log` 显示主线程被 .NET 运行时中止，信息为 `Cannot transition thread … from RUNNING with DONE_BLOCKING`，当时 libmpv `embed` 正在播放，同时经 HTTP 读取字幕。
 
 ## 用户检查
 
