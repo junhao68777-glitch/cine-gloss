@@ -1,6 +1,6 @@
 # 需求：安卓版
 
-用途：安卓版（[requirements.md](requirements.md) 场景 S3）的版本范围、与 Windows 版需求的对应关系、安卓专有需求和验收标准（AND-xx）。强度、术语、ID 约定见主文档第 0 节；界面交互见 [product-design-android.md](product-design/product-design-android.md)，技术方案见 [architecture-android.md](architecture/architecture-android.md)，不记录进度（见 [status.md](status.md)）。
+用途：安卓版（[requirements.md](requirements.md) 场景 S3）的版本范围、与 Windows 版需求的对应关系、安卓专有需求和验收标准（AND-xx）。强度、术语、ID 约定见主文档第 0 节；界面交互见 [product-design-android.md](../product-design/product-design-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-16，v1.0（定首发范围、竖屏播放、锁屏和切走暂停）。
 
 本文全部为目标规则，尚未实现。“必须”表示安卓首发版不满足就不能发布。

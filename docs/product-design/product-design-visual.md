@@ -1,6 +1,6 @@
 # 产品设计：视觉规范
 
-用途：全软件共用的视觉规范：配色、字体和尺寸、圆角和层次、按钮和卡片、焦点、动效、图标、软件图标（UX-VIS）；页面结构和浏览页见 [product-design.md](product-design.md)，播放页见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)）。
+用途：全软件共用的视觉规范：配色、字体和尺寸、圆角和层次、按钮和卡片、焦点、动效、图标、软件图标（UX-VIS）；页面结构和浏览页见 [product-design.md](product-design.md)，播放页见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements.md](../requirements/requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)）。
 更新：2026-12-13，v2.3（统一应用内模态对话框；v2.2 统一下拉框和横排翻页；v2.0 按 [restyle.html](prototypes/restyle.html) 整体换肤）。
 
 颜色、尺寸取自 [restyle.html](prototypes/restyle.html)，开发时可微调，但语义不变。原型与本文不一致时以本文为准。

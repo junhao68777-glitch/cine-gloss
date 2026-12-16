@@ -1,6 +1,6 @@
 # 架构：安卓
 
-用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
+用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-16，v1.1（手势、竖屏布局和锁屏行为已由产品设计定下；v1.0 按试做结果定路线 A，播放内核先按 Media3 做，音轨测试后定案）。
 
 本文全部为目标规则，尚未实现。依据是两台真机上的[试做记录](../tasks/2026-12-14-android-spike/record.md)（红米 K70、小米平板 5），试做代码不合并。
@@ -101,7 +101,7 @@ libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-a
 
 ### 6.1 先要解决的问题
 
-- **边播边读字幕时闪退**：平板 5 上一边播放（libmpv `embed`）一边经 HTTP 读内封字幕时，主线程被 .NET 运行时中止，信息为 `Cannot transition thread … from RUNNING with DONE_BLOCKING`。只出现过一次，原因未知；试做改为播放前读完来绕开。正式版必须能边播边读，所以第一个里程碑先用 Media3 和 libmpv 分别尝试复现，查明原因后再往上做功能。
+- **边播边读字幕时闪退**：平板 5 上一边播放（libmpv `embed`）一边经 HTTP 读内封字幕时，主线程被 .NET 运行时中止，信息为 `Cannot transition thread … from RUNNING with DONE_BLOCKING`。只出现过一次，原因未知；试做改为播放前读完来绕开。正式版必须能边播边读，所以 A0 先用 Media3 和 libmpv 分别尝试复现，查明原因后再往上做功能。
 - **字幕读取慢**：经 USB 转发从 8.6 GB 的文件读中英两条轨，平板 5 用了 145 秒，K70 用了 111 秒。读取代码与 Windows 相同，要读遍分散在整个文件里的字幕块。无线网络下的耗时要实测，再决定是否优化共享的读取器。
 
 ## 7. 打包
@@ -123,7 +123,7 @@ libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-a
 
 | 项 | 什么时候定 |
 | --- | --- |
-| Media3 能否覆盖 DTS、TrueHD（第 4.2 节） | 第一个里程碑 |
-| 边播边读字幕的闪退原因（第 6.1 节） | 第一个里程碑 |
-| 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 对应功能开发前 |
+| Media3 能否覆盖 DTS、TrueHD（第 4.2 节） | A0（[roadmap-android.md](../roadmap/roadmap-android.md)） |
+| 边播边读字幕的闪退原因（第 6.1 节） | A0 |
+| 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
 | WebDAV（两端共用） | 单独立项 |

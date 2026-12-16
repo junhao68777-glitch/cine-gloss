@@ -1,6 +1,6 @@
 # 产品设计：播放页的翻译
 
-用途：播放页里翻译相关的界面与交互：翻译按钮、“翻译”页、翻译推进方式中用户能看到的部分；“请求与回复”详情页和请求记录见 [product-design-player-translation-trace.md](product-design-player-translation-trace.md)；播放页的其他部分（布局、字幕、查词）见 [product-design-player.md](product-design-player.md)，翻译需求见 [requirements-translation.md](../requirements-translation.md)。
+用途：播放页里翻译相关的界面与交互：翻译按钮、“翻译”页、翻译推进方式中用户能看到的部分；“请求与回复”详情页和请求记录见 [product-design-player-translation-trace.md](product-design-player-translation-trace.md)；播放页的其他部分（布局、字幕、查词）见 [product-design-player.md](product-design-player.md)，翻译需求见 [requirements-translation.md](../requirements/requirements-translation.md)。
 更新：2026-12-05，v1.8（按实现更新参考选择和提示；v1.7 按轨显示、选轨、重新翻译和下拉菜单按实现更新；v1.6 加“参考译文”选择块 UX-TRN-06d（TRN-24）；第 3 节“请求与回复”详情页移到 product-design-player-translation-trace.md；v1.5 多条字幕轨分别翻译：汇总卡片顶部加“字幕轨”选择块（UX-TRN-06b），后台任务、海报上的状态和“重新翻译”都按字幕轨区分；选择块的菜单统一从下方弹出（UX-VIS-24），模型菜单按 UX-TRN-06a 做成列表加输入框；v1.4 UX-TRN-09 明确没有进行中任务时，已翻译部分也显示为“缓存”行；v1.3 定下请求记录的细节：详情页不模糊画面、打开时暂停播放，去掉“回放”和缓存命中原因，剧集背景也有请求记录，缓存行按条目范围找记录，重新翻译成功后删除旧记录，设置页显示记录总大小；v1.2 新外观的“翻译”页：大号百分比、批次可展开看经过的步骤；加“请求与回复”详情页和本机请求记录；v1.1 面板标签页改名为“翻译”，UX-TRN-06 加模型和思考强度选择，后台任务进度条只增不跳；v1.0 从 product-design-player.md 第 5 节整节移出）。
 
 约定同 [product-design.md](product-design.md) 第 0 节。原型：[restyle.html](prototypes/restyle.html) 的“播放 → 翻译按钮”（左下角工具条可切换“翻译中 / 已翻译 / 有失败”）；[polish.html](prototypes/polish.html) 的“字幕轨与翻译”“下拉框”（字幕轨选择块、按轨显示的状态、新的模型和思考强度菜单）；[reference.html](prototypes/reference.html) 的“翻译页：参考译文”（参考译文选择块的各种情形）；[translate.html](prototypes/translate.html) 是旧外观。
