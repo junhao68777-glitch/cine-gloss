@@ -1,7 +1,7 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，翻译缓存见 [architecture-translation-cache.md](architecture-translation-cache.md)，参考译文见 [architecture-translation-reference.md](architecture-translation-reference.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-05，v1.20（第 4.1 节记录参考选择和缓存字段；v1.19 第 4.1 节更新 media_translation 的按轨主键和字段；v1.18 第 4.1 节加参考选择表和参考译文相关列（TRN-24，目标规则）；v1.17 第 4.1 节删除翻译缓存的规则移到 architecture-translation-cache.md；v1.16 用途行加 architecture-input.md 链接；v1.15 第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，翻译缓存见 [architecture-translation-cache.md](architecture-translation-cache.md)，参考译文见 [architecture-translation-reference.md](architecture-translation-reference.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)，安卓见 [architecture-android.md](architecture-android.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-16，v1.21（安卓改指 architecture-android.md；v1.20 第 4.1 节记录参考选择和缓存字段；v1.19 第 4.1 节更新 media_translation 的按轨主键和字段；v1.18 第 4.1 节加参考选择表和参考译文相关列（TRN-24，目标规则）；v1.17 第 4.1 节删除翻译缓存的规则移到 architecture-translation-cache.md；v1.16 用途行加 architecture-input.md 链接；v1.15 第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -11,7 +11,7 @@
 
 | 层 | 选型 | 依据 |
 | --- | --- | --- |
-| 语言与运行时 | C# / .NET 10，自包含发布 | 核心库可在以后的 .NET for Android 复用（NFR-01，T04） |
+| 语言与运行时 | C# / .NET 10，自包含发布 | 核心库由 .NET for Android 复用（NFR-01，T04） |
 | 界面 | WinUI 3（Windows App SDK 1.8，非打包、自包含），MVVM 用 CommunityToolkit.Mvvm | T04；运行时随包分发（C-04） |
 | 播放内核 | 官方 libmpv v0.42.0 Windows x64 **LGPL** 版，`vo=gpu-next`、`d3d11-output-mode=composition`，交换链放进 `SwapChainPanel` | T12、T14；详见 [architecture-player.md](architecture-player.md) 第 1 节 |
 | Win32 / DXGI / 凭据互操作 | Microsoft.Windows.CsWin32（源生成器，只在编译期使用） | 不引入运行时依赖 |
@@ -56,7 +56,7 @@ App.Windows → Infrastructure → Core
 
 - Core 不引用其他项目；Presentation 不引用 Infrastructure 和任何 WinUI 类型；Infrastructure 不引用任何 Windows 专用 API。用一个测试检查各程序集的引用，违反时测试失败。
 - libmpv 的 C API 不是 Windows 专用的，所以 P/Invoke 绑定、事件线程和 `MpvPlaybackEngine` 放在 Infrastructure，按平台加载对应的动态库；只有交换链挂接和 DXGI 留在 App.Windows。
-- 以后的安卓宿主复用 Core、Infrastructure 和 Presentation，只重写页面、视频输出、输入和凭据（T04）。
+- 安卓宿主复用 Core、Infrastructure 和 Presentation，见 [architecture-android.md](architecture-android.md)。
 
 ### 2.0 Presentation 与 App.Windows 的分工
 
@@ -240,5 +240,5 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 | 远程视频来源（SRC-01、NFR-07） | `ServerVideoSource`，见 [媒体服务器](architecture-sources.md)、[媒体服务器同步与进度](architecture-sources-sync.md) | 已接入 Jellyfin、Emby |
 | AI 搜索刮削（LIB-05） | 新的 `IMediaIdentifier`，排在 `FileNameIdentifier` 之后 | 只有接口 |
 | 第二家搜索服务 | 新的 `ISearchProvider` | 只有 DeepSeek |
-| 安卓（S3） | 复用 Core、Infrastructure，新写宿主和 `IPlaybackEngine` 适配 | 安卓立项时选播放内核（T04） |
+| 安卓（S3） | 新宿主 `CineGloss.App.Android`，见 [architecture-android.md](architecture-android.md) | 目标规则，尚未实现 |
 | 多端同步（SYN-01） | 以 `cache_key` 和媒体身份为同步单位 | 不做 |
