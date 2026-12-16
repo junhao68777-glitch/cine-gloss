@@ -196,7 +196,9 @@
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 成果：4e445c7
+验证：正常包和自检包均生成签名 Release APK；系统 SDK 无工作负载时 Windows Release 构建通过，Core.Tests 480 项通过。
+未验证／偏差：真机自检留待 T07；使用独立 Git 检出保留 E 盘指定目录。
 
 ### 实施步骤
 
@@ -286,7 +288,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Release --no-build
 
 ### 实施步骤
 
-- [ ] **步骤 1：加 job**，与 `build-test` 平级，不写 `needs`：
+- [x] **步骤 1：加 job**，与 `build-test` 平级，不写 `needs`：
 
 ```yaml
   android:
@@ -313,7 +315,7 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Release --no-build
           if-no-files-found: error
 ```
 
-- [ ] **步骤 2：检查**：确认 YAML 能解析、`build-test` 的内容没有变化（`git diff` 只有新增行）。提交 `ci(android): T02 build the Android app`，填“结果”行，继续 T03。
+- [x] **步骤 2：检查**：确认 YAML 能解析、`build-test` 的内容没有变化（`git diff` 只有新增行）。提交 `ci(android): T02 build the Android app`，填“结果”行，继续 T03。
 
 ## T03：字幕读取耗时与读取器（a0/subtitle-read 的耗时部分）
 
