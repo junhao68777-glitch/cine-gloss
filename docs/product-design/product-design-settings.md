@@ -1,6 +1,6 @@
 # 产品设计：设置
 
-用途：设置页各分组的设置项、默认值和规则 UX-SET；整体结构和浏览页见 [product-design.md](product-design.md)，视觉规范见 [product-design-visual.md](product-design-visual.md)，播放页见 [product-design-player.md](product-design-player.md)，键位页见 [product-design-keys.md](product-design-keys.md)。不写需求理由（见 [requirements.md](../requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
+用途：设置页各分组的设置项、默认值和规则 UX-SET；整体结构和浏览页见 [product-design.md](product-design.md)，视觉规范见 [product-design-visual.md](product-design-visual.md)，播放页见 [product-design-player.md](product-design-player.md)，键位页见 [product-design-keys.md](product-design-keys.md)。不写需求理由（见 [requirements.md](../requirements/requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-13，v1.11（媒体库组加“媒体服务器”小节，见 product-design-sources.md；v1.10 下拉框、媒体库扫描进度、按轨缓存行和自动下载开关按实现更新；v1.9 所有下拉框按 UX-VIS-24 从下方弹出，模型名改用和“翻译”页相同的模型菜单；媒体库文件夹行显示扫描进度；缓存列表按字幕轨分行；“关于”加“自动下载更新”，UX-SET-07 改为默认自动下载；v1.8 “请求记录”一行显示记录总大小；v1.7 新外观：分组列表加图标和动效，右侧改为分组圆角列表；“外观”改名“通用”并去掉主题，“手柄”改名“键位”并可修改按键，“缓存管理”改名“缓存”，分组重新排序；AI 翻译组加“请求记录”；v1.6 字幕组加“原文模式下的译文”“显示句子条”“句子条位置”；v1.5 从 product-design.md 第 4 节整节移出）。
 
 原型：[restyle.html](prototypes/restyle.html) 的“设置”。其中通用、AI 翻译、键位画了内容，其余分组只换了外观，设置项以本文为准。新的下拉框、媒体库扫描进度、按字幕轨分行的缓存列表和“自动下载更新”见 [polish.html](prototypes/polish.html)。

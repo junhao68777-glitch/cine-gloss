@@ -1,6 +1,6 @@
 # 产品设计：安卓版
 
-用途：安卓手机和平板上的界面与交互，规则 UX-AND；只写和 Windows 版不同的部分，没写到的沿用对应文档。需求和验收见 [requirements-android.md](../requirements-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
+用途：安卓手机和平板上的界面与交互，规则 UX-AND；只写和 Windows 版不同的部分，没写到的沿用对应文档。需求和验收见 [requirements-android.md](../requirements/requirements-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-16，v1.0（播放页手势、竖屏播放、导航、首次使用、锁屏和后台翻译）。
 
 本文全部为目标规则，尚未实现。原型：[android.html](prototypes/android.html)（播放、首页、首次使用、设置；可切换手机 / 平板、横屏 / 竖屏和本集翻译状态）。原型与本文不一致时以本文为准。

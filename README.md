@@ -208,10 +208,10 @@ dotnet test --solution source/CineGloss.slnx
 
 | 文档 | 内容 |
 | --- | --- |
-| [requirements.md](docs/requirements.md) | 需求与验收标准 |
+| [requirements/](docs/requirements/requirements.md) | 需求与验收标准 |
 | [product-design/](docs/product-design/product-design.md) | 界面与交互、[可点击原型](docs/product-design/prototypes/) |
 | [architecture/](docs/architecture/architecture.md) | 技术选型与实现 |
-| [roadmap.md](docs/roadmap.md) | 里程碑与开发流程 |
+| [roadmap/](docs/roadmap/roadmap.md) | 里程碑与开发流程 |
 | [status.md](docs/status.md) | 当前状态与未完成事项 |
 | [releases/](docs/releases/) | 各版本发布说明 |
 

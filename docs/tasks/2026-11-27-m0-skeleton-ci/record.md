@@ -9,7 +9,7 @@
 
 ## 规划时的决定（2026-11-27）
 
-以下几处规格没写或与工具实际能力不符，规划时定下，已同步到 [roadmap.md](../../roadmap.md) v1.1 和 [architecture.md](../../architecture/architecture.md) v1.2：
+以下几处规格没写或与工具实际能力不符，规划时定下，已同步到 [roadmap.md](../../roadmap/roadmap.md) v1.1 和 [architecture.md](../../architecture/architecture.md) v1.2：
 
 - **Velopack packId 用 `CineGloss.App`。** Velopack 装到 `%LOCALAPPDATA%\<packId>\`，卸载时整个删除；如果 packId 是 `CineGloss`，会和数据目录 `%LOCALAPPDATA%\CineGloss\` 重合，卸载就会删掉用户数据，与 D15 冲突。packId 发布后不能再改，所以在 M0 定下。显示名仍是 CineGloss。
 - **样片不含 header stripping 字幕轨。** mkvmerge 的 `--compression` 只接受 `none`、`zlib`、`mpeg4_p2`，而 header removal 只用于 MPEG-4 Part 2 视频。这种压缩改由 M2 `mkv-reader` 在测试里构造 EBML 块覆盖。样片另加一份不带 `Cues` 的 mkv，用来对比两种读取路径。

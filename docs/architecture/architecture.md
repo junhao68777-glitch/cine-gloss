@@ -1,6 +1,6 @@
 # 架构：总览
 
-用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，翻译缓存见 [architecture-translation-cache.md](architecture-translation-cache.md)，参考译文见 [architecture-translation-reference.md](architecture-translation-reference.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)，安卓见 [architecture-android.md](architecture-android.md)。不写需求理由（见 [requirements.md](../requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
+用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，翻译缓存见 [architecture-translation-cache.md](architecture-translation-cache.md)，参考译文见 [architecture-translation-reference.md](architecture-translation-reference.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)，安卓见 [architecture-android.md](architecture-android.md)。不写需求理由（见 [requirements.md](../requirements/requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-16，v1.21（安卓改指 architecture-android.md；v1.20 第 4.1 节记录参考选择和缓存字段；v1.19 第 4.1 节更新 media_translation 的按轨主键和字段；v1.18 第 4.1 节加参考选择表和参考译文相关列（TRN-24，目标规则）；v1.17 第 4.1 节删除翻译缓存的规则移到 architecture-translation-cache.md；v1.16 用途行加 architecture-input.md 链接；v1.15 第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
@@ -222,7 +222,7 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 | Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
 | DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并与写库；全量词典的覆盖率和耗时用显式测试。 |
 | Installer | 用假磁盘、假 Velopack 安装器和临时目录测位置规则、内嵌数据读取、暂存与恢复数据、移动旧数据；真实安装、重装、卸载由 `scripts/Test-InstallerScenarios.ps1` 在本机验证。 |
-| App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap.md)）。 |
+| App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap/roadmap.md)）。 |
 
 测试不调用任何真实 API，也不需要 Key（NFR-04）。
 

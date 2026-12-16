@@ -15,7 +15,7 @@
 - 需要用户眼睛、耳朵或设备的检查集中在 M1 末尾一次做（[验收](acceptance.md) U01～U07）。各任务的 PR 把这些项写成未验证照常合并，检查不通过时另开修复任务。
 - 开发和测试的数据不写 C 盘：数据根目录优先取环境变量 `CINEGLOSS_DATA_DIR`，开发启动脚本设为 `<仓库>\tmp\appdata\`，测试用 `<仓库>\tmp\test-runs\`。T02 把这条写进 architecture 第 4 节。
 - 保留命令行打开文件（`CineGloss.exe <视频路径>`），T03 写进 architecture-player 1.1。
-- 任务顺序改为 mpv-client → storage-foundation → video-surface → player-page → history-shell → audio，已改 [roadmap.md](../../roadmap.md) v1.3：
+- 任务顺序改为 mpv-client → storage-foundation → video-surface → player-page → history-shell → audio，已改 [roadmap.md](../../roadmap/roadmap.md) v1.3：
   - history-shell 提前，因为音频两项设置要加进它建的设置页；
   - storage-foundation 提前，因为开播耗时要写进它提供的日志。
 - M1 没有 roadmap 2.6 里需要确认的操作，所以计划不设“执行授权”节；推分支、开 PR、CI 绿灯后自行合并按 roadmap 2.1 走。
