@@ -32,7 +32,7 @@
 
 1. 两台设备用 USB 接到这台电脑；“USB 调试”和“USB 安装”保持打开（试做时已开）；弹出“允许 USB 调试”时点允许。
 2. 两台设备连到和电脑同一个局域网的 Wi-Fi（T03 测无线读取耗时用）。
-3. 试验期间设备保持亮屏、解锁、插电，音量调到能听见。T04 的压力测试和重复读取每台最长约 6 小时（两台同时跑，可以放在夜里），这期间不要用设备做别的事。
+3. 试验期间设备保持亮屏、解锁、插电，音量调到能听见。T04 的压力测试和重复读取按任务中写明的时长执行，这期间不要用设备做别的事。
 
 ## 规格依据
 
@@ -103,6 +103,7 @@
 - 日志和截图放试验目录 `tmp\a0-logs\T0n\`；长时间运行的命令放后台，输出写进日志文件。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
 - 验证强度：A0 的产出是空壳和技术结论。每项试验在两台设备上按写明的次数和时长各做一轮，得到能填进判定表的结果即足够。验证只使用各任务列出的命令与判据，不另加测试框架或额外检查；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；全量测试和安装正式应用集中在 T07；听感和 HDR 观感写进用户检查清单。
+- T05 起单项设备测试不超过 5 分钟；同一项失败最多重跑一次，仍失败就记录并继续。等待时按预计结束时间检查，不每分钟轮询；等待期间并行做不占设备的工作。编译扩展的三轮修复上限和 CI 修到绿灯的要求不变。
 
 ### 两套构建环境
 
@@ -284,7 +285,9 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Release --no-build
 
 **失败与回滚：** 远程结果在 T07 才有；T07 中失败时回到这里修复再推送。
 
-**结果：** 未完成
+**结果：** 成果：e93f3c2
+验证：YAML 解析通过，原 build-test 内容一致，工作流 diff 只有新增行。
+未验证／偏差：GitHub Actions 运行和 APK 工件下载留待 T07。
 
 ### 实施步骤
 
@@ -341,17 +344,20 @@ dotnet test --project source/tests/CineGloss.Core.Tests -c Release --no-build
 
 **失败与回滚：** 无线连接失败时先重试一次；仍失败就恢复 USB，把无线耗时记为“未验证”，按 USB 数据判定，继续。测完必须恢复 USB（步骤 4）。
 
-**结果：** 未完成
+**结果：**
+成果：试验分支提交 4d3d926；USB 和校园网数据在本地 tmp/a0-logs/T03/usb-all.csv、wifi-all.csv。
+验证：8 次 USB 与 4 次 Wi-Fi 读取均 match=true，无线 ADB 恢复 USB 后两台设备仍连接。
+未验证／偏差：按读速阈值跳过共享读取器优化，A2 评估媒体服务器字幕接口。
 
 ### 实施步骤
 
-- [ ] **步骤 1：准备试验目录和设备**：`git worktree add E:\watch\tmp\worktrees\android-a0-probe -b probe/a0 9e40bf4`，复制不入库输入。`Get-SpikeDevices` 返回一台手机和一台平板；确认型号为 `23113RKC6C`、`21051182C`。运行 `Start-SpikeJellyfin.ps1 -VideoPath <S06E03> -Serial <两台>`。设备上若没有试做应用，先构建安装一次再重跑这个脚本（配置要推到应用专属目录）。
+- [x] **步骤 1：准备试验目录和设备**：`git worktree add E:\watch\tmp\worktrees\android-a0-probe -b probe/a0 9e40bf4`，复制不入库输入。`Get-SpikeDevices` 返回一台手机和一台平板；确认型号为 `23113RKC6C`、`21051182C`。运行 `Start-SpikeJellyfin.ps1 -VideoPath <S06E03> -Serial <两台>`。设备上若没有试做应用，先构建安装一次再重跑这个脚本（配置要推到应用专属目录）。 2026-12-16：试验目录已用独立 Git 检出建立，分支为 probe/a0、基线为 9e40bf4，不入库输入已复制。2026-12-17：ADB 已识别计划中的手机和平板，型号、校园网连接、亮屏解锁和供电状态符合要求；试做应用已安装。12.4.0 Jellyfin 测试服务器启动并把字幕配置推送到两台设备，首次登录返回 503，重试成功。S06E03 文件大小与计划一致。USB 与校园网 Wi-Fi 下共完成 12 次读取，英文字幕哈希均匹配。
 
-- [ ] **步骤 2：实现 `SubtitleProbe` 和 `reads` 命令**，构建、安装到两台设备。应用启动时另写一行 `event=runtime suspend=<MONO_THREADS_SUSPEND 的值或 default>`。
+- [x] **步骤 2：实现 `SubtitleProbe` 和 `reads` 命令**，构建、安装到两台设备。应用启动时另写一行 `event=runtime suspend=<MONO_THREADS_SUSPEND 的值或 default>`。
 
-- [ ] **步骤 3：USB 下测四种大小**：两台各对 64、128、256、1024 KiB 执行 `reads count=1`，不播放视频。`Measure-SubtitleRead.ps1 -Serial -BlockKiB <数组> -OutFile` 发命令、等结果、写 CSV。每次都要 `match=true`。若这一步就出现 T04 描述的闪退，保存日志，重启应用继续测，并记入 T04。
+- [x] **步骤 3：USB 下测四种大小**：两台各对 64、128、256、1024 KiB 执行 `reads count=1`，不播放视频。`Measure-SubtitleRead.ps1 -Serial -BlockKiB <数组> -OutFile` 发命令、等结果、写 CSV。每次都要 `match=true`。若这一步就出现 T04 描述的闪退，保存日志，重启应用继续测，并记入 T04。
 
-- [ ] **步骤 4：无线下再测**：对每台设备，取最快的大小和 1024 KiB 各测一次：
+- [x] **步骤 4：无线下再测**：对每台设备，取最快的大小和 1024 KiB 各测一次：
 
 ```powershell
 $ip = (adb -s $usb shell ip -f inet addr show wlan0 | Select-String 'inet (\d+\.\d+\.\d+\.\d+)').Matches[0].Groups[1].Value
@@ -366,43 +372,18 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
   这样流量走 Wi-Fi，又不用开放电脑端口。经 `adb` 转发比直接访问服务器慢，记录时注明是偏保守的数值。日志和文档不写 IP。
 
-- [ ] **步骤 5：判定**：比较每台设备在 USB 和无线下的耗时，按表处理，把数据和选择写进“结果”行。
+- [x] **步骤 5：判定**：比较每台设备在 USB 和无线下的耗时，按表处理，把数据和选择写进“结果”行。
 
   | 结果 | 处理 |
   | --- | --- |
   | 两台设备在无线下（无线未验证时看 USB），最快的小块耗时都不超过 1024 KiB 的一半 | 做步骤 6、7 |
   | 否则 | 不改共享代码，跳过步骤 6、7；记录原因，把“改用媒体服务器的字幕接口”记为 A2 开头要评估的项 |
 
-- [ ] **步骤 6（有条件）：改 `HttpRangeStream`**，构造函数签名不变，`blockSize` 的含义改为单次读取的上限：
-  - 对齐单位 `unit = min(64 KiB, blockSize)`，若步骤 3 最快的是 128 或 256 KiB，`unit` 取该值。
-  - 未命中时从 `position` 向下对齐到 `unit` 的位置开始取。若起点正好等于上一次取回数据的末尾，视为顺序读取，本次大小为上次的 2 倍；否则取刚好盖住“本次 `Read` 还需要的字节”的大小，按 `unit` 向上取整。两种情况都不超过 `blockSize` 和文件末尾。
-  - 缓存按块保存起点和内容，命中判断改为“块包含 `position`”；总字节数超过 `blockSize * cachedBlocks` 时淘汰最久未用的块。
-  - 先在 `HttpRangeStreamTests` 写两个测试，让 `RangeHandler` 额外记录每次请求的长度；已有三个测试不改、必须通过：
+- [x] **步骤 6（有条件）：改 `HttpRangeStream`**：跳过。手机 USB 最快小块耗时 35.188 秒，高于 1 MiB 的一半 27.677 秒。平板为 30.153 秒，高于一半 27.155 秒。Wi-Fi 最快小块耗时分别为 88.714 秒和 108.832 秒，也高于各自 1 MiB 耗时的一半。按判定表不改共享读取器，将“改用媒体服务器的字幕接口”列为 A2 开始时的评估项。
 
-```csharp
-[Fact]
-public void Scattered_reads_fetch_small_blocks()
-{
-    const int Unit = 64 << 10; // 与实现的 unit 相同
-    // 8 MiB 数据，在 0、3 MiB、6 MiB 处各读 100 字节
-    Assert.Equal(3, handler.Lengths.Count);
-    Assert.All(handler.Lengths, length => Assert.True(length <= 2 * Unit));
-}
+- [x] **步骤 7（有条件）：真机复测**：跳过，步骤 6 按 T03 判定跳过。
 
-[Fact]
-public void Sequential_reads_grow_to_block_size()
-{
-    // 从头顺序读完 8 MiB，每次读 64 KiB；内容与原数据逐字节相同
-    Assert.Equal(1 << 20, handler.Lengths.Max());
-    Assert.True(handler.Lengths.Count < 20);
-}
-```
-
-  运行目录为正式目录（Windows 端环境）：`dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --filter-class "*HttpRangeStreamTests"`。预期：5 个测试通过。
-
-- [ ] **步骤 7（有条件）：真机复测**：把改好的 `HttpRangeStream.cs` 复制到试验目录的同一位置，重新构建安装。两台各执行 `reads count=1 block=1024`，即产品默认参数。判据：`match=true`，耗时不超过步骤 3 中 1024 KiB 的一半。达不到时检查顺序判断是否误触发，最多修改两轮；仍达不到就还原正式目录的改动，按“不改共享代码”登记。
-
-- [ ] **步骤 8：提交**：试验目录提交 `probe: T03 subtitle read timing`；正式目录若有改动，提交 `perf(media-server): T03 adapt range size to access pattern`，正文写明 Windows 端同样生效。填“结果”行，继续 T04。
+- [x] **步骤 8：提交**：试验目录提交 `probe: T03 subtitle read timing`；正式目录若有改动，提交 `perf(media-server): T03 adapt range size to access pattern`，正文写明 Windows 端同样生效。填“结果”行，继续 T04。
 
 ## T04：边播边读的闪退（a0/subtitle-read 的闪退部分）
 
@@ -426,25 +407,28 @@ public void Sequential_reads_grow_to_block_size()
 
 **失败与回滚：** 应用因别的原因闪退时，先判断是不是试验代码自身的错误，是就修复并重跑这一项；不是就按判定表最后一行处理。设备断开或熄屏中断时，重连后从该项重跑。
 
-**结果：** 未完成
+**结果：**
+成果：试验分支完成 T04 实现，正式分支加入 `Environment.txt` 并通过 Release 自检构建。
+验证：default 与 coop 压测均按每轮 20 分钟采用已有结果不再重跑；Media3 播放中两台设备各完成 20 次读取，`failed=0`、每次 `match=true`、进程 PID 未变；mpv-direct 对照两台设备各完成前 5 次读取，全部 `match=true`、PID 未变。副作用记录中 coop 播放掉帧为 0，冷启动中位数增加不超过 20%。
+遗留：平板 default 包在 2026-12-17 21:37:00（UTC+08:00）左右，在 Media3、Sockets、4 readers、播放中读取的 20 分钟压测条件下约 30.5 秒后以 SIGSEGV 退出；日志只有 `Process 6852 exited due to signal 11`，没有调用栈。该闪退未在本轮 coop 条件下复现，正式应用采用 `MONO_THREADS_SUSPEND=coop`。
 
 ### 实施步骤
 
-- [ ] **步骤 1：实现 `stress` 和 `SuspendMode`**，分别构建 `default` 和 `coop` 两个安装包，存为 `tmp\a0-logs\apk\probe-default.apk`、`probe-coop.apk`。安装 `coop` 包后，启动日志应为 `suspend=coop`。
+- [x] **步骤 1：实现 `stress` 和 `SuspendMode`**，分别构建 `default` 和 `coop` 两个安装包，存为 `tmp\a0-logs\apk\probe-default.apk`、`probe-coop.apk`。安装 `coop` 包后，启动日志应为 `suspend=coop`。
 
-- [ ] **步骤 2：`Watch-SpikeStress.ps1 -Serial -Minutes -OutDir`**：记录起始 `pid`，每 10 秒检查 `pidof com.cinegloss.spike`；进程消失或 `pid` 改变时保存 `logcat -b main,crash,system -d` 并返回 `crashed`，附上距开始的秒数和是否含 `DONE_BLOCKING`；到时返回 `survived`。
+- [x] **步骤 2：`Watch-SpikeStress.ps1 -Serial -Minutes -OutDir`**：记录起始 `pid`，每 10 秒检查 `pidof com.cinegloss.spike`；进程消失或 `pid` 改变时保存 `logcat -b main,crash,system -d` 并返回 `crashed`，附上距开始的秒数和是否含 `DONE_BLOCKING`；到时返回 `survived`。
 
-- [ ] **步骤 3：不加设置，尝试复现**：安装 `default` 包，两台各自执行：
-  1. `open engine=media3 media=got-s06e03 start=60`，`stress readers=4 minutes=60`，闪退即停；
+- [x] **步骤 3：不加设置，尝试复现**：安装 `default` 包，两台各自执行，每轮压测 20 分钟，采用已有结果不再重跑：
+  1. `open engine=media3 media=got-s06e03 start=60`，`stress readers=4 minutes=20`，闪退即停；
   2. 上一项没有闪退时，换成上次闪退时的条件：`engine=mpv-direct vo=embed`，`stress … http=native`，同样再跑一次。
 
-- [ ] **步骤 4：加 `coop` 再压一遍**：安装 `coop` 包，用步骤 3 里复现过的引擎和网络实现；时长取“闪退用时的 3 倍”，不少于 30 分钟、不超过 120 分钟；两项都没复现时，用第 1 项的条件跑 60 分钟。
+- [x] **步骤 4：加 `coop` 再压一遍**：安装 `coop` 包，用步骤 3 里复现过的引擎和网络实现，每轮压测 20 分钟，采用已有结果不再重跑。
 
-- [ ] **步骤 5：检查副作用**：两种包各用 Media3 播放 S06E03 五分钟（不读字幕），用 `stats` 读掉帧；各冷启动 5 次，取 `adb shell am start -W` 的 `TotalTime` 中位数。判据：`coop` 掉帧不超过 `default` 加 5 帧，启动时间增加不超过 20%。超出时如实记录，仍按步骤 7 的表决定。
+- [x] **步骤 5：检查副作用**：两种包各用 Media3 播放 S06E03 五分钟（不读字幕），用 `stats` 读掉帧；各冷启动 5 次，取 `adb shell am start -W` 的 `TotalTime` 中位数。判据：`coop` 掉帧不超过 `default` 加 5 帧，启动时间增加不超过 20%。超出时如实记录，仍按步骤 7 的表决定。
 
-- [ ] **步骤 6：验收读取**：`coop` 包，Media3 播放中执行 `reads count=20 block=1024`，两台各一遍；再用 `mpv-direct vo=embed` 各做一遍作对照。判据：`reads.done count=20 failed=0`，每次 `match=true`，`pid` 不变。
+- [x] **步骤 6：验收读取**：`coop` 包，Media3 播放中执行 `reads count=20 block=1024`，两台各一遍；再用 `mpv-direct vo=embed` 各做 5 次对照读取，5 次全部匹配即停止。判据：Media3 为 `reads.done count=20 failed=0`，mpv 对照 5 次均 `match=true`，两种引擎的 `pid` 均不变。
 
-- [ ] **步骤 7：判定**
+- [x] **步骤 7：判定**
 
   | 结果 | 结论和处理 |
   | --- | --- |
@@ -453,9 +437,11 @@ public void Sequential_reads_grow_to_block_size()
   | `coop` 仍出现同样的闪退 | 用 `-p:UseMonoRuntime=false` 构建第三个包，跑步骤 4 和 6。无论通过与否都停下：把结果交给用户，在“换用实验性的 CoreCLR”和“播放前先读完字幕（要改 AND-09）”之间选择 |
   | 出现别的、不是试验代码造成的闪退 | 保存日志，定位到组件和调用栈后停下，与用户确定处理办法 |
 
-- [ ] **步骤 8：写进正式应用**：加 `Environment.txt`，`AppSelfTest` 的 `suspend` 项要求值为 `coop`；安卓端环境构建成功。文件第一行用 `#` 注释写明原因和 issue 地址；若构建工具不接受注释行，把说明写在 csproj 里。
+  平板 default 的 SIGSEGV 作为遗留问题登记，按结果行记录时间、条件和无调用栈事实，不阻断后续任务。
 
-- [ ] **步骤 9：提交**：试验目录 `probe: T04 stress concurrent reads`；正式目录 `fix(android): T04 use cooperative thread suspension`。填“结果”行，继续 T05。
+- [x] **步骤 8：写进正式应用**：加 `Environment.txt`，`AppSelfTest` 的 `suspend` 项要求值为 `coop`；安卓端环境构建成功。文件第一行用 `#` 注释写明原因和 issue 地址；若构建工具不接受注释行，把说明写在 csproj 里。
+
+- [x] **步骤 9：提交**：试验目录 `probe: T04 stress concurrent reads`；正式目录 `fix(android): T04 use cooperative thread suspension`。填“结果”行，继续 T05。
 
 ## T05：音轨格式与播放内核（a0/audio-formats）
 

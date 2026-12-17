@@ -117,6 +117,6 @@ internal static class AppSelfTest
     {
         var suspend = System.Environment.GetEnvironmentVariable("MONO_THREADS_SUSPEND");
         Log.Info(Tag, $"suspend={suspend ?? "default"}");
-        return true;
+        return suspend == "coop";
     }
 }

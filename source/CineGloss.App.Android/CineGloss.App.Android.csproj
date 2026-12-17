@@ -15,6 +15,9 @@
     <DefineConstants>$(DefineConstants);CINEGLOSS_SELFTEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <AndroidEnvironment Include="Environment.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
