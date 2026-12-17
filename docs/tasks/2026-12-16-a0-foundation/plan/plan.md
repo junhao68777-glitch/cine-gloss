@@ -578,6 +578,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
 **结果：** 正式分支对齐 `origin/main` 的 `ece3bac`。Windows 构建通过，补齐样片并等待 SQLite 测试的后台写入结束后，常规测试 1,389 项通过，8 项显式测试跳过。安卓正式、自检两包均构建通过。
 平板 7 项自检通过，正式包截图显示 CineGloss 和版本号，日志无自检输出。手机 USB 安装被系统拒绝，待允许后补测。听感、HDR 观感留用户检查。
+[草稿 PR #81](https://github.com/junhao68777-glitch/cine-gloss/pull/81) 的 `build-test` 和 `android` 均通过，已下载并核对工件中的签名 arm64 APK。
 
 ### 实施步骤
 
@@ -596,9 +597,9 @@ adb -s $usb reverse tcp:8096 tcp:8096
   - `status.md`：安卓版改为“A0 完成，等用户检查”，列入“进行中任务”，更新“未完成”里的安卓条目。
   - 检查改动文档的链接，单份不超过 20 KB；不链接到 `tmp/`。
 
-- [ ] **步骤 5：提交、推送、开 PR**：提交 `docs(android): T07 record A0 results`，推送 `a0/foundation`，PR 标题 `feat(android): app skeleton and technical decisions (A0)`。描述写做了什么、对应的验收、实际验证了什么、未验证什么。确认 `build-test` 和 `android` 都是绿灯，失败就修到绿。PR 上用 `gh run download` 下载一次 `cinegloss-android-debug`，确认里面有 APK。**不合并**，等用户检查。
+- [x] **步骤 5：提交、推送、开 PR**：提交 `docs(android): T07 record A0 results`，推送 `a0/foundation`，PR 标题 `feat(android): app skeleton and technical decisions (A0)`。描述写做了什么、对应的验收、实际验证了什么、未验证什么。确认 `build-test` 和 `android` 都是绿灯，失败就修到绿。PR 上用 `gh run download` 下载一次 `cinegloss-android-debug`，确认里面有 APK。**不合并**，等用户检查。
 
-- [ ] **步骤 6：交付用户检查清单**，连同 PR 链接发给用户：
+- [x] **步骤 6：交付用户检查清单**，连同 PR 链接发给用户：
   1. 两台设备各运行一次 `Start-A0UserCheck.ps1`（写出完整命令），确认五种音轨都能听到声音。
   2. 同一脚本的最后一项：HDR 片段在试做应用和系统播放器里明暗、颜色一致。
   3. 看正式应用的空白首页能打开。

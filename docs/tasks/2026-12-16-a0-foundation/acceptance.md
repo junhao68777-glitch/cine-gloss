@@ -6,7 +6,7 @@
 | 检查 | 结果 | 日期 |
 | --- | --- | --- |
 | T01 安卓骨架及依赖规则 | 通过。Windows 解决方案和安卓包分别构建，依赖方向测试通过 | 2026-12-18 |
-| T02 安卓 CI | 已实现。PR 检查与 APK 工件待验证 | 2026-12-18 |
+| T02 安卓 CI | 通过。PR #81 的 Windows 和安卓作业均为绿灯，工件含 arm64 签名 APK | 2026-12-18 |
 | T03 并发读取与读速 | 通过。USB 8 次、校园网 Wi-Fi 4 次均校验哈希，维持共享读取器 | 2026-12-17 |
 | T04 压测和边播边读 | 通过。coop 两台各 20 分钟，Media3 各读 20 次、mpv 各读 5 次。平板 default 的 SIGSEGV 记为遗留 | 2026-12-17 |
 | T05 扩展构建及五种音轨日志 | 通过。两台共 10 条样片满足日志判据。DTS-HD MA 画面有掉帧 | 2026-12-18 |
@@ -26,4 +26,4 @@
 
 音轨和 HDR 用试验目录下的 `scripts/spike-android/Start-A0UserCheck.ps1 -Serial <设备序列号>`。脚本每项接受 `y` 或 `n`，后面可加备注。
 
-详细数据见[记录](record.md)。
+详细数据见[记录](record.md)。CI 结果见 [PR #81 的构建记录](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/50105362498)。
