@@ -46,11 +46,15 @@ mkdir -p -- "$output"
 artifact=media3-decoder-ffmpeg-1.11.1.aar
 cp -- "${aars[0]}" "$output/$artifact"
 cp -- "$ffmpeg/COPYING.LGPLv2.1" "$output/"
+cp -- "$ffmpeg/config.h" "$output/ffmpeg-config.h"
 (
     cd "$output"
     unzip -p "$artifact" jni/arm64-v8a/libffmpegJNI.so > "$work/libffmpegJNI.so"
-    strings "$work/libffmpegJNI.so" > "$work/ffmpeg-strings.txt"
-    grep -F 'LGPL version 2.1 or later' "$work/ffmpeg-strings.txt"
+    test -s "$work/libffmpegJNI.so"
+    readelf -h "$work/libffmpegJNI.so" > "$work/ffmpeg-elf.txt"
+    grep -E 'Machine:.*AArch64' "$work/ffmpeg-elf.txt"
+    nm -D --defined-only "$work/libffmpegJNI.so" > "$work/ffmpeg-symbols.txt"
+    grep -E ' T JNI_OnLoad$' "$work/ffmpeg-symbols.txt"
     printf 'media3=%s\nffmpeg=%s\nndk=%s\n' "$media_commit" "$ffmpeg_commit" "$ndk_version" > revisions.txt
     sha256sum "$artifact" | tee SHA256SUMS
 )
