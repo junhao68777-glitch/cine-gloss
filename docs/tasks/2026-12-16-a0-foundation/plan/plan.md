@@ -529,25 +529,27 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
 **失败与回滚：** libass 扩展装不进来（依赖冲突或接口调用失败）时，最多花三轮解决；仍失败则记“未能接入”，按判定表第三行处理。HDR 片段用完后在 T07 删除。
 
-**结果：** 未完成
+**结果：** 成果：试验提交 `1902ee1`。两台设备的明亮 HDR 片段已就位，4K HEVC 视频层均为 `BT2020_ITU_PQ`，各播放约 25 秒，0 掉帧。用户检查脚本通过两台设备的 `-WhatIf` 检查。
+验证：Media3 字幕外框中心偏差均在画面高度的 3% 以内，置顶和固定位置生效，黄色、斜体、旋转、Georgia 衬线字形和淡入与参照有差异。libass OpenGL 在平板的 9 张截图里均无字幕；手机打开时因桥接把全局 JNI 引用当作局部引用释放而以 SIGABRT 退出。
+未验证／偏差：原样模式两种方式都未满足判据，A2 前由用户选择接受差异或不做原样模式。跳过 libass 实片和再分发核对；接入修复与设备重试额度用尽，Canvas 未测。HDR 观感留用户检查。
 
 ### 实施步骤
 
-- [ ] **步骤 1：ASS 样片**：`New-A0Samples.ps1` 加 `ass-probe.mkv`：1280×720 的纯灰 H.264 视频 40 秒，内嵌一条 ASS 轨和一个字体附件（Windows 自带的 `C:\Windows\Fonts\georgia.ttf` 只嵌进本机样片，不入库）。台词自写，每 5 秒一条，依次为：默认样式；`{\an8}` 置顶；`{\pos(320,180)}`；`{\c&H00FFFF&}` 改颜色；`{\i1}` 斜体；`{\frz15}` 旋转；Georgia 字体的样式；`{\fad(500,500)}` 淡入淡出。再用 `ffmpeg … -vf subtitles=…` 在每条的中点各截一张参照图。
+- [x] **步骤 1：ASS 样片**：`New-A0Samples.ps1` 加 `ass-probe.mkv`：1280×720 的纯灰 H.264 视频 40 秒，内嵌一条 ASS 轨和一个字体附件（Windows 自带的 `C:\Windows\Fonts\georgia.ttf` 只嵌进本机样片，不入库）。台词自写，每 5 秒一条，依次为：默认样式；`{\an8}` 置顶；`{\pos(320,180)}`；`{\c&H00FFFF&}` 改颜色；`{\i1}` 斜体；`{\frz15}` 旋转；Georgia 字体的样式；`{\fad(500,500)}` 淡入淡出。再用 `ffmpeg … -vf subtitles=…` 在每条的中点各截一张参照图。
 
-- [ ] **步骤 2：两种显示方式**
+- [x] **步骤 2：两种显示方式**（两种方式均已构建，手机 libass 接入未通过，见结果）
   - `media3`：加 `Xamarin.AndroidX.Media3.Ui` 1.11.1，视频上层放 `SubtitleView`，接 `Player` 的字幕回调。
   - `libass`：csproj 用 `AndroidMavenLibrary` 引入 `ass-media`、`ass-kt` 0.6.0-rc01，`Bind="false"`，另加 `Xamarin.AndroidX.Media3.Ui`、`Xamarin.AndroidX.Media3.Effect` 1.11.1 和 `Xamarin.Kotlin.StdLib`（不低于 2.2.0）。用一个 `AndroidJavaSource` 小文件包住 `AssPlayerKt.buildWithAssSupport(…)`，渲染方式固定为 `OVERLAY_OPEN_GL`，返回 `ExoPlayer`；C# 只调用这个小文件。画面异常时改试 `OVERLAY_CANVAS`。
 
-- [ ] **步骤 3：截图对照**：视频按 16:9 居中显示，两种方式在每条台词的中点暂停、截图。`Compare-AssShots.ps1` 把参照图和两张截图裁到视频区域、缩放到同样大小，拼成一行。逐条对照：
+- [x] **步骤 3：截图对照**：视频按 16:9 居中显示，两种方式在每条台词的中点暂停、截图。`Compare-AssShots.ps1` 把参照图和两张截图裁到视频区域、缩放到同样大小，拼成一行。手机 libass 截图不可用，已标明。逐条对照：
   - 位置：字幕外框中心的偏差不超过画面高度的 3%；
   - 颜色、斜体、旋转：与参照一致；
   - 字体：Georgia 一条显示为衬线字体；
   - 淡入淡出：开始后 0.25 秒的截图比中点更透明。
 
-- [ ] **步骤 4：libass 的附加检查**：只在 libass 全部通过时做。S06E03 加 `ass=libass` 播放两分钟，掉帧不多于不加时的结果，视频层仍为 PQ（`dumpsys SurfaceFlinger`）。核对 `ass-media`、`ass-kt` 及其动态库包含的组件（libass、FreeType、FriBidi、HarfBuzz 等）的许可证，确认都允许再分发（C-04）；记录安装包增加的大小。
+- [x] **步骤 4：libass 的附加检查**：跳过，libass 渲染未通过。原定检查 S06E03 播放两分钟的掉帧和 PQ，以及各组件的再分发许可。已构建的字幕试做包较音频扩展包增加 3,256,110 字节。
 
-- [ ] **步骤 5：判定原样模式**
+- [x] **步骤 5：判定原样模式**
 
   | 结果 | 结论 |
   | --- | --- |
@@ -555,11 +557,11 @@ adb -s $usb reverse tcp:8096 tcp:8096
   | 自带解析有差异，libass 扩展全部一致，且许可证和掉帧没有问题 | 用 libass-android；接入放在 A2 的 a2/subtitle-view，到时优先用依赖 Media3 1.11.x 的稳定版 |
   | 都不满足 | 写明差在哪里；A2 开始前由用户在“接受差异”和“安卓版不做原样模式”之间选择，不阻塞 A1 |
 
-- [ ] **步骤 6：HDR 片段**：从 S06E09 用 `-ss 470 -t 60 -map 0:v:0 -map 0:a:0 -c copy` 截一段 MP4（视频标记 `hvc1`），放 `E:\tools\cinegloss-android\temp\a0-media\hdr-bright.mp4`，用 `ffprobe` 核对 `color_transfer=smpte2084`。推到两台设备的 `samples/` 和 `/sdcard/Movies/CineGloss-A0/`（后者给系统播放器用）。用 `open engine=media3 media=file:hdr-bright.mp4` 播放，确认视频层为 PQ、没有掉帧。
+- [x] **步骤 6：HDR 片段**：从 S06E09 用 `-ss 470 -t 60 -map 0:v:0 -map 0:a:0 -c copy` 截一段 MP4（视频标记 `hvc1`），放 `E:\tools\cinegloss-android\temp\a0-media\hdr-bright.mp4`，用 `ffprobe` 核对 `color_transfer=smpte2084`。推到两台设备的 `samples/` 和 `/sdcard/Movies/CineGloss-A0/`（后者给系统播放器用）。用 `open engine=media3 media=file:hdr-bright.mp4` 播放，确认视频层为 PQ、没有掉帧。
 
-- [ ] **步骤 7：用户检查脚本**：`Start-A0UserCheck.ps1` 由用户在自己的终端里运行，依次播放五个音频样片和 HDR 片段；每项先显示一句中文说明，再等用户输入 `y` 或 `n`（可加一句备注），结果写进 `tmp\a0-logs\user-check-<设备>.json`。HDR 一项提示：先用系统相册或视频应用打开 `Movies/CineGloss-A0/hdr-bright.mp4`，再看试做应用，比较明暗和颜色。执行者用 `-WhatIf` 走一遍，确认每项都能打开。
+- [x] **步骤 7：用户检查脚本**：`Start-A0UserCheck.ps1` 由用户在自己的终端里运行，依次播放五个音频样片和 HDR 片段；每项先显示一句中文说明，再等用户输入 `y` 或 `n`（可加一句备注），结果写进 `tmp\a0-logs\user-check-<设备>.json`。HDR 一项提示：先用系统相册或视频应用打开 `Movies/CineGloss-A0/hdr-bright.mp4`，再看试做应用，比较明暗和颜色。两台设备执行 `-WhatIf` 均确认六个样片存在并列出检查项，实际回放见 T05 和本任务步骤 6。
 
-- [ ] **步骤 8：提交**：试验目录 `probe: T06 ASS and HDR`。填“结果”行，继续 T07。
+- [x] **步骤 8：提交**：试验目录 `probe: T06 ASS and HDR`。填“结果”行，继续 T07。
 
 ## T07：集成检查与文档登记
 
