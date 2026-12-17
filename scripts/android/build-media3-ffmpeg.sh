@@ -17,7 +17,8 @@ checkout_commit() {
     test "$(git -C "$directory" rev-parse HEAD)" = "$commit"
 }
 
-sdkmanager "platforms;android-36" "ndk;$ndk_version" "cmake;3.22.1"
+"$sdk/cmdline-tools/latest/bin/sdkmanager" \
+    "platforms;android-36" "ndk;$ndk_version" "cmake;3.22.1"
 media="$work/media"
 checkout_commit https://github.com/androidx/media.git "$media_commit" "$media"
 module="$media/libraries/decoder_ffmpeg"
