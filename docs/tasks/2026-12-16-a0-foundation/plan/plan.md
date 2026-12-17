@@ -467,20 +467,22 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
 **失败与回滚：** 样片下载失败重试两次；仍失败时，DTS-HD MA 记“未验证”，TrueHD 改用本机 FFmpeg 编码的样片，继续。
 
-**结果：** 未完成
+**结果：** 成果：试验提交 `167ecad`，正式构建脚本最终提交 `2cfad2e`，[扩展构建通过](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/50098778544)。签名试验 APK 增加 540,747 字节。
+验证：两台设备的 AC3、E-AC3 走系统解码器，DTS、DTS-HD MA、TrueHD 加自编译 LGPL FFmpeg 扩展后走 FFmpeg，五种音轨全部通过日志判据。采用 Media3 + FFmpeg 扩展，A1 接入正式应用。
+未验证／偏差：平板 S06E03 系统 E-AC3、0 掉帧。手机首轮在 99.765 秒处失去就绪状态，补测报网络连接错误，手机的一分钟掉帧对照未完成。DTS-HD MA 样片手机和平板分别掉 75、80 帧，无扩展时分别为 4、8 帧。两台设备均为 4 KB 内存页，JNI 有 16 KB 对齐警告。听感留用户检查。
 
 ### 实施步骤
 
-- [ ] **步骤 1：生成样片**：`New-A0Samples.ps1` 输出到试验目录 `tmp\a0-media\`。
+- [x] **步骤 1：生成样片**：`New-A0Samples.ps1` 输出到试验目录 `tmp\a0-media\`。
   - 视频统一为 30 秒 640×360 的 `testsrc2`，H.264。
   - 音频为 5.1、48 kHz，各声道用不同频率的正弦音。AC3 448k、E-AC3 640k；DTS 用 `-c:a dca -strict experimental -b:a 1509k`。
   - DTS-HD MA 和 TrueHD 取自下载的样片：先核对 MD5，再用 `-c copy` 只取第一条视频和目标音轨封装成 MKV，最长 30 秒。
   - 用 `ffprobe` 核对 `codec_name` 和 `profile`：DTS-HD MA 必须是 `dts` 加 `DTS-HD MA`，TrueHD 必须是 `truehd`。不符就不拿它下结论。
   - 推到两台设备 `samples/`。
 
-- [ ] **步骤 2：逐个测试**：两台设备依次 `open engine=media3 media=file:<样片>`，播放 20 秒。一种格式“能出声”要同时满足：`media3.tracks` 的音轨 `supported=true selected=true`；有 `media3.decoder type=audio`；20 秒里播放位置前进至少 15 秒；没有 `media3.error`。记录解码器名称和声道数。真正听到声音由 T07 的用户检查确认。
+- [x] **步骤 2：逐个测试**：两台设备依次 `open engine=media3 media=file:<样片>`，播放 20 秒。一种格式“能出声”要同时满足：`media3.tracks` 的音轨 `supported=true selected=true`；有 `media3.decoder type=audio`；20 秒里播放位置前进至少 15 秒；没有 `media3.error`。记录解码器名称和声道数。真正听到声音由 T07 的用户检查确认。
 
-- [ ] **步骤 3：判定**
+- [x] **步骤 3：判定**
 
   | 结果 | 处理 |
   | --- | --- |
@@ -488,7 +490,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
   | 任一设备解不了 DTS、DTS-HD MA 或 TrueHD | 做步骤 4～6 |
   | AC3 或 E-AC3 解不了 | 同上，扩展的解码器加上 `ac3 eac3` |
 
-- [ ] **步骤 4（有条件）：编译扩展**：`build-media3-ffmpeg.sh` 按规格依据 A 的固定提交执行：
+- [x] **步骤 4（有条件）：编译扩展**：`build-media3-ffmpeg.sh` 按规格依据 A 的固定提交执行：
   1. 检出 `androidx/media` 和 FFmpeg 的固定提交，核对 `git rev-parse HEAD`；
   2. `sdkmanager "ndk;26.1.10909125"`；
   3. 以 `ANDROID_ABI=21`（不得高于 Media3 模块的最低版本 23）、解码器 `dca truehd`（按步骤 3 决定是否加 `ac3 eac3`）运行 `build_ffmpeg.sh`；
@@ -498,9 +500,9 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
   `android-ffmpeg.yml`：`ubuntu-latest`，JDK 21，限时 60 分钟；触发为 `workflow_dispatch`，以及改动这两个文件的 `push`；上传工件 `media3-decoder-ffmpeg`，内含 AAR、两个提交号和 FFmpeg 的 `COPYING.LGPLv2.1`。在正式目录提交 `build(android): T05 build the Media3 FFmpeg audio extension` 并推送 `a0/foundation`（此时不开 PR），等编译完成后用 `gh run download` 取回。编译失败最多修复三轮；仍失败按步骤 6 第三行处理。
 
-- [ ] **步骤 5（有条件）：装进试验应用复测**：csproj 加 `<AndroidLibrary Include="…aar" Bind="false" />`。`Media3Player` 建 `DefaultRenderersFactory(context)`，`SetExtensionRendererMode(DefaultRenderersFactory.ExtensionRendererModeOn)`，传给 `ExoPlayerBuilder`。logcat 出现 `Loaded FfmpegAudioRenderer.`。重跑步骤 2；再播放 S06E03 一分钟，确认 E-AC3 仍用系统解码器，掉帧没有增加。记录安装包增加的大小。
+- [x] **步骤 5（有条件）：装进试验应用复测**：csproj 加 `<AndroidLibrary Include="…aar" Bind="false" />`。`Media3Player` 建 `DefaultRenderersFactory(context)`，`SetExtensionRendererMode(DefaultRenderersFactory.ExtensionRendererModeOn)`，传给 `ExoPlayerBuilder`。logcat 出现 `Loaded FfmpegAudioRenderer.`。重跑步骤 2；再播放 S06E03 一分钟，确认 E-AC3 仍用系统解码器，掉帧没有增加。记录安装包增加的大小。手机 S06E03 已用完一次补测，未通过，见结果。
 
-- [ ] **步骤 6：定案**
+- [x] **步骤 6：定案**
 
   | 结果 | 结论 |
   | --- | --- |
@@ -508,7 +510,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
   | 加扩展后全部能出声 | Media3 + 自编译的 LGPL FFmpeg 音频扩展，系统解不了时才用；A1 的 a1/playback-engine 把它加进正式项目并登记许可证 |
   | 扩展编译不出来，或加上后仍有格式不能出声 | 记录卡在哪一步，继续完成 T06，然后停下，与用户确定是否改用 LGPL 构建的 libmpv 作后备，或在音轨菜单里写明不支持 |
 
-- [ ] **步骤 7：提交**：试验目录 `probe: T05 audio formats`。填“结果”行，继续 T06。
+- [x] **步骤 7：提交**：试验目录 `probe: T05 audio formats`。填“结果”行，继续 T06。
 
 ## T06：ASS 原样模式与 HDR（a0/hdr-ass）
 
