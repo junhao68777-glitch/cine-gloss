@@ -26,18 +26,22 @@ ffmpeg="$module/src/main/jni/ffmpeg"
 checkout_commit https://github.com/FFmpeg/FFmpeg.git "$ffmpeg_commit" "$ffmpeg"
 
 bash "$module/src/main/jni/build_ffmpeg.sh" "$module/src/main" \
-    "$sdk/ndk/$ndk_version" linux-x86_64 21 dca truehd ac3 eac3
+    "$sdk/ndk/$ndk_version" linux-x86_64 21 dca truehd
 grep -Fx '#define FFMPEG_LICENSE "LGPL version 2.1 or later"' "$ffmpeg/config.h"
 
 printf '\nandroid.ndkVersion = "%s"\n' "$ndk_version" >> "$module/build.gradle.kts"
 (
     cd "$media"
-    ./gradlew --no-daemon :lib-decoder-ffmpeg:assembleRelease
+    ./gradlew --no-daemon -PexternalBuildDir="$work/build" :lib-decoder-ffmpeg:assembleRelease
 )
 
 shopt -s nullglob
-aars=("$module"/build/outputs/aar/*-release.aar)
-[[ ${#aars[@]} -eq 1 ]]
+aars=("$work/build/lib-decoder-ffmpeg"/outputs/aar/*-release.aar)
+if [[ ${#aars[@]} -ne 1 ]]; then
+    printf 'Expected one release AAR under %s, found %s\n' \
+        "$work/build/lib-decoder-ffmpeg/outputs/aar" "${#aars[@]}" >&2
+    exit 1
+fi
 mkdir -p -- "$output"
 artifact=media3-decoder-ffmpeg-1.11.1.aar
 cp -- "${aars[0]}" "$output/$artifact"
