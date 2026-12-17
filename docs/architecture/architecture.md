@@ -1,7 +1,7 @@
 # 架构：总览
 
 用途：技术选型结果、代码怎么组织、模块边界与接口、存储、安全和测试；播放见 [architecture-player.md](architecture-player.md)，输入见 [architecture-input.md](architecture-input.md)，媒体库见 [architecture-library.md](architecture-library.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，翻译缓存见 [architecture-translation-cache.md](architecture-translation-cache.md)，参考译文见 [architecture-translation-reference.md](architecture-translation-reference.md)，构建、发布与更新见 [architecture-release.md](architecture-release.md)，安卓见 [architecture-android.md](architecture-android.md)。不写需求理由（见 [requirements.md](../requirements/requirements.md)）和界面交互（见 [product-design/](../product-design/product-design.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-16，v1.21（安卓改指 architecture-android.md；v1.20 第 4.1 节记录参考选择和缓存字段；v1.19 第 4.1 节更新 media_translation 的按轨主键和字段；v1.18 第 4.1 节加参考选择表和参考译文相关列（TRN-24，目标规则）；v1.17 第 4.1 节删除翻译缓存的规则移到 architecture-translation-cache.md；v1.16 用途行加 architecture-input.md 链接；v1.15 第 4 节数据根目录改为跟着安装位置走、v1.0 数据迁移；第 2 节加安装程序项目；v1.14 写 M7 计划时把第 6、8 节移到 architecture-release.md，补设置的外观项和删除翻译缓存的规则；v1.13 为改写媒体识别与资料接口、媒体库表、TMDB Key 规则）。
+更新：2026-12-18，v1.22（登记安卓宿主并拆出测试策略）。
 
 选型依据见技术选型任务的 [decisions.md](../tasks/2026-11-27-tech-selection/decisions.md) 和 [research/](../tasks/2026-11-27-tech-selection/research/)。
 
@@ -36,6 +36,7 @@ source/
   CineGloss.Infrastructure/    net10.0；SQLite、HTTP 客户端、libmpv 绑定与 MpvPlaybackEngine、容器字幕读取、词典查询
   CineGloss.Presentation/      net10.0；ViewModel 与页面状态机，只引用 Core 和 CommunityToolkit.Mvvm
   CineGloss.App.Windows/       net10.0-windows；WinUI 3 页面、交换链挂接、DXGI、WGI 手柄、凭据、依赖注入组装
+  CineGloss.App.Android/       net10.0-android；应用入口、首页、主线程调度和计时、依赖注入组装
   CineGloss.DictBuilder/       net10.0 控制台；构建时生成 dict.db
   CineGloss.Installer/         net10.0-windows WPF；单文件安装程序，不引用其他项目（architecture-release.md 第 10 节）
   tests/                       每个测试项目随它的第一批测试建立，不建空项目
@@ -213,18 +214,7 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 
 ## 7. 测试策略
 
-已实现（M0～M7）。
-
-| 层 | 做法 |
-| --- | --- |
-| Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查第 2 节的项目依赖方向。 |
-| Infrastructure | SQLite 用临时文件库测迁移和仓储；MKV、MP4 读取器用 `scripts/` 生成的合成样片（自写台词，不含影视字幕原文，C-02）；HTTP 客户端用假 `HttpMessageHandler`（含不带 `Cues` 的副本）；header stripping 压缩用测试里构造的 EBML 块覆盖；`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做集成测试（打开、时长、轨道、跳转、切轨、倍速）。 |
-| Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测 ViewModel 与页面状态机：显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
-| DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并与写库；全量词典的覆盖率和耗时用显式测试。 |
-| Installer | 用假磁盘、假 Velopack 安装器和临时目录测位置规则、内嵌数据读取、暂存与恢复数据、移动旧数据；真实安装、重装、卸载由 `scripts/Test-InstallerScenarios.ps1` 在本机验证。 |
-| App.Windows | 不做界面自动化。每次涉及播放、HDR、手柄的改动，按手动检查清单在真机验证；清单写进各里程碑的 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`（见 [roadmap.md](../roadmap/roadmap.md)）。 |
-
-测试不调用任何真实 API，也不需要 Key（NFR-04）。
+各项目的测试范围、夹具和真机检查见[测试策略](architecture-testing.md)。
 
 ## 8. 第三方组件
 
@@ -240,5 +230,5 @@ CI、锁定的外部输入、发布流程、随包许可文件、libmpv 对应�
 | 远程视频来源（SRC-01、NFR-07） | `ServerVideoSource`，见 [媒体服务器](architecture-sources.md)、[媒体服务器同步与进度](architecture-sources-sync.md) | 已接入 Jellyfin、Emby |
 | AI 搜索刮削（LIB-05） | 新的 `IMediaIdentifier`，排在 `FileNameIdentifier` 之后 | 只有接口 |
 | 第二家搜索服务 | 新的 `ISearchProvider` | 只有 DeepSeek |
-| 安卓（S3） | 新宿主 `CineGloss.App.Android`，见 [architecture-android.md](architecture-android.md) | 目标规则，尚未实现 |
+| 安卓（S3） | `CineGloss.App.Android`，见 [architecture-android.md](architecture-android.md) | 已有应用骨架 |
 | 多端同步（SYN-01） | 以 `cache_key` 和媒体身份为同步单位 | 不做 |

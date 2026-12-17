@@ -576,19 +576,20 @@ adb -s $usb reverse tcp:8096 tcp:8096
 
 **失败与回滚：** 检查失败时回到对应任务修复，只重跑失败的项。
 
-**结果：** 未完成
+**结果：** 正式分支对齐 `origin/main` 的 `ece3bac`。Windows 构建通过，补齐样片并等待 SQLite 测试的后台写入结束后，常规测试 1,389 项通过，8 项显式测试跳过。安卓正式、自检两包均构建通过。
+平板 7 项自检通过，正式包截图显示 CineGloss 和版本号，日志无自检输出。手机 USB 安装被系统拒绝，待允许后补测。听感、HDR 观感留用户检查。
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基到最新默认分支**：正式目录 `git fetch` 后变基到 `origin/main`，冲突按并行现场预案处理。
+- [x] **步骤 1：变基到最新默认分支**：正式目录 `git fetch` 后变基到 `origin/main`，冲突按并行现场预案处理。
 
-- [ ] **步骤 2：全量构建和测试**（正式目录）：
+- [x] **步骤 2：全量构建和测试**（正式目录）：
   - Windows 端：`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build`，没有失败。测试样片缺失时按 `ci.yml` 的步骤生成。
   - 安卓端：分别构建正式包和自检包。
 
 - [ ] **步骤 3：正式应用上机**：两台设备先装自检包并启动，`CGSELFTEST` 出现 `done failed=0`；再覆盖安装正式包，`am start -W` 启动成功，截图能看到应用名和版本号、没有被系统栏遮挡，logcat 里没有 `CGSELFTEST`。
 
-- [ ] **步骤 4：改文档**
+- [x] **步骤 4：改文档**
   - `architecture-android.md`：第 3 节写实际结构，去掉已实现部分的“目标规则，尚未实现”；第 4.2 节改写成结论（每种格式在每台设备上的结果表、选定的内核、扩展的构建方法和许可证）；第 5 节之前加一段运行时设置（`MONO_THREADS_SUSPEND=coop`、原因、什么时候可以去掉：#121818 修复并升级到含修复的版本后）；第 6 节写原样模式的做法和 HDR 结果；第 6.1 节改写为闪退和读取耗时的结论；第 8 节加真机自检的用法；第 9 节删除前两项。超过 20 KB 时把播放内核拆成 `architecture-android-player.md`，并更新引用它的链接。
   - `architecture.md` 第 2 节的项目列表加 `CineGloss.App.Android`；`architecture-release.md` 第 1 节和 `roadmap.md` 第 2.2 节写明安卓 CI 任务；T03 改了读取器时，同步 `architecture-sources.md` 里描述读取大小的文字。
   - `acceptance.md`：A0 五个任务的每条验收标“通过 / 失败 / 未验证”和日期；“用户检查”一节列步骤 6 的各项。`record.md`：开头 3～5 行摘要，然后是判定依据和数据（不含片源路径、序列号、IP）。

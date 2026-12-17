@@ -376,6 +376,8 @@ public sealed class SqliteRequestTraceStoreTests : IDisposable
         store.Dispose();
         sw.Stop();
 
+        // The timed Dispose can return before the background writer releases the database.
+        Assert.True(store.Flush(TimeSpan.FromSeconds(5)));
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2.5), $"Dispose took {sw.Elapsed}");
     }
 
