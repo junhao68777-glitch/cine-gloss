@@ -577,7 +577,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
 **失败与回滚：** 检查失败时回到对应任务修复，只重跑失败的项。
 
 **结果：** 正式分支对齐 `origin/main` 的 `ece3bac`。Windows 构建通过，补齐样片并等待 SQLite 测试的后台写入结束后，常规测试 1,389 项通过，8 项显式测试跳过。安卓正式、自检两包均构建通过。
-平板 7 项自检通过，正式包截图显示 CineGloss 和版本号，日志无自检输出。手机 USB 安装被系统拒绝，待允许后补测。听感、HDR 观感留用户检查。
+平板 7 项自检通过，正式包截图显示 CineGloss 和版本号，日志无自检输出。手机于 2026-12-19 亮屏解锁并启用 USB 安装后补测，小米安全服务的安装流程仍返回 `INSTALL_FAILED_USER_RESTRICTED`，自检和正式包启动未验证。听感、HDR 观感留用户检查。
 [草稿 PR #81](https://github.com/junhao68777-glitch/cine-gloss/pull/81) 的 `build-test` 和 `android` 均通过，已下载并核对工件中的签名 arm64 APK。
 
 ### 实施步骤

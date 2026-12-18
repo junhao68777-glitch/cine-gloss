@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-18（登记安卓 A0 骨架、技术试验和待完成的真机验收）。
+更新：2026-12-19（登记 A0 手机 USB 安装补测结果）。
 
 ## 阶段
 
@@ -31,7 +31,7 @@
 
 ## 进行中任务
 
-- 安卓 A0 已完成播放技术试验，等待正式应用的手机验收和两台设备的听感、HDR 用户检查。见[验收](tasks/2026-12-16-a0-foundation/acceptance.md)。
+- 安卓 A0 已完成播放技术试验。手机启用 USB 安装后补测仍被系统拒绝，正式应用手机验收待完成。两台设备的听感和 HDR 观感待用户检查。见[验收](tasks/2026-12-16-a0-foundation/acceptance.md)。
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
