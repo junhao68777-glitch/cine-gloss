@@ -577,7 +577,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
 **失败与回滚：** 检查失败时回到对应任务修复，只重跑失败的项。
 
 **结果：** 正式分支对齐 `origin/main` 的 `ece3bac`。Windows 构建通过，补齐样片并等待 SQLite 测试的后台写入结束后，常规测试 1,389 项通过，8 项显式测试跳过。安卓正式、自检两包均构建通过。
-平板 7 项自检通过，正式包截图显示 CineGloss 和版本号，日志无自检输出。手机于 2026-12-19 亮屏解锁并启用 USB 安装后补测，小米安全服务的安装流程仍返回 `INSTALL_FAILED_USER_RESTRICTED`，自检和正式包启动未验证。听感、HDR 观感留用户检查。
+两台均通过 7 项自检。正式包首页显示 CineGloss 和 `0.0.0-dev`，日志无自检输出。手机在 USB 安装被系统拒绝后，经用户允许改用 `adb install --no-incremental -r` 通过。听感、HDR 观感留用户检查。
 [草稿 PR #81](https://github.com/junhao68777-glitch/cine-gloss/pull/81) 的 `build-test` 和 `android` 均通过，已下载并核对工件中的签名 arm64 APK。
 
 ### 实施步骤
@@ -588,7 +588,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
   - Windows 端：`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build`，没有失败。测试样片缺失时按 `ci.yml` 的步骤生成。
   - 安卓端：分别构建正式包和自检包。
 
-- [ ] **步骤 3：正式应用上机**：两台设备先装自检包并启动，`CGSELFTEST` 出现 `done failed=0`；再覆盖安装正式包，`am start -W` 启动成功，截图能看到应用名和版本号、没有被系统栏遮挡，logcat 里没有 `CGSELFTEST`。
+- [x] **步骤 3：正式应用上机**：两台设备先装自检包并启动，`CGSELFTEST` 出现 `done failed=0`；再覆盖安装正式包，`am start -W` 启动成功，截图能看到应用名和版本号、没有被系统栏遮挡，logcat 里没有 `CGSELFTEST`。
 
 - [x] **步骤 4：改文档**
   - `architecture-android.md`：第 3 节写实际结构，去掉已实现部分的“目标规则，尚未实现”；第 4.2 节改写成结论（每种格式在每台设备上的结果表、选定的内核、扩展的构建方法和许可证）；第 5 节之前加一段运行时设置（`MONO_THREADS_SUSPEND=coop`、原因、什么时候可以去掉：#121818 修复并升级到含修复的版本后）；第 6 节写原样模式的做法和 HDR 结果；第 6.1 节改写为闪退和读取耗时的结论；第 8 节加真机自检的用法；第 9 节删除前两项。超过 20 KB 时把播放内核拆成 `architecture-android-player.md`，并更新引用它的链接。
