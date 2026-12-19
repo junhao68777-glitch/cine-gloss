@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 
@@ -72,6 +73,13 @@ public sealed class JsonSettingsStore : ISettingsStore
         var playback = settings.Playback ?? new PlaybackSettings();
         if (playback.WatchedThresholdPercent is not (3 or 5 or 10))
             playback = playback with { WatchedThresholdPercent = 3 };
+        // Monitor is the default and is not stored; unknown kinds from a newer or edited file are dropped.
+        playback = playback with
+        {
+            DisplayKinds = (playback.DisplayKinds ?? new Dictionary<string, DisplayKind>())
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.Key) && entry.Value != DisplayKind.Monitor && Enum.IsDefined(entry.Value))
+                .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal)
+        };
 
         var subtitle = settings.Subtitle ?? new SubtitleSettings();
         if (!Enum.IsDefined(subtitle.DisplayMode))

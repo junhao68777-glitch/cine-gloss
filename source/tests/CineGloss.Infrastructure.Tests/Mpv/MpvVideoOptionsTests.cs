@@ -6,18 +6,33 @@ namespace CineGloss.Infrastructure.Tests.Mpv;
 public sealed class MpvVideoOptionsTests
 {
     [Fact]
-    public void Display_options_use_sdr_target_when_windows_hdr_is_off()
+    public void Monitor_keeps_the_colorspace_hint_and_sdr_target()
     {
-        KeyValuePair<string, string>[] expected = [new("target-trc", "bt.1886"), new("target-prim", "bt.709"), new("target-peak", "auto")];
-        Assert.Equal(expected, MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 445.760986328125)));
+        KeyValuePair<string, string>[] expected =
+            [new("target-colorspace-hint", "yes"), new("target-trc", "bt.1886"), new("target-prim", "bt.709"), new("target-peak", "auto")];
+        Assert.Equal(expected, MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 445.760986328125), DisplayKind.Monitor));
     }
 
-    [Fact]
-    public void Display_options_restore_hdr_defaults_with_rounded_peak()
+    [Theory]
+    [InlineData(DisplayKind.TvBt709, "bt.709")]
+    [InlineData(DisplayKind.TvBt2020, "bt.2020")]
+    public void Tv_turns_the_hint_off_and_outputs_bt1886(DisplayKind kind, string primaries)
     {
-        KeyValuePair<string, string>[] expected = [new("target-trc", "auto"), new("target-prim", "auto"), new("target-peak", "446")];
-        Assert.Equal(expected, MpvVideoOptions.ForDisplay(new DisplayHdrState(true, 445.760986328125)));
-        Assert.Equal("auto", MpvVideoOptions.ForDisplay(new DisplayHdrState(true, 0)).Single(o => o.Key == "target-peak").Value);
+        KeyValuePair<string, string>[] expected =
+            [new("target-colorspace-hint", "no"), new("target-trc", "bt.1886"), new("target-prim", primaries), new("target-peak", "auto")];
+        Assert.Equal(expected, MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 0), kind));
+    }
+
+    [Theory]
+    [InlineData(DisplayKind.Monitor)]
+    [InlineData(DisplayKind.TvBt709)]
+    [InlineData(DisplayKind.TvBt2020)]
+    public void Windows_hdr_overrides_the_kind_with_rounded_peak(DisplayKind kind)
+    {
+        KeyValuePair<string, string>[] expected =
+            [new("target-colorspace-hint", "yes"), new("target-trc", "auto"), new("target-prim", "auto"), new("target-peak", "446")];
+        Assert.Equal(expected, MpvVideoOptions.ForDisplay(new DisplayHdrState(true, 445.760986328125), kind));
+        Assert.Equal("auto", MpvVideoOptions.ForDisplay(new DisplayHdrState(true, 0), kind).Single(o => o.Key == "target-peak").Value);
     }
 
     [Theory]

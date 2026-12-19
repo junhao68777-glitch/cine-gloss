@@ -3,6 +3,7 @@ using System.Diagnostics;
 using CineGloss.App.Windows.Files;
 using CineGloss.App.Windows.Security;
 using CineGloss.App.Windows.Updates;
+using CineGloss.App.Windows.Video;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Playback;
@@ -134,6 +135,8 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
                 services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
+            .AddSingleton<IDisplayCatalog>(_ => new WindowsDisplayCatalog(() =>
+                WinRT.Interop.WindowNative.GetWindowHandle(((App)Microsoft.UI.Xaml.Application.Current).MainWindow)))
             .AddSingleton<IWatchHistoryRepository, SqliteWatchHistoryRepository>()
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
@@ -202,6 +205,7 @@ internal sealed class AppServices : IDisposable
             })
             .AddSingleton(_ => new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
             .AddTransient<SettingsViewModel>()
+            .AddTransient<DisplaySettingsViewModel>()
             .AddTransient<TranslationSettingsViewModel>()
             .AddTransient(services =>
             {
