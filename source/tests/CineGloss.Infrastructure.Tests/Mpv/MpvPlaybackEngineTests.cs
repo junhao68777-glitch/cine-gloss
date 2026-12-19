@@ -33,10 +33,10 @@ public sealed class MpvPlaybackEngineTests
     {
         await using var engine = NewEngine();
 
-        engine.ApplyDisplayHdr(new DisplayHdrState(true, 445.760986328125));
+        engine.ApplyDisplay(new DisplayHdrState(true, 445.760986328125), DisplayKind.Monitor);
         Assert.Equal("446", engine.GetPropertyString("target-peak"));
 
-        engine.ApplyDisplayHdr(new DisplayHdrState(false, 445.760986328125));
+        engine.ApplyDisplay(new DisplayHdrState(false, 445.760986328125), DisplayKind.Monitor);
         Assert.Equal("auto", engine.GetPropertyString("target-peak"));
     }
 
@@ -45,11 +45,25 @@ public sealed class MpvPlaybackEngineTests
     {
         await using var engine = NewEngine();
 
-        engine.ApplyDisplayHdr(new DisplayHdrState(false, 445.760986328125));
+        engine.ApplyDisplay(new DisplayHdrState(false, 445.760986328125), DisplayKind.Monitor);
         Assert.Equal(("bt.1886", "bt.709", "auto"), ReadTargetOptions(engine));
 
-        engine.ApplyDisplayHdr(new DisplayHdrState(true, 445.760986328125));
+        engine.ApplyDisplay(new DisplayHdrState(true, 445.760986328125), DisplayKind.Monitor);
         Assert.Equal(("auto", "auto", "446"), ReadTargetOptions(engine));
+    }
+
+    [Fact]
+    public async Task Display_kind_switches_the_colorspace_hint_at_runtime()
+    {
+        await using var engine = NewEngine();
+
+        engine.ApplyDisplay(new DisplayHdrState(false, 0), DisplayKind.TvBt2020);
+        Assert.Equal("no", engine.GetPropertyString("target-colorspace-hint"));
+        Assert.Equal(("bt.1886", "bt.2020", "auto"), ReadTargetOptions(engine));
+
+        engine.ApplyDisplay(new DisplayHdrState(false, 0), DisplayKind.Monitor);
+        Assert.Equal("yes", engine.GetPropertyString("target-colorspace-hint"));
+        Assert.Equal(("bt.1886", "bt.709", "auto"), ReadTargetOptions(engine));
     }
 
     [Fact]
@@ -57,13 +71,13 @@ public sealed class MpvPlaybackEngineTests
     {
         await using var engine = new MpvPlaybackEngine(
         [
-            new("vo", "null"), new("ao", "null"), new("hwdec", "no"), new("target-colorspace-hint", "yes"),
-            new("target-colorspace-hint-mode", "target"),
-            .. MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 0))
+            new("vo", "null"), new("ao", "null"), new("hwdec", "no"), new("target-colorspace-hint-mode", "target"),
+            .. MpvVideoOptions.ForDisplay(new DisplayHdrState(false, 0), DisplayKind.TvBt709)
         ]);
 
         Assert.Equal(("bt.1886", "bt.709", "auto"), ReadTargetOptions(engine));
         Assert.Equal("target", engine.GetPropertyString("target-colorspace-hint-mode"));
+        Assert.Equal("no", engine.GetPropertyString("target-colorspace-hint"));
     }
 
     [Fact]

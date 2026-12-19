@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CineGloss 显示设备设置原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<!-- 原型：设置 → 播放 → 显示设备（电脑显示器 / 电视或投影，BT.709 / BT.2020）和选择时的提示。外观同 restyle.html、polish.html；屏幕名称为示意数据。规则以 docs/product-design/ 下的文档为准。 -->
+<style>
+:root{
+  --bg:#0a0a0d;--text:#f5f5f7;--sub:rgba(235,235,245,.66);--faint:rgba(235,235,245,.4);
+  --line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.12);--fill3:rgba(255,255,255,.2);
+  --glass:rgba(30,30,36,.56);--glass-strong:rgba(20,20,25,.86);
+  --accent:#5b8cff;--accent-soft:rgba(91,140,255,.2);--warn:#f2b040;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --font:"Inter","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus{outline:none}:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.glass-strong{background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.5)}
+
+.btn{height:42px;padding:0 20px;border-radius:999px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;background:var(--fill2);transition:background .15s,transform .15s var(--ease)}
+.btn:hover{background:var(--fill3)}.btn:active{transform:scale(.97)}
+.btn.accent{background:var(--accent);color:#fff}.btn.accent:hover{background:#6d99ff}
+.btn.sm{height:32px;padding:0 14px;font-size:13px}
+.btn.on{background:var(--accent-soft);color:#cfdcff}
+.seg{display:inline-flex;background:var(--fill);border-radius:999px;padding:3px;gap:2px}
+.seg button{height:30px;padding:0 13px;border:0;border-radius:999px;background:none;color:var(--sub);font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.seg button:hover{color:var(--text)}.seg button.on{background:var(--fill3);color:#fff}
+.sw{width:44px;height:26px;border-radius:13px;border:0;background:var(--fill3);position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sw.on{background:var(--accent)}.sw.on::after{transform:translateX(18px)}
+
+/* 原型导航和说明 */
+.proto-nav{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100;border-radius:999px;padding:5px;display:flex;align-items:center;gap:10px}
+.proto-nav .label{font-size:12px;font-weight:700;color:var(--faint);padding-left:12px;letter-spacing:.08em}
+.wrap{padding:76px 32px 48px;max-width:1180px;margin:0 auto}
+.notes{margin:0 0 14px;padding:14px 18px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;color:var(--sub);font-size:13px;line-height:1.7}
+.notes b{color:var(--text)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:10px 12px;border-radius:14px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px);border:1px dashed rgba(255,255,255,.14)}
+.tools .t-label{font-size:12px;color:var(--faint);font-weight:700;margin-right:4px}
+
+/* 设置 */
+.settings{display:grid;grid-template-columns:240px minmax(0,760px);gap:40px;padding-top:20px}
+.settings h1{margin:0 0 22px;font-size:34px;font-weight:800;letter-spacing:-.02em}
+.groups{display:flex;flex-direction:column;gap:2px}
+.groups button{height:40px;border:0;border-radius:10px;background:none;color:var(--sub);text-align:left;padding:0 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:12px}
+.groups button.on{background:var(--fill2);color:#fff}
+.sec-t{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--faint);margin:26px 4px 8px}
+.sec-t:first-child{margin-top:0}
+.sec-foot{font-size:12px;color:var(--faint);margin:8px 4px 0;line-height:1.6}
+.list{border-radius:14px;background:var(--fill)}
+.li{min-height:54px;padding:10px 18px;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .lab{flex:1;min-width:0}
+.li .lab small{display:block;color:var(--faint);font-size:12px;margin-top:3px;line-height:1.5}
+.li .lab small.warn{color:var(--warn)}
+
+/* 下拉框（UX-VIS-24） */
+.dd{position:relative;width:236px;flex:none}
+.dd-box{width:100%;height:38px;padding:0 12px 0 14px;border:0;border-radius:9px;background:var(--fill2);display:flex;align-items:center;gap:10px;text-align:left;transition:background .15s}
+.dd-box:hover{background:var(--fill3)}
+.dd.open .dd-box{background:var(--fill3)}
+.dd-box .v{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px}
+.dd-box .chev{transition:transform .15s var(--ease);color:var(--sub)}
+.dd.open .chev{transform:rotate(180deg)}
+.dd-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:50;border-radius:14px;padding:6px;min-width:100%;display:none}
+.dd.open .dd-menu{display:block;animation:drop .15s var(--ease)}
+@keyframes drop{from{opacity:0;transform:translateY(-4px)}}
+.dd-item{display:flex;flex-direction:column;justify-content:center;min-height:36px;padding:7px 12px 7px 14px;border-radius:9px;color:var(--sub);position:relative;cursor:pointer;font-weight:600;font-size:13px}
+.dd-item small{font-weight:500;font-size:11px;color:var(--faint);margin-top:1px}
+.dd-item:hover{background:var(--fill2)}
+.dd-item.cur{color:#fff}
+.dd-item.cur::before{content:"";position:absolute;left:4px;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+.dd-sep{height:1px;background:var(--line);margin:6px 4px}
+
+/* 对话框 */
+.scrim{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.5);display:none;place-items:center}
+.scrim.on{display:grid;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.dlg{width:min(520px,calc(100vw - 32px));border-radius:22px;padding:24px 24px 20px;animation:pop .2s var(--ease)}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+.dlg h3{margin:0 0 10px;font-size:19px;font-weight:800}
+.dlg p{margin:0 0 12px;color:var(--sub);line-height:1.65}
+.steps{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--fill);list-style:none}
+.steps li{display:flex;gap:12px;padding:6px 0;line-height:1.5}
+.steps li+li{border-top:1px solid var(--line)}
+.steps .k{width:72px;flex:none;color:var(--faint);font-weight:600}
+.steps .v{font-weight:600}
+.steps .v em{font-style:normal;color:#cfdcff}
+.callout{display:flex;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(242,176,64,.1);color:#f6cf86;font-size:13px;line-height:1.6;margin-bottom:16px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(10px);padding:11px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s,transform .2s var(--ease);z-index:160;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<div class="proto-nav glass-strong">
+  <span class="label">显示设备</span>
+</div>
+
+<div class="wrap">
+  <p class="notes" id="notes"></p>
+  <div class="tools"><span class="t-label">模拟</span>
+    <button class="btn sm" id="tHdr">投影打开 Windows HDR</button>
+    <button class="btn sm" id="tPlug">拔掉投影</button>
+    <button class="btn sm" id="tReset">重置</button>
+  </div>
+
+  <div class="settings">
+    <div><h1>设置</h1><div class="groups" id="groups"></div></div>
+    <div id="body" style="padding-top:62px"></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"><div class="dlg glass-strong" role="dialog" aria-modal="true" id="dlg"></div></div>
+<div class="toast glass-strong" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const P={
+  sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/>',
+  film:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4"/>',
+  cc:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10a2 2 0 1 0 0 4M16 10a2 2 0 1 0 0 4"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  sparkle:'<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  gamepad:'<path d="M6 9h4M8 7v4M15 10h.01M18 8h.01"/><path d="M7 5h10a5 5 0 0 1 4.6 7l-1.4 4a2.5 2.5 0 0 1-4.3.6L14 15h-4l-1.9 1.6a2.5 2.5 0 0 1-4.3-.6l-1.4-4A5 5 0 0 1 7 5z"/>',
+  db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  chevD:'<path d="M6 9l6 6 6-6"/>',
+  warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'
+};
+const ic=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const groups=[['通用','sliders'],['播放','film'],['字幕','cc'],['查词','book'],['AI 翻译','sparkle'],['媒体库','folder'],['键位','gamepad'],['缓存','db'],['关于','about']];
+$('#groups').innerHTML=groups.map(([n,i])=>`<button class="${n==='播放'?'on':''}">${ic(i)}${n}</button>`).join('');
+
+const MODES={pc:{t:'电脑显示器',d:'普通显示器、笔记本屏幕'},tv709:{t:'电视或投影 · BT.709',d:'设备色彩空间用 BT.709 或自动'},tv2020:{t:'电视或投影 · BT.2020',d:'设备色彩空间要手动固定为 BT.2020'}};
+const init=()=>({hdr:false,plugged:true,win:'proj',
+  screens:{laptop:{name:'笔记本内置屏',info:'2560 × 1600 · 165 Hz',mode:'pc'},proj:{name:'HISENSE',info:'3840 × 2160 · 60 Hz · HDMI',mode:'pc'}}});
+let st=init();
+
+const NOTES=`<b>显示设备</b>：设置 → 播放 → “显示设备”列出现在连接的每块屏幕，各选一个类型，按屏幕分别记住（用屏幕报的型号区分）。不用先把窗口拖到投影上才能设置。<b>电脑显示器</b>（默认）：视频按电脑屏幕的 2.2 伽马换算，和现在一样。<b>电视或投影</b>：视频按 BT.1886 原样输出，和电视、投影自带的播放器一致；BT.2020 时再按 BT.2020 色域输出。选成电视或投影时弹出提示，列出要在设备菜单里手动设的项目。拔掉的屏幕不显示，再接上时恢复原来的选择。打开 Windows HDR 的屏幕由 HDR 处理，这一项暂不生效。`;
+
+function ddHtml(key,mode){
+  const items=['pc','tv709','tv2020'].map((m,i)=>`${i===1?'<div class="dd-sep"></div>':''}<div class="dd-item${m===mode?' cur':''}" data-k="${key}" data-m="${m}">${MODES[m].t}<small>${MODES[m].d}</small></div>`).join('');
+  return `<div class="dd" data-dd="${key}"><button class="dd-box"><span class="v">${MODES[mode].t}</span><span class="chev">${ic('chevD',14)}</span></button><div class="dd-menu glass-strong">${items}</div></div>`;
+}
+function hdrNote(k){return k==='proj'&&st.hdr?`<small class="warn">Windows HDR 已打开：视频按 HDR 输出，这一项在关闭 HDR 后生效</small>`:''}
+function screenKeys(){return st.plugged?['laptop','proj']:['laptop']}
+
+function render(){
+  $('#notes').innerHTML=NOTES;
+  $('#tHdr').classList.toggle('on',st.hdr);
+  $('#tPlug').classList.toggle('on',!st.plugged);
+  $('#tPlug').textContent=st.plugged?'拔掉投影':'接回投影';
+  const audio=`<div class="sec-t">音频</div><div class="list">
+    <div class="li"><div class="lab">音频输出设备</div><div class="dd"><button class="dd-box"><span class="v">HDMI（NVIDIA High Definition Audio）</span><span class="chev">${ic('chevD',14)}</span></button></div></div>
+    <div class="li"><div class="lab">音频直通（HDMI）<small>把 E-AC3 / TrueHD / DTS 原样送给功放</small></div><button class="sw on" onclick="this.classList.toggle('on')"></button></div></div>`;
+  const tail=`<div class="sec-t">进度</div><div class="list"><div class="li"><div class="lab">播到多少算看完</div><div class="dd"><button class="dd-box"><span class="v">最后 3%</span><span class="chev">${ic('chevD',14)}</span></button></div></div></div>`;
+  const rows=screenKeys().map(k=>{const s=st.screens[k];
+    return `<div class="li"><div class="lab">${s.name}<small>${s.info}${k===st.win?' · 窗口所在':''}</small>${hdrNote(k)}</div>${ddHtml(k,s.mode)}</div>`}).join('');
+  const disp=`<div class="sec-t">显示设备</div><div class="list">${rows}</div>
+    <div class="sec-foot">按屏幕分别记住；窗口拖到另一块屏幕时，视频自动换成那块屏幕的设置。拿不准就选“电脑显示器”。</div>`;
+  $('#body').innerHTML=audio+`<div style="height:0"></div>`+disp+tail;
+  bind();
+}
+
+function bind(){
+  $$('#body .dd[data-dd]').forEach(dd=>{
+    dd.querySelector('.dd-box').onclick=e=>{e.stopPropagation();const o=dd.classList.contains('open');closeDd();if(!o)dd.classList.add('open')};
+    dd.querySelectorAll('.dd-item').forEach(it=>it.onclick=e=>{e.stopPropagation();closeDd();choose(it.dataset.k,it.dataset.m)});
+  });
+}
+function closeDd(){$$('.dd.open').forEach(d=>d.classList.remove('open'))}
+document.addEventListener('click',closeDd);
+
+function choose(k,m){
+  const s=st.screens[k],prev=s.mode;
+  if(m===prev)return;
+  if(m==='pc'){s.mode='pc';render();
+    toast(prev==='tv2020'?`${s.name} 已改为电脑显示器。如果在设备菜单里把色彩空间固定成了 BT.2020，记得改回“自动”`:`${s.name} 已改为电脑显示器`);return}
+  confirmDlg(k,m,()=>{s.mode=m;render();toast(`${s.name} 已设为${MODES[m].t}`)});
+}
+
+function confirmDlg(k,m,ok){
+  const s=st.screens[k],is2020=m==='tv2020';
+  $('#dlg').innerHTML=`<h3>请在 ${s.name} 的菜单里手动设置</h3>
+    <p>“${s.name}”将按<b style="color:var(--text)">${MODES[m].t}</b>输出：视频按 BT.1886 伽马${is2020?'、BT.2020 色域':''}原样送出，由设备显示。下面几项要在电视或投影自己的菜单里设好，CineGloss 改不了：</p>
+    <ul class="steps">
+      <li><span class="k">色彩空间</span><span class="v">${is2020?'<em>手动固定为 BT.2020</em>，不要选“自动”':'BT.709 或“自动”'}</span></li>
+      <li><span class="k">伽马</span><span class="v">BT.1886（有的设备叫 2.4）</span></li>
+      <li><span class="k">画质增强</span><span class="v">关闭 AI 画质增强、超分辨率、动态对比度、运动补偿</span></li>
+    </ul>
+    ${is2020?`<div class="callout">${ic('warn',16)}<span>色彩空间没有固定为 BT.2020 时，视频颜色会偏淡、发灰。这个模式下，界面里的菜单和查词卡片会偏艳，视频不受影响。</span></div>`:''}
+    <div class="acts"><button class="btn" id="dCancel">取消</button><button class="btn accent" id="dOk">已设置好</button></div>`;
+  $('#scrim').classList.add('on');
+  $('#dCancel').onclick=()=>{$('#scrim').classList.remove('on');render()};
+  $('#dOk').onclick=()=>{$('#scrim').classList.remove('on');ok()};
+  $('#dCancel').focus();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#scrim').classList.contains('on')){$('#scrim').classList.remove('on');render()}});
+
+let tt;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),3600)}
+
+$('#tHdr').onclick=()=>{st.hdr=!st.hdr;render()};
+$('#tPlug').onclick=()=>{st.plugged=!st.plugged;if(!st.plugged&&st.win==='proj')st.win='laptop';render()};
+$('#tReset').onclick=()=>{st=init();render()};
+render();
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.Storage;
 using Xunit;
@@ -227,5 +228,31 @@ public sealed class JsonSettingsStoreTests : IDisposable
         var subtitle = new JsonSettingsStore(SettingsFile).Current.Subtitle;
         Assert.False(subtitle.ShowCueStrip);
         Assert.Equal(CueStripPlacement.WithControls, subtitle.CueStripPlacement);
+    }
+
+    [Fact]
+    public void Display_kinds_round_trip_and_keep_ids_as_written()
+    {
+        var store = new JsonSettingsStore(SettingsFile);
+        store.Update(s => s with
+        {
+            Playback = s.Playback with { DisplayKinds = new Dictionary<string, DisplayKind> { ["HEC0089"] = DisplayKind.TvBt2020 } }
+        });
+
+        Assert.Contains("\"HEC0089\": \"tvBt2020\"", File.ReadAllText(SettingsFile));
+        var playback = new JsonSettingsStore(SettingsFile).Current.Playback;
+        Assert.Equal(DisplayKind.TvBt2020, playback.DisplayKindOf("HEC0089"));
+        Assert.Equal(DisplayKind.Monitor, playback.DisplayKindOf("SDC4188"));
+        Assert.Equal(DisplayKind.Monitor, playback.DisplayKindOf(null));
+    }
+
+    [Theory]
+    [InlineData("""{"playback":{}}""")]
+    [InlineData("""{"playback":{"displayKinds":null}}""")]
+    [InlineData("""{"playback":{"displayKinds":{"HEC0089":9,"SDC4188":"monitor","":"tvBt709"}}}""")]
+    public void Missing_or_unknown_display_kinds_are_dropped(string json)
+    {
+        File.WriteAllText(SettingsFile, json);
+        Assert.Empty(new JsonSettingsStore(SettingsFile).Current.Playback.DisplayKinds);
     }
 }

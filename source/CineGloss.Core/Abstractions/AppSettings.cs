@@ -1,3 +1,4 @@
+using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 
@@ -73,6 +74,12 @@ public sealed record PlaybackSettings
     public int WatchedThresholdPercent { get; init; } = 3;
     public string AudioDevice { get; init; } = "auto";
     public bool AudioPassthrough { get; init; }
+
+    /// <summary>Screen id (see <see cref="ConnectedDisplay.Id"/>) to its kind; screens not listed are monitors.</summary>
+    public IReadOnlyDictionary<string, DisplayKind> DisplayKinds { get; init; } = new Dictionary<string, DisplayKind>();
+
+    public DisplayKind DisplayKindOf(string? displayId) =>
+        displayId is not null && DisplayKinds.TryGetValue(displayId, out var kind) ? kind : DisplayKind.Monitor;
 }
 
 public sealed record SubtitleSettings

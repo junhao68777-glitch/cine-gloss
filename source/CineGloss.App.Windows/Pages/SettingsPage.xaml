@@ -148,6 +148,8 @@
                             </controls:SettingsRow>
                         </StackPanel>
                     </Border>
+                    <TextBlock Text="显示设备" Style="{StaticResource SectionStyle}" />
+                    <controls:DisplaySettingsList />
                     <TextBlock Text="观看记录" Style="{StaticResource SectionStyle}" />
                     <Border Style="{StaticResource CgListStyle}">
                         <StackPanel>
