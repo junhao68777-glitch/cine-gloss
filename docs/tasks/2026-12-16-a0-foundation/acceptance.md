@@ -18,12 +18,14 @@
 
 ## 用户检查
 
+2026-12-19 在两台设备上用 ADB 逐项播放，用户在设备上试听、观看并在会话中反馈。
+
 | 项目 | 核对内容 | 手机 | 平板 |
 | --- | --- | --- | --- |
-| 五种音轨 | 用试做应用逐个播放 AC3、E-AC3、DTS、DTS-HD MA、TrueHD，确认能听到 | 待检查 | 待检查 |
-| HDR | 用系统播放器打开 `Movies/CineGloss-A0/hdr-bright.mp4`，再用试做应用看同一画面，比较明暗和颜色 | 待检查 | 待检查 |
-| 安卓首页 | 打开正式应用，确认首页能显示 CineGloss 和版本号 | 待检查 | 待检查 |
+| 五种音轨 | 用试做应用逐个播放 AC3、E-AC3、DTS、DTS-HD MA、TrueHD，确认能听到 | 通过。五种均听到 | 通过。五种均听到 |
+| HDR | 分别用系统播放器和试做应用播放 `hdr-bright.mp4`，比较明暗和颜色 | 未能判定。用户感觉系统播放器可能略亮。两组截图的画幅和取帧时刻不同。 | 未能判定。用户查看相近画面的截图后仍无法判断差异。 |
+| 安卓首页 | 打开正式应用，确认首页能显示 CineGloss 和版本号 | 通过。显示 CineGloss 和 `0.0.0-dev` | 通过。显示 CineGloss 和 `0.0.0-dev` |
 
-音轨和 HDR 用试验目录下的 `scripts/spike-android/Start-A0UserCheck.ps1 -Serial <设备序列号>`。脚本每项接受 `y` 或 `n`，后面可加备注。
+HDR 视频输出通过技术检查。两台设备的主观观感与实际屏幕亮度差异仍未能确认。
 
-详细数据见[记录](record.md)。CI 结果见 [PR #81 的构建记录](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/50105362498)。
+详细数据见[记录](record.md)。最新 CI 结果见 [PR #81 的构建记录](https://github.com/junhao68777-glitch/cine-gloss/actions/runs/50336778180)。

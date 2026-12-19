@@ -577,7 +577,7 @@ adb -s $usb reverse tcp:8096 tcp:8096
 **失败与回滚：** 检查失败时回到对应任务修复，只重跑失败的项。
 
 **结果：** 正式分支对齐 `origin/main` 的 `ece3bac`。Windows 构建通过，补齐样片并等待 SQLite 测试的后台写入结束后，常规测试 1,389 项通过，8 项显式测试跳过。安卓正式、自检两包均构建通过。
-两台均通过 7 项自检。正式包首页显示 CineGloss 和 `0.0.0-dev`，日志无自检输出。手机在 USB 安装被系统拒绝后，经用户允许改用 `adb install --no-incremental -r` 通过。听感、HDR 观感留用户检查。
+两台均通过 7 项自检。正式包首页显示 CineGloss 和 `0.0.0-dev`，日志无自检输出。手机改用 `adb install --no-incremental -r` 后通过。用户确认两台均能听到五种音轨，首页正常。HDR 视频层为 PQ，主观观感差异未能判定。见[验收](../acceptance.md#用户检查)。
 [草稿 PR #81](https://github.com/junhao68777-glitch/cine-gloss/pull/81) 的 `build-test` 和 `android` 均通过，已下载并核对工件中的签名 arm64 APK。
 
 ### 实施步骤
@@ -604,7 +604,8 @@ adb -s $usb reverse tcp:8096 tcp:8096
   2. 同一脚本的最后一项：HDR 片段在试做应用和系统播放器里明暗、颜色一致。
   3. 看正式应用的空白首页能打开。
 
-- [ ] **步骤 7：收尾**：用户检查完成后，把结果登记进 `acceptance.md` 并提交到同一个 PR；停止 Jellyfin；两台设备卸载 `com.cinegloss.spike`（连同里面的测试令牌）并删除 `/sdcard/Movies/CineGloss-A0/`；删除 `E:\tools\cinegloss-android\temp\a0-media\`。HDR 观感或听感不通过时，写进 `acceptance.md`，由用户决定是否影响内核选择。把“计划状态”改为“已完成”，告诉用户两个执行目录的路径，合并后可以用 `git worktree remove` 删除；`probe/a0` 分支保留到 A1 结束，供对照。
+- [x] **步骤 7：收尾**：用户检查完成后，把结果登记进 `acceptance.md` 并提交到同一个 PR；停止 Jellyfin；两台设备卸载 `com.cinegloss.spike`（连同里面的测试令牌）并删除 `/sdcard/Movies/CineGloss-A0/`；删除 `E:\tools\cinegloss-android\temp\a0-media\`。HDR 观感或听感不通过时，写进 `acceptance.md`，由用户决定是否影响内核选择。把“计划状态”改为“已完成”，告诉用户两个执行目录的路径，合并后可以用 `git worktree remove` 删除；`probe/a0` 分支保留到 A1 结束，供对照。
+  - 两台设备的试做包和样片已清理，电脑上的 A0 临时样片目录已删除。试验用 Jellyfin 已停止运行，截图及检查记录保留在本机。
 
 ## 执行交接约定
 
