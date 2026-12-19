@@ -1,0 +1,2 @@
+# Work around dotnet/runtime#121818 on affected .NET Android runtimes. References https://github.com/dotnet/runtime/issues/121818 and https://github.com/dotnet/android/issues/12994.
+MONO_THREADS_SUSPEND=coop

@@ -1,0 +1,28 @@
+name: android-ffmpeg
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/android/build-media3-ffmpeg.sh'
+      - '.github/workflows/android-ffmpeg.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ffmpeg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build Media3 FFmpeg audio extension
+        run: bash scripts/android/build-media3-ffmpeg.sh tmp/media3-ffmpeg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: media3-decoder-ffmpeg
+          path: tmp/media3-ffmpeg
+          if-no-files-found: error

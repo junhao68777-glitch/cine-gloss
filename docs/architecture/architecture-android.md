@@ -1,9 +1,9 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-16，v1.1（手势、竖屏布局和锁屏行为已由产品设计定下；v1.0 按试做结果定路线 A，播放内核先按 Media3 做，音轨测试后定案）。
+更新：2026-12-18，v1.2（登记 A0 应用骨架、播放内核、音轨、ASS 和 HDR 试验结果）。
 
-本文全部为目标规则，尚未实现。依据是两台真机上的[试做记录](../tasks/2026-12-14-android-spike/record.md)（红米 K70、小米平板 5），试做代码不合并。
+安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
 ## 1. 路线
 
@@ -24,7 +24,7 @@
 | 系统 | 最低 Android 13（API 33） |
 | 界面 | 安卓原生控件（Activity + View），不用 Compose、MAUI |
 | 视频画面 | `SurfaceView` |
-| 播放内核 | 先按 Media3 ExoPlayer 做，NuGet 绑定包 `Xamarin.AndroidX.Media3.ExoPlayer`（试做用 1.11.1）；定案条件见第 4 节 |
+| 播放内核 | Media3 ExoPlayer 加自编译的 LGPL FFmpeg 音频扩展，见第 4 节 |
 | 数据库、网络、词典 | 与 Windows 相同，直接用 Infrastructure |
 | 密钥 | `ISecretStore` 的安卓实现，用 Android Keystore |
 | 分发 | GitHub Release 发 APK，自行安装，不上商店 |
@@ -36,7 +36,7 @@
 
 ```text
 source/
-  CineGloss.App.Android/       net10.0-android；Activity、View、Media3 适配、触屏输入、Keystore、依赖注入组装
+  CineGloss.App.Android/       net10.0-android；应用入口、依赖注入组装、首页、主线程调度和计时、自检
 ```
 
 ```text
@@ -46,7 +46,7 @@ App.Android → Infrastructure → Core
 
 - 与 App.Windows 平级，两个宿主互不引用。
 - 安卓专用代码只放在 App.Android；共享项目不引用任何安卓 API，也不为安卓加条件编译。确实要扩展共享接口时，加平台无关的成员，并跑 Windows 的相关测试。
-- 安卓宿主要自己实现：页面、`IPlaybackEngine`（Media3 适配）、触屏输入、`ISecretStore`、`IUiDispatcher` 和 `ITimer`（切到安卓主线程）、数据根目录。
+- `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、主线程调度和计时器。`Home/MainActivity.cs` 显示应用名和版本。目标规则，尚未实现的部分是播放页面、`IPlaybackEngine` 的 Media3 适配、触屏输入和 `ISecretStore` 的 Keystore 实现。
 - 数据放应用私有目录，内部结构沿用 [architecture.md](architecture.md) 第 4 节；每台设备各翻各的，不同步翻译缓存。
 
 ## 4. 播放内核
@@ -63,17 +63,19 @@ App.Android → Infrastructure → Core
 
 libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3 兼顾 HDR、系统硬解和包体积，所以优先。
 
-### 4.2 定案条件
+### 4.2 音频解码
 
-Media3 默认只用系统解码器。试做只测了 E-AC3，DTS、DTS-HD、TrueHD 能否出声未知。定案前在两台设备上各测一遍，再按结果选：
+采用 Media3 1.11.1 和自编译的 FFmpeg 音频扩展。使用 `EXTENSION_RENDERER_MODE_ON`，让系统解码器优先。A1 接入正式播放项目。
 
-| 结果 | 做法 |
-| --- | --- |
-| 系统能解 | 只用 Media3 |
-| 系统不能解 | 先评估 Media3 的 FFmpeg 音频扩展：支持 DTS（`dca`）和 TrueHD，但不在 Maven 上发布，要自行编译并自写绑定，许可证按 C-01 的要求选 LGPL 配置 |
-| 扩展行不通 | libmpv 作后备内核，只在音轨无法解码时使用 |
+| 音轨 | 红米 K70 | 小米平板 5 |
+| --- | --- | --- |
+| AC3 | 系统 `c2.dolby.eac3.decoder.ac3` | 系统 `OMX.dolby.ac3.decoder` |
+| E-AC3 | 系统 `c2.dolby.eac3.decoder.eac3` | 系统 `OMX.dolby.eac3.decoder` |
+| DTS | FFmpeg `dca` | FFmpeg `dca` |
+| DTS-HD MA | FFmpeg `dca` | FFmpeg `dca` |
+| TrueHD | FFmpeg `truehd` | FFmpeg `truehd` |
 
-libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-android 动态库是 GPL 构建，不能分发。
+五种音轨均被选中并报告 6 声道。DTS-HD MA 样片的音频通过日志判据，视频在两台设备分别掉 75、80 帧。扩展通过 [build-media3-ffmpeg.sh](../../scripts/android/build-media3-ffmpeg.sh) 构建，固定 Media3、FFmpeg 提交和 NDK 26.1.10909125。AAR 的 FFmpeg 配置是 LGPL 2.1 或更高版本，随工件附源码提交号和许可文本。16 KB 页对齐未通过工具链检查，两台试验机使用 4 KB 页。
 
 ### 4.3 适配规则
 
@@ -85,6 +87,8 @@ libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-a
 
 ## 5. 播放页
 
+目标规则，尚未实现。
+
 - **全屏**：播放页使用无标题栏主题，隐藏系统栏。Android 15 起内容默认延伸到系统栏下面，试做应用保留了标题栏，K70 横屏时画面顶部和置顶字幕被它盖住。
 - **画面比例**：`SurfaceView` 的大小由视频宽高比和容器算出，居中留黑边。直接铺满时，Media3 和 libmpv `embed` 会把画面拉伸到屏幕比例。
 - **播放器不跟着页面销毁**：播放器由比 Activity 活得久的对象持有；播放页自行处理方向和屏幕尺寸变化，不让系统重建页面。试做中日志显示 K70 解锁时页面重建、视频重新打开，解锁后的短闪很可能由此而来，按本条实现后复测。
@@ -93,16 +97,19 @@ libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-a
 
 ## 6. 字幕与查词
 
+目标规则，尚未实现。
+
 - 学习模式的字幕由叠在 `SurfaceView` 上方的原生 `TextView` 绘制，数据来自共享的字幕读取器，不用播放内核的字幕输出。英文在上，译文在下。
 - 点词：用 `Layout` 的行和字符位置换算出点中的字符，再对应到 `CueText.Segment` 的单词段；释义卡内容来自 `ILexicon`。
 - 模糊译文用 `RenderEffect`，点按后显示，换句后恢复。
 - 手势和点词的判定规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势识别放在 App.Android，识别结果转成共享的播放和查词命令。
-- ASS 样式：Media3 官方列出支持 SSA/ASS，特效还原程度未测。原样模式怎么显示 ASS，与内核一起定。
+- ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异。libass OpenGL 在平板上未显示字幕，手机在试做桥接处退出。A2 前由用户决定接受差异或取消安卓原样模式。
+- HDR 输出：明亮 4K HEVC 片段在两台设备上都输出 `BT2020_ITU_PQ`，约 25 秒采样各掉 0 帧。明暗和颜色还需与系统播放器目测对照。
 
-### 6.1 先要解决的问题
+### 6.1 并发读取和运行时
 
-- **边播边读字幕时闪退**：平板 5 上一边播放（libmpv `embed`）一边经 HTTP 读内封字幕时，主线程被 .NET 运行时中止，信息为 `Cannot transition thread … from RUNNING with DONE_BLOCKING`。只出现过一次，原因未知；试做改为播放前读完来绕开。正式版必须能边播边读，所以 A0 先用 Media3 和 libmpv 分别尝试复现，查明原因后再往上做功能。
-- **字幕读取慢**：经 USB 转发从 8.6 GB 的文件读中英两条轨，平板 5 用了 145 秒，K70 用了 111 秒。读取代码与 Windows 相同，要读遍分散在整个文件里的字幕块。无线网络下的耗时要实测，再决定是否优化共享的读取器。
+- 原闪退在本次条件下未复现。平板的 default 试验包另有一次无调用栈的 SIGSEGV。正式宿主使用 `MONO_THREADS_SUSPEND=coop`。等 [dotnet/runtime#121818](https://github.com/dotnet/runtime/issues/121818) 修复且宿主升级至含修复的版本后，再复测并评估移除。
+- Media3 播放时两台设备各读取 20 次，mpv 对照各 5 次，字幕哈希全部匹配。USB 和校园网 Wi-Fi 的读取结果通过校验，共享读取器沿用原实现，A2 评估媒体服务器字幕接口。
 
 ## 7. 打包
 
@@ -117,13 +124,13 @@ libmpv 若随包发布，必须使用 LGPL 构建（C-01）；试做用的 mpv-a
 - 安卓宿主在红米 K70 和小米平板 5 上按清单验证，两台的系统版本、屏幕类型和宽高比不同，播放页改动两台都要测。
 - 设备经 USB 用 `adb reverse` 访问电脑上的 Jellyfin，不需要局域网，也不改防火墙。
 - 小米系统默认不允许 `adb` 注入点按，自动检查由应用内的调试入口触发；调试入口不进正式版。
+- 构建时设 `-p:CineGlossSelfTest=true`，安装并打开首页。用 `adb logcat -s CGSELFTEST:I` 查主线程调度、计时器、设置、SQLite、日志和运行时挂起模式，全部通过时输出 `done failed=0`。
 - HDR 观感用明亮的 HDR 片源与系统播放器对比；试做用的片段太暗，不适合判断。
 
 ## 9. 待定
 
 | 项 | 什么时候定 |
 | --- | --- |
-| Media3 能否覆盖 DTS、TrueHD（第 4.2 节） | A0（[roadmap-android.md](../roadmap/roadmap-android.md)） |
-| 边播边读字幕的闪退原因（第 6.1 节） | A0 |
+| 原样模式是否接受 Media3 渲染差异 | A2 开始前 |
 | 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
 | WebDAV（两端共用） | 单独立项 |
