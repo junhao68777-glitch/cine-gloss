@@ -23,7 +23,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a1a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a1a/server-library`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a1a/server-library`；基线：`984e066`
 
 **本计划：** 合并前在 `E:\watch\tmp\worktrees\a1-design\docs\tasks\2026-12-20-a1a-server-library\plan\plan.md`；合并到 `main` 后以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
 
@@ -231,13 +231,13 @@
 
 **失败与回滚：** 纯本地改动，修复后重跑本任务检查。用户还没生成密钥不影响本任务完成（只验证调试密钥路径），发布密钥路径在 T07 步骤 2 验证。
 
-**结果：** 未完成
+**结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。发布密钥生成和 Secrets 上传被自动策略拒绝，发布签名未验证。提交 `7df3782`。
 
 ### 实施步骤
 
-- [ ] **步骤 1：检查开始条件**：两台设备 `adb devices` 可见；看不到时先做不需要设备的任务，T03 步骤 1 之前再查。
-- [ ] **步骤 2：工程属性**：在 csproj 加一个 `PropertyGroup`，条件为 `'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''`，设 `AndroidKeyStore=true`、`AndroidSigningKeyStore=$(CINEGLOSS_ANDROID_KEYSTORE)`、`AndroidSigningKeyAlias=cinegloss`、`AndroidSigningStorePass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`、`AndroidSigningKeyPass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`。
-- [ ] **步骤 3：`Use-AndroidToolchain.ps1`**：末尾加：`$signing = Join-Path $toolchainRoot 'signing'`；`cinegloss-release.p12` 和 `keypass.txt` 都存在时设两个环境变量，否则把两个变量清空，并输出一行“Android release key not found; builds use the debug key.”。
+- [x] **步骤 1：检查开始条件**：两台设备 `adb devices` 可见；看不到时先做不需要设备的任务，T03 步骤 1 之前再查。
+- [x] **步骤 2：工程属性**：在 csproj 加一个 `PropertyGroup`，条件为 `'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''`，设 `AndroidKeyStore=true`、`AndroidSigningKeyStore=$(CINEGLOSS_ANDROID_KEYSTORE)`、`AndroidSigningKeyAlias=cinegloss`、`AndroidSigningStorePass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`、`AndroidSigningKeyPass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`。
+- [x] **步骤 3：`Use-AndroidToolchain.ps1`**：末尾加：`$signing = Join-Path $toolchainRoot 'signing'`；`cinegloss-release.p12` 和 `keypass.txt` 都存在时设两个环境变量，否则把两个变量清空，并输出一行“Android release key not found; builds use the debug key.”。
 - [ ] **步骤 4：`New-SigningKey.ps1`**（用户运行，执行者只写和读）：
   - 参数 `-Root`（默认 `$env:CINEGLOSS_ANDROID_TOOLCHAIN`）。目标目录 `<Root>\signing`；`cinegloss-release.p12` 已存在时抛出 “Release key already exists; never regenerate it.” 并退出。
   - `Read-Host -AsSecureString` 读两次口令，不一致或少于 12 个字符时报错退出。口令转成明文后只写进 `<Root>\signing\keypass.txt`（UTF-8 无 BOM、无换行），不打印。
@@ -246,8 +246,8 @@
     - `[Convert]::ToBase64String([IO.File]::ReadAllBytes('<p12>')) | gh secret set ANDROID_KEYSTORE_BASE64`
     - `Get-Content -Raw '<keypass.txt>' | gh secret set ANDROID_KEY_PASSWORD`
   - 写完后告诉用户运行它（见“开始前用户要做的事”第 1 项），然后继续后面的任务，不等用户。
-- [ ] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（`printf '%s'`，不带换行），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
-- [ ] **步骤 6：本机构建检查并提交**：运行目录为执行目录。
+- [x] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（`printf '%s'`，不带换行），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
+- [x] **步骤 6：本机构建检查并提交**：运行目录为执行目录。
 
 ```powershell
 $env:CINEGLOSS_ANDROID_TOOLCHAIN='E:\tools\cinegloss-android'; . scripts/android/Use-AndroidToolchain.ps1

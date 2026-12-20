@@ -27,6 +27,7 @@
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Xamarin.AndroidX.Core" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />

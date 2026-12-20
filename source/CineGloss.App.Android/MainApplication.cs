@@ -1,8 +1,8 @@
 using Android.App;
 using Android.OS;
 using Android.Runtime;
-using Android.Util;
 using CineGloss.Core.Abstractions;
+using CineGloss.App.Android.Diagnostics;
 
 namespace CineGloss.App.Android;
 
@@ -17,25 +17,9 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership transfer) 
         Services = new AppServices(FilesDir!.AbsolutePath);
         var log = Services.Get<IAppLog>();
 
-        AppDomain.CurrentDomain.UnhandledException += (_, args) => WriteCrash(log, args.ExceptionObject);
-        AndroidEnvironment.UnhandledExceptionRaiser += (_, args) => WriteCrash(log, args.Exception);
+        CrashRecorder.Install(log);
+        _ = Task.Run(() => new ExitHistoryReader(this, log, Services.Get<ISettingsStore>())
+            .RunAsync(CancellationToken.None));
         log.Write("app.started", $"version={AppVersion.Informational} android={Build.VERSION.Release}");
-    }
-
-    private static void WriteCrash(IAppLog log, object failure)
-    {
-        var fields = $"type={failure.GetType().Name}";
-        try
-        {
-            log.Write("app.crashed", fields);
-        }
-        catch (IOException)
-        {
-            Log.Error("CineGloss", $"app.crashed {fields}");
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Log.Error("CineGloss", $"app.crashed {fields}");
-        }
     }
 }
