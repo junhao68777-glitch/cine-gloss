@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <ApplicationId>com.cinegloss.app</ApplicationId>
+    <ApplicationTitle>CineGloss</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CineGlossSelfTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);CINEGLOSS_SELFTEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <AndroidEnvironment Include="Environment.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
+    <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
+    <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
+  </ItemGroup>
+</Project>

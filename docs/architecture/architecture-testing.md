@@ -1,0 +1,16 @@
+# 架构：测试策略
+
+用途：各项目的自动测试、测试夹具和真机检查范围。模块边界见[架构总览](architecture.md)。
+更新：2026-12-18（从架构总览移出测试策略，补安卓自检）。
+
+| 项目 | 做法 |
+| --- | --- |
+| Core | 单元测试覆盖批次规划、校验、换行修复、重试与拆分、缓存身份、文件名识别、选轨评分、分词与短语匹配、光标吸附。模型响应用固定 JSON 夹具，经假 `IChatTransport` 返回，包括截断、缺 ID、乱序、429 等情形。另有一个测试检查[架构总览](architecture.md)第 2 节的项目依赖方向。 |
+| Infrastructure | SQLite 用临时文件库测迁移和仓储。MKV、MP4 读取器用 `scripts/` 生成的合成样片，台词自写，符合 C-02。HTTP 客户端用假 `HttpMessageHandler`，夹具含不带 `Cues` 的副本。Header stripping 压缩用测试里构造的 EBML 块覆盖。`MpvPlaybackEngine` 用合成样片在 `vo=null`、`ao=null` 下做打开、时长、轨道、跳转、切轨和倍速的集成测试。 |
+| Presentation | 用立即执行的 `IUiDispatcher` 和假 `ITimer` 测显示模式、单句译文、控制栏淡出、返回顺序、翻译主按钮状态、查词卡片内容。 |
+| DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并和写库。全量词典的覆盖率和耗时用显式测试。 |
+| Installer | 用假磁盘、假 Velopack 安装器和临时目录测位置规则、内嵌数据读取、暂存与恢复数据、移动旧数据。真实安装、重装、卸载由 `scripts/Test-InstallerScenarios.ps1` 验证。 |
+| App.Windows | 用里程碑验收清单在真机检查播放、HDR 和手柄。验收清单放在 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`，见[路线图](../roadmap/roadmap.md)。 |
+| App.Android | 独立构建任务生成 APK。真机自检验证主线程调度、计时、设置、SQLite、日志和运行时挂起模式。播放和字幕的设备检查见[安卓架构](architecture-android.md)第 8 节。 |
+
+自动测试使用夹具和替身，运行时无需 API Key（NFR-04）。

@@ -1,15 +1,16 @@
 # 架构：构建、发布与更新
 
 用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标、安装程序；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
-更新：2026-12-05，v1.4（第 6 节记录安装版默认后台下载和关闭开关后的手动流程；v1.3 第 6 节加自动下载更新的目标规则；v1.2 加第 10 节安装程序，第 3、7、8 节随之改写；v1.1 加第 9 节软件图标；v1.0 为写 M7 计划时从 architecture.md 第 6、8 节移出并补全发布、许可文件、libmpv 源码和自动更新）。
+更新：2026-12-18，v1.5（登记安卓 CI 与 FFmpeg 音频扩展构建）。
 
 ## 1. CI
 
 已实现（M0）。
 
-GitHub Actions，`windows-latest`：
+GitHub Actions 工作流：
 
-- `ci.yml`：推送到 `main` 和每个 PR 的提交，构建全部项目、运行全部测试；只改文档（`docs/**`、`**/*.md`）的提交跳过；同一分支有新提交时取消旧的运行。
+- `ci.yml` 在推送到 `main` 或更新 PR 时触发。只改文档的提交跳过，同一分支的新提交取消旧运行。`build-test` 在 `windows-latest` 构建 Windows 解决方案并运行全部常规测试。`android` 在 `ubuntu-latest` 安装锁定的 Android 工作负载，使用 runner 的 Android SDK 和 JDK 21 构建 arm64 APK，上传 `cinegloss-android-debug` 工件。
+- `android-ffmpeg.yml` 在音频扩展脚本或工作流变更时触发，也可手动触发。Ubuntu runner 上构建固定版本的 Media3 FFmpeg AAR，上传扩展、许可文本、源码提交号和校验值。
 - `package-smoke.yml`：手动触发，或 PR 改到打包脚本时触发；打包并检查能启动。
 - `release.yml`：推送 `v*` tag 时执行第 3 节的发布流程（NFR-05）。已实现（M7 T04）。
 

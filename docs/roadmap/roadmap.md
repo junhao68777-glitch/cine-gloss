@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：两端共用的入口：Windows 和安卓各有哪些里程碑，以及每个任务的开发流程。各里程碑的任务、验收、需求覆盖和风险见 [roadmap-windows.md](roadmap-windows.md)、[roadmap-android.md](roadmap-android.md)；不写需求理由（见 [requirements.md](../requirements/requirements.md)）、界面（见 [product-design/](../product-design/product-design.md)）和技术方案（见 [architecture/](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-16，v2.0（按平台拆成三份，加安卓里程碑 A0～A6；更早的版本见 git 历史）。
+更新：2026-12-18（同步 Windows 与安卓的 CI 作业）。
 
 ## 1. 里程碑
 
@@ -49,9 +49,9 @@
 
 ### 2.2 CI
 
-GitHub Actions，`windows-latest`：
+GitHub Actions 的 `ci.yml` 在推送到 `main` 或更新 PR 时运行。只改文档的提交跳过，同一分支的新提交取消旧运行。
 
-- 推送到 `main` 和每个 PR 的提交：构建 Windows 端全部项目，运行全部测试；安卓应用由 A0 加的单独任务构建；只改文档的提交跳过；同一分支有新提交时取消旧的运行。没开 PR 的分支推送不触发。
+- `build-test` 在 `windows-latest` 构建 Windows 解决方案并运行全部常规测试。`android` 在 `ubuntu-latest` 构建安卓应用并上传 arm64 APK。
 - 手动触发的打包试跑（M0）；`v*` tag 触发发布流程（M7，见 [architecture-release.md](../architecture/architecture-release.md)）。
 
 ### 2.3 测试与真机检查

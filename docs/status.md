@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-20（加显示设备类型任务）。
+更新：2026-12-20（登记 A0 双设备用户检查；加显示设备类型任务）。
 
 ## 阶段
 
@@ -11,7 +11,7 @@
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-visual.md](product-design/product-design-visual.md)、[product-design-settings.md](product-design/product-design-settings.md)、[product-design-player.md](product-design/product-design-player.md)、[product-design-player-translation.md](product-design/product-design-player-translation.md)、[product-design-player-translation-trace.md](product-design/product-design-player-translation-trace.md)、[product-design-keys.md](product-design/product-design-keys.md)、[product-design-sources.md](product-design/product-design-sources.md)、[prototypes/](product-design/prototypes/)。整体换肤（参考 Infuse）、翻译请求记录和自定义键位已定稿，外观原型为 [restyle.html](product-design/prototypes/restyle.html) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放、输入、媒体库、查词、翻译、发布、安卓）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | [路线图](roadmap/roadmap.md)（M0～M7，见 [roadmap-windows.md](roadmap/roadmap-windows.md)）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。M3（查词）[完成](tasks/2026-11-28-m3-lookup/acceptance.md)，用户检查 U01～U03 通过。M4（翻译）[完成](tasks/2026-11-28-m4-translation/acceptance.md)，用户检查 U01～U03 通过。M5（手柄）[完成](tasks/2026-11-29-m5-gamepad/acceptance.md)，用户检查 U01～U05 通过。M6（媒体库）[完成](tasks/2026-11-29-m6-library/acceptance.md)，用户检查 U01～U05 通过。M7（发布）[完成](tasks/2026-11-29-m7-release/acceptance.md)，[v1.0.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0)。新安装程序（选择安装位置，NFR-08）[完成](tasks/2026-11-29-installer/record.md)，[v1.1.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.1.0)。字幕与查词打磨（控制栏唤出、换行合并、指向范围与不吸附、查词跟手、模糊遮挡译文、句子条）[完成](tasks/2026-11-30-subtitle-lookup-polish/acceptance.md)，用户检查 U01～U05 通过；翻译面板小改（标签页改名为“字幕”“翻译”、后台任务进度条不再跳动、面板里选模型和思考强度）与整体换肤（配色和 Inter、思源黑体随包，播放页和右侧面板、“翻译”页，浏览页，设置页和图标动效，补全 TMDB 资料）均已完成并合并，[v1.2.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.2.0)。翻译请求记录与“请求与回复”页（TRN-22）[完成](tasks/2026-12-01-translation-trace/acceptance.md)并合并，同步包含多说话人换行校验优化、暂停不唤出控制栏与手柄键位调整，[v1.3.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.3.0)。 |
-| 安卓版（S3） | 已立项：.NET for Android + 安卓原生控件，复用三个共享项目，播放内核先按 Media3 做，见 [architecture-android.md](architecture/architecture-android.md)。真机试做[完成](tasks/2026-12-14-android-spike/record.md)。需求完成：[requirements-android.md](requirements/requirements-android.md)；产品设计完成：[product-design-android.md](product-design/product-design-android.md)，原型 [android.html](product-design/prototypes/android.html)。里程碑 A0～A6 已拆，见 [roadmap-android.md](roadmap/roadmap-android.md)，A0 未开始 |
+| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md) |
 
 ## 未完成
 
@@ -27,9 +27,10 @@
 - 参考译文的手柄操作、外挂字幕时间对不上时的界面、原型观感和译文自然度留待用户检查。见[参考译文验收](tasks/2026-12-05-reference/acceptance.md#用户检查)。
 - 中文字幕轨的手柄选择、中文字幕字号行距和位置的观感、其他中文命名剧集的识别留待用户检查。见[中文影视验收](tasks/2026-12-13-chinese-media/acceptance.md#用户检查)。
 - 媒体服务器的异机发现和进度同步、手柄操作、离线提示观感、大库同步耗时和 HDR 输出留待用户检查。见 [SRC-01 验收](tasks/2026-12-13-media-server/acceptance.md#用户检查)。
-- 安卓：平板 5 边播边读字幕时出现过一次运行时闪退，原因未查明；DTS、TrueHD 音轨能否用 Media3 播放未测；HDR 观感未与系统播放器对照。见 [architecture-android.md](architecture/architecture-android.md) 第 4.2、6.1 节。
+- 安卓：平板 default 包压测的无调用栈 SIGSEGV 待查。加音频扩展后 DTS-HD MA 样片掉帧，JNI 16 KB 对齐和手机 S06E03 一分钟对照待验证。两台 HDR 主观差异均未能判定，视频层 PQ 已通过技术检查。两台音轨听感通过。ASS 原样模式由用户在 A2 前决定。
 
 ## 进行中任务
+
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
@@ -39,4 +40,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓（S3）开始 [A0](roadmap/roadmap-android.md)：先写详细计划；A0 搭应用骨架和 CI，并解决上面“未完成”里的闪退和音轨两项。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一项为 A1 连接服务器与播放。
