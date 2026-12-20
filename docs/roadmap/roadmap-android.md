@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
 用途：安卓首发版里程碑 A0～A6 的任务、验收标准、需求覆盖、风险与预案；里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-16，v1.0（首发版拆为 7 个里程碑）。
+更新：2026-12-20，v1.2（按 A0 结果补 FFmpeg 音频扩展的接入和 libass 重测；v1.1 加页面定稿和安卓控件两步；v1.0 首发版拆为 7 个里程碑）。
 
 ## 1. 任务
 
@@ -14,6 +14,13 @@
 - 竖屏字幕列表和横屏字幕一起在 A2 做，两种布局共用同一份字幕状态，分开做要返工。
 
 设置页每个里程碑只加自己用到的项，A5 补齐其余。
+
+### 页面样式怎么保证
+
+样式由负责设计的会话定好并写成控件，按计划执行的 agent 只拼页面，不自己定样式。分两步，都由负责设计的会话完成：
+
+1. **页面定稿**（A1 开始前完成）：补齐原型里还没有的页面：海报墙、详情页、搜索、最近观看、连接媒体服务器、“请求与回复”；每页补上加载、出错、空白和离线状态。颜色、字体沿用 [product-design-visual.md](../product-design/product-design-visual.md)。按两台设备的实际尺寸导出参考图，由用户确认。
+2. **安卓控件**（A1 的第一个任务 a1/ui-kit）：把颜色、字号、间距、按钮、卡片、菜单、面板、对话框、释义卡写成一套控件，在真机上对照参考图调好。之后的任务只用这套控件拼页面，不自行写颜色和尺寸；缺控件时先加进这一套再用。
 
 ### A0 骨架与技术定案
 
@@ -31,9 +38,10 @@ A0 收尾时，[architecture-android.md](../architecture/architecture-android.md
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
+| a1/ui-kit | 安卓控件：颜色、字号、间距集中定义，按钮、卡片、菜单、面板、对话框、释义卡等控件，字体随包；一个只在调试版里有的样式页列出全部控件和状态 | 样式页在两台设备上的截图与定稿参考图一致，用户确认；页面代码里不出现写死的颜色和字号 |
 | a1/server-connect | 密钥存储；连接媒体服务器的三步流程、服务器列表、选择媒体库、断开、登录失效（UX-AND-06、[product-design-sources.md](../product-design/product-design-sources.md) 第 1 节）；允许 HTTP 地址 | 连上一台 Jellyfin 和一台 Emby；凭证在设置文件、数据库、日志里都搜不到（TRN-02） |
 | a1/library-basic | 手机底部导航和平板顶部导航的骨架、返回规则、海报墙、详情页（能选集播放）、离线标记（UX-AND-01～UX-AND-05 的基本部分、UX-SRC-18、UX-SRC-19） | 能浏览服务器上的电影和按季分组的剧集；关掉服务器后有离线提示，不闪退 |
-| a1/playback-engine | 用 Media3 实现 `IPlaybackEngine`：认证头、跳转、倍速、音轨选择、断网重连（第 4.3 节、UX-SRC-22） | 播放两台服务器上的 4K HDR 影片；自动选中英语音轨而不是配音；PLY-04、PLY-05 |
+| a1/playback-engine | 用 Media3 实现 `IPlaybackEngine`：认证头、跳转、倍速、音轨选择、断网重连（第 4.3 节、UX-SRC-22）；接入 A0 编出的 LGPL FFmpeg 音频扩展并登记许可证，动态库按 16 KB 内存页对齐（第 4.2 节） | 播放两台服务器上的 4K HDR 影片；自动选中英语音轨而不是配音；DTS、TrueHD 实片能出声，掉帧不比 E-AC3 多；扩展通过 16 KB 对齐检查；PLY-04、PLY-05 |
 | a1/player-page | 全屏和画面比例；横屏控制栏、竖屏上半部分；横竖切换时不重建播放器（第 5 节、UX-AND-12～UX-AND-14） | AND-03 中连续切换 5 次的部分；21:9 和 4:3 片源不拉伸、不被系统栏遮挡 |
 | a1/pause-rules | 锁屏、切走、来电、耳机断开时暂停；播放时不熄屏；断点续播、观看历史、把进度写回服务器（UX-AND-36、PLY-10、PLY-11、UX-SRC-24） | AND-04；K70 连续解锁 5 次不闪黑、不重新加载 |
 | a1/screen-gestures | 显示和隐藏控制栏、双击中间、左右滑调进度、上下滑调亮度和音量、按住 2 倍速（UX-AND-23、UX-AND-25～UX-AND-29） | 手势判定规则有测试；用户在两台设备上确认手感，不和系统返回手势冲突 |
@@ -44,7 +52,7 @@ A0 收尾时，[architecture-android.md](../architecture/architecture-android.md
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
 | a2/subtitle-load | 打开视频后边播边读字幕，显示进度；自动选轨、字幕轨菜单、中文字幕轨只显示、字幕缓存（UX-AND-20、SUB-01、SUB-08） | AND-09；同一视频第二次打开直接用缓存 |
-| a2/subtitle-view | 横屏字幕叠层、三种显示模式并记住选择、字号、控制栏出现时上移、ASS 原样模式（UX-AND-19、SUB-03、SUB-04） | SUB-03；显示模式切换即时生效；字幕和控制栏不互相遮挡 |
+| a2/subtitle-view | 横屏字幕叠层、三种显示模式并记住选择、字号、控制栏出现时上移、ASS 原样模式（先修好 libass 接入并重测，见 [architecture-android.md](../architecture/architecture-android.md) 第 6 节）（UX-AND-19、SUB-03、SUB-04） | SUB-03；显示模式切换即时生效；字幕和控制栏不互相遮挡 |
 | a2/portrait-list | 竖屏字幕列表、自动滚动和“回到当前句”、竖屏画面上的字幕开关、句子条（UX-AND-15、UX-AND-16、UX-AND-30、SUB-10） | AND-03 全部；滚动列表后不被自动滚动拉走；点任意一句跳到该句 |
 | a2/cue-navigation | 上一句、下一句、双击左右两侧和它的设置、单句循环（UX-AND-24、PLY-06、PLY-07） | 跳转后位置等于该句开始时间 |
 | a2/side-panel | 横屏右侧面板和“字幕”标签页（UX-AND-17） | 打开面板时画面缩到左边，播放不中断 |

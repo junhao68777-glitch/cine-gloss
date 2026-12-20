@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-18，v1.2（登记 A0 应用骨架、播放内核、音轨、ASS 和 HDR 试验结果）。
+更新：2026-12-20，v1.3（ASS 原样模式改为先修好 libass 接入再测；v1.2 登记 A0 应用骨架、播放内核、音轨、ASS 和 HDR 试验结果）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -103,7 +103,7 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 - 点词：用 `Layout` 的行和字符位置换算出点中的字符，再对应到 `CueText.Segment` 的单词段；释义卡内容来自 `ILexicon`。
 - 模糊译文用 `RenderEffect`，点按后显示，换句后恢复。
 - 手势和点词的判定规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势识别放在 App.Android，识别结果转成共享的播放和查词命令。
-- ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异。libass OpenGL 在平板上未显示字幕，手机在试做桥接处退出。A2 前由用户决定接受差异或取消安卓原样模式。
+- ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异。libass-android 未能接入，结果不能说明 libass 本身不行：手机上的退出来自试做的桥接代码把全局 JNI 引用当作局部引用释放；平板上 OpenGL 方式不显示字幕，原因未查明；`OVERLAY_CANVAS` 方式没有测。A2 先修好桥接，用两种方式重测样片；仍不满足时，再由用户在接受 Media3 的渲染差异和取消安卓原样模式之间选。
 - HDR 输出：明亮 4K HEVC 片段在两台设备上都输出 `BT2020_ITU_PQ`，约 25 秒采样各掉 0 帧。明暗和颜色还需与系统播放器目测对照。
 
 ### 6.1 并发读取和运行时
@@ -131,6 +131,6 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 
 | 项 | 什么时候定 |
 | --- | --- |
-| 原样模式是否接受 Media3 渲染差异 | A2 开始前 |
+| 原样模式用 libass 还是 Media3 自带渲染（第 6 节） | a2/subtitle-view 重测 libass 之后 |
 | 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
 | WebDAV（两端共用） | 单独立项 |
