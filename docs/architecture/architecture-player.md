@@ -1,9 +1,9 @@
 # 架构：播放、字幕与输入
 
-用途：播放内核嵌入、HDR、音频、字幕提取与显示、单词命中与查词卡片的技术方案；输入（键盘、手柄、虚拟光标）见 [architecture-input.md](architecture-input.md)，总览见 [architecture.md](architecture.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，媒体库见 [architecture-library.md](architecture-library.md)。
-更新：2026-12-13，v1.20（3.3 加中文字幕轨与自动选轨。v1.19 第 5 节输入拆到 architecture-input.md；3.4 加换行合并、模糊遮挡、句子条，3.5 改为扩大的指向范围、字幕位置锁定和查词计时；v1.18 把第 6 节媒体库拆到 architecture-library.md）。
+用途：播放内核嵌入、音频、字幕提取与显示、单词命中与查词卡片的技术方案；输入（键盘、手柄、虚拟光标）见 [architecture-input.md](architecture-input.md)，总览见 [architecture.md](architecture.md)，HDR 和显示设备类型见 [architecture-player-display.md](architecture-player-display.md)，查词见 [architecture-lexicon.md](architecture-lexicon.md)，翻译见 [architecture-translation.md](architecture-translation.md)，媒体库见 [architecture-library.md](architecture-library.md)。
+更新：2026-12-20，v1.21（1.2 节 HDR 移到 architecture-player-display.md，并加显示设备类型；v1.20 3.3 加中文字幕轨与自动选轨；更早的版本见 git 历史）。
 
-## 1. 视频输出（PLY-01、PLY-02、PLY-09）
+## 1. 视频输出（PLY-01、PLY-02、PLY-09、PLY-12）
 
 已实现（M1、M2）。
 
@@ -19,9 +19,8 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 | `d3d11-output-mode` | `composition` | 不建窗口 |
 | `d3d11-composition-size` | 面板的物理像素尺寸 | 之后随面板尺寸更新 |
 | `hwdec` | `auto-safe` | 本机实测走 D3D11VA |
-| `target-colorspace-hint` | `yes` | 交换链按目标设置色彩空间 |
 | `target-colorspace-hint-mode` | `target` | 明确按应用提供的目标显示属性设置交换链 |
-| `target-trc`、`target-prim`、`target-peak` | 见 1.2 | 开播和运行中更新使用同一组目标值 |
+| `target-colorspace-hint`、`target-trc`、`target-prim`、`target-peak` | 见 1.2 | 开播和运行中更新使用同一组目标值 |
 | `sub-visibility`、`secondary-sub-visibility` | `no` | 学习模式下字幕由应用画，见 3.4 |
 | `keep-open` | `yes` | 播完停在最后一帧，由应用处理“看完” |
 | `input-default-bindings`、`input-vo-keyboard`、`osc` | `no` | 输入只由应用处理 |
@@ -34,16 +33,9 @@ libmpv 用 gpu-next 渲染，但不创建窗口，而是用 composition 模式�
 
 命令行 `CineGloss.exe <视频路径>` 直接打开播放页。
 
-### 1.2 HDR 与显示器亮度
+### 1.2 HDR 与显示设备类型
 
-composition 模式下 mpv 无法查询交换链的目标显示器信息；未知目标会被当作 HDR，因此 Windows HDR 关闭时，默认输出仍可能是 PQ。应用用 `target-colorspace-hint=yes` 和 `target-colorspace-hint-mode=target` 明确指定目标，再由 `MpvVideoOptions.ForDisplay` 统一提供开播及运行时目标：
-
-1. 窗口中心所在的 DXGI 输出：读 `IDXGIOutput6` 的 `ColorSpace`；值为 `RGB_FULL_G2084_NONE_P2020` 时视为 HDR 开启，再读 `MaxLuminance`。
-2. HDR 开启：`target-trc=auto`、`target-prim=auto`；有效 `MaxLuminance` 四舍五入为整数并限制在 libmpv 支持的 10～10000 尼特，写入 `target-peak`，否则为 `auto`。
-3. HDR 关闭：`target-trc=bt.1886`、`target-prim=bt.709`、`target-peak=auto`，令 HDR 片源映射至 SDR。D3D11 实测 SDR 交换链为 `RGB_FULL_G22_NONE_P709`，视频目标读回 `gamma2.2`、BT.709、203 尼特（mpv 的 SDR 参考峰值）；用户确认按非 PQ 的 SDR/G22 输出验收。
-4. 窗口移动或缩放后中心所在显示器变了（`AppWindow.Changed`）、`WM_DISPLAYCHANGE` 或显示器高级颜色信息变化时，重新读显示状态，并通过同一组选项更新正在播放的引擎。
-
-色调映射、色域映射等参数用 mpv 默认值，不开放给用户。
+按窗口所在屏幕的 Windows HDR 状态和用户选的显示设备类型（电脑显示器 / 电视或投影）决定 `target-colorspace-hint`、`target-trc`、`target-prim`、`target-peak`，开播和运行中用同一组值，见 [architecture-player-display.md](architecture-player-display.md)。
 
 ### 1.3 播放控制与状态
 

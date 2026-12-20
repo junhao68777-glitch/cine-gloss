@@ -65,7 +65,8 @@ public sealed partial class PlayerPage : Page
     private ISettingsStore? settingsStore;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? translationLeaveTimer;
     private int? pointedTranslationCue;
-    private DisplayHdrMonitor? hdrMonitor;
+    private WindowDisplayMonitor? displayMonitor;
+    private DisplayKind? appliedDisplayKind;
     private IDisposable? startupObservation;
     private Task? closing;
     private PlayerViewModel? viewModel;
@@ -174,21 +175,24 @@ public sealed partial class PlayerPage : Page
         var log = services.GetRequiredService<IAppLog>();
         appLog = log;
         var (width, height) = SwapChainBinder.PixelSize(VideoPanel);
-        hdrMonitor = new DisplayHdrMonitor(app.MainWindow);
+        displayMonitor = new WindowDisplayMonitor(app.MainWindow);
         settingsStore = services.GetRequiredService<ISettingsStore>();
         settingsStore.Changed += OnSubtitleSettingsChanged;
+        settingsStore.Changed += OnDisplaySettingsChanged;
         var settings = settingsStore.Current.Playback;
+        var display = displayMonitor.Current;
         var devices = services.GetRequiredService<IAudioDeviceCatalog>().List();
         var audioOptions = MpvAudioOptions.Create(settings, devices);
         var mpvLog = CreateMpvLog(services);
         var mpvLogLevel = Environment.GetEnvironmentVariable("CINEGLOSS_MPV_LOG_LEVEL");
-        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, hdrMonitor.Current, audioOptions), mpvLog,
+        var active = new MpvPlaybackEngine(WindowsMpvOptions.Create(width, height, display.Hdr,
+            settings.DisplayKindOf(display.Id), audioOptions), mpvLog,
             mpvLog is not null && mpvLogLevel is "v" or "debug" ? mpvLogLevel : "warn");
         engine = active;
         binder = new SwapChainBinder(VideoPanel, active, DispatcherQueue);
         subtitleLift = new EngineSubtitleLift(VideoPanel, Controls, active, DispatcherQueue, controlsVisible);
-        hdrMonitor.Changed += OnHdrChanged;
-        ApplyHdrState(hdrMonitor.Current);
+        displayMonitor.Changed += OnDisplayChanged;
+        ApplyDisplay(display);
 
         var queue = DispatcherQueue;
         var startup = new StartupObserver(elapsedMs => queue.TryEnqueue(() =>
@@ -1127,19 +1131,32 @@ public sealed partial class PlayerPage : Page
         FullscreenIcon.Kind = full ? "fullExit" : "full";
     }
 
-    private void ApplyHdrState(DisplayHdrState state)
+    private void ApplyDisplay(WindowDisplay display)
     {
-        if (engine is not { } active)
+        if (engine is not { } active || settingsStore is null)
             return;
-        active.ApplyDisplayHdr(state);
+        var kind = settingsStore.Current.Playback.DisplayKindOf(display.Id);
+        appliedDisplayKind = kind;
+        active.ApplyDisplay(display.Hdr, kind);
         var log = ((App)Application.Current).Services.Provider.GetRequiredService<IAppLog>();
+        var state = display.Hdr;
         var peak = state.TargetPeakNits is { } nits ? FormattableString.Invariant($"{nits}") : "auto";
-        log.Write("display.hdr", FormattableString.Invariant($"enabled={state.IsHdrEnabled} peak={peak} scale={VideoPanel.CompositionScaleX}"));
+        var hint = MpvVideoOptions.ForDisplay(state, kind).Single(option => option.Key == "target-colorspace-hint").Value;
+        log.Write("display.target", FormattableString.Invariant(
+            $"id={display.Id ?? "unknown"} kind={kind} hdr={state.IsHdrEnabled} peak={peak} hint={hint} scale={VideoPanel.CompositionScaleX}"));
     }
 
-    private async void OnHdrChanged(DisplayHdrState state)
+    /// <summary>The kind of the current screen was changed in settings (UX-SET-08): apply it without reopening.</summary>
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        ApplyHdrState(state);
+        if (displayMonitor?.Current is { } display && settingsStore is not null &&
+            settingsStore.Current.Playback.DisplayKindOf(display.Id) != appliedDisplayKind)
+            OnDisplayChanged(display);
+    });
+
+    private async void OnDisplayChanged(WindowDisplay display)
+    {
+        ApplyDisplay(display);
         var active = engine;
         if (active is null)
             return;
@@ -1283,15 +1300,19 @@ public sealed partial class PlayerPage : Page
         audioObservation = null;
         startupObservation?.Dispose();
         startupObservation = null;
-        hdrMonitor?.Dispose();
-        hdrMonitor = null;
+        displayMonitor?.Dispose();
+        displayMonitor = null;
+        appliedDisplayKind = null;
         binder?.Detach();
         binder = null;
         subtitleLift?.Detach();
         subtitleLift = null;
         translationLeaveTimer?.Stop();
         if (settingsStore is not null)
+        {
             settingsStore.Changed -= OnSubtitleSettingsChanged;
+            settingsStore.Changed -= OnDisplaySettingsChanged;
+        }
         if (cueStripRendering)
         {
             cueStripRendering = false;
