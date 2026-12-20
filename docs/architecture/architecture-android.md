@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-20，v1.3（ASS 原样模式改为先修好 libass 接入再测；v1.2 登记 A0 应用骨架、播放内核、音轨、ASS 和 HDR 试验结果）。
+更新：2026-12-20，v1.4（定签名密钥、FFmpeg 扩展的获取方式、日志和崩溃记录、媒体服务器同步时机、手势分类的位置、中文用系统字体；v1.3 ASS 原样模式改为先修好 libass 接入再测；v1.2 登记 A0 试验结果）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -48,6 +48,7 @@ App.Android → Infrastructure → Core
 - 安卓专用代码只放在 App.Android；共享项目不引用任何安卓 API，也不为安卓加条件编译。确实要扩展共享接口时，加平台无关的成员，并跑 Windows 的相关测试。
 - `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、主线程调度和计时器。`Home/MainActivity.cs` 显示应用名和版本。目标规则，尚未实现的部分是播放页面、`IPlaybackEngine` 的 Media3 适配、触屏输入和 `ISecretStore` 的 Keystore 实现。
 - 数据放应用私有目录，内部结构沿用 [architecture.md](architecture.md) 第 4 节；每台设备各翻各的，不同步翻译缓存。
+- 目标规则，尚未实现：媒体服务器的同步（`ILibraryService.SyncServers`）在应用启动、回到前台且距上次同步完成超过 10 分钟、用户下拉刷新时触发，同一时间只跑一次；应用在后台时不同步，不用 `WorkManager`。“上次同步完成”的时间只存在内存里，冷启动必然同步一次。共享层没有安卓版的媒体探测器（Windows 的 `MpvMediaProber` 依赖 libmpv），A1 的媒体库只来自服务器，本机文件夹扫描在 A4 接入。
 
 ## 4. 播放内核
 
@@ -67,6 +68,8 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 
 采用 Media3 1.11.1 和自编译的 FFmpeg 音频扩展。使用 `EXTENSION_RENDERER_MODE_ON`，让系统解码器优先。A1 接入正式播放项目。
 
+目标规则，尚未实现：扩展的 AAR 由 CI 工作流 `android-ffmpeg.yml` 编译，发到本仓库一个单独的预发布版本（标签 `deps-media3-ffmpeg-<Media3 版本>-r<n>`，不以 `v` 开头，不触发发布流程；Windows 的更新检查只看正式版，不受影响），附 `revisions.txt` 和许可文本。`scripts/deps.lock.json` 记下载地址和 SHA-256，用途为 `android`，安卓构建前由 `Get-Deps.ps1 -Purpose android` 取到 `$(DepsDir)`；工程用 `<AndroidLibrary Bind="false">` 引用，文件缺失时构建报错。AAR 不入库。重新编译时递增 `r<n>`。
+
 | 音轨 | 红米 K70 | 小米平板 5 |
 | --- | --- | --- |
 | AC3 | 系统 `c2.dolby.eac3.decoder.ac3` | 系统 `OMX.dolby.ac3.decoder` |
@@ -75,7 +78,7 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 | DTS-HD MA | FFmpeg `dca` | FFmpeg `dca` |
 | TrueHD | FFmpeg `truehd` | FFmpeg `truehd` |
 
-五种音轨均被选中并报告 6 声道。DTS-HD MA 样片的音频通过日志判据，视频在两台设备分别掉 75、80 帧。扩展通过 [build-media3-ffmpeg.sh](../../scripts/android/build-media3-ffmpeg.sh) 构建，固定 Media3、FFmpeg 提交和 NDK 26.1.10909125。AAR 的 FFmpeg 配置是 LGPL 2.1 或更高版本，随工件附源码提交号和许可文本。16 KB 页对齐未通过工具链检查，两台试验机使用 4 KB 页。
+五种音轨均被选中并报告 6 声道。DTS-HD MA 样片的音频通过日志判据，视频在两台设备分别掉 75、80 帧。扩展通过 [build-media3-ffmpeg.sh](../../scripts/android/build-media3-ffmpeg.sh) 构建，固定 Media3、FFmpeg 提交和 NDK 26.1.10909125。AAR 的 FFmpeg 配置是 LGPL 2.1 或更高版本，随工件附源码提交号和许可文本。A0 的 AAR 未按 16 KB 页对齐（两台试验机使用 4 KB 页）；A1 在原生库链接时加 `-Wl,-z,max-page-size=16384`，用 `llvm-readelf -l` 检查各 `LOAD` 段对齐为 `0x4000` 后再发布。
 
 ### 4.3 适配规则
 
@@ -83,7 +86,7 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 - ExoPlayer 只能在创建它的线程上访问，统一用主线程；其他线程的调用经 `IUiDispatcher` 转过去。
 - 服务器影片用 `DefaultHttpDataSource`，认证信息取 `IVideoSource.HttpHeaders` 放进请求头，不放进 URL。
 - 释放播放器前先移除监听器。试做中没有移除，重新打开视频时回调到已释放的对象而闪退。
-- 片源默认音轨可能是国语配音，必须按 PLY 的选轨规则显式选轨，不依赖 Media3 的默认选择。
+- 默认音轨：先选第一条英语音轨（语言标记 `en` 或 `eng`），没有英语时选标了“默认”的第一条，再没有就选第一条。规则放在 Core，只做计算并写测试。Media3 默认按系统语言挑音轨，中文系统上会选中国语配音，所以打开后用这条规则算出音轨，再用 `TrackSelectionOverride` 显式选中；用户手动换轨后不再自动改。目标规则，尚未实现。
 
 ## 5. 播放页
 
@@ -102,7 +105,7 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 - 学习模式的字幕由叠在 `SurfaceView` 上方的原生 `TextView` 绘制，数据来自共享的字幕读取器，不用播放内核的字幕输出。英文在上，译文在下。
 - 点词：用 `Layout` 的行和字符位置换算出点中的字符，再对应到 `CueText.Segment` 的单词段；释义卡内容来自 `ILexicon`。
 - 模糊译文用 `RenderEffect`，点按后显示，换句后恢复。
-- 手势和点词的判定规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势识别放在 App.Android，识别结果转成共享的播放和查词命令。
+- 手势和点词的判定规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势分类（方向锁定、边缘让给系统、双击分区、拖动距离换算成时间、亮度和音量）只做坐标和时间的计算，放在 Presentation 并写单元测试，坐标一律用 dp；App.Android 只把 `MotionEvent` 换算成 dp 交给它，再把结果转成播放命令、窗口亮度和系统音量。
 - ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异。libass-android 未能接入，结果不能说明 libass 本身不行：手机上的退出来自试做的桥接代码把全局 JNI 引用当作局部引用释放；平板上 OpenGL 方式不显示字幕，原因未查明；`OVERLAY_CANVAS` 方式没有测。A2 先修好桥接，用两种方式重测样片；仍不满足时，再由用户在接受 Media3 的渲染差异和取消安卓原样模式之间选。
 - HDR 输出：明亮 4K HEVC 片段在两台设备上都输出 `BT2020_ITU_PQ`，约 25 秒采样各掉 0 帧。明暗和颜色还需与系统播放器目测对照。
 
@@ -114,20 +117,34 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 ## 7. 打包
 
 - `dict.db` 约 52.6 MB，占试做 APK（75 MB）的大部分。SQLite 不能直接打开 APK 里的文件，首次启动时复制到应用私有目录，版本变化时替换，所以安装后占两份空间。能否压缩后随包，开发时再定。
-- 签名密钥由用户保管，不入库；更新时签名必须一致，否则无法覆盖安装。
+- 签名：目标规则，尚未实现。A1 开头由用户生成一个发布用密钥库（PKCS12，别名 `cinegloss`），和口令文件一起放在仓库外的工具目录，路径写在本机说明里；密钥库、口令和 Base64 都不入库、不进日志。工程只在设置了 `CINEGLOSS_ANDROID_KEYSTORE`（密钥库路径）和 `CINEGLOSS_ANDROID_KEYPASS_FILE`（口令文件路径）时用它签名，口令用 `file:` 前缀传给 MSBuild，不出现在构建日志里；没设置时用调试密钥，方便别人构建。本机构建由 `Use-AndroidToolchain.ps1` 在文件存在时设好这两个变量。CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`）还原到 `$RUNNER_TEMP`，用完删除；拿不到密钥（例如别人仓库发来的 PR）时退回调试密钥。从 A1 起本机、CI 和发布的 APK 都用这一个密钥，更新时签名一致才能覆盖安装、保留缓存和观看记录。A0 装的调试签名包要先卸载一次。
 - 家用服务器多为 HTTP 地址，需要允许明文 HTTP。
+- 字体：只随包 Inter；中文用系统字体（小米上是 MiSans），不随包思源黑体，安装包因此少约 10 MB。原型里两种并排对照过，看不出明显区别。用 `Typeface.CustomFallbackBuilder` 以 Inter 为主字体、系统 `sans-serif` 为后备。
 - 应用内更新、CI 构建和随包许可文件在发布里程碑里定，写进 [architecture-release.md](architecture-release.md)。
 
-## 8. 测试
+## 8. 日志和崩溃记录
+
+目标规则，尚未实现。
+
+- 运行日志沿用共享的 `FileAppLog`：写在应用私有目录的 `logs/`，每天一个文件，保留 7 天。字段规则同 Windows：不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
+- 托管代码的未处理异常：`AppDomain.CurrentDomain.UnhandledException`、`AndroidEnvironment.UnhandledExceptionRaiser`、`TaskScheduler.UnobservedTaskException` 各挂一个处理器，写一条 `app.crash` 日志（异常类型、消息、调用栈）并立即落盘。异常消息可能带地址，写前按日志规则去掉 URL 和 IP。
+- 原生崩溃和无响应：每次启动后在后台读 `ActivityManager.GetHistoricalProcessExitReasons(包名, 0, 5)`，只处理时间晚于上次已处理记录的项，处理完把最新时间存进设置。
+  - `REASON_CRASH_NATIVE`：`GetTraceInputStream()` 给的是 tombstone 的 protobuf，可能为空。只解析信号、中止消息、出事线程名和该线程的调用栈（每帧的库文件名、函数名、相对地址、build id），不读内存、寄存器和日志缓冲；写一条 `app.native_crash`。解析器是 App.Android 里的一个小型 protobuf 读取器，字段号以 AOSP `system/core/debuggerd/proto/tombstone.proto` 为准。
+  - `REASON_ANR`：给的是文本，只保留主线程那一段，最多 200 行，写一条 `app.anr`。
+  - 其他退出原因只写一条 `app.exit`（原因、状态码、时间），用来对照设备上的问题。
+- 分享日志（UX-AND-45）：把 `logs/` 下的文件打成 zip 放进缓存目录，经 `FileProvider` 给出 `content://` 地址，用 `ACTION_SEND` 打开系统分享。日志在写入时就已脱敏，打包时不再改内容。
+
+## 9. 测试
 
 - 共享项目的规则继续由现有测试覆盖，不为安卓重复写。
 - 安卓宿主在红米 K70 和小米平板 5 上按清单验证，两台的系统版本、屏幕类型和宽高比不同，播放页改动两台都要测。
+- 只做计算、不调用安卓 API 的通用规则（例如手势分类）放共享项目，用现有测试项目测；只有安卓用到或要调用安卓 API 的（Keystore 读写、tombstone 解析、播放器打开和释放）放 App.Android，由真机自检验证。
 - 设备经 USB 用 `adb reverse` 访问电脑上的 Jellyfin，不需要局域网，也不改防火墙。
 - 小米系统默认不允许 `adb` 注入点按，自动检查由应用内的调试入口触发；调试入口不进正式版。
-- 构建时设 `-p:CineGlossSelfTest=true`，安装并打开首页。用 `adb logcat -s CGSELFTEST:I` 查主线程调度、计时器、设置、SQLite、日志和运行时挂起模式，全部通过时输出 `done failed=0`。
+- 构建时设 `-p:CineGlossSelfTest=true`，安装并打开首页。用 `adb logcat -s CGSELFTEST:I` 查主线程调度、计时器、设置、SQLite、日志和运行时挂起模式，全部通过时输出 `done failed=0`。后续里程碑的设备检查加进同一个自检。
 - HDR 观感用明亮的 HDR 片源与系统播放器对比；试做用的片段太暗，不适合判断。
 
-## 9. 待定
+## 10. 待定
 
 | 项 | 什么时候定 |
 | --- | --- |

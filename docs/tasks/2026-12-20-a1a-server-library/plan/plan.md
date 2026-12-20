@@ -1,0 +1,523 @@
+# A1a 控件、签名、连接服务器和媒体库实施计划
+
+> 面向未参与本次会话的实施者。步骤使用 `- [ ]` 跟踪实施进度，完成一步即勾选；每个任务做完只填写其“结果”行。计划记录决定和结论，不记录执行过程：命令输出、测试清单、逐轮经过留在 git 提交和日志文件里，计划只引用路径。写完计划不自动执行；用户要求“按计划执行”后，本计划“执行授权”节列出的操作视为已授权，执行者从第一个任务连续做到最后一个。计划不授予子代理或授权清单以外的外部操作权限。
+
+**目标：** 安卓正式应用有一套照原型做好的控件；本机和 CI 都用发布密钥签名；托管异常、原生崩溃和无响应留下记录，并能在设置里分享日志；能连接 Jellyfin 和 Emby，浏览首页、媒体库、详情页和最近观看，按规则同步。A1b（播放）在本计划合并后开始。
+
+**架构：** 全部安卓代码在 `source/CineGloss.App.Android`：单个 `MainActivity` 用一个页面容器切换各页面（原生 View），导航状态用 Presentation 的 `NavigationStack`；页面绑定 Presentation 现有的 ViewModel，不新写业务逻辑。样式集中在 `Ui/Theme`，页面只用 `Ui/Controls` 里的控件。共享项目只改一处：`ConnectServerViewModel` 的两句平台文字改为可注入。
+
+**技术栈：** .NET SDK 10.0.404 + `android` 工作负载 10.0.405.1（私有工具链 `E:\tools\cinegloss-android`）；最低 API 33；`Xamarin.AndroidX.RecyclerView` 1.4.0.6、`Xamarin.AndroidX.SwipeRefreshLayout` 1.2.0.3、`Xamarin.AndroidX.Core` 1.19.1（版本冲突报 NU1605 时改用依赖要求的最低版本）；Jellyfin 12.4.0、Emby 4.10.3.0（测试服务器）。
+
+**规格：**
+
+- [roadmap-android.md](../../../roadmap/roadmap-android.md) 第 1 节“页面样式怎么保证”和“A1 连接服务器与播放”的前四行：a1/ui-kit、a1/signing-logs、a1/server-connect、a1/library-basic。
+- [product-design-android.md](../../../product-design/product-design-android.md) 第 0、1 节、第 2 节 UX-AND-07、第 7 节（设置）；原型 [android.html](../../../product-design/prototypes/android.html)。
+- [product-design-sources.md](../../../product-design/product-design-sources.md) 第 1 节和 UX-SRC-18～UX-SRC-25。
+- [architecture-android.md](../../../architecture/architecture-android.md) 第 3、7、8、9、10 节。
+
+**计划形式：** 单文件计划，无附录。
+
+**执行方式：** 当前会话串行执行（默认）。
+
+**原项目根：** `E:\watch`
+
+**执行目录：** `E:\watch\tmp\worktrees\android-a1a`（`tmp/` 已被 Git 忽略）
+
+**任务分支与基线：** `a1a/server-library`；基线：未建立（执行开始时填实际短 SHA）
+
+**本计划：** 合并前在 `E:\watch\tmp\worktrees\a1-design\docs\tasks\2026-12-20-a1a-server-library\plan\plan.md`；合并到 `main` 后以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
+
+**创建时间：** 2026-12-20 23:30（UTC+08:00）
+
+**计划状态：** 待执行
+
+## 开始前用户要做的事
+
+中文字体已定为系统字体（2026-12-20），不需要再选。第 1 项在 T07 步骤 2 检查，没做时按“执行授权”第 3 类停下，告诉用户缺哪一项；第 2、3 项只在 T07 需要。
+
+1. **生成发布密钥**（T01 写好脚本后才能做，见 T01 步骤 4）：在自己的终端运行脚本，按提示输入两次口令；脚本只把口令写进仓库外的口令文件，执行者不经手口令。之后运行脚本给出的两条 `gh secret set` 命令，把密钥上传为仓库的 GitHub Secrets。
+2. 两台设备（红米 K70、小米平板 5）用 USB 接到电脑，保持“USB 调试”“USB 安装”打开，亮屏、解锁、插电。
+3. 在 T07 的用户检查时段在场（约 40 分钟），按清单在两台设备上手动操作并看界面。
+
+## 规格依据
+
+### A. 规划时核实的事实（2026-12-20）
+
+**现有安卓工程**
+
+- `source/CineGloss.App.Android` 已有：`AppServices`（注册 `AppDataPaths`、`IUiDispatcher`、`ITimerFactory`、`IClock`、`IDelay`、`IAppLog`=`FileAppLog`、`ISettingsStore`=`JsonSettingsStore`、`SqliteDatabase`）、`MainApplication`、`Home/MainActivity.cs`（`LaunchMode.SingleTask`，主题 `Theme.Material.NoActionBar`，只显示应用名和版本）、`Threading/`、`SelfTest/AppSelfTest.cs`（`-p:CineGlossSelfTest=true` 时编入，logcat 标签 `CGSELFTEST`，每项 `check=<名称> ok=true|false`，最后 `done failed=<n>`）。`AndroidManifest.xml` 只有 `<application android:allowBackup="false" />`。
+- 包版本集中在 `source/Directory.Packages.props`（`ManagePackageVersionsCentrally=true`），新包要先在那里登记版本。
+- `ProjectDependencyTests` 已登记 `CineGloss.App.Android` → Core、Infrastructure、Presentation。
+- 只能用 `-c Release` 构建（Debug 不把程序集打进 APK）。K70 安装要用 `adb install --no-incremental -r`。
+- 小米系统默认不允许 `adb` 注入点按，所以自动检查不靠点屏幕，而靠自检包读取启动参数直接打开页面、执行操作（见 B 节）。Release 包不可调试，`run-as` 不可用，应用私有文件只能由自检代码自己检查。
+- CI：`.github/workflows/ci.yml` 的 `android` 任务在 `ubuntu-latest` 上装工作负载、`dotnet build … -c Release`，上传 `*-Signed.apk`（目前签调试密钥，本机和 CI 的调试密钥不同）。
+
+**要组装的共享类型（Windows 版 `source/CineGloss.App.Windows/AppServices.cs` 第 47～244 行是对照）**
+
+- 服务器：`MediaServerHttp`、`MediaBrowserClientOptions(deviceName, version, Func<string> deviceId)`（Windows 用 `Environment.MachineName`；安卓改用 `Build.Model`；设备 ID 同 Windows，存在设置里）、`JellyfinClient`、`EmbyClient`、`IMediaServerClients`=`MediaServerClients`、`IServerProbe`=`ServerTypeProbe(MediaServerHttp, IAppLog)`。
+- 仓储：`IMediaItemRepository`=`SqliteMediaItemRepository`、`ILibraryRepository`=`SqliteLibraryRepository`、`IMediaServerRepository`=`SqliteMediaServerRepository`、`IWatchHistoryRepository`=`SqliteWatchHistoryRepository`；`MediaServerStates` 启动时从仓储加载（同 Windows 写法）。
+- 同步：`ServerImageCache(paths.PostersDirectory, …)`、`ServerPlaybackReporter`（同时注册为 `IPendingProgressReplayer`、`IPlaybackReporter`）、`IServerSyncRunner`=`MediaServerSyncService`、`LibraryChanges`、`LibraryScanner(ILibraryRepository, IMediaIdentifier, IClock)`、`IMediaIdentifier`=`MediaIdentifierChain([new FileNameMediaIdentifier()])`、`LibraryService(repo, scanner, changes, delay, log, path => …, servers, serverRepository)`；`ILibraryService.SyncServers(IReadOnlyCollection<long>? serverRowIds = null)` 是同步入口，`ScanStatusChanged` 报进度。A1 没有本机文件夹，`createWatcher` 传一个什么都不做的实现，不注册 `IMediaProber`、`MetadataService`。
+- 浏览：`LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists)`、`IMediaAvailability`=`MediaAvailabilityService(servers, states, File.Exists)`；`HomeViewModel`、`PosterWallViewModel(MediaKind, …, MediaServerStates?)`、`TitleDetailViewModel(long titleId, …)`、`RecentViewModel`、`ScanIndicatorViewModel`、`ServerNoticeViewModel`、`MediaServerListViewModel`、`ConnectServerViewModel`、`AboutViewModel(string, IAppUpdater)`。构造参数按各自源码；翻译状态参数（`Func<string, VideoTranslationStatus>`）在 A1 一律返回 `new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, false)`，`RecentViewModel` 的可选翻译参数不传。
+- `IAppUpdater`：安卓在 A6 之前用一个 `Support = UpdateSupport.NotInstalled`、`CheckAsync` 返回 `null` 的实现。
+- `ISecretStore { string? Read(string key); void Write(string key, string value); void Delete(string key); }`（以源码为准）。
+- 播放入口 `PlaybackLauncher.Prepare(path, fromStart)` 在 A1b 接入；本计划的“播放”按钮只调用一个页面回调，A1a 里提示“播放在下一步接入”。
+
+**`ConnectServerViewModel` 里的 Windows 文字**（`source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs`）
+
+- 第 28 行 `DoneText`：“……，顶栏的扫描标记会显示进度。同步时浏览页照常可用。”
+- 第 142 行默认错误：“连不上这个地址。检查地址和端口，以及电脑和服务器是否在同一个网络。”
+- “放在 Windows 凭据管理器”只在 Windows 的 XAML 里，不在 ViewModel 里。
+
+**测试服务器**（只在本机的 `E:\watch\tmp\worktrees\media-server\tmp\servers\`，那个 worktree 必须保留）
+
+- Jellyfin 12.4.0：`jellyfin\jellyfin.exe --datadir <servers>\jf-data --cachedir <servers>\jf-cache --logdir <servers>\jf-log`；媒体库是《权力的游戏》第六季（`jf-shows` 里的链接指向 `D:\迅雷云盘\…第六季…`，只读）。
+- Emby 4.10.3.0：`emby\system\EmbyServer.exe -programdata <servers>\emby-data`；媒体库是 `media\Movies`、`media\Shows` 里的合成样片。
+- 两台都监听 `localhost:8096`，**只能轮流运行**；管理员 `cgtest`，密码为空。就绪判据：Jellyfin `http://localhost:8096/System/Info/Public` 返回 200，Emby `http://localhost:8096/emby/System/Info/Public` 返回 200。设备经 `adb reverse tcp:8096 tcp:8096` 访问，地址填 `http://localhost:8096`。局域网发现经 USB 转发收不到，连接时手动输入地址。
+
+**字体**
+
+- 已定（2026-12-20）：只随包 Inter，中文用系统字体（小米上是 MiSans），不随包思源黑体（[architecture-android.md](../../../architecture/architecture-android.md) 第 7 节）。
+- Inter 已在 `scripts/deps.lock.json`（用途 `runtime`），`Get-Deps.ps1 -Purpose runtime` 下载到 `$(DepsDir)inter\extracted\InterVariable.ttf`。Windows 工程的引用和缺失检查（`CheckFonts` 目标）在 `source/CineGloss.App.Windows/CineGloss.App.Windows.csproj`，照着写，只引用 Inter。
+- 一个 TextView 里英文用 Inter、中文用系统字体，靠 `Typeface.CustomFallbackBuilder`（API 29 起）：主字体 Inter，`SetSystemFallback("sans-serif")`。各字重用 `Font.Builder(...).SetFontVariationSettings("'wght' <值>")` 生成。
+
+**签名**（[.NET for Android 构建属性](https://github.com/dotnet/android/blob/main/Documentation/docs-mobile/building-apps/build-properties.md)，2026-12-20 经 Context7 核实）
+
+- `AndroidKeyStore=true`、`AndroidSigningKeyStore`、`AndroidSigningKeyAlias`、`AndroidSigningStorePass`、`AndroidSigningKeyPass`；口令属性支持 `file:<路径>` 和 `env:<变量>` 前缀，不在构建日志里显示口令。`env:` 不支持 aab，本项目只出 apk。
+- PKCS12 密钥库的库口令和密钥口令相同，两个口令属性用同一个文件。
+
+**崩溃记录**
+
+- `ActivityManager.GetHistoricalProcessExitReasons(packageName, pid: 0, maxNum)` 返回 `ApplicationExitInfo` 列表，最新在前；`Reason`、`Timestamp`、`Description`、`Status`、`GetTraceInputStream()`。`REASON_ANR` 的 trace 是文本；`REASON_CRASH_NATIVE` 的 trace 是 tombstone protobuf，可能为空。
+- tombstone 字段号（AOSP `system/core/debuggerd/proto/tombstone.proto`，main 分支，2026-12-20 核实）：
+  - `Tombstone`：`signal_info`=10（`Signal`），`abort_message`=14（string），`tid`=6（uint32），`threads`=16（`map<uint32, Thread>`，即重复的条目消息：键=1，值=2）。
+  - `Signal`：`number`=1（int32），`name`=2，`code`=3（int32），`code_name`=4。
+  - `Thread`：`id`=1（int32），`name`=2，`current_backtrace`=4（重复的 `BacktraceFrame`）。
+  - `BacktraceFrame`：`rel_pc`=1（uint64），`function_name`=4，`function_offset`=5（uint64），`file_name`=6，`build_id`=8。
+  - 出事线程是 `threads` 里键等于 `tid` 的那个。其余字段（寄存器、内存、日志缓冲、打开的文件、内存映射）一律跳过不读。
+
+### B. 本计划的细化决定
+
+- **页面容器**：`MainActivity` 是唯一的浏览 Activity，`ConfigChanges` 包含 `Orientation | ScreenSize | ScreenLayout | SmallestScreenSize | Density | UiMode | Keyboard | KeyboardHidden`，方向和尺寸变化不重建 Activity，由页面重新排版。手机上浏览页固定竖屏（`RequestedOrientation = Portrait`），平板跟随设备。“平板”= `Configuration.SmallestScreenWidthDp >= 600`。
+- **系统栏**：`Window.SetDecorFitsSystemWindows(false)`，状态栏、导航栏透明，各页面按 `WindowInsets` 让出高度（UX-AND 第 0 节“系统栏”）；首页和详情页的剧照铺到顶边。
+- **返回**：用 `OnBackInvokedDispatcher`（API 33），顺序是对话框、菜单、页面栈（UX-AND-03）；栈空时交给系统。
+- **主标签**：手机底部四个：首页、媒体库、最近观看、设置；平板顶部导航同 Windows。页面键沿用 `PageKey`（`Home`、`Movies`、`Tv`、`Recent`、`Detail`、`Settings`）；手机的“媒体库”在 `Movies` 和 `Tv` 之间用分段按钮切换。
+- **A1 中暂不出现的入口**：搜索按钮（A5）、首次使用的“添加文件夹”“打开文件”卡片和“媒体库还是空的”里的“添加文件夹”按钮（A4）、后台翻译标记（A3）。设置只有“媒体库”和“关于”两组，其余组由以后的里程碑加。“媒体库”组只有服务器卡片和“连接媒体服务器”，文件夹列表在 A4。
+- **同步时机**（UX-AND-41、architecture-android 第 3 节）：`MainActivity.OnStart` 时，若本进程还没同步过、或距上次同步完成超过 10 分钟，且 `ILibraryService.IsScanning` 为假，就调用 `SyncServers()`。判断写成 Presentation 里的纯函数并测试（T04）。下拉刷新也调用 `SyncServers()`，正在同步时不触发。结束提示由 `ScanStatusChanged` 前后的新增数决定：新增 n>0 写“已同步 · 新增 n 部”，0 写“已同步”，失败写“连不上‘名称’，显示上次同步的资料”。
+- **图片**：海报、剧照、截帧都是 `ServerImageCache` 存下的本地文件。用 `BitmapFactory` 按控件尺寸取 `InSampleSize` 解码，放在后台线程；内存缓存用 `LruCache`，上限为可用内存的 1/8。不引入图片库。
+- **调试入口**（只在自检包里，`#if CINEGLOSS_SELFTEST`）：`MainActivity` 读取启动参数：
+  - `cg_page`：`home`、`movies`、`tv`、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`detail-first`（第一部剧集的详情）、`gallery`（样式页）。
+  - `cg_connect=<地址>` 加 `cg_user=<用户名>`：在后台走完连接三步（探测、空密码登录、选全部媒体库、完成），每步结果写 `CGSELFTEST`。
+  - `cg_offline=1`：把所有服务器状态设为离线，用来截离线状态。
+  - `cg_crash=managed|native`：分别抛一个未处理的托管异常、调用 libc `abort()`。
+  - `cg_check=privacy`：执行 T07 的隐私检查（见 T07）。
+  自检包的启动参数在正式包里不存在，正式包不编入这些代码。
+- **密钥存储**：`AndroidKeystoreSecretStore` 用 Android Keystore 里别名 `cinegloss-secrets` 的 AES-256-GCM 密钥（不存在时生成，`SetUserAuthenticationRequired(false)`）。每个值单独加密，保存为应用私有目录 `secrets.json` 里的 `{键: base64(12 字节 IV + 密文)}`，写入时先写临时文件再替换。解密失败（例如系统重置了密钥）时当作不存在并删除这一项，写日志 `secrets.unreadable`（只写键名）。
+- **签名**：工程属性只在环境变量 `CINEGLOSS_ANDROID_KEYSTORE`、`CINEGLOSS_ANDROID_KEYPASS_FILE` 都不为空时启用，别名固定 `cinegloss`。本机密钥目录 `E:\tools\cinegloss-android\signing\`，文件 `cinegloss-release.p12`、`keypass.txt`。CI 的 Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`。
+
+## 全局约束
+
+- 共享项目不引用安卓 API，不加条件编译；唯一的共享改动是 T04 列出的两处，跑 Windows 相关测试。
+- 页面代码不写颜色值、字号和间距数字，只用 `Ui/Theme` 的常量和 `Ui/Controls` 的控件；缺控件时先加进 `Ui/Controls`。
+- 文案用产品设计文档和原型里的原文；原型与文档不一致时以文档为准。
+- 日志字段同 Windows：不写令牌、口令、请求头、完整地址、服务器地址、设备序列号和 IP。
+- 允许写入：执行目录内的 `source/CineGloss.App.Android/`、`source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` 及新增的 `source/CineGloss.Presentation/Library/ForegroundSyncPolicy.cs`、`source/tests/CineGloss.Presentation.Tests/` 里对应的测试、`source/Directory.Packages.props`、`scripts/android/`、`.github/workflows/ci.yml`、`docs/`、执行目录的 `tmp/`；仓库外只写 `E:\tools\cinegloss-android\temp\`。
+- 禁止：读取或复制 `E:\tools\cinegloss-android\signing\` 里的文件内容（只检查文件是否存在）；把密钥、口令或其 Base64 写进仓库、日志、计划或提交信息；修改 `media-server` worktree 里除服务器运行时数据以外的文件；修改 `D:\迅雷云盘`；改动 Windows 宿主。
+- 执行目录的不入库输入：
+  - 下载的依赖：执行前设 `$env:CINEGLOSS_DEPS_DIR='E:\watch\tmp\deps'`（与原目录共用），运行 `./scripts/Get-Deps.ps1 -Purpose runtime`。
+  - 安卓工具链：`$env:CINEGLOSS_ANDROID_TOOLCHAIN='E:\tools\cinegloss-android'`，再 `. scripts/android/Use-AndroidToolchain.ps1`。
+  - 发布密钥：用户按“开始前用户要做的事”第 1 项生成，执行者不复制。
+  - 测试服务器：直接使用 `E:\watch\tmp\worktrees\media-server\tmp\servers\`，不复制。
+  - A0 试做代码（只读参考，本机分支 `probe/a0`）：`E:\watch\tmp\worktrees\android-a0-probe\source\CineGloss.App.Android.Spike\`。
+- 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
+- 验证强度：个人项目，单人使用；两台设备上的数据可以随时清掉重装。验证只使用各任务列出的命令与判据，不另加测试框架或额外检查；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、截图、连接真实服务器集中在 T07；观感和手动操作写进用户检查清单。
+- **A0 的教训**：
+  - 每项设备检查有时间上限（写在步骤里），超时按失败处理，失败项只重跑一次。
+  - 不做超过 20 分钟的压力测试。
+  - 勾选复选框一次只改一处，不用批量替换。
+  - 需要用户在场的步骤在步骤开头写“用户在场”。
+  - 推荐执行者推理强度 `high`。
+
+## 执行授权
+
+用户要求“按计划执行”即授权本节全部操作，执行中不再逐步确认。
+
+- 固定操作：按“执行交接约定”建立执行目录和任务分支、`git fetch`、移入本计划文件、交付前变基到最新默认分支。
+- 允许的操作：
+  - 在全局约束列出的位置读写、复制和删除本计划产生的文件。
+  - NuGet 还原；运行 `Get-Deps.ps1`。
+  - 启动和停止 `media-server` worktree 里的 Jellyfin、Emby（只停自己启动的进程，只监听本机，轮流占用 8096）。
+  - 对两台设备：`adb install --no-incremental -r`、`adb uninstall com.cinegloss.app`（A0 的调试签名包换成发布签名前必须卸载）、`reverse`、`am start`、`am force-stop`、`screencap`、`exec-out`、`logcat`、`wm size`、`wm density`、`dumpsys`、`getprop`、`pidof`、`pm clear com.cinegloss.app`；平板截横屏时临时改 `settings put system accelerometer_rotation` 和 `user_rotation`，截完恢复自动旋转。
+  - 推送分支 `a1a/server-library`（变基后用 `--force-with-lease`）、开一个 PR、读取 CI 结果，用 `gh run download` 取回 CI 产出的 APK；用 `gh secret list` 查看 Secrets 名称（不读值）。
+- 必须停下的情况，仅限：
+  1. 需要执行本清单以外的操作，或超出写入范围；
+  2. 无备份即不可挽回、或改变真实业务状态的操作，且本清单未单独授权；
+  3. 现场状态与计划前提不符，且对应任务和“执行交接约定”的并行现场预案都没有覆盖。到 T07 时用户还没生成发布密钥，属于这一类。
+- 其他失败：按该任务“失败与回滚”处理，处理完继续后续任务或结束，并在该任务“结果”行如实写一句；不停下来询问是否继续。
+
+## 重点风险
+
+| 输入／失败条件 | 规格支持的预期行为 | 负责的任务及检查入口 |
+| --- | --- | --- |
+| 系统重置 Keystore（清除锁屏、换机还原）后旧密文解不开 | 当作没有登录，服务器显示“登录失效”，可以重新登录，不闪退 | T05 自检 `secrets.unreadable_is_missing` |
+| 第一次同步时服务器关着 | 媒体库写“没能连上‘名称’”、原因和“重试”，不闪退（UX-AND-43） | T07 步骤 4 的离线截图和用户检查第 4 项 |
+| 发布签名的 APK 覆盖 A0 的调试签名包 | 安装失败；按授权先卸载再装，装好后数据从空开始 | T07 步骤 2 |
+| 托管异常消息里带服务器地址 | 写日志前去掉 URL 和 IP | T02 单元测试 `Redacts_urls_and_ips`、T07 隐私检查 |
+| tombstone 为空或字段缺失 | 只写一条 `app.exit`（原因 `crash_native`），不抛异常 | T02 自检 `tombstone.empty` |
+
+## 文件职责
+
+| 文件 | 职责 | 所属任务 |
+| --- | --- | --- |
+| `scripts/android/New-SigningKey.ps1` | 用户运行：提示输入口令，生成密钥库和口令文件，打印上传 Secrets 的命令 | T01 |
+| `scripts/android/Use-AndroidToolchain.ps1` | 加：密钥文件存在时设两个签名环境变量 | T01 |
+| `source/CineGloss.App.Android/CineGloss.App.Android.csproj` | 签名属性、新包、字体和资源 | T01、T03、T05、T06 |
+| `.github/workflows/ci.yml` | 安卓任务从 Secrets 还原密钥并签名 | T01 |
+| `source/CineGloss.App.Android/Diagnostics/CrashRecorder.cs` | 挂三个托管异常处理器，写 `app.crash` | T02 |
+| `source/CineGloss.App.Android/Diagnostics/LogRedaction.cs` | 去掉文本里的 URL 和 IP（纯函数） | T02 |
+| `source/CineGloss.App.Android/Diagnostics/ExitHistoryReader.cs` | 读 `ApplicationExitInfo`，写 `app.native_crash`、`app.anr`、`app.exit` | T02 |
+| `source/CineGloss.App.Android/Diagnostics/TombstoneSummary.cs` | 从 tombstone protobuf 取信号、中止消息、出事线程名和调用栈 | T02 |
+| `source/CineGloss.App.Android/Diagnostics/LogSharing.cs` | 打包 `logs/` 为 zip，经 `FileProvider` 分享 | T02 |
+| `source/CineGloss.App.Android/Resources/xml/file_paths.xml` | `FileProvider` 可分享的缓存子目录 | T02 |
+| `source/CineGloss.App.Android/Ui/Theme/*.cs` | 颜色、字号、间距、圆角、动效时长、字体 | T03 |
+| `source/CineGloss.App.Android/Ui/Controls/*.cs` | 全部控件 | T03 |
+| `source/CineGloss.App.Android/Resources/drawable/ic_*.xml` | 由原型图标转成的矢量图 | T03 |
+| `source/CineGloss.App.Android/SelfTest/StyleGalleryPage.cs` | 只在自检包里的样式页 | T03 |
+| `source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` | 平台文字可注入 | T04 |
+| `source/CineGloss.Presentation/Library/ForegroundSyncPolicy.cs` | 回到前台是否同步的判断 | T04 |
+| `source/tests/CineGloss.Presentation.Tests/MediaServers/ConnectServerViewModelTests.cs` | 加平台文字测试 | T04 |
+| `source/tests/CineGloss.Presentation.Tests/Library/ForegroundSyncPolicyTests.cs` | 同步判断测试 | T04 |
+| `source/CineGloss.App.Android/Secrets/AndroidKeystoreSecretStore.cs` | `ISecretStore` 的 Keystore 实现 | T05 |
+| `source/CineGloss.App.Android/Pages/Settings/*.cs` | 设置框架、媒体库组、关于组 | T05 |
+| `source/CineGloss.App.Android/Pages/Connect/ConnectServerPage.cs` | 连接媒体服务器三步 | T05 |
+| `source/CineGloss.App.Android/AppServices.cs` | 注册服务器、仓储、同步、浏览相关服务 | T05、T06 |
+| `source/CineGloss.App.Android/Shell/*.cs` | 页面容器、导航栏、系统栏、返回、提示条、同步标记 | T06 |
+| `source/CineGloss.App.Android/Pages/Home/*.cs`、`Pages/Library/*.cs`、`Pages/Detail/*.cs`、`Pages/Recent/*.cs` | 浏览页面 | T06 |
+| `source/CineGloss.App.Android/Ui/Images/BitmapLoader.cs` | 按尺寸解码本地图片、内存缓存 | T06 |
+| `source/CineGloss.App.Android/SelfTest/*.cs` | 新增自检项和调试入口 | T02、T05、T06、T07 |
+| `docs/…` 规格的“尚未实现”标注、`docs/tasks/2026-12-20-a1a-server-library/acceptance.md`、`docs/status.md` | 文档登记 | T07 |
+
+## 任务与依赖
+
+| 任务 | 交付物 | 前置依赖 | 文件／写入边界 |
+| --- | --- | --- | --- |
+| T01 | 发布签名（本机和 CI） | 无 | 签名脚本、工具链脚本、csproj 签名属性、ci.yml |
+| T02 | 崩溃记录和日志分享的后台部分 | 无 | `Diagnostics/`、`Resources/xml/`、清单的 provider、自检 |
+| T03 | 主题、字体、控件、图标、样式页 | 无 | `Ui/`、`Resources/drawable/`、样式页 |
+| T04 | 共享层两处改动和测试 | 无 | 上表 T04 的四个文件 |
+| T05 | 密钥存储、设置框架、连接服务器 | T02、T03、T04 | `Secrets/`、`Pages/Settings/`、`Pages/Connect/`、`AppServices.cs` |
+| T06 | 导航骨架和浏览页面、同步时机 | T03、T04、T05 | `Shell/`、`Pages/Home|Library|Detail|Recent/`、`Ui/Images/` |
+| T07 | 集成检查、用户检查、文档登记、PR | T01～T06 | 见 T07 |
+
+## T01：发布签名
+
+**目标与验收：** 设置了两个签名环境变量时，`dotnet build … -c Release` 产出的 APK 用发布密钥签名；没设置时照旧用调试密钥，构建不失败。CI 拿到 Secrets 时用发布密钥签名，拿不到时用调试密钥。密钥、口令和 Base64 不出现在仓库和构建日志里。
+
+**依赖与已知事实：** 见规格依据 A“签名”和 B“签名”。`keytool` 在 `E:\tools\cinegloss-android\jdk\bin\keytool.exe`；`apksigner` 在 `E:\tools\cinegloss-android\android-sdk\build-tools\36.0.0\apksigner.bat`。
+
+**阅读入口：** `source/CineGloss.App.Android/CineGloss.App.Android.csproj`；`scripts/android/Use-AndroidToolchain.ps1`；`.github/workflows/ci.yml` 的 `android` 任务。
+
+**Files：**
+
+- Create：`scripts/android/New-SigningKey.ps1`
+- Modify：`scripts/android/Use-AndroidToolchain.ps1`、`source/CineGloss.App.Android/CineGloss.App.Android.csproj`、`.github/workflows/ci.yml`
+- Test：构建命令和 `apksigner verify --print-certs`
+- 允许写入：上述文件。
+- 禁止写入：`E:\tools\cinegloss-android\signing\`（由用户运行脚本生成）。
+
+**Interfaces：**
+
+- Consumes：不适用。
+- Produces：环境变量 `CINEGLOSS_ANDROID_KEYSTORE`、`CINEGLOSS_ANDROID_KEYPASS_FILE`；Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`。
+
+**失败与回滚：** 纯本地改动，修复后重跑本任务检查。用户还没生成密钥不影响本任务完成（只验证调试密钥路径），发布密钥路径在 T07 步骤 2 验证。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：检查开始条件**：两台设备 `adb devices` 可见；看不到时先做不需要设备的任务，T03 步骤 1 之前再查。
+- [ ] **步骤 2：工程属性**：在 csproj 加一个 `PropertyGroup`，条件为 `'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''`，设 `AndroidKeyStore=true`、`AndroidSigningKeyStore=$(CINEGLOSS_ANDROID_KEYSTORE)`、`AndroidSigningKeyAlias=cinegloss`、`AndroidSigningStorePass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`、`AndroidSigningKeyPass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`。
+- [ ] **步骤 3：`Use-AndroidToolchain.ps1`**：末尾加：`$signing = Join-Path $toolchainRoot 'signing'`；`cinegloss-release.p12` 和 `keypass.txt` 都存在时设两个环境变量，否则把两个变量清空，并输出一行“Android release key not found; builds use the debug key.”。
+- [ ] **步骤 4：`New-SigningKey.ps1`**（用户运行，执行者只写和读）：
+  - 参数 `-Root`（默认 `$env:CINEGLOSS_ANDROID_TOOLCHAIN`）。目标目录 `<Root>\signing`；`cinegloss-release.p12` 已存在时抛出 “Release key already exists; never regenerate it.” 并退出。
+  - `Read-Host -AsSecureString` 读两次口令，不一致或少于 12 个字符时报错退出。口令转成明文后只写进 `<Root>\signing\keypass.txt`（UTF-8 无 BOM、无换行），不打印。
+  - 调用 `keytool -genkeypair -keystore <p12> -storetype PKCS12 -alias cinegloss -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=CineGloss" -storepass:file <keypass.txt> -keypass:file <keypass.txt>`。
+  - 最后打印两条命令让用户自己运行（脚本不运行，不打印 Base64）：
+    - `[Convert]::ToBase64String([IO.File]::ReadAllBytes('<p12>')) | gh secret set ANDROID_KEYSTORE_BASE64`
+    - `Get-Content -Raw '<keypass.txt>' | gh secret set ANDROID_KEY_PASSWORD`
+  - 写完后告诉用户运行它（见“开始前用户要做的事”第 1 项），然后继续后面的任务，不等用户。
+- [ ] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（`printf '%s'`，不带换行），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
+- [ ] **步骤 6：本机构建检查并提交**：运行目录为执行目录。
+
+```powershell
+$env:CINEGLOSS_ANDROID_TOOLCHAIN='E:\tools\cinegloss-android'; . scripts/android/Use-AndroidToolchain.ps1
+dotnet build source/CineGloss.App.Android -c Release
+```
+
+预期：成功。密钥文件不存在时输出上面的提示，APK 用调试密钥；已存在时 `apksigner verify --print-certs <apk>` 的 `Signer #1 certificate DN` 为 `CN=CineGloss`。构建日志里搜 `keypass` 文件内容（不读文件，只搜 `-storepass`、`StorePass=` 后跟明文的模式）匹配 0 次。
+
+## T02：崩溃记录和日志分享的后台部分
+
+**目标与验收：** 未处理的托管异常写一条 `app.crash` 并落盘；启动后读系统记录的退出原因，原生崩溃写 `app.native_crash`（信号、中止消息、出事线程名、最多 32 帧调用栈），无响应写 `app.anr`（主线程段最多 200 行），其他原因写 `app.exit`；同一条记录不重复写。日志可以打成 zip 并用系统分享发出。
+
+**依赖与已知事实：** 规格依据 A“崩溃记录”；[architecture-android.md](../../../architecture/architecture-android.md) 第 8 节。`FileAppLog` 在 `source/CineGloss.Infrastructure`，`IAppLog.Write(string eventName, …)` 的签名以源码为准；字段只写有记录的、不能识别个人的值。
+
+**阅读入口：** `source/CineGloss.Core` 里的 `IAppLog`；`source/CineGloss.Infrastructure` 里的 `FileAppLog`（文件名 `cinegloss-yyyyMMdd.log`，保留 7 天）；`source/CineGloss.App.Android/MainApplication.cs`；`SelfTest/AppSelfTest.cs`。
+
+**Files：**
+
+- Create：规格“文件职责”表 T02 行的文件。
+- Modify：`MainApplication.cs`（创建服务后注册 `CrashRecorder`，后台启动 `ExitHistoryReader`）、`AndroidManifest.xml`（`androidx.core.content.FileProvider`，authority `com.cinegloss.app.files`，`exported=false`，`grantUriPermissions=true`，元数据指向 `file_paths.xml` 的 `cache-path name="share" path="share/"`）、csproj（`Xamarin.AndroidX.Core`）、`Directory.Packages.props`、`SelfTest/AppSelfTest.cs`。
+- Test：`LogRedaction` 的单元测试放不进现有测试项目（App.Android 没有测试项目），改为自检项；规则简单，自检覆盖即可。
+- 允许写入：上述文件。
+- 禁止写入：共享项目。
+
+**Interfaces：**
+
+- Produces：
+  - `static class LogRedaction { static string Redact(string text); }`：把 `scheme://…` 到空白为止的整段换成 `<url>`，IPv4（四段数字）换成 `<ip>`。
+  - `sealed class CrashRecorder { static void Install(IAppLog log); }`
+  - `sealed class ExitHistoryReader(Context context, IAppLog log, ISettingsStore settings) { Task RunAsync(CancellationToken ct); }`：已处理的最新时间存进设置。设置模型里没有合适字段时，在 `App.Android` 用单独的小文件 `exit-history.txt`（应用私有目录，只存一个毫秒时间戳）保存，不改共享的设置模型。
+  - `sealed record TombstoneSummary(int Signal, string? SignalName, string? AbortMessage, string? ThreadName, IReadOnlyList<string> Frames) { static TombstoneSummary? TryParse(ReadOnlySpan<byte> data); }`：每帧格式 `#nn pc <rel_pc 十六进制> <file_name> (<function_name>+<offset>) (BuildId: <build_id>)`，缺的部分省略；最多 32 帧。
+  - `static class LogSharing { static Intent CreateShareIntent(Context context, string logsDirectory); }`：zip 写到 `cacheDir/share/cinegloss-logs-yyyyMMdd-HHmmss.zip`，先删掉该目录里的旧 zip；`ACTION_SEND`、类型 `application/zip`、`FLAG_GRANT_READ_URI_PERMISSION`，用 `Intent.CreateChooser` 包一层。
+- Consumes：不适用。
+
+**失败与回滚：** 纯本地代码，修复后重跑本任务检查。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：`LogRedaction` 和 `CrashRecorder`**：三个处理器是 `AppDomain.CurrentDomain.UnhandledException`、`AndroidEnvironment.UnhandledExceptionRaiser`（只记录，不设 `Handled`）、`TaskScheduler.UnobservedTaskException`（记录后 `SetObserved()`，不让进程退出）。字段：`type`、`message`（经 `Redact`）、`stack`（经 `Redact`）、`source`（三选一）。写完立即落盘（`FileAppLog` 不缓冲时直接写；有缓冲时调用它的刷新方法）。
+- [ ] **步骤 2：`TombstoneSummary.TryParse`**：手写 protobuf 读取：varint、64 位、长度前缀、32 位四种线型；只进入 `signal_info`、`threads`（条目的值）和 `current_backtrace`，其他字段按线型跳过；任何越界返回 `null`。
+- [ ] **步骤 3：`ExitHistoryReader`**：`GetHistoricalProcessExitReasons(PackageName, 0, 5)`，跳过时间不晚于已处理时间的项，从旧到新处理；`REASON_CRASH_NATIVE` 读流后 `TryParse`，为空时写 `app.exit`（原因 `crash_native`）；`REASON_ANR` 读文本，从 `"main"` 那一行起取到下一个空行，最多 200 行，经 `Redact`；其他原因写 `app.exit`（`reason`、`status`、`time`）。全部处理完再写时间戳。
+- [ ] **步骤 4：自检项**（加进 `AppSelfTest`）：
+  - `redact.url_ip`：`Redact("GET http://192.168.1.5:8096/Items?api_key=x failed at 10.0.0.2")` 等于 `"GET <url> failed at <ip>"`。
+  - `tombstone.parse`：用代码拼出一段合成 tombstone（`tid`=7，`signal_info{number=6,name="SIGABRT"}`，`abort_message="boom"`，`threads{7: {id=7,name="main",current_backtrace=[{rel_pc=0x1234,function_name="abort",file_name="/apex/libc.so",build_id="ab"}]}}`，另加一个键为 8 的线程和一个字段号 17 的长度前缀字段作干扰），断言 `Signal==6`、`AbortMessage=="boom"`、`ThreadName=="main"`、`Frames[0]` 以 `#00 pc 1234 /apex/libc.so (abort` 开头。
+  - `tombstone.empty`：空字节和截断字节都返回 `null`，不抛异常。
+  - `share.zip`：在临时目录放两个日志文件，`CreateShareIntent` 生成的 zip 里有这两个文件；不实际弹出分享界面（自检只调用打包部分，打包写成 `LogSharing.CreateZip(string logsDirectory, string outputDirectory) -> string` 供自检调用）。
+- [ ] **步骤 5：编译并提交**：`dotnet build source/CineGloss.App.Android -c Release` 和 `… -p:CineGlossSelfTest=true -o tmp/selftest` 都成功。上机运行在 T07。
+
+## T03：主题、字体、控件、图标、样式页
+
+**目标与验收：** 原型里出现的全部颜色、字号、间距、圆角、动效都有对应常量；全部控件可用；自检包的样式页列出每个控件的各种状态。截图与参考图对照、用户确认在 T07。
+
+**依赖与已知事实：**
+
+- 原型 `docs/product-design/prototypes/android.html`：`:root` 和 `<style>` 里的颜色、尺寸（CSS px = dp）；图标是 `const P={…}` 里 24×24 视口的路径，由 `.ic` 样式描边（描边宽度、端点、填充以原型 CSS 为准）。
+- [product-design-visual.md](../../../product-design/product-design-visual.md) 的配色、字号层级、按钮、卡片、焦点、动效；[product-design-android.md](../../../product-design/product-design-android.md) 第 0 节（按下缩到 97%、不做倾斜和高光、横排卡片手指滑动）。
+- 字体做法见规格依据 A“字体”：只随包 Inter，不随包思源黑体。
+
+**阅读入口：** 原型的 CSS 和 `shell()`、各页面绘制函数；Windows 版主题资源 `source/CineGloss.App.Windows/Themes/`（只对照数值，不复制 XAML）。
+
+**Files：**
+
+- Create：
+  - `Ui/Theme/Palette.cs`（颜色）、`Ui/Theme/Dimens.cs`（dp 常量和 `Dp(Context, float)` 换算）、`Ui/Theme/TextStyles.cs`（字号层级：大小、字重、行高；`Apply(TextView, TextStyle)`）、`Ui/Theme/Fonts.cs`（启动时建好各字重的 `Typeface` 并缓存）、`Ui/Theme/Motion.cs`（时长、插值器、按下缩放）。
+  - `Ui/Controls/`：`PillButton`（主、次、文字三种，含禁用和加载中）、`IconButton`、`SegmentedControl`、`PosterCard`（海报、左上角状态、右下角评分、离线变灰、占位）、`WideCard`（继续观看、截帧和进度）、`HeroBanner`（剧照、渐变、标题、按钮）、`EpisodeRow`、`EpisodeCard`、`Chip`、`CountPill`、`ListRow`（设置行：图标、标题、说明、右箭头或开关或按钮）、`Toggle`、`TextField`（含错误文字）、`Dialog`（确认框，平板居中宽 520）、`FullPageSheet`（手机整页、平板对话框）、`PopupMenu`、`Toast`、`Banner`（离线、登录失效）、`SkeletonBlock`（灰色占位，带闪光）、`Spinner`、`EmptyState`、`SectionHeader`、`StepIndicator`（连接三步）、`NavBar`（手机底部）、`TopNav`（平板顶部）。
+  - `Resources/drawable/ic_<名称>.xml`：原型 `P` 里用到的每个图标一份 `<vector>`，`viewportWidth/Height=24`，`pathData` 用原型原文，`strokeColor` 用 `@android:color/white`、按需着色。
+  - `SelfTest/StyleGalleryPage.cs`：纵向滚动，分节列出全部控件及其状态（正常、按下、禁用、加载中、错误、离线）。
+- Modify：csproj（字体：用 `AndroidAsset` 引用 `$(DepsDir)` 里的字体，`Link` 到 `Assets/fonts/`；照 Windows 加缺失检查目标，文件不存在时报错 “Fonts missing; run scripts/Get-Deps.ps1 -Purpose runtime.”）、`Directory.Packages.props`（本任务若用到 RecyclerView 则登记）。
+- 允许写入：上述文件。
+- 禁止写入：页面文件（T05、T06 的）。
+
+**Interfaces：**
+
+- Produces：`Palette`、`Dimens`、`TextStyles`、`Fonts`、`Motion` 的公开常量和方法；各控件类的公开构造函数 `(Context context)` 和设置内容的属性或方法，名称由实施者定，但后续任务只通过这些控件出界面。
+- Consumes：不适用。
+
+**失败与回滚：** 纯本地代码，修复后重跑本任务检查。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：导出参考图**：两台设备各运行 `adb shell wm size` 和 `adb shell wm density`，dp 尺寸 = 像素 × 160 ÷ density（取整）。运行 `pwsh -NoProfile -Command "& ./scripts/android/Export-PrototypeShots.ps1 -Phone <宽>x<高> -Tablet <宽>x<高> -Font sys|noto -OutDir tmp/android-ref"`，得到 32 张参考图（时间上限 5 分钟）。
+- [ ] **步骤 2：主题和字体**：数值逐项取自原型 CSS；`Fonts` 按规格依据 A“字体”建 `CustomFallbackBuilder`，字重至少 400、500、600、700。
+- [ ] **步骤 3：图标**：转换原型 `P` 里的图标，保留原名（`ic_back`、`ic_play` 等）。
+- [ ] **步骤 4：控件**：每个控件只用主题常量；按下缩到 97%，时长取 `Motion`；所有可点控件有无障碍标签（`ContentDescription`）。
+- [ ] **步骤 5：样式页**：自检包里 `cg_page=gallery` 打开。
+- [ ] **步骤 6：编译并提交**：两种构建都成功；`git grep -nE "Color\.(Rgb|Argb|ParseColor)|TextSize\s*=|SetTextSize" -- source/CineGloss.App.Android ':!source/CineGloss.App.Android/Ui/Theme'` 无匹配（之前已有的 `Home/MainActivity.cs` 会在 T06 被替换，T06 之后再查）。
+
+## T04：共享层两处改动和测试
+
+**目标与验收：** `ConnectServerViewModel` 的两句 Windows 文字可由宿主替换，Windows 不传时文字不变；回到前台是否同步由一个纯函数判断。
+
+**依赖与已知事实：** 规格依据 A“`ConnectServerViewModel` 里的 Windows 文字”；B“同步时机”。现有测试 `source/tests/CineGloss.Presentation.Tests/MediaServers/` 里已有该 ViewModel 的测试（文件名以实际为准）。
+
+**阅读入口：** `source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` 第 10～30 行和第 135～145 行；现有测试的构造写法。
+
+**Files：**
+
+- Modify：`source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs`
+- Create：`source/CineGloss.Presentation/Library/ForegroundSyncPolicy.cs`、`source/tests/CineGloss.Presentation.Tests/Library/ForegroundSyncPolicyTests.cs`
+- Test：现有 `ConnectServerViewModel` 测试文件加两条；`ForegroundSyncPolicyTests`
+- 允许写入：上述文件。
+- 禁止写入：Windows 宿主（不传新参数即可保持原文字）。
+
+**Interfaces：**
+
+- Produces：
+  - `public sealed record ConnectServerTexts(string ProgressHint, string ThisDevice) { public static ConnectServerTexts Windows { get; } = new("顶栏的扫描标记会显示进度", "电脑"); }`；`ConnectServerViewModel` 构造函数末尾加可选参数 `ConnectServerTexts? texts = null`（null 用 `Windows`）。`DoneText` = `$"正在同步 {n} 部影片，{texts.ProgressHint}。同步时浏览页照常可用。"`；默认错误 = `$"连不上这个地址。检查地址和端口，以及{texts.ThisDevice}和服务器是否在同一个网络。"`。
+  - `public static class ForegroundSyncPolicy { public static readonly TimeSpan Interval = TimeSpan.FromMinutes(10); public static bool ShouldSync(DateTimeOffset? lastCompleted, DateTimeOffset now, bool isSyncing); }`：`isSyncing` 为真返回假；`lastCompleted` 为空返回真；否则 `now - lastCompleted > Interval`。
+- Consumes：不适用。
+
+**失败与回滚：** 修复后重跑本任务检查。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：写测试**：
+  - `Default_texts_keep_windows_wording`：不传 `texts` 时，连不上的错误文字含“电脑和服务器”。
+  - `Platform_texts_replace_device_and_hint`：传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`，错误文字含“这台设备和服务器”，`DoneText` 含“页面顶部的“同步中”标记会显示进度”。
+  - `ForegroundSyncPolicyTests`：`ShouldSync(null, now, false)` 为真；`ShouldSync(now - 10 分钟, now, false)` 为假；`ShouldSync(now - 10 分 1 秒, now, false)` 为真；`ShouldSync(null, now, true)` 为假。
+- [ ] **步骤 2：实现**：按 Interfaces。
+- [ ] **步骤 3：运行测试并提交**：
+
+```powershell
+dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --filter "FullyQualifiedName~ConnectServer|FullyQualifiedName~ForegroundSyncPolicy"
+```
+
+预期：通过，退出码 0。系统 SDK（`C:\Program Files\dotnet`）运行即可，不需要安卓工具链；若当前会话已加载安卓工具链，新开一个 PowerShell 运行。
+
+## T05：密钥存储、设置框架、连接服务器
+
+**目标与验收：** 令牌加密存在设备上；设置页手机是分组列表、平板左右分栏（UX-AND-44），有“媒体库”“关于”两组；能走完连接三步、看到服务器列表、断开、登录失效后重新登录；“关于”里有版本、源码链接和“分享日志”（UX-AND-45）；允许 HTTP 地址。
+
+**依赖与已知事实：** 规格依据 A“要组装的共享类型”“测试服务器”；B“密钥存储”“A1 中暂不出现的入口”；[product-design-sources.md](../../../product-design/product-design-sources.md) 第 1 节；原型的 `drawConnect`、`drawSet`、`groupBody`。
+
+**阅读入口：** `ConnectServerViewModel`（`ConnectStep { Find, Login, Libraries, Done }`、`StartAsync`、`NextAsync`、`LoginAsync(password)`、`CanFinish`）；`MediaServerListViewModel`；`AboutViewModel`；Windows 的连接对话框和设置页代码（只对照行为）。
+
+**Files：**
+
+- Create：`Secrets/AndroidKeystoreSecretStore.cs`、`Updates/NoAppUpdater.cs`、`Pages/Settings/SettingsPage.cs`、`Pages/Settings/MediaSettingsSection.cs`、`Pages/Settings/AboutSection.cs`、`Pages/Connect/ConnectServerPage.cs`
+- Modify：`AppServices.cs`（规格依据 A 列出的服务器、仓储、同步相关注册，`ISecretStore`、`IAppUpdater`、`ConnectServerTexts` 安卓版、`MediaBrowserClientOptions` 用 `Build.Model`）、`AndroidManifest.xml`（`android:usesCleartextTraffic="true"`、`INTERNET`、`ACCESS_NETWORK_STATE`）、`SelfTest/AppSelfTest.cs`（自检项和 `cg_connect`）
+- Test：自检项
+- 允许写入：上述文件。
+- 禁止写入：共享项目。
+
+**Interfaces：**
+
+- Consumes：T03 的控件；T04 的 `ConnectServerTexts`；T02 的 `LogSharing.CreateShareIntent`。
+- Produces：`SettingsPage`（参数选初始分组 `media` 或 `about`）、`ConnectServerPage`（完成或取消时回调）；T06 的页面容器用它们。
+
+**失败与回滚：** 修复后重跑本任务检查。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：`AndroidKeystoreSecretStore`**：按规格依据 B。
+- [ ] **步骤 2：设置页**：分组列表每行是图标、组名、一行说明、右箭头；平板左栏宽 300；文字取原型 `GROUPS` 和 `groupBody` 里“媒体库”“关于”两组的原文。“关于”的“分享日志”按钮调用 `LogSharing.CreateShareIntent(context, paths.LogsDirectory)` 再 `StartActivity`。
+- [ ] **步骤 3：连接页**：三步（找服务器、登录、选媒体库）加完成页；手机整页、平板对话框宽 520；底部按钮随键盘上移（`WindowInsets` 的 IME 高度）。“密码保存”说明用“加密保存在这台设备上”。传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`。
+- [ ] **步骤 4：服务器列表**：设置 → 媒体库里每台服务器一张卡片（状态：在线、离线、登录失效），按钮“断开”（确认框）和登录失效时的“重新登录”。
+- [ ] **步骤 5：自检项**：
+  - `secrets.roundtrip`：写、读、删一个测试键。
+  - `secrets.unreadable_is_missing`：直接往 `secrets.json` 写一条随机字节，`Read` 返回 `null`，该项被删除。
+  - `cg_connect`：见规格依据 B，成功时输出 `connect=done servers=<n> libraries=<m>`。
+- [ ] **步骤 6：编译并提交**：两种构建都成功。
+
+## T06：导航骨架和浏览页面、同步时机
+
+**目标与验收：** 手机底部四个标签、平板顶部导航；首页（大图和三行：继续观看、最近添加的电影、最近添加的剧集）、媒体库（电影 / 电视剧、数量、排序）、详情页（剧照、片名、信息、按钮、简介、选季选集、来源）、最近观看列表；首次使用页；按规则同步并提示结果；下拉刷新；加载、首次同步失败、空白、离线、登录失效状态。
+
+**依赖与已知事实：** 规格依据 B 的“页面容器”“系统栏”“返回”“主标签”“A1 中暂不出现的入口”“同步时机”“图片”；原型的 `drawHome`、`drawLib`、`drawDetail`、`drawRecent`、`drawFirst`、`ptr()`、`skelPosters`；UX-AND-01～UX-AND-05、UX-AND-07、UX-AND-41～UX-AND-43；UX-SRC-18～UX-SRC-25。
+
+**阅读入口：** 上面列出的 ViewModel 源码（公开属性和 `Reload`）；`NavigationStack`、`PageRequest`；`ScanIndicatorViewModel`、`ServerNoticeViewModel`；Windows 对应页面（只对照行为）。
+
+**Files：**
+
+- Create：`Shell/PageHost.cs`（按 `PageRequest` 创建页面、保留栈、返回）、`Shell/SystemBars.cs`、`Shell/SyncCoordinator.cs`（启动、回到前台、下拉三个入口，用 `ForegroundSyncPolicy`；结束提示）、`Pages/Home/HomePage.cs`、`Pages/Home/FirstUsePage.cs`、`Pages/Library/PosterWallPage.cs`、`Pages/Detail/TitleDetailPage.cs`、`Pages/Recent/RecentPage.cs`、`Ui/Images/BitmapLoader.cs`
+- Modify：`Home/MainActivity.cs`（改为页面容器的宿主，删去原来的版本文字页；调试入口 `cg_page`、`cg_offline`）、`AppServices.cs`（浏览相关注册）、csproj 和 `Directory.Packages.props`（RecyclerView、SwipeRefreshLayout）
+- Test：编译；截图在 T07
+- 允许写入：上述文件。
+- 禁止写入：共享项目。
+
+**Interfaces：**
+
+- Consumes：T03 控件；T04 `ForegroundSyncPolicy`；T05 `SettingsPage`、`ConnectServerPage`。
+- Produces：`MainActivity` 的调试入口（规格依据 B）；`TitleDetailPage` 的播放回调 `Action<string path, bool fromStart>`（A1b 接到播放页）。
+
+**失败与回滚：** 修复后重跑本任务检查。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：页面容器、系统栏、返回、导航栏**：按规格依据 B。
+- [ ] **步骤 2：同步**：`SyncCoordinator` 在 `MainActivity.OnStart` 和下拉时调用；“同步中”标记绑定 `ScanIndicatorViewModel`；提示用 `Toast` 控件；`ServerNoticeViewModel.ExpiredText` 显示为页面顶部的 `Banner`。
+- [ ] **步骤 3：首页和首次使用**：媒体库为空、也没有服务器时显示首次使用页，只有“连接媒体服务器”一张卡片；离线时大图和卡片变灰，点离线卡片提示 UX-SRC-19 的文字。
+- [ ] **步骤 4：媒体库**：手机每行 3 张两端对齐，平板按宽度排满（海报宽 150、间距按原型）；排序按钮依次切换“最近添加、片名、年份、评分”；`SwipeRefreshLayout` 用主题色，触发距离 70 dp。
+- [ ] **步骤 5：详情页**：按 UX-AND-05 的 A1 部分（演员、资料、文件留到 A5）；播放按钮调用回调，A1a 里回调显示提示“播放在下一步接入”。
+- [ ] **步骤 6：最近观看**：列表行同原型；删除和全部清空按钮在 A5 前不显示。
+- [ ] **步骤 7：状态**：加载用 `SkeletonBlock`；首次同步失败、空白、离线、登录失效按 UX-AND-43 和 UX-SRC-18～UX-SRC-25。
+- [ ] **步骤 8：编译并提交**：两种构建都成功；T03 步骤 6 的 `git grep` 现在对全部页面无匹配。
+
+## T07：集成检查、用户检查、文档登记、PR
+
+**目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 和 Emby；页面截图与参考图一致；凭证和服务器地址不出现在应用文件和分享的日志里；本机和 CI 的 APK 签名指纹相同；用户确认控件、页面和手动操作；文档登记完成，开一个 PR。
+
+### 实施步骤
+
+- [ ] **步骤 1：变基并全量检查**：`git fetch` 后变基到 `origin/main`。
+
+```powershell
+dotnet build source/CineGloss.slnx -c Release
+dotnet test --solution source/CineGloss.slnx -c Release --no-build
+```
+
+预期：没有失败（测试样片缺失时按 `ci.yml` 的步骤生成）。然后在安卓工具链下构建正式包和自检包。
+
+- [ ] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\tools\cinegloss-android\signing\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。重新加载工具链脚本后构建；`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
+- [ ] **步骤 3：自检**（每台时间上限 5 分钟）：`am start -W -n com.cinegloss.app/com.cinegloss.app.MainActivity`，`adb logcat -s CGSELFTEST:I` 出现 `done failed=0`（A0 的 7 项加本计划新增的项）。
+- [ ] **步骤 4：连接和截图**（每台每个服务器时间上限 15 分钟）：
+  - 启动 Jellyfin，两台设备 `adb reverse tcp:8096 tcp:8096`，用 `cg_connect=http://localhost:8096`、`cg_user=cgtest` 连接，等 `connect=done`；同步结束后用 `cg_page` 依次打开 `home`、`movies`、`tv`、`detail-first`、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`gallery`，每页 `adb exec-out screencap -p` 存到 `tmp/a1a-shots/<设备>/`。平板另用 `adb shell settings put system accelerometer_rotation 0` 和 `adb shell settings put system user_rotation 1` 转成横屏，再截 `home`、`movies`、`detail-first`，截完 `adb shell settings put system accelerometer_rotation 1` 恢复自动旋转。
+  - 用 `cg_offline=1` 再截 `home`、`movies`。
+  - 停止 Jellyfin，启动 Emby，重复连接（`cg_connect` 同一地址），截 `home`、`settings-media`。
+  - 对照 `tmp/android-ref/` 的参考图，逐张比较布局、颜色、字体和文字；差异记进 `acceptance.md`，能改的回到对应任务改，改完只重截有差异的页。
+- [ ] **步骤 5：隐私和崩溃**（每台时间上限 10 分钟）：
+  - `cg_check=privacy`：自检代码读出已保存的令牌，在应用私有目录（`secrets.json` 除外）的全部文件和 `LogSharing.CreateZip` 生成的 zip 里搜令牌、`localhost:8096`、`8096`，输出 `privacy token=<次数> address=<次数>`，判据都是 0（TRN-02）。
+  - `cg_crash=managed`：进程退出后再启动，自检输出今天日志里 `app.crash` 的条数 ≥1。`cg_crash=native` 同样检查 `app.native_crash`（或 tombstone 为空时的 `app.exit` 加 `reason=crash_native`）≥1。
+- [ ] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；不在时用户还没上传，签名指纹一项记为未验证，并写进 PR。
+- [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台设备装正式包（不是自检包），用户手动完成下面各项，执行者把结果写进 `acceptance.md`：
+  1. 样式页和各页面与参考图对照，观感一致、协调，与 Windows 版风格一致（装自检包看样式页）。
+  2. 手动连接 Jellyfin：输入地址、用户名、空密码，选媒体库，完成；输入时底部按钮在键盘上方。
+  3. 浏览：首页、媒体库切换和排序、详情选季选集、最近观看；返回手势和左上角返回一致；平板横竖切换不重新加载。
+  4. 关掉 Jellyfin 后下拉：提示连不上，页面变成离线样子，不闪退；再打开后下拉恢复。
+  5. 切到别的应用超过 10 分钟再回来：自动同步一次；10 分钟内回来不同步（执行者看日志里的同步记录）。
+  6. 设置 → 关于 → 分享日志：系统分享界面出现，发到自己的聊天或文件里能打开压缩包。
+- [ ] **步骤 8：文档登记**：
+  - `docs/tasks/2026-12-20-a1a-server-library/acceptance.md`：自动检查、截图对照、隐私、崩溃、签名指纹、用户检查的结论和日期。
+  - 规格文档里本计划实现的规则删除“目标规则，尚未实现”的标注：[architecture-android.md](../../../architecture/architecture-android.md) 第 3 节的同步一条、第 7 节签名一条、第 8 节；[product-design-android.md](../../../product-design/product-design-android.md) 本文开头的“本文全部为目标规则，尚未实现”改成只标出未实现的小节。
+  - `docs/status.md`：A1a 完成情况、未验证项、下一步为 A1b。本机说明 `CLAUDE.local.md` 不入库，提醒用户自己加一行发布密钥的位置（`E:\tools\cinegloss-android\signing\`）。
+- [ ] **步骤 9：交付**：提交并推送，PR 显示冲突时再变基一次并重跑步骤 1 的构建和测试。告诉用户执行目录路径，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1a` 删除；停止自己启动的服务器；设备上保留正式包。
+
+## 执行交接约定
+
+### 串行执行
+
+- 执行入口：用户要求“按计划执行”后，由当前会话直接实施，不调用子代理、执行技能或审核流程。
+- 连续性：从首个未完成任务开始依序做到最后一个。任务之间不询问是否继续，不在中途结束回复；只有“执行授权”节列出的三类情况才停下，并说明事实与需要的决定。T07 步骤 7 需要用户在场，执行者提前告诉用户大约开始时间，用户不在时先完成步骤 8 中不依赖用户检查的部分，等用户回来再补。
+- 失败处理：按任务“失败与回滚”自动处理，登记结果后继续或结束，不另行扩大修改或追加检查。
+- 登记：开始执行时把“计划状态”改为“执行中”；每完成一步勾选（一次只改一处），每完成一个任务填写其“结果”行；全部完成后把“计划状态”改为“已完成（日期，最终 SHA）”。不另写执行日志。
+- 中断恢复：中断后以复选框和“结果”行为断点，先只读核对现场实际状态（执行目录、设备上装的包、哪台服务器在运行），已完成的跳过，从第一个未勾选步骤继续。原项目根下找不到本计划时，到 `git worktree list` 里 `a1a/server-library` 的执行目录找。
+- 汇报依据：说某项“已完成”“正在运行”“已恢复”必须有本轮实际工具结果；没有依据时写“未知”。
+- 目录与版本：用户可能同时用其他会话在同一仓库开发，所以全部任务在独立执行目录的一个任务分支上实施，原目录不切换分支、不暂存、不提交。每完成一个任务提交一次；全部任务和集成检查完成后开一个 PR。
+  - 开始执行：`git fetch`，从 `origin/main` 在 `E:\watch\tmp\worktrees\android-a1a` 建 worktree 和分支 `a1a/server-library`，把实际基线短 SHA 填进文件头；按全局约束准备不入库输入。本计划已入库时 worktree 里自带；未入库时复制到执行目录的同一相对路径，再删除原位置的这一份。之后只更新执行目录里的计划。
+  - 只显式暂存本任务改动的路径，不用 `git add -A` 或 `git add .`。
+  - 提交前在同一条命令里核对当前分支等于 `a1a/server-library`、`HEAD` 等于上一次提交的短 SHA（首个任务为基线）；一致时不输出，不一致就不提交，按第 3 类停下。
+  - 公共文件（`docs/status.md`、规格文档的更新日期行）只在 T07 变基之后改一次。
+  - 提交信息用英文，写明任务编号，不加 `Co-Authored-By` 或 “Generated with” 之类的行。先提交，再把短 SHA 填进该任务“结果”行；这次计划更新随下一个任务提交。“计划状态”的最终 SHA 写最后一个任务的提交，之后把计划记录单独提交一次。
+  - 已推送后再次变基时，只对本任务分支用 `git push --force-with-lease`。
+- 并行现场预案：
+
+  | 现场 | 处理 |
+  | --- | --- |
+  | 原目录有未提交改动、处在其他分支，或有其他会话在工作 | 与本计划无关，不读、不改、不 stash；只在执行目录工作 |
+  | 任务分支名已存在 | 该分支已有本计划的执行目录，或提交都带本计划的任务编号时，按“中断恢复”继续；否则改用 `a1a/server-library-2`（依次递增），同步改执行目录名，写进文件头 |
+  | 默认分支在执行期间前进 | 中途不合并，只在 T07 开头变基一次；交付时 PR 显示冲突就再变基一次并重跑步骤 1 的构建和测试 |
+  | 变基冲突只在公共文件的更新日期行、版本号，或列表、表格的增补条目 | 保留双方内容；日期取当天；继续变基 |
+  | 变基冲突涉及代码，或双方对同一段规则文字改法不同 | 属第 3 类：`git rebase --abort` 回到变基前，列出冲突文件后停下 |
+  | 8096 端口被别的进程占用 | 不结束那个进程；查是不是另一台测试服务器忘了停（`media-server` worktree 的 `*.pid`），是就停掉它；不是就按第 3 类停下 |
+  | `media-server` worktree 不存在 | 按第 3 类停下（Emby 测试服务器只在那里） |

@@ -1,0 +1,84 @@
+<#
+.SYNOPSIS
+Exports reference screenshots of the Android prototype at device size (1 CSS px = 1 dp).
+
+.DESCRIPTION
+Opens docs/product-design/prototypes/android.html in headless Edge or Chrome with the
+"#shot&..." hash, which hides the prototype toolbar and draws only the device screen.
+Phone and tablet portrait sizes default to the prototype frames (400x888, 800x1280); pass the
+devices' real dp sizes (wm size / density * 160) to match them. Landscape swaps width and height.
+Output goes to tmp/ by default.
+
+.EXAMPLE
+pwsh scripts/android/Export-PrototypeShots.ps1
+pwsh scripts/android/Export-PrototypeShots.ps1 -Phone 412x915 -Tablet 800x1280 -Font noto -OutDir tmp/android-ref-noto
+#>
+param(
+    [ValidateSet('sys', 'noto')] [string] $Font = 'sys',
+    [string] $OutDir = 'tmp/android-ref',
+    [ValidatePattern('^\d+x\d+$')] [string] $Phone = '400x888',
+    [ValidatePattern('^\d+x\d+$')] [string] $Tablet = '800x1280',
+    [string[]] $Only
+)
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$page = Join-Path $root 'docs/product-design/prototypes/android.html'
+$browser = @(
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $browser) { throw 'Edge or Chrome not found.' }
+
+$out = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $root $OutDir }
+New-Item -ItemType Directory -Force $out | Out-Null
+$profileDir = Join-Path $root 'tmp/android-ref-profile'
+
+$pw, $ph = $Phone.Split('x') | ForEach-Object { [int]$_ }
+$tw, $th = $Tablet.Split('x') | ForEach-Object { [int]$_ }
+# name, hash state (without shot and font), width, height
+$shots = @(
+    @('phone-play', 'scene=play&dev=phone', $pw, $ph),
+    @('phone-play-land', 'scene=play&dev=phone&land=true', $ph, $pw),
+    @('phone-home', 'scene=home&dev=phone', $pw, $ph),
+    @('phone-home-load', 'scene=home&dev=phone&st=load', $pw, $ph),
+    @('phone-home-offline', 'scene=home&dev=phone&st=off', $pw, $ph),
+    @('phone-home-expired', 'scene=home&dev=phone&st=expired', $pw, $ph),
+    @('phone-lib', 'scene=lib&dev=phone&kind=movie', $pw, $ph),
+    @('phone-lib-error', 'scene=lib&dev=phone&st=err', $pw, $ph),
+    @('phone-lib-empty', 'scene=lib&dev=phone&st=empty', $pw, $ph),
+    @('phone-detail-tv', 'scene=detail&dev=phone&kind=tv', $pw, $ph),
+    @('phone-detail-movie', 'scene=detail&dev=phone&kind=movie', $pw, $ph),
+    @('phone-search', 'scene=search&dev=phone&q=lamp', $pw, $ph),
+    @('phone-recent', 'scene=recent&dev=phone', $pw, $ph),
+    @('phone-connect-1', 'scene=connect&dev=phone&step=1', $pw, $ph),
+    @('phone-connect-2-error', 'scene=connect&dev=phone&step=2&cerr=true', $pw, $ph),
+    @('phone-connect-3', 'scene=connect&dev=phone&step=3', $pw, $ph),
+    @('phone-trace', 'scene=trace&dev=phone', $pw, $ph),
+    @('phone-first', 'scene=first&dev=phone', $pw, $ph),
+    @('phone-set', 'scene=set&dev=phone', $pw, $ph),
+    @('phone-set-lib', 'scene=set&dev=phone&sgroup=lib', $pw, $ph),
+    @('phone-set-about', 'scene=set&dev=phone&sgroup=about', $pw, $ph),
+    @('tablet-play', 'scene=play&dev=tablet', $tw, $th),
+    @('tablet-play-land', 'scene=play&dev=tablet&land=true', $th, $tw),
+    @('tablet-home', 'scene=home&dev=tablet', $tw, $th),
+    @('tablet-home-land', 'scene=home&dev=tablet&land=true', $th, $tw),
+    @('tablet-lib', 'scene=lib&dev=tablet&kind=tv', $tw, $th),
+    @('tablet-lib-land', 'scene=lib&dev=tablet&kind=tv&land=true', $th, $tw),
+    @('tablet-detail-tv', 'scene=detail&dev=tablet&kind=tv', $tw, $th),
+    @('tablet-detail-tv-land', 'scene=detail&dev=tablet&kind=tv&land=true', $th, $tw),
+    @('tablet-connect-1', 'scene=connect&dev=tablet&step=1&land=true', $th, $tw),
+    @('tablet-trace', 'scene=trace&dev=tablet', $tw, $th),
+    @('tablet-set-lib', 'scene=set&dev=tablet&sgroup=lib&land=true', $th, $tw)
+)
+$url = [Uri]::new($page).AbsoluteUri
+foreach ($s in $shots) {
+    if ($Only -and $s[0] -notin $Only) { continue }
+    $file = Join-Path $out "$($s[0]).png"
+    $browserArgs = @('--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+        "--user-data-dir=$profileDir", "--window-size=$($s[2]),$($s[3])",
+        '--virtual-time-budget=5000', "--screenshot=$file", "$url#shot&font=$Font&vw=$($s[2])&vh=$($s[3])&$($s[1])")
+    & $browser @browserArgs 2>$null | Out-Null
+    if (-not (Test-Path $file)) { throw "Screenshot failed: $($s[0])" }
+    Write-Output $file
+}

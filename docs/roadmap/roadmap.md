@@ -59,7 +59,7 @@ GitHub Actions 的 `ci.yml` 在推送到 `main` 或更新 PR 时运行。只改�
 - Core、Infrastructure、Presentation、DictBuilder 中有规则或边界的逻辑在同一个任务里写测试，一条规则测一两个关键情况；接线、设置读写往返、单纯转发的属性和界面代码不写单元测试。测试不调用真实 API（NFR-04）。
 - 每个任务本地只跑编译和受影响的测试；启动应用、截图检查和一条相关主流程在一份计划的全部任务做完后统一做一轮；CI 跑全部测试。
 - 测试项目随它的第一批测试一起建立，不建空测试项目：测试平台（Microsoft Testing Platform）遇到零个测试时返回失败。
-- 安卓应用的播放页改动在红米 K70 和小米平板 5 上都要检查，方法见 [architecture-android.md](../architecture/architecture-android.md) 第 8 节。
+- 安卓应用的播放页改动在红米 K70 和小米平板 5 上都要检查，方法见 [architecture-android.md](../architecture/architecture-android.md) 第 9 节。
 - 真机检查分两类：需要用户的眼睛或设备的（HDR 画面、手柄手感、功放直通），由开发者写清单、用户执行；其余由开发者启动应用并截图检查。
 
 ### 2.4 里程碑文档

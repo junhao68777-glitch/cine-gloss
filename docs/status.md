@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-20（登记 A0 双设备用户检查；加显示设备类型任务；ASS 原样模式改为 A2 重测 libass）。
+更新：2026-12-20（安卓 A1 页面定稿，写 A1a、A1b 计划；登记 A0 双设备用户检查；加显示设备类型任务；ASS 原样模式改为 A2 重测 libass）。
 
 ## 阶段
 
@@ -11,7 +11,7 @@
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-visual.md](product-design/product-design-visual.md)、[product-design-settings.md](product-design/product-design-settings.md)、[product-design-player.md](product-design/product-design-player.md)、[product-design-player-translation.md](product-design/product-design-player-translation.md)、[product-design-player-translation-trace.md](product-design/product-design-player-translation-trace.md)、[product-design-keys.md](product-design/product-design-keys.md)、[product-design-sources.md](product-design/product-design-sources.md)、[prototypes/](product-design/prototypes/)。整体换肤（参考 Infuse）、翻译请求记录和自定义键位已定稿，外观原型为 [restyle.html](product-design/prototypes/restyle.html) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放、输入、媒体库、查词、翻译、发布、安卓）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | [路线图](roadmap/roadmap.md)（M0～M7，见 [roadmap-windows.md](roadmap/roadmap-windows.md)）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。M3（查词）[完成](tasks/2026-11-28-m3-lookup/acceptance.md)，用户检查 U01～U03 通过。M4（翻译）[完成](tasks/2026-11-28-m4-translation/acceptance.md)，用户检查 U01～U03 通过。M5（手柄）[完成](tasks/2026-11-29-m5-gamepad/acceptance.md)，用户检查 U01～U05 通过。M6（媒体库）[完成](tasks/2026-11-29-m6-library/acceptance.md)，用户检查 U01～U05 通过。M7（发布）[完成](tasks/2026-11-29-m7-release/acceptance.md)，[v1.0.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0)。新安装程序（选择安装位置，NFR-08）[完成](tasks/2026-11-29-installer/record.md)，[v1.1.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.1.0)。字幕与查词打磨（控制栏唤出、换行合并、指向范围与不吸附、查词跟手、模糊遮挡译文、句子条）[完成](tasks/2026-11-30-subtitle-lookup-polish/acceptance.md)，用户检查 U01～U05 通过；翻译面板小改（标签页改名为“字幕”“翻译”、后台任务进度条不再跳动、面板里选模型和思考强度）与整体换肤（配色和 Inter、思源黑体随包，播放页和右侧面板、“翻译”页，浏览页，设置页和图标动效，补全 TMDB 资料）均已完成并合并，[v1.2.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.2.0)。翻译请求记录与“请求与回复”页（TRN-22）[完成](tasks/2026-12-01-translation-trace/acceptance.md)并合并，同步包含多说话人换行校验优化、暂停不唤出控制栏与手柄键位调整，[v1.3.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.3.0)。 |
-| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md) |
+| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md)。A1 的页面已在[原型](product-design/prototypes/android.html)里定稿（全部浏览页、连接服务器、请求与回复、设置分组，以及加载、出错、空白和离线状态），计划分两份：[A1a 控件、签名、连接服务器和媒体库](tasks/2026-12-20-a1a-server-library/plan/plan.md)、[A1b 播放](tasks/2026-12-20-a1b-playback/plan/plan.md) |
 
 ## 未完成
 
@@ -27,6 +27,7 @@
 - 参考译文的手柄操作、外挂字幕时间对不上时的界面、原型观感和译文自然度留待用户检查。见[参考译文验收](tasks/2026-12-05-reference/acceptance.md#用户检查)。
 - 中文字幕轨的手柄选择、中文字幕字号行距和位置的观感、其他中文命名剧集的识别留待用户检查。见[中文影视验收](tasks/2026-12-13-chinese-media/acceptance.md#用户检查)。
 - 媒体服务器的异机发现和进度同步、手柄操作、离线提示观感、大库同步耗时和 HDR 输出留待用户检查。见 [SRC-01 验收](tasks/2026-12-13-media-server/acceptance.md#用户检查)。
+- Windows 打开文件时用 libmpv 的默认音轨（标了“默认”的那条）。《疯狂的麦克斯：狂暴之路》REMUX 标为默认的是俄语配音，英语 TrueHD 原声没有标默认，所以会选中配音。安卓 A1b 按“先选英语音轨”实现共享规则后，再决定 Windows 是否改用同一规则。
 - 安卓：平板 default 包压测的无调用栈 SIGSEGV 待查。加音频扩展后 DTS-HD MA 样片掉帧，JNI 16 KB 对齐和手机 S06E03 一分钟对照待验证。两台 HDR 主观差异均未能判定，视频层 PQ 已通过技术检查。两台音轨听感通过。ASS 原样模式：libass 因试做桥接代码有误未能接入，A2 修好后重测，仍不行再由用户决定。
 
 ## 进行中任务
@@ -40,4 +41,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一项为 A1 连接服务器与播放。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一项为 A1：用户按 A1a 计划开头的说明生成发布密钥，然后按计划执行 A1a，完成后执行 A1b。
