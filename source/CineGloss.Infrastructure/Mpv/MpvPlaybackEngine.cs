@@ -171,9 +171,9 @@ public sealed class MpvPlaybackEngine : IPlaybackEngine, IMpvVideoOutput
     public void SetCompositionSize(int width, int height) =>
         SetProperty("d3d11-composition-size", FormattableString.Invariant($"{width}x{height}"));
 
-    public void ApplyDisplayHdr(DisplayHdrState state)
+    public void ApplyDisplay(DisplayHdrState state, DisplayKind kind)
     {
-        foreach (var (name, value) in MpvVideoOptions.ForDisplay(state))
+        foreach (var (name, value) in MpvVideoOptions.ForDisplay(state, kind))
             SetProperty(name, value);
     }
 

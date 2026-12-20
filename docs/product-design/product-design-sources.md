@@ -1,6 +1,6 @@
 # 产品设计：媒体服务器
 
-用途：接入 Jellyfin、Emby 媒体服务器（SRC-01）的界面与交互：连接和管理服务器、服务器影片在浏览页的显示、播放、进度同步、离线和出错，规则 UX-SRC；整体结构和浏览页见 [product-design.md](product-design.md)，设置见 [product-design-settings.md](product-design-settings.md)，播放页见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements.md](../requirements/requirements.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
+用途：接入 Jellyfin、Emby 媒体服务器（SRC-01）的界面与交互：连接和管理服务器、服务器影片在浏览页的显示、播放、进度同步、离线和出错，规则 UX-SRC；整体结构和浏览页见 [product-design.md](product-design.md)，设置见 [product-design-settings.md](product-design-settings.md)，播放页见 [product-design-player.md](product-design-player.md)。不写需求理由（见 [requirements-sources.md](../requirements/requirements-sources.md)）和技术方案（见 [architecture.md](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
 更新：2026-12-13，v1.2（记录已实现的连接、来源选择、直放及离线交互）。
 
 原型：[sources.html](prototypes/sources.html)（首页、详情页、设置 · 媒体库、连接服务器、播放页、最近观看，各页上方工具条切换离线、出错等状态）。外观同 [polish.html](prototypes/polish.html)。

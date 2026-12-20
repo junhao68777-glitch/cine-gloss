@@ -14,7 +14,11 @@ using Windows.Win32.Graphics.Gdi;
 
 namespace CineGloss.App.Windows.Video;
 
-internal sealed class DisplayHdrMonitor : IDisposable
+/// <summary>The screen the window is on (<see cref="ConnectedDisplay.Id"/>, null when unknown) and its Windows HDR state.</summary>
+internal sealed record WindowDisplay(string? Id, DisplayHdrState Hdr);
+
+/// <summary>Tracks the screen under the window's center and reports when it, or its HDR state, changes.</summary>
+internal sealed class WindowDisplayMonitor : IDisposable
 {
     private static readonly DisplayHdrState Sdr = new(false, 0);
     private readonly AppWindow window;
@@ -25,13 +29,13 @@ internal sealed class DisplayHdrMonitor : IDisposable
     private HMONITOR monitor;
     private bool disposed;
 
-    public unsafe DisplayHdrMonitor(Window window)
+    public unsafe WindowDisplayMonitor(Window window)
     {
         this.window = window.AppWindow;
         queue = window.DispatcherQueue;
         hwnd = new HWND(WinRT.Interop.WindowNative.GetWindowHandle(window));
         monitor = LocateMonitor();
-        Current = ReadState(monitor);
+        Current = Read(monitor);
         display = DisplayInformation.CreateForWindowId(this.window.Id);
         self = GCHandle.Alloc(this);
         if (!PInvoke.SetWindowSubclass(hwnd, &WindowProc, 1, (nuint)GCHandle.ToIntPtr(self)))
@@ -44,8 +48,8 @@ internal sealed class DisplayHdrMonitor : IDisposable
         this.window.Changed += OnWindowChanged;
     }
 
-    public DisplayHdrState Current { get; private set; }
-    public event Action<DisplayHdrState>? Changed;
+    public WindowDisplay Current { get; private set; }
+    public event Action<WindowDisplay>? Changed;
 
     private HMONITOR LocateMonitor()
     {
@@ -72,7 +76,7 @@ internal sealed class DisplayHdrMonitor : IDisposable
         if (onlyIfMonitorChanged && nextMonitor == monitor)
             return;
         monitor = nextMonitor;
-        var state = ReadState(monitor);
+        var state = Read(monitor);
         if (state == Current)
             return;
         Current = state;
@@ -82,12 +86,14 @@ internal sealed class DisplayHdrMonitor : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static LRESULT WindowProc(HWND hWnd, uint message, WPARAM wParam, LPARAM lParam, nuint id, nuint data)
     {
-        if (message == PInvoke.WM_DISPLAYCHANGE && GCHandle.FromIntPtr((nint)data).Target is DisplayHdrMonitor monitor)
+        if (message == PInvoke.WM_DISPLAYCHANGE && GCHandle.FromIntPtr((nint)data).Target is WindowDisplayMonitor monitor)
             monitor.QueueRefresh();
         return PInvoke.DefSubclassProc(hWnd, message, wParam, lParam);
     }
 
-    private static unsafe DisplayHdrState ReadState(HMONITOR monitor)
+    private static WindowDisplay Read(HMONITOR monitor) => new(WindowsDisplayCatalog.Find(monitor)?.Id, ReadHdr(monitor));
+
+    private static unsafe DisplayHdrState ReadHdr(HMONITOR monitor)
     {
         var factoryId = typeof(IDXGIFactory1).GUID;
         IDXGIFactory1* factory;
