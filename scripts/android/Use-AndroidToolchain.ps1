@@ -20,3 +20,16 @@ $env:TEMP = Join-Path $toolchainRoot 'temp'
 $env:TMP = $env:TEMP
 $env:NUGET_SCRATCH = Join-Path $env:TEMP 'nuget'
 New-Item -ItemType Directory -Force -Path $env:TEMP, $env:ANDROID_USER_HOME | Out-Null
+
+$signing = Join-Path $toolchainRoot 'signing'
+$keyStore = Join-Path $signing 'cinegloss-release.p12'
+$keyPassFile = Join-Path $signing 'keypass.txt'
+if ((Test-Path -LiteralPath $keyStore -PathType Leaf) -and (Test-Path -LiteralPath $keyPassFile -PathType Leaf)) {
+    $env:CINEGLOSS_ANDROID_KEYSTORE = $keyStore
+    $env:CINEGLOSS_ANDROID_KEYPASS_FILE = $keyPassFile
+}
+else {
+    $env:CINEGLOSS_ANDROID_KEYSTORE = $null
+    $env:CINEGLOSS_ANDROID_KEYPASS_FILE = $null
+    Write-Output 'Android release key not found; builds use the debug key.'
+}
