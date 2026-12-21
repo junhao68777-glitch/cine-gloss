@@ -23,13 +23,19 @@
   </PropertyGroup>
   <ItemGroup>
     <AndroidEnvironment Include="Environment.txt" />
+    <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
+    <AndroidResource Include="Resources\drawable\ic_*.xml" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Xamarin.AndroidX.Core" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
   </ItemGroup>
+  <Target Name="CheckAndroidInterFont" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('$(DepsDir)inter\extracted\InterVariable.ttf')">
+    <Error Text="Fonts missing; run scripts/Get-Deps.ps1 -Purpose runtime." />
+  </Target>
 </Project>

@@ -284,19 +284,19 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 托管崩溃记录、退出历史读取、tombstone 摘要、日志分享和自检项已实现。Release 与自检 Release 构建均通过，真机自检留到 T07。提交 `d5a0692`。
 
 ### 实施步骤
 
-- [ ] **步骤 1：`LogRedaction` 和 `CrashRecorder`**：三个处理器是 `AppDomain.CurrentDomain.UnhandledException`、`AndroidEnvironment.UnhandledExceptionRaiser`（只记录，不设 `Handled`）、`TaskScheduler.UnobservedTaskException`（记录后 `SetObserved()`，不让进程退出）。字段：`type`、`message`（经 `Redact`）、`stack`（经 `Redact`）、`source`（三选一）。写完立即落盘（`FileAppLog` 不缓冲时直接写；有缓冲时调用它的刷新方法）。
-- [ ] **步骤 2：`TombstoneSummary.TryParse`**：手写 protobuf 读取：varint、64 位、长度前缀、32 位四种线型；只进入 `signal_info`、`threads`（条目的值）和 `current_backtrace`，其他字段按线型跳过；任何越界返回 `null`。
-- [ ] **步骤 3：`ExitHistoryReader`**：`GetHistoricalProcessExitReasons(PackageName, 0, 5)`，跳过时间不晚于已处理时间的项，从旧到新处理；`REASON_CRASH_NATIVE` 读流后 `TryParse`，为空时写 `app.exit`（原因 `crash_native`）；`REASON_ANR` 读文本，从 `"main"` 那一行起取到下一个空行，最多 200 行，经 `Redact`；其他原因写 `app.exit`（`reason`、`status`、`time`）。全部处理完再写时间戳。
-- [ ] **步骤 4：自检项**（加进 `AppSelfTest`）：
+- [x] **步骤 1：`LogRedaction` 和 `CrashRecorder`**：三个处理器是 `AppDomain.CurrentDomain.UnhandledException`、`AndroidEnvironment.UnhandledExceptionRaiser`（只记录，不设 `Handled`）、`TaskScheduler.UnobservedTaskException`（记录后 `SetObserved()`，不让进程退出）。字段：`type`、`message`（经 `Redact`）、`stack`（经 `Redact`）、`source`（三选一）。写完立即落盘（`FileAppLog` 不缓冲时直接写；有缓冲时调用它的刷新方法）。
+- [x] **步骤 2：`TombstoneSummary.TryParse`**：手写 protobuf 读取：varint、64 位、长度前缀、32 位四种线型；只进入 `signal_info`、`threads`（条目的值）和 `current_backtrace`，其他字段按线型跳过；任何越界返回 `null`。
+- [x] **步骤 3：`ExitHistoryReader`**：`GetHistoricalProcessExitReasons(PackageName, 0, 5)`，跳过时间不晚于已处理时间的项，从旧到新处理；`REASON_CRASH_NATIVE` 读流后 `TryParse`，为空时写 `app.exit`（原因 `crash_native`）；`REASON_ANR` 读文本，从 `"main"` 那一行起取到下一个空行，最多 200 行，经 `Redact`；其他原因写 `app.exit`（`reason`、`status`、`time`）。全部处理完再写时间戳。
+- [x] **步骤 4：自检项**（加进 `AppSelfTest`）：
   - `redact.url_ip`：`Redact("GET http://192.168.1.5:8096/Items?api_key=x failed at 10.0.0.2")` 等于 `"GET <url> failed at <ip>"`。
   - `tombstone.parse`：用代码拼出一段合成 tombstone（`tid`=7，`signal_info{number=6,name="SIGABRT"}`，`abort_message="boom"`，`threads{7: {id=7,name="main",current_backtrace=[{rel_pc=0x1234,function_name="abort",file_name="/apex/libc.so",build_id="ab"}]}}`，另加一个键为 8 的线程和一个字段号 17 的长度前缀字段作干扰），断言 `Signal==6`、`AbortMessage=="boom"`、`ThreadName=="main"`、`Frames[0]` 以 `#00 pc 1234 /apex/libc.so (abort` 开头。
   - `tombstone.empty`：空字节和截断字节都返回 `null`，不抛异常。
   - `share.zip`：在临时目录放两个日志文件，`CreateShareIntent` 生成的 zip 里有这两个文件；不实际弹出分享界面（自检只调用打包部分，打包写成 `LogSharing.CreateZip(string logsDirectory, string outputDirectory) -> string` 供自检调用）。
-- [ ] **步骤 5：编译并提交**：`dotnet build source/CineGloss.App.Android -c Release` 和 `… -p:CineGlossSelfTest=true -o tmp/selftest` 都成功。上机运行在 T07。
+- [x] **步骤 5：编译并提交**：`dotnet build source/CineGloss.App.Android -c Release` 和 `… -p:CineGlossSelfTest=true -o tmp/selftest` 都成功。上机运行在 T07。
 
 ## T03：主题、字体、控件、图标、样式页
 
@@ -328,16 +328,16 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 主题、图标、控件和样式页源码已实现。普通与自检 Release 构建通过，样式页入口随 T06 接入。两台设备未连接，参考图和界面检查待补。
 
 ### 实施步骤
 
 - [ ] **步骤 1：导出参考图**：两台设备各运行 `adb shell wm size` 和 `adb shell wm density`，dp 尺寸 = 像素 × 160 ÷ density（取整）。运行 `pwsh -NoProfile -Command "& ./scripts/android/Export-PrototypeShots.ps1 -Phone <宽>x<高> -Tablet <宽>x<高> -Font sys|noto -OutDir tmp/android-ref"`，得到 32 张参考图（时间上限 5 分钟）。
-- [ ] **步骤 2：主题和字体**：数值逐项取自原型 CSS；`Fonts` 按规格依据 A“字体”建 `CustomFallbackBuilder`，字重至少 400、500、600、700。
-- [ ] **步骤 3：图标**：转换原型 `P` 里的图标，保留原名（`ic_back`、`ic_play` 等）。
-- [ ] **步骤 4：控件**：每个控件只用主题常量；按下缩到 97%，时长取 `Motion`；所有可点控件有无障碍标签（`ContentDescription`）。
+- [x] **步骤 2：主题和字体**：数值逐项取自原型 CSS；`Fonts` 按规格依据 A“字体”建 `CustomFallbackBuilder`，字重至少 400、500、600、700。
+- [x] **步骤 3：图标**：转换原型 `P` 里的图标，保留原名（`ic_back`、`ic_play` 等）。
+- [x] **步骤 4：控件**：每个控件只用主题常量；按下缩到 97%，时长取 `Motion`；所有可点控件有无障碍标签（`ContentDescription`）。
 - [ ] **步骤 5：样式页**：自检包里 `cg_page=gallery` 打开。
-- [ ] **步骤 6：编译并提交**：两种构建都成功；`git grep -nE "Color\.(Rgb|Argb|ParseColor)|TextSize\s*=|SetTextSize" -- source/CineGloss.App.Android ':!source/CineGloss.App.Android/Ui/Theme'` 无匹配（之前已有的 `Home/MainActivity.cs` 会在 T06 被替换，T06 之后再查）。
+- [x] **步骤 6：编译并提交**：两种构建都成功；`git grep -nE "Color\.(Rgb|Argb|ParseColor)|TextSize\s*=|SetTextSize" -- source/CineGloss.App.Android ':!source/CineGloss.App.Android/Ui/Theme'` 无匹配（之前已有的 `Home/MainActivity.cs` 会在 T06 被替换，T06 之后再查）。
 
 ## T04：共享层两处改动和测试
 
@@ -364,7 +364,7 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 待执行。
 
 ### 实施步骤
 
@@ -404,7 +404,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 待执行。
 
 ### 实施步骤
 
@@ -441,7 +441,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 待执行。
 
 ### 实施步骤
 
