@@ -17,6 +17,27 @@ public sealed class ConnectServerViewModelTests
     private ConnectServerViewModel Create() => new(data, data, data, data, data, new(), new FixedClock());
 
     [Fact]
+    public async Task Default_texts_keep_windows_wording()
+    {
+        var model = Create();
+        data.ProbeError = MediaServerError.Unreachable;
+        await model.NextAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("电脑和服务器", model.AddressError);
+    }
+
+    [Fact]
+    public async Task Platform_texts_replace_device_and_hint()
+    {
+        var model = new ConnectServerViewModel(data, data, data, data, data, new(), new FixedClock(),
+            new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备"));
+        data.ProbeError = MediaServerError.Unreachable;
+        await model.NextAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("这台设备和服务器", model.AddressError);
+        await LoginAsync(model);
+        Assert.Contains("页面顶部的“同步中”标记会显示进度", model.DoneText);
+    }
+
+    [Fact]
     public async Task Typing_address_clears_discovered_selection()
     {
         var model = Create();

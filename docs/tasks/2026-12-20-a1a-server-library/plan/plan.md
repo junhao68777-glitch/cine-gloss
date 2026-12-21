@@ -328,7 +328,7 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 主题、图标、控件和样式页源码已实现。普通与自检 Release 构建通过，样式页入口随 T06 接入。两台设备未连接，参考图和界面检查待补。
+**结果：** 主题、图标、控件和样式页源码已实现。普通与自检 Release 构建通过，样式页入口随 T06 接入。两台设备未连接，参考图和界面检查待补。提交 `1c82557`。
 
 ### 实施步骤
 
@@ -364,16 +364,16 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 待执行。
+**结果：** 默认文案保持 Windows 原文，安卓可注入设备和同步提示。前台同步间隔测试及连接流程定向测试共 17 项通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `Default_texts_keep_windows_wording`：不传 `texts` 时，连不上的错误文字含“电脑和服务器”。
   - `Platform_texts_replace_device_and_hint`：传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`，错误文字含“这台设备和服务器”，`DoneText` 含“页面顶部的“同步中”标记会显示进度”。
   - `ForegroundSyncPolicyTests`：`ShouldSync(null, now, false)` 为真；`ShouldSync(now - 10 分钟, now, false)` 为假；`ShouldSync(now - 10 分 1 秒, now, false)` 为真；`ShouldSync(null, now, true)` 为假。
-- [ ] **步骤 2：实现**：按 Interfaces。
-- [ ] **步骤 3：运行测试并提交**：
+- [x] **步骤 2：实现**：按 Interfaces。
+- [x] **步骤 3：运行测试并提交**：
 
 ```powershell
 dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --filter "FullyQualifiedName~ConnectServer|FullyQualifiedName~ForegroundSyncPolicy"

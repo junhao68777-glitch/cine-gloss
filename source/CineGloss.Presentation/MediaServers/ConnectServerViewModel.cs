@@ -7,9 +7,16 @@ namespace CineGloss.Presentation.MediaServers;
 
 public enum ConnectStep { Find, Login, Libraries, Done }
 
-public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaServerClients clients,
-    IMediaServerRepository servers, ISecretStore secrets, ILibraryService library, MediaServerStates states, IClock clock) : ObservableObject
+public sealed record ConnectServerTexts(string ProgressHint, string ThisDevice)
 {
+    public static ConnectServerTexts Windows { get; } = new("顶栏的扫描标记会显示进度", "电脑");
+}
+
+public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaServerClients clients,
+    IMediaServerRepository servers, ISecretStore secrets, ILibraryService library, MediaServerStates states, IClock clock,
+    ConnectServerTexts? platformTexts = null) : ObservableObject
+{
+    private readonly ConnectServerTexts texts = platformTexts ?? ConnectServerTexts.Windows;
     private MediaServerInfo? server;
     private bool relogin;
     [ObservableProperty] public partial ConnectStep Step { get; private set; }
@@ -25,7 +32,7 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
     public bool ShowsProgress { get; private set; } = true;
     public bool ReloginStartsHere => relogin && Step == ConnectStep.Login;
     public bool CanFinish => Libraries.Any(item => item.IsSelected);
-    public string DoneText => $"正在同步 {Libraries.Where(item => item.IsSelected).Sum(item => item.Value.ItemCount)} 部影片，顶栏的扫描标记会显示进度。同步时浏览页照常可用。";
+    public string DoneText => $"正在同步 {Libraries.Where(item => item.IsSelected).Sum(item => item.Value.ItemCount)} 部影片，{texts.ProgressHint}。同步时浏览页照常可用。";
 
     partial void OnAddressChanged(string value) { SelectedDiscovered = null; AddressError = null; }
 
@@ -134,11 +141,11 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
         finally { IsBusy = false; }
     }
 
-    private static string ErrorText(MediaServerException error) => error.Error switch
+    private string ErrorText(MediaServerException error) => error.Error switch
     {
         MediaServerError.NotMediaServer => "这个地址上不是 Jellyfin 或 Emby 服务器。",
         MediaServerError.TooOld => "服务器版本过旧，需要 Jellyfin 10.9 或 Emby 4.8 以上。",
         MediaServerError.BadCredentials or MediaServerError.Unauthorized => "用户名或密码错误。",
-        _ => "连不上这个地址。检查地址和端口，以及电脑和服务器是否在同一个网络。"
+        _ => $"连不上这个地址。检查地址和端口，以及{texts.ThisDevice}和服务器是否在同一个网络。"
     };
 }
