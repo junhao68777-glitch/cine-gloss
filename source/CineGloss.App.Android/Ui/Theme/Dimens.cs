@@ -29,7 +29,7 @@ public static class Dimens
     public const float Space56 = 56;
     public const float Space64 = 64;
     public const float PillRadius = 999;
-    public const float InputRadius = 9;
+    public const float InputRadius = 14;
     public const float CardRadius = 12;
     public const float TagRadius = 5;
     public const float ListRadius = 14;
@@ -51,7 +51,17 @@ public static class Dimens
     public const float TabletPosterWidth = 150;
     public const float PosterAspectWidth = 2;
     public const float PosterAspectHeight = 3;
-    public const float ContinueCardWidth = 200;
+    public const float ContinueCardWidth = 236;
+    public const float TabletContinueCardWidth = 290;
+    public const float CompactButtonHeight = 38;
+    public const float SortButtonHeight = 40;
+    public const float TopTabHeight = 42;
+    public const float CountHeight = 26;
+    public const float StatusDot = 7;
+    public const float BadgeInset = 9;
+    public const float IconSize = 24;
+    public const float SettingsRowHeight = 56;
+    public const float InputHeight = 52;
     public const float EpisodeThumbnailWidth = 136;
     public const float EpisodeCardWidth = 320;
     public const float SearchPanelWidth = 640;

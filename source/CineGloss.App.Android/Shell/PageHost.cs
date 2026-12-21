@@ -77,7 +77,8 @@ internal sealed class PageHost : FrameLayout
 
         layout = new LinearLayout(context) { Orientation = Orientation.Vertical };
         topNav = new TopNav(context);
-        topNav.SetItems(["首页", "电影", "电视剧", "最近观看", "设置"], 0);
+        topNav.SetItems(["首页", "电影", "电视剧", "最近观看"], 0);
+        topNav.SettingsClick += (_, _) => Navigate(new PageRequest(PageKey.Settings), fromMenu: true);
         topNav.SelectionChanged += (_, i) => Navigate(new PageRequest(TabletTabs[i]), fromMenu: true);
         pages = new FrameLayout(context);
         bottomNav = new NavBar(context);
@@ -403,9 +404,9 @@ internal static class BrowseViews
     public static void BindPoster(PosterCard card, CineGloss.Presentation.Library.PosterCardItem item)
     {
         card.SetPoster(null);
-        card.SetTitle(item.Title);
+        card.SetContent(item.Title, item.IsOffline ? "服务器离线" : item.Subtitle);
         card.SetOffline(item.IsOffline);
-        card.SetTranslationStatus(item.Status?.Text, Palette.Text);
+        card.SetBadge(item.Status);
         card.SetScore(item.RatingText);
     }
 

@@ -270,11 +270,12 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var width = Dimens.Dp(context, Dimens.ContinueCardWidth);
         var height = (int)MathF.Round(width / Dimens.WideCardRatio);
         var card = new WideCard(context);
+        card.SetImageWidth(width);
         card.SetOffline(item.IsOffline);
         var subtitle = string.Join(" · ", new[] { item.Detail, item.Footer }.OfType<string>());
         card.SetContent(null, item.Title, subtitle, (float)item.Progress);
         card.Click += (_, _) => Play(item.Path);
-        row.AddView(card, new LinearLayout.LayoutParams(width, height)
+        row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
         {
             RightMargin = Dimens.Dp(context, Dimens.Space12)
         });
@@ -294,9 +295,10 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         foreach (var item in posters)
         {
             var card = new PosterCard(context);
+            card.SetImageWidth(width);
             BrowseViews.BindPoster(card, item);
             card.Click += (_, _) => detail(item.TitleId);
-            row.AddView(card, new LinearLayout.LayoutParams(width, height)
+            row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
             {
                 RightMargin = Dimens.Dp(context, Dimens.Space12)
             });

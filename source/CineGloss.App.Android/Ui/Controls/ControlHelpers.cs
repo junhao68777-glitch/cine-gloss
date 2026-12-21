@@ -17,10 +17,10 @@ internal static class ControlHelpers
         return background;
     }
 
-    public static TextView Text(Context context, string text, TextRole role)
+    public static TextView Text(Context context, string text, TextRole role, bool tablet = false)
     {
         var view = new TextView(context) { Text = text };
-        TextStyles.Apply(view, role);
+        TextStyles.Apply(view, role, tablet);
         return view;
     }
 

@@ -10,9 +10,11 @@ namespace CineGloss.App.Android.SelfTest;
 internal sealed class StyleGalleryPage : ScrollView
 {
     private readonly LinearLayout content;
+    private readonly bool tablet;
 
     public StyleGalleryPage(Context context) : base(context)
     {
+        tablet = context.Resources!.Configuration!.SmallestScreenWidthDp >= Dimens.TabletBreakpoint;
         FillViewport = true;
         SetBackgroundColor(Palette.Background);
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
@@ -20,6 +22,7 @@ internal sealed class StyleGalleryPage : ScrollView
             Dimens.Dp(context, Dimens.PhonePageMargin), Dimens.Dp(context, Dimens.Space40));
         AddView(content, new ViewGroup.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
 
+        AddFontSamples();
         AddSection("按钮");
         AddButtons();
         AddSection("图标与分段");
@@ -32,6 +35,28 @@ internal sealed class StyleGalleryPage : ScrollView
         AddStates();
         AddSection("面板与步骤");
         AddOverlays();
+    }
+
+    private void AddFontSamples()
+    {
+        foreach (var weight in new[] { 400, 600, 700, 800 })
+        {
+            var row = NewRow();
+            row.ContentDescription = $"字重 {weight}";
+            foreach (var value in new[] { "继续观看", "Continue 128" })
+            {
+                var sample = ControlHelpers.Text(Context!, value, TextRole.Body);
+                TextStyles.ApplyFont(sample, 24, weight);
+                sample.SetSingleLine();
+                row.AddView(sample);
+            }
+            row.GetChildAt(1)!.LayoutParameters =
+                new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                {
+                    LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
+                };
+            content.AddView(row, MatchWidthWrapHeight());
+        }
     }
 
     private void AddSection(string title)
@@ -69,9 +94,16 @@ internal sealed class StyleGalleryPage : ScrollView
         var iconSelected = new IconButton(Context!);
         iconSelected.SetIcon(Resource.Drawable.ic_gear, "设置");
         iconSelected.SetSelected(true);
+        var back = new IconButton(Context!);
+        back.SetIcon(Resource.Drawable.ic_back, "返回");
+        back.SetBackdrop(true);
+        var sort = NewButton("最近添加", ButtonTone.Sort);
+        sort.SetIcon(Resource.Drawable.ic_down);
         var iconRow = NewRow();
         iconRow.AddView(icon);
         iconRow.AddView(iconSelected);
+        iconRow.AddView(back);
+        iconRow.AddView(sort);
         content.AddView(iconRow, MatchWidthWrapHeight());
     }
 
@@ -92,6 +124,7 @@ internal sealed class StyleGalleryPage : ScrollView
         content.AddView(navigation, MatchWidthWrapHeight());
 
         var topNavigation = new TopNav(Context!);
+        topNavigation.SetMode(tablet, false);
         topNavigation.SetItems(["首页", "电影", "电视剧", "最近观看"], 2);
         content.AddView(topNavigation, MatchWidthWrapHeight());
     }
@@ -100,53 +133,68 @@ internal sealed class StyleGalleryPage : ScrollView
     {
         var posters = NewRow();
         var translated = new PosterCard(Context!);
-        translated.SetTitle("已翻译状态");
-        translated.SetTranslationStatus("已翻译", Palette.Success);
+        translated.SetContent("已翻译状态", "2026 · 电影");
+        translated.SetBadge(new("已翻译", CineGloss.Presentation.Library.StatusTone.Success));
+        translated.SetPoster(new global::Android.Graphics.Drawables.ColorDrawable(Palette.Accent));
         translated.SetScore("8.1");
         var offline = new PosterCard(Context!);
-        offline.SetTitle("离线状态");
+        offline.SetContent("离线状态", "服务器离线");
         offline.SetOffline(true);
-        offline.SetTranslationStatus("离线", Palette.Warning);
+        var posterWidth = Dimens.Dp(Context!, tablet ? Dimens.TabletPosterWidth : Dimens.PhonePosterWidth);
+        foreach (var poster in new[] { translated, offline })
+        {
+            poster.LayoutParameters = new LinearLayout.LayoutParams(posterWidth, LayoutParams.WrapContent);
+            poster.SetImageWidth(posterWidth);
+        }
         posters.AddView(translated);
         posters.AddView(offline);
         content.AddView(posters, MatchWidthWrapHeight());
 
         var wide = new WideCard(Context!);
         wide.SetContent(null, "继续观看", "第 1 季 第 3 集 · 看到 38:20", 0.6f);
-        content.AddView(wide, new LinearLayout.LayoutParams(Dimens.Dp(Context!, Dimens.ContinueCardWidth),
-            (int)MathF.Round(Dimens.Dp(Context!, Dimens.ContinueCardWidth) / Dimens.WideCardRatio))
+        var wideWidth = Dimens.Dp(Context!, tablet ? Dimens.TabletContinueCardWidth : Dimens.ContinueCardWidth);
+        wide.SetImageWidth(wideWidth);
+        wide.SetBadge(new("翻译中", CineGloss.Presentation.Library.StatusTone.Accent));
+        content.AddView(wide, new LinearLayout.LayoutParams(wideWidth, LayoutParams.WrapContent)
         {
             TopMargin = Dimens.Dp(Context!, Dimens.Space8),
             BottomMargin = Dimens.Dp(Context!, Dimens.Space8)
         });
 
         var hero = new HeroBanner(Context!);
-        hero.SetContent(null, "首页大图", "剧照、渐变、主次按钮");
+        hero.SetTablet(tablet);
+        hero.SetContent(null, "继续观看", "首页大图", "剧照、渐变、主次按钮", false);
+        hero.PrimaryAction.SetIcon(Resource.Drawable.ic_play);
         hero.PrimaryAction.Label = "继续播放";
         hero.SecondaryAction.Label = "详情";
-        content.AddView(hero, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.Space64 * 3))
+        content.AddView(hero, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, tablet ? Dimens.TabletHomeHeroHeight : Dimens.PhoneHomeHeroHeight))
         {
             TopMargin = Dimens.Dp(Context!, Dimens.Space8),
             BottomMargin = Dimens.Dp(Context!, Dimens.Space8)
         });
 
         var episode = new EpisodeRow(Context!);
-        episode.SetContent(null, "第 3 集 · 夜色", "45 分钟 · 看到 12:30", "一行剧情简介，用于展示两行以内的辅助信息。");
+        episode.SetContent(null, "第 3 集 · 夜色", "45 分钟 · 看到 12:30", "一行剧情简介，用于展示两行以内的辅助信息。", 0.35f);
+        episode.SetBadge(new("已翻译", CineGloss.Presentation.Library.StatusTone.Success));
         content.AddView(episode, MatchWidthWrapHeight());
 
         var episodeCard = new EpisodeCard(Context!);
-        episodeCard.SetContent(null, "第 3 集 · 夜色", "这一集的简介，支持最多两行文字。");
+        episodeCard.SetContent(null, "第 3 集 · 夜色", "45 分钟", "这一集的简介，支持最多两行文字。", 0.35f);
+        episodeCard.SetOffline(true);
         content.AddView(episodeCard, new LinearLayout.LayoutParams(Dimens.Dp(Context!, Dimens.EpisodeCardWidth),
-            (int)MathF.Round(Dimens.Dp(Context!, Dimens.EpisodeCardWidth) / Dimens.WideCardRatio) + Dimens.Dp(Context!, Dimens.Space64))
+            LayoutParams.WrapContent)
         {
             TopMargin = Dimens.Dp(Context!, Dimens.Space8),
             BottomMargin = Dimens.Dp(Context!, Dimens.Space8)
         });
 
         var chipRow = NewRow();
-        chipRow.AddView(new Chip(Context!) { Text = "电影" });
+        chipRow.AddView(new OutlineChip(Context!, "1080P"));
         chipRow.AddView(new CountPill(Context!) { Text = "128" });
         content.AddView(chipRow, MatchWidthWrapHeight());
+        var backdrop = new DetailBackdrop(Context!);
+        backdrop.SetImage(new global::Android.Graphics.Drawables.ColorDrawable(Palette.Accent));
+        content.AddView(backdrop, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.PhoneDetailHeroHeight)));
     }
 
     private void AddRowsAndFields()
@@ -156,6 +204,14 @@ internal sealed class StyleGalleryPage : ScrollView
         row.SetLeadingIcon(Resource.Drawable.ic_server, "媒体服务器");
         row.SetTrailing(new Toggle(Context!));
         content.AddView(row, MatchWidthWrapHeight());
+
+        var group = new SettingsGroup(Context!);
+        var share = NewButton("分享", ButtonTone.Secondary);
+        share.Compact = true;
+        share.SetIcon(Resource.Drawable.ic_share);
+        group.AddRow("源代码", null, ControlHelpers.Text(Context!, "GitHub", TextRole.Caption), null);
+        group.AddRow("分享日志", "打包最近的运行日志", share, null);
+        content.AddView(group, MatchWidthWrapHeight());
 
         var field = new TextField(Context!);
         field.Input.Hint = "服务器地址";

@@ -20,10 +20,13 @@ public static class Fonts
 
             using var font = new Font.Builder(context.Assets!, "fonts/InterVariable.ttf")
                 .SetFontVariationSettings($"'wght' {supportedWeight}")
+                .SetWeight(supportedWeight)
                 .Build();
             using var family = new FontFamily.Builder(font).Build();
+            using var style = new FontStyle(supportedWeight, FontSlant.Upright);
             var typeface = new Typeface.CustomFallbackBuilder(family)
                 .SetSystemFallback("sans-serif")
+                .SetStyle(style)
                 .Build();
             Typefaces.Add(supportedWeight, typeface);
             return typeface;

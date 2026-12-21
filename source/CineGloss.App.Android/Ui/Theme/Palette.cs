@@ -35,4 +35,9 @@ public static class Palette
     public static readonly Color HeroShade = Color.Argb(242, 10, 10, 13);
     public static readonly Color HeroMidShade = Color.Argb(74, 10, 10, 13);
     public static readonly Color PlaybackProgressTrack = Color.Argb(56, 255, 255, 255);
+    public static readonly Color ImageBadge = Color.Argb(199, 20, 20, 25);
+    public static readonly Color DetailBackButton = Color.Argb(140, 20, 20, 25);
+    public static readonly Color OfflineImage = Color.Argb(128, 10, 10, 13);
+    public static readonly Color OfflineHeroImage = Color.Argb(140, 10, 10, 13);
+    public static readonly Color BackdropTopShade = Color.Argb(89, 0, 0, 0);
 }

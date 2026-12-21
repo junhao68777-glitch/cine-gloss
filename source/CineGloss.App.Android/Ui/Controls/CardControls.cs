@@ -1,344 +1,545 @@
 using Android.Content;
 using Android.Graphics;
 using Android.Graphics.Drawables;
+using Android.Text;
 using Android.Views;
 using Android.Widget;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Presentation.Library;
 
 namespace CineGloss.App.Android.Ui.Controls;
 
-internal static class CardImageFactory
+public sealed class StatusBadge : LinearLayout
 {
-    public static void SetOffline(ImageView image, bool offline)
-    {
-        if (!offline)
-        {
-            image.ClearColorFilter();
-            return;
-        }
+    private readonly TextView label;
+    private readonly View dot;
+    private readonly ImageView icon;
 
-        using var matrix = new ColorMatrix();
-        matrix.SetSaturation(0);
-        using var filter = new ColorMatrixColorFilter(matrix);
-        image.SetColorFilter(filter);
+    public StatusBadge(Context context) : base(context)
+    {
+        SetGravity(GravityFlags.CenterVertical);
+        var inset = Dimens.Dp(context, Dimens.BadgeInset);
+        SetPadding(inset, 0, inset, 0);
+        SetMinimumHeight(Dimens.Dp(context, Dimens.TagHeight));
+        Background = ControlHelpers.Shape(context, Palette.ImageBadge, Dimens.PillRadius);
+        dot = new View(context);
+        icon = new ImageView(context);
+        icon.SetImageResource(Resource.Drawable.ic_wifioff);
+        icon.SetColorFilter(Palette.Text);
+        var dotSize = Dimens.Dp(context, Dimens.StatusDot);
+        var iconSize = Dimens.Dp(context, Dimens.Space12);
+        AddView(dot, new LayoutParams(dotSize, dotSize));
+        AddView(icon, new LayoutParams(iconSize, iconSize));
+        label = ControlHelpers.Text(context, string.Empty, TextRole.Badge);
+        AddView(label, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space6)
+        });
+        Visibility = ViewStates.Gone;
     }
 
-    public static ImageView Create(Context context, string description)
+    public void SetTranslation(StatusTag? tag)
     {
-        var image = new ImageView(context) { ContentDescription = description };
-        image.SetScaleType(ImageView.ScaleType.CenterCrop);
-        return image;
+        Visibility = tag is null ? ViewStates.Gone : ViewStates.Visible;
+        label.Text = tag?.Text;
+        dot.Visibility = ViewStates.Visible;
+        icon.Visibility = ViewStates.Gone;
+        var color = tag?.Tone switch
+        {
+            StatusTone.Success => Palette.Success,
+            StatusTone.Accent => Palette.Accent,
+            StatusTone.Warning => Palette.Warning,
+            _ => Palette.FaintText,
+        };
+        dot.Background = ControlHelpers.Shape(Context!, color, Dimens.PillRadius);
+    }
+
+    public void SetOffline()
+    {
+        Visibility = ViewStates.Visible;
+        dot.Visibility = ViewStates.Gone;
+        icon.Visibility = ViewStates.Visible;
+        label.Text = "离线";
     }
 }
 
-public sealed class PosterCard : FrameLayout
+internal class Artwork : FrameLayout
 {
-    private readonly ImageView poster;
+    private readonly ImageView image;
+    private readonly View shade;
+    private readonly Color shadeColor;
+
+    public Artwork(Context context, string description, float radius, Color shadeColor) : base(context)
+    {
+        this.shadeColor = shadeColor;
+        Background = ControlHelpers.Shape(context, Palette.SkeletonBase, radius);
+        ClipToOutline = radius > 0;
+        image = new ImageView(context) { ContentDescription = description };
+        image.SetScaleType(ImageView.ScaleType.CenterCrop);
+        AddView(image, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        shade = new View(context);
+        AddView(shade, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+    }
+
+    public void SetImage(Drawable? drawable) => image.SetImageDrawable(drawable);
+
+    public void SetOffline(bool value)
+    {
+        if (value)
+        {
+            using var matrix = new ColorMatrix();
+            matrix.SetSaturation(0);
+            using var filter = new ColorMatrixColorFilter(matrix);
+            image.SetColorFilter(filter);
+        }
+        else
+        {
+            image.ClearColorFilter();
+        }
+        shade.SetBackgroundColor(value ? shadeColor : Color.Transparent);
+    }
+}
+
+internal sealed class CardArtwork : Artwork
+{
+    private readonly StatusBadge badge;
+    private StatusTag? translation;
+    private bool offline;
+
+    public CardArtwork(Context context, string description, float radius)
+        : base(context, description, radius, Palette.OfflineImage)
+    {
+        badge = new StatusBadge(context);
+        AddView(badge, new LayoutParams(LayoutParams.WrapContent, Dimens.Dp(context, Dimens.TagHeight),
+            GravityFlags.Top | GravityFlags.Left)
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space8),
+            TopMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+    }
+
+    public void AddProgress(View progress, float side, float bottom)
+    {
+        AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.Space3), GravityFlags.Bottom)
+        {
+            LeftMargin = Dimens.Dp(Context!, side),
+            RightMargin = Dimens.Dp(Context!, side),
+            BottomMargin = Dimens.Dp(Context!, bottom)
+        });
+    }
+
+    public void SetBadge(StatusTag? tag)
+    {
+        translation = tag;
+        UpdateBadge();
+    }
+
+    public new void SetOffline(bool value)
+    {
+        base.SetOffline(value);
+        offline = value;
+        UpdateBadge();
+    }
+
+    private void UpdateBadge()
+    {
+        if (offline)
+            badge.SetOffline();
+        else
+            badge.SetTranslation(translation);
+    }
+}
+
+internal sealed class CardProgress(Context context) : View(context)
+{
+    private readonly Paint paint = new(PaintFlags.AntiAlias);
+    private float progress;
+
+    public void SetProgress(float value)
+    {
+        progress = Math.Clamp(value, 0, 1);
+        Visibility = progress > 0 ? ViewStates.Visible : ViewStates.Gone;
+        Invalidate();
+    }
+
+    protected override void OnDraw(Canvas canvas)
+    {
+        var radius = Dimens.Dp(Context!, Dimens.Space3);
+        paint.Color = Palette.FillSelected;
+        canvas.DrawRoundRect(0, 0, Width, Height, radius, radius, paint);
+        paint.Color = Palette.White;
+        canvas.DrawRoundRect(0, 0, Width * progress, Height, radius, radius, paint);
+    }
+}
+
+public sealed class PosterCard : LinearLayout
+{
+    private readonly CardArtwork artwork;
+    private readonly TextView placeholder;
     private readonly TextView title;
-    private readonly TextView status;
+    private readonly TextView subtitle;
     private readonly TextView score;
+    private bool offline;
 
     public PosterCard(Context context) : base(context)
     {
+        Orientation = Orientation.Vertical;
+        artwork = new CardArtwork(context, "影片海报", Dimens.CardRadius);
         var width = Dimens.Dp(context, Dimens.PhonePosterWidth);
-        LayoutParameters = new ViewGroup.LayoutParams(width, (int)MathF.Round(width * Dimens.PosterAspectHeight / Dimens.PosterAspectWidth));
-        Background = ControlHelpers.Shape(context, Palette.SkeletonBase, Dimens.CardRadius);
-        ClipToOutline = true;
-        Elevation = Dimens.Dp(context, Dimens.Space6);
-
-        poster = CardImageFactory.Create(context, "影片海报");
-        AddView(poster, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-
-        var shade = new View(context);
-        shade.SetBackground(new GradientDrawable(GradientDrawable.Orientation.BottomTop,
-            [Palette.PosterShade, Color.Transparent]));
-        AddView(shade, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-
-        title = ControlHelpers.Text(context, string.Empty, TextRole.CardTitle);
-        title.SetTextColor(Palette.White);
-        title.Gravity = GravityFlags.Bottom;
-        title.SetShadowLayer(Dimens.Dp(context, Dimens.Space4), 0, Dimens.Dp(context, Dimens.Hairline), Palette.Black);
-        title.SetPadding(Dimens.Dp(context, Dimens.Space8), 0, Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space8));
-        AddView(title, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-
-        status = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
-        status.SetTextColor(Palette.Text);
-        status.SetPadding(Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space4),
-            Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space4));
-        var statusParams = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent, GravityFlags.Top | GravityFlags.Left)
-        {
-            LeftMargin = Dimens.Dp(context, Dimens.Space6),
-            TopMargin = Dimens.Dp(context, Dimens.Space6)
-        };
-        AddView(status, statusParams);
-
-        score = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
-        score.SetTextColor(Palette.Text);
-        score.SetPadding(Dimens.Dp(context, Dimens.Space6), Dimens.Dp(context, Dimens.Space4),
-            Dimens.Dp(context, Dimens.Space6), Dimens.Dp(context, Dimens.Space4));
-        var scoreParams = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent, GravityFlags.Bottom | GravityFlags.Right)
+        AddView(artwork, new LayoutParams(LayoutParams.MatchParent, ImageHeight(width)));
+        placeholder = ControlHelpers.Text(context, string.Empty, TextRole.PosterPlaceholder);
+        placeholder.Gravity = GravityFlags.Center;
+        placeholder.SetMaxLines(3);
+        placeholder.Ellipsize = TextUtils.TruncateAt.End;
+        var pad = Dimens.Dp(context, Dimens.Space10);
+        placeholder.SetPadding(pad, 0, pad, 0);
+        artwork.AddView(placeholder, 2, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        score = ControlHelpers.Text(context, string.Empty, TextRole.Score);
+        score.Background = ControlHelpers.Shape(context, Palette.ImageBadge, Dimens.PillRadius);
+        var scoreX = Dimens.Dp(context, Dimens.StatusDot);
+        var scoreY = Dimens.Dp(context, Dimens.Space2);
+        score.SetPadding(scoreX, scoreY, scoreX, scoreY);
+        artwork.AddView(score, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
+            GravityFlags.Bottom | GravityFlags.Right)
         {
             RightMargin = Dimens.Dp(context, Dimens.Space6),
             BottomMargin = Dimens.Dp(context, Dimens.Space6)
-        };
-        AddView(score, scoreParams);
-        ContentDescription = "影片海报卡片";
+        });
+        title = ControlHelpers.Text(context, string.Empty, TextRole.PosterCaption);
+        title.SetSingleLine();
+        title.Ellipsize = TextUtils.TruncateAt.End;
+        AddView(title, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+        subtitle = ControlHelpers.Text(context, string.Empty, TextRole.FaintCaption);
+        subtitle.SetSingleLine();
+        subtitle.Ellipsize = TextUtils.TruncateAt.End;
+        AddView(subtitle, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        LayoutParameters = new LayoutParams(width, LayoutParams.WrapContent);
         Clickable = true;
         Focusable = true;
         ControlHelpers.AddPressFeedback(this);
+        SetScore(null);
     }
+
+    private static int ImageHeight(int width) => (int)MathF.Round(width * Dimens.PosterAspectHeight / Dimens.PosterAspectWidth);
+
+    public void SetImageWidth(int px) => artwork.LayoutParameters = new LayoutParams(LayoutParams.MatchParent, ImageHeight(px));
 
     public void SetPoster(Drawable? drawable)
     {
-        poster.SetImageDrawable(drawable);
-        poster.Visibility = drawable is null ? ViewStates.Invisible : ViewStates.Visible;
+        artwork.SetImage(drawable);
+        placeholder.Visibility = drawable is null ? ViewStates.Visible : ViewStates.Gone;
     }
 
-    public void SetTitle(string value)
+    public void SetContent(string titleText, string? subtitleText)
     {
-        title.Text = value;
-        ContentDescription = $"{value}，影片海报";
+        title.Text = titleText;
+        placeholder.Text = titleText;
+        subtitle.Text = subtitleText;
+        subtitle.Visibility = string.IsNullOrWhiteSpace(subtitleText) ? ViewStates.Gone : ViewStates.Visible;
+        UpdateDescription();
     }
 
-    public void SetTranslationStatus(string? value, Color color)
-    {
-        status.Text = value;
-        status.Visibility = string.IsNullOrEmpty(value) ? ViewStates.Gone : ViewStates.Visible;
-        status.SetTextColor(color);
-        status.SetBackground(ControlHelpers.Shape(Context!, Palette.Frosted, Dimens.PillRadius));
-    }
+    public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
 
     public void SetScore(string? value)
     {
-        score.Text = string.IsNullOrEmpty(value) ? string.Empty : $"★ {value}";
+        score.Text = value;
         score.Visibility = string.IsNullOrEmpty(value) ? ViewStates.Gone : ViewStates.Visible;
-        score.SetBackground(ControlHelpers.Shape(Context!, Palette.Frosted, Dimens.PillRadius));
     }
 
-    public void SetOffline(bool offline)
+    public void SetOffline(bool value)
     {
-        CardImageFactory.SetOffline(poster, offline);
-        Alpha = offline ? 0.58f : 1f;
-        var state = offline ? "离线" : "在线";
-        ContentDescription = $"{title.Text}，{state}";
+        offline = value;
+        artwork.SetOffline(value);
+        score.Alpha = value ? 0.5f : 1;
+        placeholder.Alpha = value ? 0.5f : 1;
+        UpdateDescription();
     }
+
+    private void UpdateDescription() => ContentDescription = $"{title.Text}，{(offline ? "离线" : "在线")}";
 }
 
-public sealed class WideCard : FrameLayout
+public sealed class WideCard : LinearLayout
 {
-    private readonly ImageView image;
+    private readonly CardArtwork artwork;
     private readonly TextView title;
-    private readonly TextView subtitle;
-    private readonly View progressTrack;
-    private readonly View progressValue;
+    private readonly TextView caption;
+    private readonly CardProgress progress;
 
     public WideCard(Context context) : base(context)
     {
-        Background = ControlHelpers.Shape(context, Palette.SkeletonBase, Dimens.CardRadius);
-        ClipToOutline = true;
-        image = CardImageFactory.Create(context, "影片截帧");
-        AddView(image, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        Orientation = Orientation.Vertical;
+        artwork = new CardArtwork(context, "影片截帧", Dimens.CardRadius);
+        var width = Dimens.Dp(context, Dimens.ContinueCardWidth);
+        AddView(artwork, new LayoutParams(LayoutParams.MatchParent, (int)MathF.Round(width / Dimens.WideCardRatio)));
         title = ControlHelpers.Text(context, string.Empty, TextRole.CardTitle);
-        subtitle = ControlHelpers.Text(context, string.Empty, TextRole.CardSubtitle);
-        title.SetTextColor(Palette.White);
         title.SetShadowLayer(Dimens.Dp(context, Dimens.Space4), 0, Dimens.Dp(context, Dimens.Hairline), Palette.Black);
-        subtitle.SetShadowLayer(Dimens.Dp(context, Dimens.Space4), 0, Dimens.Dp(context, Dimens.Hairline), Palette.Black);
-        var labels = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        labels.AddView(title);
-        labels.AddView(subtitle);
-        labels.SetPadding(Dimens.Dp(context, Dimens.Space12), 0, Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space14));
-        AddView(labels, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom));
-        progressTrack = new View(context);
-        progressTrack.SetBackgroundColor(Palette.PlaybackProgressTrack);
-        var trackParams = new FrameLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.Space3), GravityFlags.Bottom)
+        artwork.AddView(title, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom)
         {
-            LeftMargin = Dimens.Dp(context, Dimens.Space10),
-            RightMargin = Dimens.Dp(context, Dimens.Space10),
-            BottomMargin = Dimens.Dp(context, Dimens.Space8)
-        };
-        AddView(progressTrack, trackParams);
-        progressValue = new View(context);
-        progressValue.SetBackgroundColor(Palette.White);
-        AddView(progressValue, new FrameLayout.LayoutParams(0, Dimens.Dp(context, Dimens.Space3), GravityFlags.Bottom | GravityFlags.Left)
-        {
-            LeftMargin = Dimens.Dp(context, Dimens.Space10),
-            BottomMargin = Dimens.Dp(context, Dimens.Space8)
+            LeftMargin = Dimens.Dp(context, Dimens.Space12),
+            RightMargin = Dimens.Dp(context, Dimens.Space12),
+            BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
-        ContentDescription = "继续观看";
+        progress = new CardProgress(context);
+        artwork.AddProgress(progress, Dimens.Space10, Dimens.StatusDot);
+        caption = ControlHelpers.Text(context, string.Empty, TextRole.FaintCaption);
+        caption.SetSingleLine();
+        caption.Ellipsize = TextUtils.TruncateAt.End;
+        AddView(caption, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.StatusDot)
+        });
         Clickable = true;
         Focusable = true;
         ControlHelpers.AddPressFeedback(this);
     }
 
-    public void SetOffline(bool offline)
+    public void SetImageWidth(int px) =>
+        artwork.LayoutParameters = new LayoutParams(LayoutParams.MatchParent, (int)MathF.Round(px / Dimens.WideCardRatio));
+
+    public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
+    public void SetOffline(bool offline) => artwork.SetOffline(offline);
+
+    public void SetContent(Drawable? image, string titleText, string? captionText, float value)
     {
-        CardImageFactory.SetOffline(image, offline);
-        Alpha = offline ? 0.58f : 1f;
+        artwork.SetImage(image);
+        title.Text = titleText;
+        caption.Text = captionText;
+        caption.Visibility = string.IsNullOrEmpty(captionText) ? ViewStates.Gone : ViewStates.Visible;
+        ContentDescription = string.IsNullOrEmpty(captionText) ? titleText : $"{titleText}，{captionText}";
+        progress.SetProgress(value);
+    }
+}
+
+internal sealed class EpisodeContent : LinearLayout
+{
+    private readonly TextView title;
+    private readonly TextView meta;
+    private readonly TextView overview;
+
+    public EpisodeContent(Context context) : base(context)
+    {
+        Orientation = Orientation.Vertical;
+        title = ControlHelpers.Text(context, string.Empty, TextRole.EpisodeTitle);
+        meta = ControlHelpers.Text(context, string.Empty, TextRole.FaintCaption);
+        overview = ControlHelpers.Text(context, string.Empty, TextRole.CardSubtitle);
+        overview.SetMaxLines(2);
+        overview.Ellipsize = TextUtils.TruncateAt.End;
+        AddView(title, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space2),
+            BottomMargin = Dimens.Dp(context, Dimens.Space2)
+        });
+        AddView(meta);
+        AddView(overview, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space4)
+        });
     }
 
-    public void SetContent(Drawable? drawable, string titleText, string? subtitleText, float progress)
+    public void SetText(string titleText, string? metaText, string? overviewText)
     {
-        image.SetImageDrawable(drawable);
         title.Text = titleText;
-        subtitle.Text = subtitleText;
-        subtitle.Visibility = string.IsNullOrEmpty(subtitleText) ? ViewStates.Gone : ViewStates.Visible;
-        ContentDescription = string.IsNullOrEmpty(subtitleText) ? titleText : $"{titleText}，{subtitleText}";
-        progressValue.Post(() =>
-        {
-            var width = Math.Max(0, progressTrack.Width) * Math.Clamp(progress, 0, 1);
-            var parameters = (FrameLayout.LayoutParams)progressValue.LayoutParameters!;
-            parameters.Width = (int)MathF.Round(width);
-            progressValue.LayoutParameters = parameters;
-        });
+        meta.Text = metaText;
+        meta.Visibility = string.IsNullOrEmpty(metaText) ? ViewStates.Gone : ViewStates.Visible;
+        overview.Text = overviewText;
+        overview.Visibility = string.IsNullOrEmpty(overviewText) ? ViewStates.Gone : ViewStates.Visible;
     }
 }
 
 public sealed class EpisodeRow : LinearLayout
 {
-    private readonly ImageView thumbnail;
-    private readonly TextView title;
-    private readonly TextView metadata;
-    private readonly TextView description;
+    private readonly CardArtwork artwork;
+    private readonly CardProgress progress;
+    private readonly EpisodeContent copy;
 
-    public EpisodeRow(Context context) : base(context)
+    public EpisodeRow(Context context, float thumbnailWidthDp = Dimens.EpisodeThumbnailWidth) : base(context)
     {
         Orientation = Orientation.Horizontal;
-        SetGravity(GravityFlags.CenterVertical);
-        SetPadding(Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space8),
-            Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space8));
-        Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.CardRadius);
-        thumbnail = CardImageFactory.Create(context, "剧集截帧");
-        AddView(thumbnail, new LinearLayout.LayoutParams(Dimens.Dp(context, Dimens.EpisodeThumbnailWidth),
-            (int)MathF.Round(Dimens.Dp(context, Dimens.EpisodeThumbnailWidth) / Dimens.WideCardRatio))
+        SetGravity(GravityFlags.Top);
+        var padding = Dimens.Dp(context, Dimens.Space8);
+        SetPadding(0, padding, 0, padding);
+        artwork = new CardArtwork(context, "剧集截帧", Dimens.Space10);
+        progress = new CardProgress(context);
+        artwork.AddProgress(progress, Dimens.Space8, Dimens.Space6);
+        var width = Dimens.Dp(context, thumbnailWidthDp);
+        AddView(artwork, new LayoutParams(width, (int)MathF.Round(width / Dimens.WideCardRatio))
         {
             RightMargin = Dimens.Dp(context, Dimens.Space12)
         });
-        var copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        title = ControlHelpers.Text(context, string.Empty, TextRole.BodyStrong);
-        metadata = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
-        description = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
-        description.SetMaxLines(2);
-        description.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
-        copy.AddView(title);
-        copy.AddView(metadata);
-        copy.AddView(description);
-        AddView(copy, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
-        SetMinimumHeight(Dimens.Dp(context, Dimens.EpisodeRowHeight));
+        copy = new EpisodeContent(context);
+        AddView(copy, new LayoutParams(0, LayoutParams.WrapContent, 1f));
         Clickable = true;
         Focusable = true;
-        ContentDescription = "剧集";
         ControlHelpers.AddPressFeedback(this);
     }
 
-    public void SetContent(Drawable? drawable, string titleText, string? metadataText, string? descriptionText)
+    public void SetContent(Drawable? image, string title, string? meta, string? overview, float value = 0)
     {
-        thumbnail.SetImageDrawable(drawable);
-        title.Text = titleText;
-        metadata.Text = metadataText;
-        metadata.Visibility = string.IsNullOrEmpty(metadataText) ? ViewStates.Gone : ViewStates.Visible;
-        description.Text = descriptionText;
-        description.Visibility = string.IsNullOrEmpty(descriptionText) ? ViewStates.Gone : ViewStates.Visible;
-        ContentDescription = string.Join("，", new[] { titleText, metadataText, descriptionText }.Where(value => !string.IsNullOrEmpty(value)));
+        artwork.SetImage(image);
+        copy.SetText(title, meta, overview);
+        progress.SetProgress(value);
+        ContentDescription = string.Join("，", new[] { title, meta, overview }.Where(text => !string.IsNullOrEmpty(text)));
     }
+
+    public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
+    public void SetOffline(bool value) => artwork.SetOffline(value);
 }
 
-public sealed class EpisodeCard : FrameLayout
+public sealed class EpisodeCard : LinearLayout
 {
-    private readonly ImageView thumbnail;
-    private readonly TextView title;
-    private readonly TextView description;
+    private readonly CardArtwork artwork;
+    private readonly CardProgress progress;
+    private readonly EpisodeContent copy;
 
     public EpisodeCard(Context context) : base(context)
     {
-        var width = Dimens.Dp(context, Dimens.EpisodeCardWidth);
-        LayoutParameters = new ViewGroup.LayoutParams(width, (int)MathF.Round(width / Dimens.WideCardRatio) + Dimens.Dp(context, Dimens.EpisodeCardCaptionHeight));
-        Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.CardRadius);
-        ClipToOutline = true;
-        thumbnail = CardImageFactory.Create(context, "剧集截帧");
-        var imageHeight = (int)MathF.Round(width / Dimens.WideCardRatio);
-        AddView(thumbnail, new FrameLayout.LayoutParams(LayoutParams.MatchParent, imageHeight));
-        title = ControlHelpers.Text(context, string.Empty, TextRole.CardTitle);
-        description = ControlHelpers.Text(context, string.Empty, TextRole.CardSubtitle);
-        description.SetMaxLines(2);
-        description.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
-        var labels = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        labels.AddView(title);
-        labels.AddView(description);
-        labels.SetPadding(Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space8),
-            Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space8));
-        AddView(labels, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom));
+        Orientation = Orientation.Vertical;
+        artwork = new CardArtwork(context, "剧集截帧", Dimens.Space10);
+        progress = new CardProgress(context);
+        artwork.AddProgress(progress, Dimens.Space8, Dimens.Space6);
+        AddView(artwork);
+        Resize(Dimens.Dp(context, Dimens.EpisodeCardWidth));
+        copy = new EpisodeContent(context);
+        AddView(copy, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space10)
+        });
         Clickable = true;
         Focusable = true;
-        ContentDescription = "剧集卡片";
         ControlHelpers.AddPressFeedback(this);
     }
 
-    public void SetContent(Drawable? drawable, string titleText, string? descriptionText)
+    public void SetContent(Drawable? image, string title, string? meta, string? overview = null, float value = 0)
     {
-        thumbnail.SetImageDrawable(drawable);
-        title.Text = titleText;
-        description.Text = descriptionText;
-        description.Visibility = string.IsNullOrEmpty(descriptionText) ? ViewStates.Gone : ViewStates.Visible;
-        ContentDescription = string.IsNullOrEmpty(descriptionText) ? titleText : $"{titleText}，{descriptionText}";
+        artwork.SetImage(image);
+        copy.SetText(title, meta, overview);
+        progress.SetProgress(value);
+        ContentDescription = string.Join("，", new[] { title, meta, overview }.Where(text => !string.IsNullOrEmpty(text)));
     }
 
-    public void Resize(int width)
+    public void Resize(int width) =>
+        artwork.LayoutParameters = new LayoutParams(LayoutParams.MatchParent, (int)MathF.Round(width / Dimens.WideCardRatio));
+
+    public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
+    public void SetOffline(bool value) => artwork.SetOffline(value);
+}
+
+public sealed class DetailBackdrop : FrameLayout
+{
+    private readonly Artwork artwork;
+
+    public DetailBackdrop(Context context) : base(context)
     {
-        thumbnail.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.MatchParent,
-            (int)MathF.Round(width / Dimens.WideCardRatio));
+        artwork = new Artwork(context, "影片剧照", 0, Palette.OfflineImage);
+        AddView(artwork, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        var fade = new GradientDrawable();
+        fade.SetOrientation(GradientDrawable.Orientation.TopBottom);
+        fade.SetColors([Palette.BackdropTopShade.ToArgb(), Color.Transparent.ToArgb(), Color.Transparent.ToArgb(),
+            Palette.Background.ToArgb(), Palette.Background.ToArgb()], [0, 0.30f, 0.45f, 0.98f, 1]);
+        AddView(new View(context) { Background = fade }, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
     }
+
+    public void SetImage(Drawable? drawable) => artwork.SetImage(drawable);
+    public void SetOffline(bool offline) => artwork.SetOffline(offline);
 }
 
 public sealed class HeroBanner : FrameLayout
 {
-    private readonly ImageView backdrop;
+    private readonly Artwork backdrop;
+    private readonly LinearLayout copy;
+    private readonly TextView eyebrow;
     private readonly TextView title;
-    private readonly TextView subtitle;
-    private readonly PillButton primaryAction;
-    private readonly PillButton secondaryAction;
+    private readonly TextView meta;
+    private string? metadata;
+    private bool offline;
 
     public HeroBanner(Context context) : base(context)
     {
         SetBackgroundColor(Palette.Background);
-        backdrop = CardImageFactory.Create(context, "影片剧照");
-        AddView(backdrop, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-        var shade = new View(context);
-        shade.SetBackground(new GradientDrawable(GradientDrawable.Orientation.BottomTop,
-            [Palette.HeroShade, Palette.HeroMidShade, Color.Transparent]));
-        AddView(shade, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-        var content = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        content.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
-            Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20));
+        backdrop = new Artwork(context, "影片剧照", 0, Palette.OfflineHeroImage);
+        AddView(backdrop, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        var fade = new GradientDrawable();
+        fade.SetOrientation(GradientDrawable.Orientation.TopBottom);
+        fade.SetColors([Color.Transparent.ToArgb(), Color.Transparent.ToArgb(), Palette.Background.ToArgb(),
+            Palette.Background.ToArgb()], [0, 0.25f, 0.97f, 1]);
+        AddView(new View(context) { Background = fade }, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        eyebrow = ControlHelpers.Text(context, string.Empty, TextRole.Overline);
+        copy.AddView(eyebrow);
         title = ControlHelpers.Text(context, string.Empty, TextRole.HeroTitle);
-        subtitle = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
-        primaryAction = new PillButton(context);
-        secondaryAction = new PillButton(context) { Tone = ButtonTone.Secondary };
-        var actions = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        actions.AddView(primaryAction);
-        actions.AddView(secondaryAction, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        title.SetMaxLines(2);
+        title.Ellipsize = TextUtils.TruncateAt.End;
+        copy.AddView(title, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
         {
-            LeftMargin = Dimens.Dp(context, Dimens.Space8)
+            TopMargin = Dimens.Dp(context, Dimens.Space4),
+            BottomMargin = Dimens.Dp(context, Dimens.Space6)
         });
-        content.AddView(title);
-        content.AddView(subtitle);
-        content.AddView(actions);
-        AddView(content, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom));
-        ContentDescription = "首页影片大图";
+        meta = ControlHelpers.Text(context, string.Empty, TextRole.HeroMeta);
+        copy.AddView(meta, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            BottomMargin = Dimens.Dp(context, Dimens.Space14)
+        });
+        var actions = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        PrimaryAction = new PillButton(context);
+        SecondaryAction = new PillButton(context) { Tone = ButtonTone.Secondary };
+        actions.AddView(PrimaryAction, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        actions.AddView(SecondaryAction, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space10)
+        });
+        copy.AddView(actions);
+        AddView(copy, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom));
+        SetTablet(false);
     }
 
-    public PillButton PrimaryAction => primaryAction;
-    public PillButton SecondaryAction => secondaryAction;
+    public PillButton PrimaryAction { get; }
+    public PillButton SecondaryAction { get; }
+    public void SetBackdrop(Drawable? drawable) => backdrop.SetImage(drawable);
 
-    public void SetBackdrop(Drawable? drawable) => backdrop.SetImageDrawable(drawable);
-
-    public void SetOffline(bool offline) => CardImageFactory.SetOffline(backdrop, offline);
-
-    public void SetContent(Drawable? image, string titleText, string? subtitleText)
+    public void SetTablet(bool tablet)
     {
-        backdrop.SetImageDrawable(image);
+        var margin = Dimens.Dp(Context!, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        copy.SetPadding(margin, 0, margin, Dimens.Dp(Context!, tablet ? Dimens.Space40 : Dimens.Space18));
+        TextStyles.Apply(title, TextRole.HeroTitle, tablet);
+    }
+
+    public void SetOffline(bool value)
+    {
+        offline = value;
+        backdrop.SetOffline(value);
+        UpdateMeta();
+    }
+
+    public void SetContent(Drawable? image, string titleText, string? subtitleText) =>
+        SetContent(image, null, titleText, subtitleText, false);
+
+    public void SetContent(Drawable? image, string? eyebrowText, string titleText, string? metaText, bool isOffline)
+    {
+        SetBackdrop(image);
+        eyebrow.Text = eyebrowText;
+        eyebrow.Visibility = string.IsNullOrEmpty(eyebrowText) ? ViewStates.Gone : ViewStates.Visible;
         title.Text = titleText;
-        subtitle.Text = subtitleText;
-        subtitle.Visibility = string.IsNullOrEmpty(subtitleText) ? ViewStates.Gone : ViewStates.Visible;
+        metadata = metaText;
         ContentDescription = $"{titleText}，首页影片大图";
+        SetOffline(isOffline);
+    }
+
+    private void UpdateMeta()
+    {
+        const string offlineLabel = "服务器离线";
+        var text = offline && !string.IsNullOrEmpty(metadata) ? $"{metadata} · {offlineLabel}" :
+            offline ? offlineLabel : metadata ?? string.Empty;
+        using var styled = new SpannableString(text);
+        if (offline)
+        {
+            using var span = new global::Android.Text.Style.ForegroundColorSpan(Palette.Warning);
+            styled.SetSpan(span, text.Length - offlineLabel.Length, text.Length, SpanTypes.ExclusiveExclusive);
+        }
+        meta.SetText(styled, TextView.BufferType.Spannable);
+        meta.Visibility = text.Length == 0 ? ViewStates.Gone : ViewStates.Visible;
     }
 }

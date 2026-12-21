@@ -211,8 +211,9 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             titleId = item.TitleId;
             var height = BrowseViews.PosterHeight(width);
             ItemView.LayoutParameters = new RecyclerView.LayoutParams(LayoutParams.MatchParent,
-                height + Dimens.Dp(card.Context!, Dimens.Space12));
-            card.LayoutParameters = new FrameLayout.LayoutParams(width, height, GravityFlags.Top | GravityFlags.CenterHorizontal);
+                LayoutParams.WrapContent);
+            card.LayoutParameters = new FrameLayout.LayoutParams(width, LayoutParams.WrapContent, GravityFlags.Top | GravityFlags.CenterHorizontal);
+            card.SetImageWidth(width);
             BrowseViews.BindPoster(card, item);
             _ = images.BindAsync(item.ImagePath, width, height, card.SetPoster, imageRequest.Token);
         }

@@ -111,6 +111,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         var header = new FrameLayout(context);
         header.AddView(hero, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         var returnButton = new IconButton(context);
+        returnButton.SetBackdrop(true);
         returnButton.SetIcon(Resource.Drawable.ic_back, "返回");
         returnButton.Click += (_, _) => back();
         header.AddView(returnButton, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
@@ -177,7 +178,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 card.Resize(cardWidth);
                 card.SetContent(null, episode.Title, string.Join(" · ", new[] { episode.Detail, episode.Overview }.OfType<string>()));
                 AttachEpisodeAction(card, episode);
-                row.AddView(card, new LinearLayout.LayoutParams(cardWidth, thumbnail + Dimens.Dp(context, Dimens.EpisodeCardCaptionHeight))
+                row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.WrapContent)
                 {
                     RightMargin = row.ChildCount < items.Length - 1 ? gap : 0
                 });

@@ -14,11 +14,15 @@ public enum ButtonTone
     Text,
     Accent,
     Danger,
+    Sort,
 }
 
 public sealed class PillButton : FrameLayout
 {
     private readonly TextView label;
+    private readonly ImageView icon;
+    private readonly LinearLayout content;
+    private bool compact;
     private readonly ProgressBar progress;
     private ButtonTone tone = ButtonTone.Primary;
     private bool enabledByCaller = true;
@@ -26,25 +30,58 @@ public sealed class PillButton : FrameLayout
 
     public PillButton(Context context) : base(context)
     {
+        content = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        content.SetGravity(GravityFlags.Center);
+        icon = new ImageView(context) { Visibility = ViewStates.Gone };
         label = ControlHelpers.Text(context, string.Empty, TextRole.Button);
         label.Gravity = GravityFlags.Center;
-        AddView(label, new FrameLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.ButtonHeight)));
+        label.SetSingleLine();
+        content.AddView(icon);
+        content.AddView(label, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        AddView(content, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Center));
 
         progress = new ProgressBar(context) { Indeterminate = true, Visibility = ViewStates.Gone };
-        var progressSize = Dimens.Dp(context, Dimens.Space20);
-        AddView(progress, new FrameLayout.LayoutParams(progressSize, progressSize, GravityFlags.CenterVertical | GravityFlags.Left)
+        var progressSize = Dimens.Dp(context, Dimens.Space18);
+        AddView(progress, new LayoutParams(progressSize, progressSize, GravityFlags.Left | GravityFlags.CenterVertical)
         {
-            LeftMargin = Dimens.Dp(context, Dimens.Space16)
+            LeftMargin = Dimens.Dp(context, Dimens.Space4)
         });
-
-        SetMinimumHeight(Dimens.Dp(context, Dimens.ButtonHeight));
-        SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space4),
-            Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space4));
+        LayoutParameters = new ViewGroup.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent);
         Clickable = true;
         Focusable = true;
         ContentDescription = "按钮";
         ControlHelpers.AddPressFeedback(this);
         ApplyTone();
+        ApplySize();
+    }
+
+    public bool Compact
+    {
+        get => compact;
+        set { compact = value; ApplySize(); ApplyTone(); }
+    }
+
+    public void SetIcon(int? resourceId)
+    {
+        icon.Visibility = resourceId.HasValue ? ViewStates.Visible : ViewStates.Gone;
+        icon.SetImageResource(resourceId.GetValueOrDefault());
+    }
+
+    private void ApplySize()
+    {
+        var context = Context!;
+        var sort = tone == ButtonTone.Sort;
+        var size = Dimens.Dp(context, sort ? Dimens.Space16 : Dimens.Space18);
+        var gap = Dimens.Dp(context, Dimens.Space8);
+        var padding = Dimens.Dp(context, sort ? Dimens.Space14 : Dimens.Space20);
+        SetPadding(padding, 0, padding, 0);
+        SetMinimumHeight(Dimens.Dp(context, sort ? Dimens.SortButtonHeight : compact ? Dimens.CompactButtonHeight : Dimens.ButtonHeight));
+        TextStyles.Apply(label, sort || compact ? TextRole.ButtonSmall : TextRole.Button);
+        var parameters = new LinearLayout.LayoutParams(size, size);
+        if (sort) parameters.LeftMargin = gap;
+        else parameters.RightMargin = gap;
+        content.RemoveView(icon);
+        content.AddView(icon, sort ? 1 : 0, parameters);
     }
 
     public string Label
@@ -66,6 +103,7 @@ public sealed class PillButton : FrameLayout
         set
         {
             tone = value;
+            ApplySize();
             ApplyTone();
         }
     }
@@ -95,6 +133,7 @@ public sealed class PillButton : FrameLayout
             ButtonTone.Primary => Palette.Text,
             ButtonTone.Secondary => Palette.FillSecondary,
             ButtonTone.Text => Color.Transparent,
+            ButtonTone.Sort => Palette.Fill,
             ButtonTone.Accent => Palette.Accent,
             ButtonTone.Danger => Palette.DangerSurface,
             _ => Palette.FillSecondary,
@@ -108,6 +147,7 @@ public sealed class PillButton : FrameLayout
         };
         Background = ControlHelpers.Shape(Context!, background, Dimens.PillRadius);
         label.SetTextColor(foreground);
+        icon.SetColorFilter(foreground);
         progress.IndeterminateTintList = global::Android.Content.Res.ColorStateList.ValueOf(foreground);
         Alpha = base.Enabled ? 1f : 0.5f;
     }
@@ -125,7 +165,7 @@ public sealed class IconButton : FrameLayout
         image.SetScaleType(ImageView.ScaleType.CenterInside);
         var iconSize = Dimens.Dp(context, Dimens.Space24);
         AddView(image, new FrameLayout.LayoutParams(iconSize, iconSize, GravityFlags.Center));
-        Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.PillRadius);
+        SetBackdrop(false);
         Clickable = true;
         Focusable = true;
         ContentDescription = "图标按钮";
@@ -142,8 +182,17 @@ public sealed class IconButton : FrameLayout
     public void SetSelected(bool selected)
     {
         image.SetColorFilter(selected ? Palette.Accent : Palette.Text);
-        Background = ControlHelpers.Shape(Context!, selected ? Palette.AccentSoft : Palette.Fill, Dimens.PillRadius);
+
     }
+    public void SetBackdrop(bool enabled)
+    {
+        var states = new StateListDrawable();
+        states.AddState([global::Android.Resource.Attribute.StatePressed],
+            ControlHelpers.Shape(Context!, Palette.FillSecondary, Dimens.PillRadius));
+        states.AddState([], ControlHelpers.Shape(Context!, enabled ? Palette.DetailBackButton : Color.Transparent, Dimens.PillRadius));
+        Background = states;
+    }
+
 }
 
 public sealed class SegmentedControl : LinearLayout
@@ -182,7 +231,7 @@ public sealed class SegmentedControl : LinearLayout
             option.Click += (_, _) => Select(optionIndex);
             ControlHelpers.AddPressFeedback(option);
             options.Add(option);
-            AddView(option, new LinearLayout.LayoutParams(LayoutParams.WrapContent, Dimens.Dp(Context!, Dimens.SegmentedHeight), 1f));
+            AddView(option, new LinearLayout.LayoutParams(LayoutParams.WrapContent, Dimens.Dp(Context!, Dimens.SegmentedHeight)));
         }
 
         UpdateSelection();
@@ -204,7 +253,7 @@ public sealed class SegmentedControl : LinearLayout
             var selected = index == selectedIndex;
             options[index].SetBackground(ControlHelpers.Shape(Context!, selected ? Palette.FillSelected : Color.Transparent,
                 Dimens.PillRadius));
-            options[index].SetTextColor(selected ? Palette.Text : Palette.SecondaryText);
+            options[index].SetTextColor(selected ? Palette.White : Palette.SecondaryText);
         }
     }
 }
@@ -225,7 +274,10 @@ public sealed class CountPill : Chip
 {
     public CountPill(Context context) : base(context)
     {
-        SetTextColor(Palette.SecondaryText);
+        TextStyles.Apply(this, TextRole.Count);
+        var horizontal = Dimens.Dp(context, Dimens.Space10);
+        SetPadding(horizontal, 0, horizontal, 0);
+        SetHeight(Dimens.Dp(context, Dimens.CountHeight));
         ContentDescription = "数量";
     }
 }
