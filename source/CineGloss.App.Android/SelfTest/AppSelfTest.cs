@@ -1,10 +1,15 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Android.OS;
 using Android.Util;
 using CineGloss.Core.Abstractions;
 using CineGloss.App.Android.Diagnostics;
+using CineGloss.App.Android.Secrets;
+using CineGloss.Core.MediaServers;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.Threading;
+using CineGloss.Presentation.MediaServers;
 
 namespace CineGloss.App.Android.SelfTest;
 
@@ -26,6 +31,8 @@ internal static class AppSelfTest
             ("tombstone.parse", () => Task.FromResult(CheckTombstoneParsing())),
             ("tombstone.empty", () => Task.FromResult(CheckEmptyTombstone())),
             ("share.zip", () => Task.FromResult(CheckShareZip(services))),
+            ("secrets.roundtrip", () => Task.FromResult(CheckSecretsRoundtrip(services.Get<ISecretStore>()))),
+            ("secrets.unreadable_is_missing", () => Task.FromResult(CheckUnreadableSecret(services))),
             ("suspend", () => Task.FromResult(CheckSuspend()))
         };
 
@@ -49,6 +56,74 @@ internal static class AppSelfTest
         }
 
         Log.Info(Tag, $"done failed={failures}");
+    }
+
+    public static async Task ConnectAsync(AppServices services, string address, string username, CancellationToken ct)
+    {
+        var model = services.Get<ConnectServerViewModel>();
+        try
+        {
+            model.Address = address;
+            await model.NextAsync(ct);
+            Log.Info(Tag, $"connect=probe ok={model.Step == ConnectStep.Login}");
+            if (model.Step != ConnectStep.Login)
+                return;
+            model.UserName = username;
+            await model.LoginAsync(string.Empty, ct);
+            Log.Info(Tag, $"connect=login ok={model.Step == ConnectStep.Libraries}");
+            if (model.Step != ConnectStep.Libraries)
+                return;
+            foreach (var item in model.Libraries)
+                item.IsSelected = true;
+            Log.Info(Tag, $"connect=libraries ok={model.CanFinish}");
+            await model.FinishAsync(ct);
+            if (model.Step == ConnectStep.Done)
+                Log.Info(Tag, $"connect=done servers={services.Get<IMediaServerRepository>().List().Count} libraries={model.Libraries.Count}");
+        }
+        catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            Log.Warn(Tag, $"connect=failed type={error.GetType().Name}");
+        }
+    }
+
+    private static bool CheckSecretsRoundtrip(ISecretStore store)
+    {
+        var key = $"selftest-{Guid.NewGuid():N}";
+        const string value = "selftest-value";
+        try
+        {
+            store.Write(key, value);
+            if (store.Read(key) != value)
+                return false;
+        }
+        finally
+        {
+            store.Delete(key);
+        }
+        return store.Read(key) is null;
+    }
+
+    private static bool CheckUnreadableSecret(AppServices services)
+    {
+        var root = Path.Combine(services.Get<AppDataPaths>().Root, "SelfTest");
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, $"secrets-{Guid.NewGuid():N}.json");
+        const string key = "selftest-unreadable";
+        File.WriteAllText(path, JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            [key] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48))
+        }));
+        try
+        {
+            var store = new AndroidKeystoreSecretStore(path, services.Get<IAppLog>());
+            return store.Read(key) is null &&
+                JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))?.ContainsKey(key) == false;
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private static async Task<bool> CheckDispatcherAsync(IUiDispatcher dispatcher)

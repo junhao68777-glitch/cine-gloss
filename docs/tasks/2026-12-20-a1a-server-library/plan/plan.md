@@ -231,7 +231,7 @@
 
 **失败与回滚：** 纯本地改动，修复后重跑本任务检查。用户还没生成密钥不影响本任务完成（只验证调试密钥路径），发布密钥路径在 T07 步骤 2 验证。
 
-**结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。发布密钥生成和 Secrets 上传被自动策略拒绝，发布签名未验证。提交 `7df3782`。
+**结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。用户已授权直接生成和上传，自动执行策略拒绝运行本机密钥生成命令。发布密钥和 GitHub Secrets 均未建立。提交 `7df3782`。
 
 ### 实施步骤
 
@@ -404,19 +404,19 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 待执行。
+**结果：** Android Keystore 存储、设置分组、服务器管理及连接页已实现。两种 Release 构建通过，连接自检入口随 T06 接入，等待真机验证。
 
 ### 实施步骤
 
-- [ ] **步骤 1：`AndroidKeystoreSecretStore`**：按规格依据 B。
-- [ ] **步骤 2：设置页**：分组列表每行是图标、组名、一行说明、右箭头；平板左栏宽 300；文字取原型 `GROUPS` 和 `groupBody` 里“媒体库”“关于”两组的原文。“关于”的“分享日志”按钮调用 `LogSharing.CreateShareIntent(context, paths.LogsDirectory)` 再 `StartActivity`。
-- [ ] **步骤 3：连接页**：三步（找服务器、登录、选媒体库）加完成页；手机整页、平板对话框宽 520；底部按钮随键盘上移（`WindowInsets` 的 IME 高度）。“密码保存”说明用“加密保存在这台设备上”。传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`。
-- [ ] **步骤 4：服务器列表**：设置 → 媒体库里每台服务器一张卡片（状态：在线、离线、登录失效），按钮“断开”（确认框）和登录失效时的“重新登录”。
+- [x] **步骤 1：`AndroidKeystoreSecretStore`**：按规格依据 B。
+- [x] **步骤 2：设置页**：分组列表每行是图标、组名、一行说明、右箭头；平板左栏宽 300；文字取原型 `GROUPS` 和 `groupBody` 里“媒体库”“关于”两组的原文。“关于”的“分享日志”按钮调用 `LogSharing.CreateShareIntent(context, paths.LogsDirectory)` 再 `StartActivity`。
+- [x] **步骤 3：连接页**：三步（找服务器、登录、选媒体库）加完成页；手机整页、平板对话框宽 520；底部按钮随键盘上移（`WindowInsets` 的 IME 高度）。“密码保存”说明用“加密保存在这台设备上”。传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`。
+- [x] **步骤 4：服务器列表**：设置 → 媒体库里每台服务器一张卡片（状态：在线、离线、登录失效），按钮“断开”（确认框）和登录失效时的“重新登录”。
 - [ ] **步骤 5：自检项**：
   - `secrets.roundtrip`：写、读、删一个测试键。
   - `secrets.unreadable_is_missing`：直接往 `secrets.json` 写一条随机字节，`Read` 返回 `null`，该项被删除。
   - `cg_connect`：见规格依据 B，成功时输出 `connect=done servers=<n> libraries=<m>`。
-- [ ] **步骤 6：编译并提交**：两种构建都成功。
+- [x] **步骤 6：编译并提交**：两种构建都成功。
 
 ## T06：导航骨架和浏览页面、同步时机
 
