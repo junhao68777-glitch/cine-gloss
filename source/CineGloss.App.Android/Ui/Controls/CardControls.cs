@@ -9,6 +9,20 @@ namespace CineGloss.App.Android.Ui.Controls;
 
 internal static class CardImageFactory
 {
+    public static void SetOffline(ImageView image, bool offline)
+    {
+        if (!offline)
+        {
+            image.ClearColorFilter();
+            return;
+        }
+
+        using var matrix = new ColorMatrix();
+        matrix.SetSaturation(0);
+        using var filter = new ColorMatrixColorFilter(matrix);
+        image.SetColorFilter(filter);
+    }
+
     public static ImageView Create(Context context, string description)
     {
         var image = new ImageView(context) { ContentDescription = description };
@@ -23,7 +37,6 @@ public sealed class PosterCard : FrameLayout
     private readonly TextView title;
     private readonly TextView status;
     private readonly TextView score;
-    private bool isOffline;
 
     public PosterCard(Context context) : base(context)
     {
@@ -38,7 +51,7 @@ public sealed class PosterCard : FrameLayout
 
         var shade = new View(context);
         shade.SetBackground(new GradientDrawable(GradientDrawable.Orientation.BottomTop,
-            [Color.Argb(210, 0, 0, 0), Color.Transparent]));
+            [Palette.PosterShade, Color.Transparent]));
         AddView(shade, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
         title = ControlHelpers.Text(context, string.Empty, TextRole.CardTitle);
@@ -104,7 +117,7 @@ public sealed class PosterCard : FrameLayout
 
     public void SetOffline(bool offline)
     {
-        isOffline = offline;
+        CardImageFactory.SetOffline(poster, offline);
         Alpha = offline ? 0.58f : 1f;
         var state = offline ? "离线" : "在线";
         ContentDescription = $"{title.Text}，{state}";
@@ -136,7 +149,7 @@ public sealed class WideCard : FrameLayout
         labels.SetPadding(Dimens.Dp(context, Dimens.Space12), 0, Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space14));
         AddView(labels, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Bottom));
         progressTrack = new View(context);
-        progressTrack.SetBackgroundColor(Color.Argb(56, 255, 255, 255));
+        progressTrack.SetBackgroundColor(Palette.PlaybackProgressTrack);
         var trackParams = new FrameLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.Space3), GravityFlags.Bottom)
         {
             LeftMargin = Dimens.Dp(context, Dimens.Space10),
@@ -155,6 +168,12 @@ public sealed class WideCard : FrameLayout
         Clickable = true;
         Focusable = true;
         ControlHelpers.AddPressFeedback(this);
+    }
+
+    public void SetOffline(bool offline)
+    {
+        CardImageFactory.SetOffline(image, offline);
+        Alpha = offline ? 0.58f : 1f;
     }
 
     public void SetContent(Drawable? drawable, string titleText, string? subtitleText, float progress)
@@ -262,6 +281,12 @@ public sealed class EpisodeCard : FrameLayout
         description.Visibility = string.IsNullOrEmpty(descriptionText) ? ViewStates.Gone : ViewStates.Visible;
         ContentDescription = string.IsNullOrEmpty(descriptionText) ? titleText : $"{titleText}，{descriptionText}";
     }
+
+    public void Resize(int width)
+    {
+        thumbnail.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.MatchParent,
+            (int)MathF.Round(width / Dimens.WideCardRatio));
+    }
 }
 
 public sealed class HeroBanner : FrameLayout
@@ -279,7 +304,7 @@ public sealed class HeroBanner : FrameLayout
         AddView(backdrop, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         var shade = new View(context);
         shade.SetBackground(new GradientDrawable(GradientDrawable.Orientation.BottomTop,
-            [Color.Argb(242, 10, 10, 13), Color.Argb(74, 10, 10, 13), Color.Transparent]));
+            [Palette.HeroShade, Palette.HeroMidShade, Color.Transparent]));
         AddView(shade, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         var content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         content.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
@@ -303,6 +328,10 @@ public sealed class HeroBanner : FrameLayout
 
     public PillButton PrimaryAction => primaryAction;
     public PillButton SecondaryAction => secondaryAction;
+
+    public void SetBackdrop(Drawable? drawable) => backdrop.SetImageDrawable(drawable);
+
+    public void SetOffline(bool offline) => CardImageFactory.SetOffline(backdrop, offline);
 
     public void SetContent(Drawable? image, string titleText, string? subtitleText)
     {

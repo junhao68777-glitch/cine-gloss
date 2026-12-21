@@ -1,0 +1,448 @@
+using System.ComponentModel;
+using Android.Content;
+using Android.Views;
+using Android.Widget;
+using CineGloss.App.Android.Pages.Connect;
+using CineGloss.App.Android.Pages.Detail;
+using CineGloss.App.Android.Pages.Home;
+using CineGloss.App.Android.Pages.Library;
+using CineGloss.App.Android.Pages.Recent;
+using CineGloss.App.Android.Pages.Settings;
+using CineGloss.App.Android.Ui.Controls;
+using CineGloss.App.Android.Ui.Images;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
+using CineGloss.Presentation.MediaServers;
+using CineGloss.Presentation.Navigation;
+using CineGloss.Presentation.Recent;
+using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Threading;
+using HomeViewModel = CineGloss.Presentation.Library.HomeViewModel;
+
+namespace CineGloss.App.Android.Shell;
+
+internal interface IBrowserPage
+{
+    void SetViewport(int width, bool tablet, int topInset);
+    void Reload();
+    void Release();
+}
+
+internal sealed class PageHost : FrameLayout
+{
+    private static readonly PageKey[] PhoneTabs = [PageKey.Home, PageKey.Movies, PageKey.Recent, PageKey.Settings];
+    private static readonly PageKey[] TabletTabs = [PageKey.Home, PageKey.Movies, PageKey.Tv, PageKey.Recent, PageKey.Settings];
+    private readonly NavigationStack navigation = new();
+    private readonly AppServices services;
+    private readonly SyncCoordinator sync;
+    private readonly ScanIndicatorViewModel scan;
+    private readonly ServerNoticeViewModel notice;
+    private readonly MediaServerStates servers;
+    private readonly LibraryChanges changes;
+    private readonly IUiDispatcher dispatcher;
+    private readonly BitmapLoader images;
+    private readonly LinearLayout layout;
+    private readonly FrameLayout pages;
+    private readonly FrameLayout overlay;
+    private readonly TopNav topNav;
+    private readonly NavBar bottomNav;
+    private readonly PillButton scanning;
+    private readonly Banner expiredBanner;
+    private readonly Ui.Controls.Toast toast;
+    private View? current;
+    private ConnectServerPage? connection;
+    private Ui.Controls.Dialog? progressDialog;
+    private MediaKind phoneLibrary = MediaKind.Movie;
+    private int topInset;
+    private int bottomInset;
+    private int keyboardInset;
+    private bool tablet;
+    private bool reloadPosted;
+    private bool released;
+
+    public PageHost(Context context, AppServices services, bool tablet) : base(context)
+    {
+        this.services = services;
+        this.tablet = tablet;
+        sync = services.Get<SyncCoordinator>();
+        scan = services.Get<ScanIndicatorViewModel>();
+        notice = services.Get<ServerNoticeViewModel>();
+        servers = services.Get<MediaServerStates>();
+        changes = services.Get<LibraryChanges>();
+        dispatcher = services.Get<IUiDispatcher>();
+        images = new BitmapLoader(context);
+        SetBackgroundColor(Palette.Background);
+
+        layout = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        topNav = new TopNav(context);
+        topNav.SetItems(["首页", "电影", "电视剧", "最近观看", "设置"], 0);
+        topNav.SelectionChanged += (_, i) => Navigate(new PageRequest(TabletTabs[i]), fromMenu: true);
+        pages = new FrameLayout(context);
+        bottomNav = new NavBar(context);
+        bottomNav.SetItems(
+        [
+            (Resource.Drawable.ic_home, "首页"),
+            (Resource.Drawable.ic_film, "媒体库"),
+            (Resource.Drawable.ic_clock, "最近观看"),
+            (Resource.Drawable.ic_gear, "设置")
+        ], 0);
+        bottomNav.SelectionChanged += (_, i) =>
+        {
+            var page = PhoneTabs[i] == PageKey.Movies && phoneLibrary == MediaKind.Tv ? PageKey.Tv : PhoneTabs[i];
+            Navigate(new PageRequest(page), fromMenu: true);
+        };
+        layout.AddView(topNav, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        AddView(layout, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+
+        scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Secondary };
+        scanning.Click += (_, _) => ShowProgress();
+        expiredBanner = new Banner(context);
+        expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
+        toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        pages.AddView(scanning);
+        layout.AddView(expiredBanner, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        layout.AddView(pages, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
+        layout.AddView(bottomNav, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        AddView(toast);
+        overlay = new FrameLayout(context) { Visibility = ViewStates.Gone };
+        AddView(overlay, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+
+        changes.Changed += OnLibraryChanged;
+        servers.Changed += OnLibraryChanged;
+        sync.StateChanged += OnLibraryChanged;
+        sync.Completed += OnSyncCompleted;
+        scan.PropertyChanged += OnIndicatorsChanged;
+        notice.PropertyChanged += OnIndicatorsChanged;
+        ShowCurrent();
+    }
+
+    public event EventHandler? BackStateChanged;
+
+    public bool CanHandleBack => connection is not null || progressDialog is not null || navigation.CanGoBack ||
+        current is SettingsPage { HasBackAction: true };
+
+    public void Navigate(PageRequest request, bool fromMenu = false)
+    {
+        CloseConnection();
+        DismissProgress();
+        navigation.Navigate(request, fromMenu);
+        ShowCurrent();
+    }
+
+    public void SetTabletLayout(bool value)
+    {
+        tablet = value;
+        PlaceContent();
+    }
+
+    public void OnForeground() => sync.OnForeground();
+
+    public void Back()
+    {
+        if (progressDialog is not null)
+        {
+            DismissProgress();
+            return;
+        }
+        if (connection is not null)
+        {
+            connection.Back();
+            return;
+        }
+        if (current is SettingsPage settings && settings.HandleBack())
+            return;
+        if (navigation.GoBack())
+            ShowCurrent();
+    }
+
+    public void OpenConnection(ServerConnectRequest request)
+    {
+        DismissProgress();
+        CloseConnection();
+        connection = new ConnectServerPage(Context!, services.Get<ConnectServerViewModel>(), CloseConnection);
+        overlay.Visibility = ViewStates.Visible;
+        overlay.AddView(connection, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        PlaceContent();
+        _ = connection.StartAsync(request);
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CloseConnection()
+    {
+        if (connection is null)
+            return;
+        connection.Close();
+        overlay.RemoveView(connection);
+        connection = null;
+        overlay.Visibility = progressDialog is null ? ViewStates.Gone : ViewStates.Visible;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SelectKind(MediaKind kind)
+    {
+        phoneLibrary = kind;
+        Navigate(new PageRequest(kind == MediaKind.Tv ? PageKey.Tv : PageKey.Movies), fromMenu: true);
+    }
+
+    private void OpenDetail(long id) => Navigate(new PageRequest(PageKey.Detail, id));
+    private void Connect() => OpenConnection(new ServerConnectRequest());
+    private void Play(string path, bool fromStart) => toast.Show("播放在下一步接入");
+
+    private void ReconnectExpiredServer()
+    {
+        var expired = servers.All.Where(server => server.State == ServerState.Expired).ToArray();
+        if (expired.Length == 1 && services.Get<IMediaServerRepository>().Find(expired[0].Id) is { } server)
+            OpenConnection(new ServerConnectRequest(server));
+        else
+            Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true });
+    }
+
+    private void ShowCurrent()
+    {
+        var request = navigation.Current;
+        var context = Context!;
+        ReplacePage(request.Page switch
+        {
+            PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images, services.Get<IMediaAvailability>(),
+                servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play, toast.Show),
+            PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
+            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play, toast.Show),
+            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Back, Play),
+            PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
+            _ => new EmptyState(context)
+        });
+    }
+
+    private PosterWallPage CreateWall(Context context, PageKey key)
+    {
+        phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
+        return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
+            images, sync, Connect, OpenDetail, SelectKind);
+    }
+
+    public void ReplacePage(View next)
+    {
+        if (current is SettingsPage priorSettings)
+            priorSettings.BackStateChanged -= OnBackStateChanged;
+        (current as IBrowserPage)?.Release();
+        if (current is not null)
+            pages.RemoveView(current);
+        current = next;
+        if (next is SettingsPage settings)
+            settings.BackStateChanged += OnBackStateChanged;
+        pages.AddView(next, 0, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        PlaceContent();
+        (current as IBrowserPage)?.Reload();
+        RefreshIndicators();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnBackStateChanged(object? sender, EventArgs args) => BackStateChanged?.Invoke(this, EventArgs.Empty);
+
+    public override WindowInsets? OnApplyWindowInsets(WindowInsets? insets)
+    {
+        if (insets is null)
+            return base.OnApplyWindowInsets(insets);
+        var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+        var keyboard = insets.GetInsets(WindowInsets.Type.Ime());
+        topInset = bars.Top;
+        bottomInset = bars.Bottom;
+        keyboardInset = keyboard.Bottom;
+        layout.SetPadding(bars.Left, 0, bars.Right, bars.Bottom);
+        PlaceContent();
+        return insets;
+    }
+
+    protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
+    {
+        base.OnSizeChanged(w, h, oldw, oldh);
+        PlaceContent();
+    }
+
+    private void PlaceContent()
+    {
+        topNav.Visibility = tablet ? ViewStates.Visible : ViewStates.Gone;
+        topNav.SetPadding(Dimens.Dp(Context!, Dimens.Space16), tablet ? topInset : 0,
+            Dimens.Dp(Context!, Dimens.Space16), 0);
+        topNav.SetMinimumHeight(Dimens.Dp(Context!, Dimens.Space56) + topInset);
+        bottomNav.Visibility = tablet ? ViewStates.Gone : ViewStates.Visible;
+        var page = navigation.Current.Page;
+        topNav.Select(Array.IndexOf(TabletTabs, page));
+        bottomNav.Select(Array.IndexOf(PhoneTabs, page == PageKey.Tv ? PageKey.Movies : page));
+
+        var hasBanner = expiredBanner.Visibility == ViewStates.Visible;
+        var inset = tablet || hasBanner ? 0 : topInset;
+        var contentWidth = Math.Max(0, Width - layout.PaddingLeft - layout.PaddingRight);
+        if (current is IBrowserPage browserPage)
+            browserPage.SetViewport(contentWidth, tablet, inset);
+        if (current is SettingsPage settings)
+        {
+            settings.SetTabletLayout(tablet);
+            settings.SetPadding(0, inset, 0, 0);
+        }
+
+        var topOffset = tablet ? topInset + Dimens.Dp(Context!, Dimens.Space56) : topInset;
+        var chipMargin = Dimens.Dp(Context!, Dimens.Space8);
+        scanning.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
+            GravityFlags.Top | GravityFlags.End) { TopMargin = inset + chipMargin, RightMargin = chipMargin };
+        var bannerLayout = (LinearLayout.LayoutParams)expiredBanner.LayoutParameters!;
+        var bannerMargin = tablet ? chipMargin : topInset + chipMargin;
+        if (bannerLayout.TopMargin != bannerMargin || bannerLayout.LeftMargin != chipMargin)
+        {
+            bannerLayout.SetMargins(chipMargin, bannerMargin, chipMargin, chipMargin);
+            expiredBanner.LayoutParameters = bannerLayout;
+        }
+        toast.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
+            GravityFlags.Top | GravityFlags.CenterHorizontal) { TopMargin = topOffset + Dimens.Dp(Context!, Dimens.Space64) };
+
+        var lowerInset = Math.Max(bottomInset, keyboardInset);
+        overlay.SetPadding(0, topInset, 0, lowerInset);
+        connection?.LayoutFor(tablet, Height - topInset - lowerInset);
+    }
+
+    private void OnLibraryChanged(object? sender, EventArgs args) => dispatcher.Post(() =>
+    {
+        if (reloadPosted || released)
+            return;
+        reloadPosted = true;
+        Post(() =>
+        {
+            reloadPosted = false;
+            if (!released)
+                (current as IBrowserPage)?.Reload();
+        });
+    });
+
+    private void OnSyncCompleted(object? sender, string message)
+    {
+        if (!released)
+            toast.Show(message);
+    }
+
+    private void OnIndicatorsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(scan.IsScanning) or nameof(notice.ExpiredText))
+            RefreshIndicators();
+        if (e.PropertyName == nameof(scan.Sources) && progressDialog is not null)
+            UpdateProgressText();
+    }
+
+    private void RefreshIndicators()
+    {
+        scanning.Visibility = scan.IsScanning && navigation.Current.Page is PageKey.Home or PageKey.Movies or PageKey.Tv
+            ? ViewStates.Visible : ViewStates.Gone;
+        expiredBanner.Visibility = notice.ExpiredText is null || navigation.Current.Page == PageKey.Settings
+            ? ViewStates.Gone : ViewStates.Visible;
+        if (notice.ExpiredText is { } message)
+            expiredBanner.SetStatus(message, Palette.Danger, "去重新登录");
+        PlaceContent();
+    }
+
+    private void ShowProgress()
+    {
+        if (progressDialog is not null || connection is not null)
+            return;
+        var context = Context!;
+        progressDialog = new Ui.Controls.Dialog(context);
+        UpdateProgressText();
+        var close = new PillButton(context) { Label = "关闭", Tone = ButtonTone.Secondary };
+        close.Click += (_, _) => DismissProgress();
+        progressDialog.AddAction(close);
+        overlay.Visibility = ViewStates.Visible;
+        overlay.AddView(progressDialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateProgressText()
+    {
+        var status = string.Join("\n", scan.Sources.Select(source => $"{source.Label} · {source.Status}"));
+        progressDialog?.SetContent(scan.IsScanning ? "同步中" : "同步结果", status);
+    }
+
+    private void DismissProgress()
+    {
+        if (progressDialog is null)
+            return;
+        overlay.RemoveView(progressDialog);
+        progressDialog = null;
+        overlay.Visibility = connection is null ? ViewStates.Gone : ViewStates.Visible;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Release()
+    {
+        released = true;
+        CloseConnection();
+        DismissProgress();
+        (current as IBrowserPage)?.Release();
+        changes.Changed -= OnLibraryChanged;
+        servers.Changed -= OnLibraryChanged;
+        sync.StateChanged -= OnLibraryChanged;
+        sync.Completed -= OnSyncCompleted;
+        if (current is SettingsPage settings)
+            settings.BackStateChanged -= OnBackStateChanged;
+        scan.PropertyChanged -= OnIndicatorsChanged;
+        notice.PropertyChanged -= OnIndicatorsChanged;
+    }
+}
+
+internal static class BrowseViews
+{
+    public static int Width(Context context, int measuredWidth) => measuredWidth > 0 ? measuredWidth :
+        context.Resources?.DisplayMetrics?.WidthPixels ?? Dimens.Dp(context, Dimens.PhonePageMargin);
+
+    public static int PosterHeight(int width) => (int)MathF.Round(width * Dimens.PosterAspectHeight / Dimens.PosterAspectWidth);
+
+    public static void BindPoster(PosterCard card, CineGloss.Presentation.Library.PosterCardItem item)
+    {
+        card.SetPoster(null);
+        card.SetTitle(item.Title);
+        card.SetOffline(item.IsOffline);
+        card.SetTranslationStatus(item.Status?.Text, Palette.Text);
+        card.SetScore(item.RatingText);
+    }
+
+    public static View LibraryState(Context context, MediaServerStates servers, SyncCoordinator sync, Action connect)
+    {
+        if (sync.Status.IsScanning)
+        {
+            var loading = new LinearLayout(context) { Orientation = Orientation.Vertical, ContentDescription = "正在同步媒体库" };
+            var hero = new SkeletonBlock(context);
+            loading.AddView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent,
+                Dimens.Dp(context, Dimens.PhoneDetailHeroHeight)));
+            var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+            for (var index = 0; index < 3; index++)
+            {
+                var card = new SkeletonBlock(context);
+                row.AddView(card, new LinearLayout.LayoutParams(0,
+                    PosterHeight(Dimens.Dp(context, Dimens.PhonePosterWidth)), 1)
+                {
+                    LeftMargin = Dimens.Dp(context, Dimens.Space4),
+                    RightMargin = Dimens.Dp(context, Dimens.Space4)
+                });
+            }
+            loading.AddView(row);
+            return loading;
+        }
+
+        var empty = new EmptyState(context);
+        var server = servers.All.FirstOrDefault(status => status.State == ServerState.Offline);
+        if (server is not null)
+        {
+            empty.SetContent($"没能连上“{server.Name}”", "检查地址和端口，以及这台设备和服务器是否在同一个网络。");
+            var retry = new PillButton(context) { Label = "重试" };
+            retry.Click += (_, _) => sync.Refresh();
+            empty.AddAction(retry);
+        }
+        else
+        {
+            empty.SetContent("媒体库还是空的", null);
+            var button = new PillButton(context) { Label = "连接媒体服务器" };
+            button.Click += (_, _) => connect();
+            empty.AddAction(button);
+        }
+        return empty;
+    }
+}

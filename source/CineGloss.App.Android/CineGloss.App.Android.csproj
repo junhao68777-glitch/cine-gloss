@@ -30,6 +30,8 @@
     <AndroidResource Include="Resources\drawable\ic_*.xml" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Xamarin.AndroidX.Core" />
+    <PackageReference Include="Xamarin.AndroidX.RecyclerView" />
+    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />

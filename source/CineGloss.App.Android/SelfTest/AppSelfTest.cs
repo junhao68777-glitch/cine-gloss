@@ -55,6 +55,8 @@ internal static class AppSelfTest
             Log.Info(Tag, $"check={name} ok={(ok ? "true" : "false")}");
         }
 
+        await MainApplication.ExitHistoryRecorded;
+        SelfTestDiagnostics.ReportCrashes(services);
         Log.Info(Tag, $"done failed={failures}");
     }
 

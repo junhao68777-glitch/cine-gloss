@@ -73,6 +73,9 @@ jobs:
           global-json-file: global.json
       - name: Install Android workload
         run: dotnet workload install android --version 10.0.405.1
+      - name: Get Inter font
+        run: ./scripts/Get-Deps.ps1 -Name inter
+        shell: pwsh
       - name: Restore release key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

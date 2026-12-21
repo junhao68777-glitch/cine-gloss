@@ -287,6 +287,7 @@ internal sealed class ConnectServerPage : FrameLayout
         primary.SetLoading(true);
         secondary.SetButtonEnabled(false);
         back.Enabled = false;
+        var enteredCredential = credential;
         try
         {
             switch (previous)
@@ -296,8 +297,8 @@ internal sealed class ConnectServerPage : FrameLayout
                     break;
                 case ConnectStep.Login:
                     model.UserName = username!.Input.Text ?? string.Empty;
-                    await model.LoginAsync(credential!.Input.Text ?? string.Empty, token);
-                    credential.Input.Text = string.Empty;
+                    await model.LoginAsync(enteredCredential!.Input.Text ?? string.Empty, token);
+                    enteredCredential.Input.Text = string.Empty;
                     break;
                 case ConnectStep.Libraries:
                     await model.FinishAsync(token);

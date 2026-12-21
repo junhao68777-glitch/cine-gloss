@@ -79,6 +79,13 @@ public static class Dimens
     public const float SkeletonShimmerWidth = 120;
     public const float PopupMinWidth = 230;
     public const float GalleryOverlayHeight = 224;
+    public const float PhoneHomeHeroHeight = 430;
+    public const float TabletHomeHeroHeight = 470;
+    public const float PhoneDetailHeroHeight = 300;
+    public const float TabletPortraitDetailHeroHeight = 560;
+    public const float TabletLandscapeDetailHeroHeight = 470;
+    public const float TabletBreakpoint = 600;
+    public const float RefreshDistance = 70;
     public const float SkeletonShimmerDuration = 1200;
 
     public static int Dp(Context context, float value) =>

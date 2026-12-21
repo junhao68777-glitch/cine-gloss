@@ -33,7 +33,13 @@ public sealed class ConnectServerViewModelTests
         data.ProbeError = MediaServerError.Unreachable;
         await model.NextAsync(TestContext.Current.CancellationToken);
         Assert.Contains("这台设备和服务器", model.AddressError);
+        data.ProbeError = null;
         await LoginAsync(model);
+        Assert.Equal(ConnectStep.Libraries, model.Step);
+        foreach (var library in model.Libraries)
+            library.IsSelected = true;
+        await model.FinishAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ConnectStep.Done, model.Step);
         Assert.Contains("页面顶部的“同步中”标记会显示进度", model.DoneText);
     }
 

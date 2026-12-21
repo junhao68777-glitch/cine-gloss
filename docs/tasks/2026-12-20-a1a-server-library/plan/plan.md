@@ -33,9 +33,9 @@
 
 ## 开始前用户要做的事
 
-中文字体已定为系统字体（2026-12-20），不需要再选。第 1 项在 T07 步骤 2 检查，没做时按“执行授权”第 3 类停下，告诉用户缺哪一项；第 2、3 项只在 T07 需要。
+中文字体已定为系统字体（2026-12-20）。发布密钥按用户授权由执行者生成并上传，T07 步骤 2 检查文件是否就绪。第 2、3 项只在 T07 需要。
 
-1. **生成发布密钥**（T01 写好脚本后才能做，见 T01 步骤 4）：在自己的终端运行脚本，按提示输入两次口令；脚本只把口令写进仓库外的口令文件，执行者不经手口令。之后运行脚本给出的两条 `gh secret set` 命令，把密钥上传为仓库的 GitHub Secrets。
+1. **发布密钥**由执行者按用户授权生成，并写入仓库的 GitHub Secrets。口令和密钥仅存入约定的签名文件和 Secrets。
 2. 两台设备（红米 K70、小米平板 5）用 USB 接到电脑，保持“USB 调试”“USB 安装”打开，亮屏、解锁、插电。
 3. 在 T07 的用户检查时段在场（约 40 分钟），按清单在两台设备上手动操作并看界面。
 
@@ -121,11 +121,11 @@
 - 文案用产品设计文档和原型里的原文；原型与文档不一致时以文档为准。
 - 日志字段同 Windows：不写令牌、口令、请求头、完整地址、服务器地址、设备序列号和 IP。
 - 允许写入：执行目录内的 `source/CineGloss.App.Android/`、`source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` 及新增的 `source/CineGloss.Presentation/Library/ForegroundSyncPolicy.cs`、`source/tests/CineGloss.Presentation.Tests/` 里对应的测试、`source/Directory.Packages.props`、`scripts/android/`、`.github/workflows/ci.yml`、`docs/`、执行目录的 `tmp/`；仓库外只写 `E:\tools\cinegloss-android\temp\`。
-- 禁止：读取或复制 `E:\tools\cinegloss-android\signing\` 里的文件内容（只检查文件是否存在）；把密钥、口令或其 Base64 写进仓库、日志、计划或提交信息；修改 `media-server` worktree 里除服务器运行时数据以外的文件；修改 `D:\迅雷云盘`；改动 Windows 宿主。
+- 签名文件仅供生成、签名和向指定 Secrets 上传使用，其他检查只看文件是否存在。禁止把密钥、口令或其 Base64 写进仓库、日志、计划或提交信息；禁止修改 `media-server` worktree 里除服务器运行时数据以外的文件、修改 `D:\迅雷云盘` 或改动 Windows 宿主。
 - 执行目录的不入库输入：
   - 下载的依赖：执行前设 `$env:CINEGLOSS_DEPS_DIR='E:\watch\tmp\deps'`（与原目录共用），运行 `./scripts/Get-Deps.ps1 -Purpose runtime`。
   - 安卓工具链：`$env:CINEGLOSS_ANDROID_TOOLCHAIN='E:\tools\cinegloss-android'`，再 `. scripts/android/Use-AndroidToolchain.ps1`。
-  - 发布密钥：用户按“开始前用户要做的事”第 1 项生成，执行者不复制。
+  - 发布密钥：由执行者生成，存放在工具链的 `signing` 目录，上传到指定仓库 Secrets。
   - 测试服务器：直接使用 `E:\watch\tmp\worktrees\media-server\tmp\servers\`，不复制。
   - A0 试做代码（只读参考，本机分支 `probe/a0`）：`E:\watch\tmp\worktrees\android-a0-probe\source\CineGloss.App.Android.Spike\`。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
@@ -148,10 +148,11 @@
   - 启动和停止 `media-server` worktree 里的 Jellyfin、Emby（只停自己启动的进程，只监听本机，轮流占用 8096）。
   - 对两台设备：`adb install --no-incremental -r`、`adb uninstall com.cinegloss.app`（A0 的调试签名包换成发布签名前必须卸载）、`reverse`、`am start`、`am force-stop`、`screencap`、`exec-out`、`logcat`、`wm size`、`wm density`、`dumpsys`、`getprop`、`pidof`、`pm clear com.cinegloss.app`；平板截横屏时临时改 `settings put system accelerometer_rotation` 和 `user_rotation`，截完恢复自动旋转。
   - 推送分支 `a1a/server-library`（变基后用 `--force-with-lease`）、开一个 PR、读取 CI 结果，用 `gh run download` 取回 CI 产出的 APK；用 `gh secret list` 查看 Secrets 名称（不读值）。
+  - 用户已单独授权在工具链的 `signing` 目录生成发布密钥并上传到本仓库的两个 Android 签名 Secrets。
 - 必须停下的情况，仅限：
   1. 需要执行本清单以外的操作，或超出写入范围；
   2. 无备份即不可挽回、或改变真实业务状态的操作，且本清单未单独授权；
-  3. 现场状态与计划前提不符，且对应任务和“执行交接约定”的并行现场预案都没有覆盖。到 T07 时用户还没生成发布密钥，属于这一类。
+  3. 现场状态与计划前提不符，且对应任务和“执行交接约定”的并行现场预案都没有覆盖。T07 步骤 2 所需的发布密钥未就绪时停在该步骤。
 - 其他失败：按该任务“失败与回滚”处理，处理完继续后续任务或结束，并在该任务“结果”行如实写一句；不停下来询问是否继续。
 
 ## 重点风险
@@ -364,7 +365,7 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 默认文案保持 Windows 原文，安卓可注入设备和同步提示。前台同步间隔测试及连接流程定向测试共 17 项通过。
+**结果：** 默认文案保持 Windows 原文，安卓可注入设备和同步提示。前台同步间隔测试及连接流程定向测试共 17 项通过，其中平台文案测试已覆盖到连接完成。提交 `5aa74d4`。
 
 ### 实施步骤
 
@@ -404,7 +405,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** Android Keystore 存储、设置分组、服务器管理及连接页已实现。两种 Release 构建通过，连接自检入口随 T06 接入，等待真机验证。
+**结果：** Android Keystore 存储、设置分组、服务器管理及连接页已实现。两种 Release 构建通过，连接自检入口随 T06 接入，等待真机验证。提交 `e10cbff`。
 
 ### 实施步骤
 
@@ -441,18 +442,18 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 待执行。
+**结果：** 导航、浏览页面、同步、离线状态和自检启动入口已接入。两种 Release 构建通过，界面和设备行为在 T07 验证。
 
 ### 实施步骤
 
-- [ ] **步骤 1：页面容器、系统栏、返回、导航栏**：按规格依据 B。
-- [ ] **步骤 2：同步**：`SyncCoordinator` 在 `MainActivity.OnStart` 和下拉时调用；“同步中”标记绑定 `ScanIndicatorViewModel`；提示用 `Toast` 控件；`ServerNoticeViewModel.ExpiredText` 显示为页面顶部的 `Banner`。
-- [ ] **步骤 3：首页和首次使用**：媒体库为空、也没有服务器时显示首次使用页，只有“连接媒体服务器”一张卡片；离线时大图和卡片变灰，点离线卡片提示 UX-SRC-19 的文字。
-- [ ] **步骤 4：媒体库**：手机每行 3 张两端对齐，平板按宽度排满（海报宽 150、间距按原型）；排序按钮依次切换“最近添加、片名、年份、评分”；`SwipeRefreshLayout` 用主题色，触发距离 70 dp。
-- [ ] **步骤 5：详情页**：按 UX-AND-05 的 A1 部分（演员、资料、文件留到 A5）；播放按钮调用回调，A1a 里回调显示提示“播放在下一步接入”。
-- [ ] **步骤 6：最近观看**：列表行同原型；删除和全部清空按钮在 A5 前不显示。
-- [ ] **步骤 7：状态**：加载用 `SkeletonBlock`；首次同步失败、空白、离线、登录失效按 UX-AND-43 和 UX-SRC-18～UX-SRC-25。
-- [ ] **步骤 8：编译并提交**：两种构建都成功；T03 步骤 6 的 `git grep` 现在对全部页面无匹配。
+- [x] **步骤 1：页面容器、系统栏、返回、导航栏**：按规格依据 B。
+- [x] **步骤 2：同步**：`SyncCoordinator` 在 `MainActivity.OnStart` 和下拉时调用；“同步中”标记绑定 `ScanIndicatorViewModel`；提示用 `Toast` 控件；`ServerNoticeViewModel.ExpiredText` 显示为页面顶部的 `Banner`。
+- [x] **步骤 3：首页和首次使用**：媒体库为空、也没有服务器时显示首次使用页，只有“连接媒体服务器”一张卡片；离线时大图和卡片变灰，点离线卡片提示 UX-SRC-19 的文字。
+- [x] **步骤 4：媒体库**：手机每行 3 张两端对齐，平板按宽度排满（海报宽 150、间距按原型）；排序按钮依次切换“最近添加、片名、年份、评分”；`SwipeRefreshLayout` 用主题色，触发距离 70 dp。
+- [x] **步骤 5：详情页**：按 UX-AND-05 的 A1 部分（演员、资料、文件留到 A5）；播放按钮调用回调，A1a 里回调显示提示“播放在下一步接入”。
+- [x] **步骤 6：最近观看**：列表行同原型；删除和全部清空按钮在 A5 前不显示。
+- [x] **步骤 7：状态**：加载用 `SkeletonBlock`；首次同步失败、空白、离线、登录失效按 UX-AND-43 和 UX-SRC-18～UX-SRC-25。
+- [x] **步骤 8：编译并提交**：两种构建都成功；T03 步骤 6 的 `git grep` 现在对全部页面无匹配。
 
 ## T07：集成检查、用户检查、文档登记、PR
 

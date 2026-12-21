@@ -19,6 +19,9 @@ internal sealed class SettingsPage : FrameLayout
     private bool tablet;
     private Ui.Controls.Dialog? dialog;
 
+    public event EventHandler? BackStateChanged;
+    public bool HasBackAction => dialog is not null || !tablet && group is not null;
+
     public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
         string? group = null) : base(context)
     {
@@ -37,6 +40,7 @@ internal sealed class SettingsPage : FrameLayout
             return;
         tablet = value;
         Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public bool HandleBack()
@@ -56,6 +60,7 @@ internal sealed class SettingsPage : FrameLayout
     {
         group = value;
         Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Render()
@@ -136,6 +141,7 @@ internal sealed class SettingsPage : FrameLayout
         dialog.AddAction(cancel);
         dialog.AddAction(disconnect);
         AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void DismissDialog()
@@ -144,6 +150,7 @@ internal sealed class SettingsPage : FrameLayout
             return;
         RemoveView(dialog);
         dialog = null;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private LinearLayout NewColumn()
