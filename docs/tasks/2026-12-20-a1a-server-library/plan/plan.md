@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:30（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 执行中，暂停在 T07 发布签名和安装。
 
 ## 开始前用户要做的事
 
@@ -223,14 +223,14 @@
 - Modify：`scripts/android/Use-AndroidToolchain.ps1`、`source/CineGloss.App.Android/CineGloss.App.Android.csproj`、`.github/workflows/ci.yml`
 - Test：构建命令和 `apksigner verify --print-certs`
 - 允许写入：上述文件。
-- 禁止写入：`E:\tools\cinegloss-android\signing\`（由用户运行脚本生成）。
+- 密钥生成获用户授权后，密钥库和口令文件写入 `E:\tools\cinegloss-android\signing\`。
 
 **Interfaces：**
 
 - Consumes：不适用。
 - Produces：环境变量 `CINEGLOSS_ANDROID_KEYSTORE`、`CINEGLOSS_ANDROID_KEYPASS_FILE`；Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`。
 
-**失败与回滚：** 纯本地改动，修复后重跑本任务检查。用户还没生成密钥不影响本任务完成（只验证调试密钥路径），发布密钥路径在 T07 步骤 2 验证。
+**失败与回滚：** 修复后重跑本任务检查。本任务先验证调试签名回退路径，发布签名在 T07 步骤 2 验证。
 
 **结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。用户已授权直接生成和上传，自动执行策略拒绝运行本机密钥生成命令。发布密钥和 GitHub Secrets 均未建立。提交 `7df3782`。
 
@@ -239,14 +239,14 @@
 - [x] **步骤 1：检查开始条件**：两台设备 `adb devices` 可见；看不到时先做不需要设备的任务，T03 步骤 1 之前再查。
 - [x] **步骤 2：工程属性**：在 csproj 加一个 `PropertyGroup`，条件为 `'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''`，设 `AndroidKeyStore=true`、`AndroidSigningKeyStore=$(CINEGLOSS_ANDROID_KEYSTORE)`、`AndroidSigningKeyAlias=cinegloss`、`AndroidSigningStorePass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`、`AndroidSigningKeyPass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`。
 - [x] **步骤 3：`Use-AndroidToolchain.ps1`**：末尾加：`$signing = Join-Path $toolchainRoot 'signing'`；`cinegloss-release.p12` 和 `keypass.txt` 都存在时设两个环境变量，否则把两个变量清空，并输出一行“Android release key not found; builds use the debug key.”。
-- [ ] **步骤 4：`New-SigningKey.ps1`**（用户运行，执行者只写和读）：
+- [ ] **步骤 4：`New-SigningKey.ps1`**（脚本已实现，执行者获授权生成和上传）：
   - 参数 `-Root`（默认 `$env:CINEGLOSS_ANDROID_TOOLCHAIN`）。目标目录 `<Root>\signing`；`cinegloss-release.p12` 已存在时抛出 “Release key already exists; never regenerate it.” 并退出。
   - `Read-Host -AsSecureString` 读两次口令，不一致或少于 12 个字符时报错退出。口令转成明文后只写进 `<Root>\signing\keypass.txt`（UTF-8 无 BOM、无换行），不打印。
   - 调用 `keytool -genkeypair -keystore <p12> -storetype PKCS12 -alias cinegloss -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=CineGloss" -storepass:file <keypass.txt> -keypass:file <keypass.txt>`。
   - 最后打印两条命令让用户自己运行（脚本不运行，不打印 Base64）：
     - `[Convert]::ToBase64String([IO.File]::ReadAllBytes('<p12>')) | gh secret set ANDROID_KEYSTORE_BASE64`
     - `Get-Content -Raw '<keypass.txt>' | gh secret set ANDROID_KEY_PASSWORD`
-  - 写完后告诉用户运行它（见“开始前用户要做的事”第 1 项），然后继续后面的任务，不等用户。
+  - 发布签名的生成和上传在 T07 步骤 2 前检查。
 - [x] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（`printf '%s'`，不带换行），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
 - [x] **步骤 6：本机构建检查并提交**：运行目录为执行目录。
 
@@ -413,7 +413,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - [x] **步骤 2：设置页**：分组列表每行是图标、组名、一行说明、右箭头；平板左栏宽 300；文字取原型 `GROUPS` 和 `groupBody` 里“媒体库”“关于”两组的原文。“关于”的“分享日志”按钮调用 `LogSharing.CreateShareIntent(context, paths.LogsDirectory)` 再 `StartActivity`。
 - [x] **步骤 3：连接页**：三步（找服务器、登录、选媒体库）加完成页；手机整页、平板对话框宽 520；底部按钮随键盘上移（`WindowInsets` 的 IME 高度）。“密码保存”说明用“加密保存在这台设备上”。传 `new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备")`。
 - [x] **步骤 4：服务器列表**：设置 → 媒体库里每台服务器一张卡片（状态：在线、离线、登录失效），按钮“断开”（确认框）和登录失效时的“重新登录”。
-- [ ] **步骤 5：自检项**：
+- [x] **步骤 5：自检项**：
   - `secrets.roundtrip`：写、读、删一个测试键。
   - `secrets.unreadable_is_missing`：直接往 `secrets.json` 写一条随机字节，`Read` 返回 `null`，该项被删除。
   - `cg_connect`：见规格依据 B，成功时输出 `connect=done servers=<n> libraries=<m>`。
@@ -442,7 +442,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 导航、浏览页面、同步、离线状态和自检启动入口已接入。两种 Release 构建通过，界面和设备行为在 T07 验证。
+**结果：** 导航、浏览页面、同步、离线状态和自检启动入口已接入。两种 Release 构建通过，界面和设备行为在 T07 验证。提交 `4d3ca0a`。
 
 ### 实施步骤
 
@@ -459,9 +459,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 和 Emby；页面截图与参考图一致；凭证和服务器地址不出现在应用文件和分享的日志里；本机和 CI 的 APK 签名指纹相同；用户确认控件、页面和手动操作；文档登记完成，开一个 PR。
 
+**结果：** 发布密钥生成命令被自动审批拒绝，签名文件和 Secrets 均未建立。两台验收设备尚未被 ADB 识别。已完成的本机检查和待补项见[验收记录](../acceptance.md)。
+
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：`git fetch` 后变基到 `origin/main`。
+- [x] **步骤 1：变基并全量检查**：`git fetch` 后变基到 `origin/main`。
 
 ```powershell
 dotnet build source/CineGloss.slnx -c Release
@@ -480,7 +482,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 - [ ] **步骤 5：隐私和崩溃**（每台时间上限 10 分钟）：
   - `cg_check=privacy`：自检代码读出已保存的令牌，在应用私有目录（`secrets.json` 除外）的全部文件和 `LogSharing.CreateZip` 生成的 zip 里搜令牌、`localhost:8096`、`8096`，输出 `privacy token=<次数> address=<次数>`，判据都是 0（TRN-02）。
   - `cg_crash=managed`：进程退出后再启动，自检输出今天日志里 `app.crash` 的条数 ≥1。`cg_crash=native` 同样检查 `app.native_crash`（或 tombstone 为空时的 `app.exit` 加 `reason=crash_native`）≥1。
-- [ ] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；不在时用户还没上传，签名指纹一项记为未验证，并写进 PR。
+- [ ] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；缺少任一项时把签名指纹记为未验证，并写进 PR。
 - [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台设备装正式包（不是自检包），用户手动完成下面各项，执行者把结果写进 `acceptance.md`：
   1. 样式页和各页面与参考图对照，观感一致、协调，与 Windows 版风格一致（装自检包看样式页）。
   2. 手动连接 Jellyfin：输入地址、用户名、空密码，选媒体库，完成；输入时底部按钮在键盘上方。
