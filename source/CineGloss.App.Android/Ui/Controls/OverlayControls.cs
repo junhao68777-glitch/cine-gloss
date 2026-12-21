@@ -368,37 +368,25 @@ public sealed class SectionHeader : LinearLayout
 
 public sealed class StepIndicator : LinearLayout
 {
-    private readonly List<TextView> steps = [];
-
     public StepIndicator(Context context) : base(context)
     {
         Orientation = Orientation.Horizontal;
-        SetGravity(GravityFlags.CenterVertical);
-        ContentDescription = "连接步骤";
+        ImportantForAccessibility = ImportantForAccessibility.Yes;
     }
 
     public void SetStep(int activeStep, int totalSteps = 3)
     {
         RemoveAllViews();
-        steps.Clear();
+        ContentDescription = $"连接步骤，第 {activeStep} 步，共 {totalSteps} 步";
         for (var index = 1; index <= totalSteps; index++)
         {
-            var number = index;
-            var dot = ControlHelpers.Text(Context!, index.ToString(), TextRole.ButtonSmall);
-            dot.Gravity = GravityFlags.Center;
-            dot.ContentDescription = $"第 {index} 步";
-            dot.SetBackground(ControlHelpers.Shape(Context!,
-                index < activeStep ? Palette.Success : index == activeStep ? Palette.Accent : Palette.FillSelected,
-                Dimens.PillRadius));
-            var dotSize = Dimens.Dp(Context!, Dimens.StepIndicatorDotSize);
-            steps.Add(dot);
-            AddView(dot, new LinearLayout.LayoutParams(dotSize, dotSize));
-            if (number < totalSteps)
-            {
-                var line = new View(Context!);
-                line.SetBackgroundColor(index < activeStep ? Palette.Success : Palette.Divider);
-                AddView(line, new LinearLayout.LayoutParams(Dimens.Dp(Context!, Dimens.Space24), Dimens.Dp(Context!, Dimens.Hairline)));
-            }
+            var segment = new View(Context!);
+            segment.Background = ControlHelpers.Shape(Context!,
+                index <= activeStep ? Palette.Accent : Palette.FillSecondary, Dimens.Space4);
+            var position = new LinearLayout.LayoutParams(0, Dimens.Dp(Context!, Dimens.Space4), 1);
+            if (index < totalSteps)
+                position.MarginEnd = Dimens.Dp(Context!, Dimens.Space6);
+            AddView(segment, position);
         }
     }
 }

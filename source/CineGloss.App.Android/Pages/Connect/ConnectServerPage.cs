@@ -53,17 +53,19 @@ internal sealed class ConnectServerPage : FrameLayout
         panel.AddView(scroll, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
 
         footer = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        footer.SetGravity(GravityFlags.End);
-        footer.SetPadding(inset, Dimens.Dp(context, Dimens.Space8), inset, inset);
+        footer.SetPadding(inset, Dimens.Dp(context, Dimens.Space12), inset, inset);
         secondary = new PillButton(context) { Tone = ButtonTone.Secondary };
         secondary.Click += (_, _) => Back();
         primary = new PillButton(context);
         primary.Click += async (_, _) => await AdvanceAsync();
-        footer.AddView(secondary, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        footer.AddView(secondary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1)
         {
-            RightMargin = Dimens.Dp(context, Dimens.Space8)
+            MarginEnd = Dimens.Dp(context, Dimens.Space10)
         });
-        footer.AddView(primary);
+        footer.AddView(primary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1));
+        var divider = new View(context);
+        divider.SetBackgroundColor(Palette.Divider);
+        panel.AddView(divider, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.Hairline)));
         panel.AddView(footer);
         AddView(panel, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
         FocusableInTouchMode = true;

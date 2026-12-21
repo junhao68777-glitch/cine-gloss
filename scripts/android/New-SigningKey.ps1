@@ -41,7 +41,7 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $signingDirectory | Out-Null
-    [IO.File]::WriteAllText($keyPassPath, $credentialText, [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllLines($keyPassPath, @($credentialText, $credentialText), [Text.UTF8Encoding]::new($false))
     & $keyToolPath -genkeypair -keystore $keyStorePath -storetype PKCS12 -alias cinegloss -keyalg RSA -keysize 4096 -validity 36500 -dname 'CN=CineGloss' "-storepass:file" $keyPassPath "-keypass:file" $keyPassPath
     if ($LASTEXITCODE -ne 0) {
         Remove-Item -LiteralPath $keyStorePath -Force -ErrorAction SilentlyContinue
@@ -68,4 +68,4 @@ finally {
 
 Write-Output 'Release keystore created.'
 Write-Output "[Convert]::ToBase64String([IO.File]::ReadAllBytes('$keyStorePath')) | gh secret set ANDROID_KEYSTORE_BASE64"
-Write-Output "Get-Content -Raw '$keyPassPath' | gh secret set ANDROID_KEY_PASSWORD"
+Write-Output "Get-Content -Encoding utf8 -TotalCount 1 '$keyPassPath' | gh secret set ANDROID_KEY_PASSWORD"

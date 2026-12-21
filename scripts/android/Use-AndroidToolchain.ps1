@@ -25,6 +25,21 @@ $signing = Join-Path $toolchainRoot 'signing'
 $keyStore = Join-Path $signing 'cinegloss-release.p12'
 $keyPassFile = Join-Path $signing 'keypass.txt'
 if ((Test-Path -LiteralPath $keyStore -PathType Leaf) -and (Test-Path -LiteralPath $keyPassFile -PathType Leaf)) {
+    # apksigner reads the store and key passwords on successive lines of the same file.
+    $passwordLines = @(Get-Content -LiteralPath $keyPassFile -Encoding utf8 -TotalCount 2)
+    if ($passwordLines.Count -eq 1) {
+        $updatedPassFile = Join-Path $signing ([IO.Path]::GetRandomFileName())
+        try {
+            [IO.File]::WriteAllLines($updatedPassFile, @($passwordLines[0], $passwordLines[0]), [Text.UTF8Encoding]::new($false))
+            [IO.File]::Replace($updatedPassFile, $keyPassFile, [NullString]::Value)
+        }
+        finally {
+            if (Test-Path -LiteralPath $updatedPassFile -PathType Leaf) {
+                Remove-Item -LiteralPath $updatedPassFile -Force
+            }
+        }
+    }
+    Remove-Variable passwordLines
     $env:CINEGLOSS_ANDROID_KEYSTORE = $keyStore
     $env:CINEGLOSS_ANDROID_KEYPASS_FILE = $keyPassFile
 }

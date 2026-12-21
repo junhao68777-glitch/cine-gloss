@@ -83,7 +83,7 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cinegloss-release.p12"
-            printf '%s' "$ANDROID_KEY_PASSWORD" > "$RUNNER_TEMP/keypass.txt"
+            printf '%s\n%s\n' "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_PASSWORD" > "$RUNNER_TEMP/keypass.txt"
             echo "CINEGLOSS_ANDROID_KEYSTORE=$RUNNER_TEMP/cinegloss-release.p12" >> "$GITHUB_ENV"
             echo "CINEGLOSS_ANDROID_KEYPASS_FILE=$RUNNER_TEMP/keypass.txt" >> "$GITHUB_ENV"
           else

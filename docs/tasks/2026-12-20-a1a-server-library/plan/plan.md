@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:30（UTC+08:00）
 
-**计划状态：** 执行中，暂停在 T07 发布签名和安装。
+**计划状态：** 执行中，等待 T07 双设备服务器联调。
 
 ## 开始前用户要做的事
 
@@ -232,22 +232,22 @@
 
 **失败与回滚：** 修复后重跑本任务检查。本任务先验证调试签名回退路径，发布签名在 T07 步骤 2 验证。
 
-**结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。用户已授权直接生成和上传，自动执行策略拒绝运行本机密钥生成命令。发布密钥和 GitHub Secrets 均未建立。提交 `7df3782`。
+**结果：** 签名配置、CI 回退和密钥生成脚本已实现。本机 Release 构建成功，APK 使用调试证书验证通过（SHA-256 `4081dc18f01f0d399345fccd11be610f6d4b03931dbb2a15d7201ee054c3f4bc`）。首次运行密钥生成命令时被自动审批拦截。用户在本机生成密钥后，执行者已上传两个 Actions Secrets。本机正式包和自检包均通过发布证书校验，见[验收记录](../acceptance.md)。提交 `7df3782`。
 
 ### 实施步骤
 
 - [x] **步骤 1：检查开始条件**：两台设备 `adb devices` 可见；看不到时先做不需要设备的任务，T03 步骤 1 之前再查。
 - [x] **步骤 2：工程属性**：在 csproj 加一个 `PropertyGroup`，条件为 `'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''`，设 `AndroidKeyStore=true`、`AndroidSigningKeyStore=$(CINEGLOSS_ANDROID_KEYSTORE)`、`AndroidSigningKeyAlias=cinegloss`、`AndroidSigningStorePass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`、`AndroidSigningKeyPass=file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)`。
 - [x] **步骤 3：`Use-AndroidToolchain.ps1`**：末尾加：`$signing = Join-Path $toolchainRoot 'signing'`；`cinegloss-release.p12` 和 `keypass.txt` 都存在时设两个环境变量，否则把两个变量清空，并输出一行“Android release key not found; builds use the debug key.”。
-- [ ] **步骤 4：`New-SigningKey.ps1`**（脚本已实现，执行者获授权生成和上传）：
+- [x] **步骤 4：`New-SigningKey.ps1`**（用户已在本机运行脚本，执行者上传 Secrets）：
   - 参数 `-Root`（默认 `$env:CINEGLOSS_ANDROID_TOOLCHAIN`）。目标目录 `<Root>\signing`；`cinegloss-release.p12` 已存在时抛出 “Release key already exists; never regenerate it.” 并退出。
-  - `Read-Host -AsSecureString` 读两次口令，不一致或少于 12 个字符时报错退出。口令转成明文后只写进 `<Root>\signing\keypass.txt`（UTF-8 无 BOM、无换行），不打印。
+  - `Read-Host -AsSecureString` 读两次口令，不一致或少于 12 个字符时报错退出。口令转成明文后只写进 `<Root>\signing\keypass.txt`（UTF-8 无 BOM，APK 签名工具依次读取两行相同口令），不打印。
   - 调用 `keytool -genkeypair -keystore <p12> -storetype PKCS12 -alias cinegloss -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=CineGloss" -storepass:file <keypass.txt> -keypass:file <keypass.txt>`。
   - 最后打印两条命令让用户自己运行（脚本不运行，不打印 Base64）：
     - `[Convert]::ToBase64String([IO.File]::ReadAllBytes('<p12>')) | gh secret set ANDROID_KEYSTORE_BASE64`
-    - `Get-Content -Raw '<keypass.txt>' | gh secret set ANDROID_KEY_PASSWORD`
+    - `Get-Content -Encoding utf8 -TotalCount 1 '<keypass.txt>' | gh secret set ANDROID_KEY_PASSWORD`
   - 发布签名的生成和上传在 T07 步骤 2 前检查。
-- [x] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（`printf '%s'`，不带换行），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
+- [x] **步骤 5：CI**：`android` 任务在构建前加一步 “Restore release key”，`env` 取两个 Secrets；两个都非空时把 Base64 解码到 `$RUNNER_TEMP/cinegloss-release.p12`，口令写到 `$RUNNER_TEMP/keypass.txt`（两行相同口令，分别供密钥库和密钥读取），再把两个路径写进 `$GITHUB_ENV`；任一为空时输出 “Release key unavailable; using the debug key.”。构建之后加一步 `if: always()` 删除这两个文件。不在任何 `run` 里 `echo` 口令或 Base64。
 - [x] **步骤 6：本机构建检查并提交**：运行目录为执行目录。
 
 ```powershell
@@ -329,15 +329,15 @@ dotnet build source/CineGloss.App.Android -c Release
 
 **失败与回滚：** 纯本地代码，修复后重跑本任务检查。
 
-**结果：** 主题、图标、控件和样式页源码已实现。普通与自检 Release 构建通过，样式页入口随 T06 接入。两台设备未连接，参考图和界面检查待补。提交 `1c82557`。
+**结果：** 主题、图标、控件和样式页源码已实现。普通与自检 Release 构建通过，样式页入口随 T06 接入。已按设备尺寸导出参考图，两台设备上的样式页均能打开。提交 `1c82557`。
 
 ### 实施步骤
 
-- [ ] **步骤 1：导出参考图**：两台设备各运行 `adb shell wm size` 和 `adb shell wm density`，dp 尺寸 = 像素 × 160 ÷ density（取整）。运行 `pwsh -NoProfile -Command "& ./scripts/android/Export-PrototypeShots.ps1 -Phone <宽>x<高> -Tablet <宽>x<高> -Font sys|noto -OutDir tmp/android-ref"`，得到 32 张参考图（时间上限 5 分钟）。
+- [x] **步骤 1：导出参考图**：两台设备各运行 `adb shell wm size` 和 `adb shell wm density`，dp 尺寸 = 像素 × 160 ÷ density（取整）。运行 `pwsh -NoProfile -Command "& ./scripts/android/Export-PrototypeShots.ps1 -Phone <宽>x<高> -Tablet <宽>x<高> -Font sys|noto -OutDir tmp/android-ref"`，得到 32 张参考图（时间上限 5 分钟）。
 - [x] **步骤 2：主题和字体**：数值逐项取自原型 CSS；`Fonts` 按规格依据 A“字体”建 `CustomFallbackBuilder`，字重至少 400、500、600、700。
 - [x] **步骤 3：图标**：转换原型 `P` 里的图标，保留原名（`ic_back`、`ic_play` 等）。
 - [x] **步骤 4：控件**：每个控件只用主题常量；按下缩到 97%，时长取 `Motion`；所有可点控件有无障碍标签（`ContentDescription`）。
-- [ ] **步骤 5：样式页**：自检包里 `cg_page=gallery` 打开。
+- [x] **步骤 5：样式页**：自检包里 `cg_page=gallery` 打开。
 - [x] **步骤 6：编译并提交**：两种构建都成功；`git grep -nE "Color\.(Rgb|Argb|ParseColor)|TextSize\s*=|SetTextSize" -- source/CineGloss.App.Android ':!source/CineGloss.App.Android/Ui/Theme'` 无匹配（之前已有的 `Home/MainActivity.cs` 会在 T06 被替换，T06 之后再查）。
 
 ## T04：共享层两处改动和测试
@@ -459,7 +459,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 和 Emby；页面截图与参考图一致；凭证和服务器地址不出现在应用文件和分享的日志里；本机和 CI 的 APK 签名指纹相同；用户确认控件、页面和手动操作；文档登记完成，开一个 PR。
 
-**结果：** 发布密钥生成命令被自动审批拒绝，签名文件和 Secrets 均未建立。两台验收设备尚未被 ADB 识别。已完成的本机检查和待补项见[验收记录](../acceptance.md)。
+**结果：** 本机发布签名、双设备启动自检、崩溃检查和连接页空态截图已验收。设备转发命令被自动审批拦截，等待端口转发后继续服务器联调。详见[验收记录](../acceptance.md)。
 
 ### 实施步骤
 
@@ -472,8 +472,8 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 预期：没有失败（测试样片缺失时按 `ci.yml` 的步骤生成）。然后在安卓工具链下构建正式包和自检包。
 
-- [ ] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\tools\cinegloss-android\signing\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。重新加载工具链脚本后构建；`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
-- [ ] **步骤 3：自检**（每台时间上限 5 分钟）：`am start -W -n com.cinegloss.app/com.cinegloss.app.MainActivity`，`adb logcat -s CGSELFTEST:I` 出现 `done failed=0`（A0 的 7 项加本计划新增的项）。
+- [x] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\tools\cinegloss-android\signing\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。重新加载工具链脚本后构建；`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
+- [x] **步骤 3：自检**（每台时间上限 5 分钟）：`am start -W -n com.cinegloss.app/com.cinegloss.app.MainActivity`，`adb logcat -s CGSELFTEST:I` 出现 `done failed=0`（A0 的 7 项加本计划新增的项）。
 - [ ] **步骤 4：连接和截图**（每台每个服务器时间上限 15 分钟）：
   - 启动 Jellyfin，两台设备 `adb reverse tcp:8096 tcp:8096`，用 `cg_connect=http://localhost:8096`、`cg_user=cgtest` 连接，等 `connect=done`；同步结束后用 `cg_page` 依次打开 `home`、`movies`、`tv`、`detail-first`、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`gallery`，每页 `adb exec-out screencap -p` 存到 `tmp/a1a-shots/<设备>/`。平板另用 `adb shell settings put system accelerometer_rotation 0` 和 `adb shell settings put system user_rotation 1` 转成横屏，再截 `home`、`movies`、`detail-first`，截完 `adb shell settings put system accelerometer_rotation 1` 恢复自动旋转。
   - 用 `cg_offline=1` 再截 `home`、`movies`。

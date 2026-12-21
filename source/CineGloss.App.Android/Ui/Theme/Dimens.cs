@@ -73,7 +73,6 @@ public static class Dimens
     public const float HeroTitleTabletSize = 64;
     public const float TagHeight = 22;
     public const float SpinnerSize = 32;
-    public const float StepIndicatorDotSize = 24;
     public const float EpisodeRowHeight = 104;
     public const float EpisodeCardCaptionHeight = 72;
     public const float SkeletonShimmerWidth = 120;
