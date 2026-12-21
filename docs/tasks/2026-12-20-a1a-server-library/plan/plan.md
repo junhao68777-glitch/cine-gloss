@@ -29,15 +29,21 @@
 
 **创建时间：** 2026-12-20 23:30（UTC+08:00）
 
-**计划状态：** 执行中。双设备 Jellyfin 已联调，Emby 测试实例的监听范围待解决。
+**计划状态：** 执行中。T01～T07 已完成，从 T08 继续：按原型修正界面，再补 Emby 联调、隐私检查、用户检查和交付。
 
 ## 开始前用户要做的事
 
-中文字体已定为系统字体（2026-12-20）。发布密钥按用户授权由执行者生成并上传，T07 步骤 2 检查文件是否就绪。第 2、3 项只在 T07 需要。
+中文字体已定为系统字体，发布密钥和两项 Secrets 已就绪。余下工作需要用户做的事：
 
-1. **发布密钥**由执行者按用户授权生成，并写入仓库的 GitHub Secrets。口令和密钥仅存入约定的签名文件和 Secrets。
-2. 两台设备（红米 K70、小米平板 5）用 USB 接到电脑，保持“USB 调试”“USB 安装”打开，亮屏、解锁、插电。
-3. 在 T07 的用户检查时段在场（约 40 分钟），按清单在两台设备上手动操作并看界面。
+1. **挡住局域网对测试服务器的访问**（Emby 联调的前提，约 1 分钟）。Emby 只能监听全部网卡，而系统里有两条允许 `EmbyServer.exe` 入站的规则。在管理员 PowerShell 里运行下面这条；本机访问和 `adb reverse` 不受影响。
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "CineGloss test servers 8096" -Direction Inbound -Protocol TCP -LocalPort 8096 -Action Block
+   ```
+
+   A1b 也要用这条规则。A1 全部完成后用 `Remove-NetFirewallRule -DisplayName "CineGloss test servers 8096"` 删除。没做这一步时，执行者跳过 Emby，把它记为未验证。
+2. 两台设备用 USB 接到电脑，亮屏、解锁、插电。不要在设备上断开现有的 Jellyfin 连接。
+3. 在 T10 的 Emby 登录和用户检查时段在场（合计约 30 分钟）。
 
 ## 规格依据
 
@@ -72,7 +78,11 @@
 
 - Jellyfin 12.4.0：`jellyfin\jellyfin.exe --datadir <servers>\jf-data --cachedir <servers>\jf-cache --logdir <servers>\jf-log`；媒体库是《权力的游戏》第六季（`jf-shows` 里的链接指向 `D:\迅雷云盘\…第六季…`，只读）。
 - Emby 4.10.3.0：`emby\system\EmbyServer.exe -programdata <servers>\emby-data`；媒体库是 `media\Movies`、`media\Shows` 里的合成样片。
-- 两台都监听 `localhost:8096`，**只能轮流运行**；管理员 `cgtest`，密码为空。就绪判据：Jellyfin `http://localhost:8096/System/Info/Public` 返回 200，Emby `http://localhost:8096/emby/System/Info/Public` 返回 200。设备经 `adb reverse tcp:8096 tcp:8096` 访问，地址填 `http://localhost:8096`。局域网发现经 USB 转发收不到，连接时手动输入地址。
+- 两台共用 `localhost:8096`，**只能轮流运行**；管理员 `cgtest`，都设了密码（规划时写的“密码为空”有误），所以 `cg_connect` 的空密码登录不可用，由用户在设备上手动登录。Emby 实际监听全部网卡，启动前要有“开始前”第 1 项的防火墙规则。就绪判据：Jellyfin `http://localhost:8096/System/Info/Public` 返回 200，Emby `http://localhost:8096/emby/System/Info/Public` 返回 200。设备经 `adb reverse tcp:8096 tcp:8096` 访问，地址填 `http://localhost:8096`。局域网发现经 USB 转发收不到，连接时手动输入地址。
+- **余下任务使用 A1a 自己的实例**（执行目录 `tmp/a1a-servers/`，两台设备已登录 Jellyfin 这一台）：
+  - Jellyfin：数据目录 `jellyfin-wizard`，缓存 `jf-wizard-cache`，日志 `jf-wizard-log`，只监听 `127.0.0.1`。程序是 `<servers>\jellyfin\jellyfin\jellyfin.exe`（比上面写的多一层目录）。媒体库已备好（2026-12-21）：剧集有《权力的游戏》第 6、7 季 17 集，电影有 6 部真实片名，资料、海报和剧照齐全。视频是 `ui-media/` 里按片名命名的合成样片，时长和画面与真实影片不同；原来的第六季片源已不在 D 盘。另有 3 部电影和 1 部剧是原来的合成样片，其中 `Alpha.Movie`、`Beta.Film`、`CineGloss Demo Show` 没有简介。
+  - Emby：数据目录 `emby`，是 `media-server` 那份的副本。
+  - 执行者不读取、不解密任何密码或令牌文件（包括 `*.dpapi`）。
 
 **字体**
 
@@ -109,7 +119,8 @@
   - `cg_connect=<地址>` 加 `cg_user=<用户名>`：在后台走完连接三步（探测、空密码登录、选全部媒体库、完成），每步结果写 `CGSELFTEST`。
   - `cg_offline=1`：把所有服务器状态设为离线，用来截离线状态。
   - `cg_crash=managed|native`：分别抛一个未处理的托管异常、调用 libc `abort()`。
-  - `cg_check=privacy`：执行 T07 的隐私检查（见 T07）。
+  - `cg_check=privacy`：执行 T10 的隐私检查。
+  - `cg_seed=watch`、`cg_seed=clear`：写入、删除三条示例观看记录（T09 步骤 1）。
   自检包的启动参数在正式包里不存在，正式包不编入这些代码。
 - **密钥存储**：`AndroidKeystoreSecretStore` 用 Android Keystore 里别名 `cinegloss-secrets` 的 AES-256-GCM 密钥（不存在时生成，`SetUserAuthenticationRequired(false)`）。每个值单独加密，保存为应用私有目录 `secrets.json` 里的 `{键: base64(12 字节 IV + 密文)}`，写入时先写临时文件再替换。解密失败（例如系统重置了密钥）时当作不存在并删除这一项，写日志 `secrets.unreadable`（只写键名）。
 - **签名**：工程属性只在环境变量 `CINEGLOSS_ANDROID_KEYSTORE`、`CINEGLOSS_ANDROID_KEYPASS_FILE` 都不为空时启用，别名固定 `cinegloss`。本机密钥目录 `E:\tools\cinegloss-android\signing\`，文件 `cinegloss-release.p12`、`keypass.txt`。CI 的 Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`。
@@ -120,6 +131,10 @@
 - 页面代码不写颜色值、字号和间距数字，只用 `Ui/Theme` 的常量和 `Ui/Controls` 的控件；缺控件时先加进 `Ui/Controls`。
 - 文案用产品设计文档和原型里的原文；原型与文档不一致时以文档为准。
 - 日志字段同 Windows：不写令牌、口令、请求头、完整地址、服务器地址、设备序列号和 IP。
+- **界面以原型的数值为准**（T08、T09）：
+  - 尺寸单位是 dp（字号 sp），与原型 CSS 的 px 一一对应。计划里的数值与原型不同时以原型 CSS 为准，原型与产品设计文档不同时以文档为准。
+  - 不得用“样片资料少”解释差异。确实因为缺资料而无法比较的，写明缺哪个字段、在哪一页。
+  - 差异表的每一项只有三种结论：“一致”“已改并复核”“不适用（写原因）”。留有其他结论时，T09 不算完成。
 - 允许写入：执行目录内的 `source/CineGloss.App.Android/`、`source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` 及新增的 `source/CineGloss.Presentation/Library/ForegroundSyncPolicy.cs`、`source/tests/CineGloss.Presentation.Tests/` 里对应的测试、`source/Directory.Packages.props`、`scripts/android/`、`.github/workflows/ci.yml`、`docs/`、执行目录的 `tmp/`；仓库外只写 `E:\tools\cinegloss-android\temp\`。
 - 签名文件仅供生成、签名和向指定 Secrets 上传使用，其他检查只看文件是否存在。禁止把密钥、口令或其 Base64 写进仓库、日志、计划或提交信息；禁止修改 `media-server` worktree 里除服务器运行时数据以外的文件、修改 `D:\迅雷云盘` 或改动 Windows 宿主。
 - 执行目录的不入库输入：
@@ -129,7 +144,7 @@
   - 测试服务器：直接使用 `E:\watch\tmp\worktrees\media-server\tmp\servers\`，不复制。
   - A0 试做代码（只读参考，本机分支 `probe/a0`）：`E:\watch\tmp\worktrees\android-a0-probe\source\CineGloss.App.Android.Spike\`。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
-- 验证强度：个人项目，单人使用；两台设备上的数据可以随时清掉重装。验证只使用各任务列出的命令与判据，不另加测试框架或额外检查；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、截图、连接真实服务器集中在 T07；观感和手动操作写进用户检查清单。
+- 验证强度：个人项目，单人使用；T08 起两台设备保留现有数据和 Jellyfin 登录。验证只使用各任务列出的命令与判据，不另加测试框架或额外检查；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、截图、连接真实服务器集中在 T07、T09、T10（T08 只截一次字体）；观感和手动操作写进用户检查清单。
 - **A0 的教训**：
   - 每项设备检查有时间上限（写在步骤里），超时按失败处理，失败项只重跑一次。
   - 不做超过 20 分钟的压力测试。
@@ -145,9 +160,10 @@
 - 允许的操作：
   - 在全局约束列出的位置读写、复制和删除本计划产生的文件。
   - NuGet 还原；运行 `Get-Deps.ps1`。
-  - 启动和停止 `media-server` worktree 里的 Jellyfin、Emby（只停自己启动的进程，只监听本机，轮流占用 8096）。
-  - 对两台设备：`adb install --no-incremental -r`、`adb uninstall com.cinegloss.app`（A0 的调试签名包换成发布签名前必须卸载）、`reverse`、`am start`、`am force-stop`、`screencap`、`exec-out`、`logcat`、`wm size`、`wm density`、`dumpsys`、`getprop`、`pidof`、`pm clear com.cinegloss.app`；平板截横屏时临时改 `settings put system accelerometer_rotation` 和 `user_rotation`，截完恢复自动旋转。
-  - 推送分支 `a1a/server-library`（变基后用 `--force-with-lease`）、开一个 PR、读取 CI 结果，用 `gh run download` 取回 CI 产出的 APK；用 `gh secret list` 查看 Secrets 名称（不读值）。
+  - 启动和停止 `media-server` worktree 里的 Jellyfin、Emby 程序，数据目录用执行目录的 `tmp/a1a-servers/`（只停自己启动的进程，轮流占用 8096）。Emby 只在“CineGloss test servers 8096”规则存在、已启用且动作为 Block 时启动，防火墙规则只读查询，不新建、不修改。
+  - 对两台设备：`uiautomator dump`、`input tap`、`input swipe`、`input keyevent`，只用来操作和测量本应用。
+  - 对两台设备：`adb install --no-incremental -r`、`adb uninstall com.cinegloss.app`（A0 的调试签名包换成发布签名前必须卸载）、`reverse`、`am start`、`am force-stop`、`screencap`、`exec-out`、`logcat`、`wm size`、`wm density`、`dumpsys`、`getprop`、`pidof`；T08 起不再 `pm clear` 或卸载应用，以保留 Jellyfin 登录；平板截横屏时临时改 `settings put system accelerometer_rotation` 和 `user_rotation`，截完恢复自动旋转。
+  - 推送分支 `a1a/server-library`（变基后用 `--force-with-lease`）、开一个 PR、更新它的描述、读取 CI 结果，T10 完成后用 `gh pr ready` 转为正式（不合并），用 `gh run download` 取回 CI 产出的 APK；用 `gh secret list` 查看 Secrets 名称（不读值）。
   - 用户已单独授权在工具链的 `signing` 目录生成发布密钥并上传到本仓库的两个 Android 签名 Secrets。
 - 必须停下的情况，仅限：
   1. 需要执行本清单以外的操作，或超出写入范围；
@@ -160,9 +176,9 @@
 | 输入／失败条件 | 规格支持的预期行为 | 负责的任务及检查入口 |
 | --- | --- | --- |
 | 系统重置 Keystore（清除锁屏、换机还原）后旧密文解不开 | 当作没有登录，服务器显示“登录失效”，可以重新登录，不闪退 | T05 自检 `secrets.unreadable_is_missing` |
-| 第一次同步时服务器关着 | 媒体库写“没能连上‘名称’”、原因和“重试”，不闪退（UX-AND-43） | T07 步骤 4 的离线截图和用户检查第 4 项 |
+| 第一次同步时服务器关着 | 媒体库写“没能连上‘名称’”、原因和“重试”，不闪退（UX-AND-43） | T09 步骤 6 的离线截图和 T10 用户检查第 3 项 |
 | 发布签名的 APK 覆盖 A0 的调试签名包 | 安装失败；按授权先卸载再装，装好后数据从空开始 | T07 步骤 2 |
-| 托管异常消息里带服务器地址 | 写日志前去掉 URL 和 IP | T02 单元测试 `Redacts_urls_and_ips`、T07 隐私检查 |
+| 托管异常消息里带服务器地址 | 写日志前去掉 URL 和 IP | T02 单元测试 `Redacts_urls_and_ips`、T10 隐私检查 |
 | tombstone 为空或字段缺失 | 只写一条 `app.exit`（原因 `crash_native`），不抛异常 | T02 自检 `tombstone.empty` |
 
 ## 文件职责
@@ -195,7 +211,11 @@
 | `source/CineGloss.App.Android/Pages/Home/*.cs`、`Pages/Library/*.cs`、`Pages/Detail/*.cs`、`Pages/Recent/*.cs` | 浏览页面 | T06 |
 | `source/CineGloss.App.Android/Ui/Images/BitmapLoader.cs` | 按尺寸解码本地图片、内存缓存 | T06 |
 | `source/CineGloss.App.Android/SelfTest/*.cs` | 新增自检项和调试入口 | T02、T05、T06、T07 |
-| `docs/…` 规格的“尚未实现”标注、`docs/tasks/2026-12-20-a1a-server-library/acceptance.md`、`docs/status.md` | 文档登记 | T07 |
+| `source/CineGloss.App.Android/Ui/Theme/*.cs`、`Ui/Controls/*.cs`、`SelfTest/StyleGalleryPage.cs` | 按原型修正字体、字号和控件 | T08 |
+| `source/CineGloss.App.Android/Shell/*.cs`、`Pages/**/*.cs`、`SelfTest/*.cs` | 按原型修正页面；示例观看记录 | T09 |
+| `docs/tasks/2026-12-20-a1a-server-library/ui-parity.md` | 界面差异表：每项的结论 | T09 |
+| `source/CineGloss.App.Android/SelfTest/SelfTestDiagnostics.cs` | 隐私检查的判据输出 | T10 |
+| `docs/…` 规格的“尚未实现”标注、`docs/tasks/2026-12-20-a1a-server-library/acceptance.md`、`docs/status.md` | 文档登记 | T07、T10 |
 
 ## 任务与依赖
 
@@ -207,7 +227,10 @@
 | T04 | 共享层两处改动和测试 | 无 | 上表 T04 的四个文件 |
 | T05 | 密钥存储、设置框架、连接服务器 | T02、T03、T04 | `Secrets/`、`Pages/Settings/`、`Pages/Connect/`、`AppServices.cs` |
 | T06 | 导航骨架和浏览页面、同步时机 | T03、T04、T05 | `Shell/`、`Pages/Home|Library|Detail|Recent/`、`Ui/Images/` |
-| T07 | 集成检查、用户检查、文档登记、PR | T01～T06 | 见 T07 |
+| T07 | 第一轮集成检查、草稿 PR | T01～T06 | 见 T07 |
+| T08 | 主题和控件按原型修正 | T07 | `Ui/`、样式页 |
+| T09 | 页面按原型修正，逐项对照 | T08 | `Shell/`、`Pages/`、`SelfTest/`、`ui-parity.md` |
+| T10 | Emby 联调、隐私检查、用户检查、文档登记、PR 转正式 | T09 | 见 T10 |
 
 ## T01：发布签名
 
@@ -455,11 +478,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - [x] **步骤 7：状态**：加载用 `SkeletonBlock`；首次同步失败、空白、离线、登录失效按 UX-AND-43 和 UX-SRC-18～UX-SRC-25。
 - [x] **步骤 8：编译并提交**：两种构建都成功；T03 步骤 6 的 `git grep` 现在对全部页面无匹配。
 
-## T07：集成检查、用户检查、文档登记、PR
+## T07：第一轮集成检查和草稿 PR
 
-**目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 和 Emby；页面截图与参考图一致；凭证和服务器地址不出现在应用文件和分享的日志里；本机和 CI 的 APK 签名指纹相同；用户确认控件、页面和手动操作；文档登记完成，开一个 PR。
+**目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 并浏览；本机和 CI 的 APK 签名指纹相同；开一个草稿 PR。界面修正、Emby、隐私判据、用户检查和文档收尾在 T08～T10。
 
-**结果：** 本机发布签名、双设备自检和崩溃检查已验证。两台通过 Jellyfin 浏览电影和剧集，下拉刷新验证断线时的缓存和服务恢复后的同步。Windows、Android 和 Windows 安装包检查通过，本机与 CI 的签名指纹一致。正式包首次覆盖安装时因程序集压缩索引不符启动中止，使用独立构建目录重建后双机启动通过。平板横竖切换曾导致详情页变空，修复后同一进程内保留第 2 季，两设备前后台同步和系统分享面板通过实测。Emby 公共接口正常，但监听通配地址，已停进程。分享日志未检出地址和令牌，应用私有 SQLite 保存重连地址，私有目录地址零命中的判据未通过。详见[验收记录](../acceptance.md)。
+**结果：** 本机发布签名、双设备自检和崩溃检查已验证。两台通过 Jellyfin 浏览电影和剧集，下拉刷新验证断线时的缓存和服务恢复后的同步。Windows、Android 和 Windows 安装包检查通过，本机与 CI 的签名指纹一致。正式包首次覆盖安装时因程序集压缩索引不符启动中止，使用独立构建目录重建后双机启动通过。平板横竖切换曾导致详情页变空，修复后同一进程内保留第 2 季，两设备前后台同步和系统分享面板通过实测。Emby 公共接口正常，但监听通配地址，已停进程。分享日志未检出地址和令牌，应用私有 SQLite 保存重连地址，私有目录地址零命中的判据未通过（判据写错，T10 改正后重跑）。Emby 在 T10 补测。详见[验收记录](../acceptance.md)。
 
 ### 实施步骤
 
@@ -474,34 +497,171 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 - [x] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\tools\cinegloss-android\signing\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。加载工具链脚本后构建，正式包和自检包分别用不同的 `--artifacts-path`（如 `tmp/a1a-release/official` 和 `tmp/a1a-release/selftest`），避免混用程序集的中间文件。`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
 - [x] **步骤 3：自检**（每台时间上限 5 分钟）：`am start -W -n com.cinegloss.app/com.cinegloss.app.MainActivity`，`adb logcat -s CGSELFTEST:I` 出现 `done failed=0`（A0 的 7 项加本计划新增的项）。
-- [ ] **步骤 4：连接和截图**（每台每个服务器时间上限 15 分钟）：
-  - 启动 Jellyfin，两台设备 `adb reverse tcp:8096 tcp:8096`，用 `cg_connect=http://localhost:8096`、`cg_user=cgtest` 连接，等 `connect=done`；同步结束后用 `cg_page` 依次打开 `home`、`movies`、`tv`、`detail-first`、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`gallery`，每页 `adb exec-out screencap -p` 存到 `tmp/a1a-shots/<设备>/`。平板另用 `adb shell settings put system accelerometer_rotation 0` 和 `adb shell settings put system user_rotation 1` 转成横屏，再截 `home`、`movies`、`detail-first`，截完 `adb shell settings put system accelerometer_rotation 1` 恢复自动旋转。
-  - 用 `cg_offline=1` 再截 `home`、`movies`。
-  - 停止 Jellyfin，启动 Emby，重复连接（`cg_connect` 同一地址），截 `home`、`settings-media`。
-  - 对照 `tmp/android-ref/` 的参考图，逐张比较布局、颜色、字体和文字；差异记进 `acceptance.md`，能改的回到对应任务改，改完只重截有差异的页。
-- [ ] **步骤 5：隐私和崩溃**（每台时间上限 10 分钟）：
-  - `cg_check=privacy`：自检代码读出已保存的令牌，在应用私有目录（`secrets.json` 除外）的全部文件和 `LogSharing.CreateZip` 生成的 zip 里搜令牌、`localhost:8096`、`8096`，输出 `privacy token=<次数> address=<次数>`，判据都是 0（TRN-02）。
-  - `cg_crash=managed`：进程退出后再启动，自检输出今天日志里 `app.crash` 的条数 ≥1。`cg_crash=native` 同样检查 `app.native_crash`（或 tombstone 为空时的 `app.exit` 加 `reason=crash_native`）≥1。
+- [x] **步骤 4：Jellyfin 连接和第一轮截图**：两台已连接并截图，与参考图的差异由 T08、T09 处理。
+- [x] **步骤 5：崩溃**：`cg_crash=managed`、`cg_crash=native` 两台都留下记录。隐私检查的判据改正后在 T10 重跑。
 - [x] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；缺少任一项时把签名指纹记为未验证，并写进 PR。
-- [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台设备装正式包（不是自检包），用户手动完成下面各项，执行者把结果写进 `acceptance.md`：
-  1. 样式页和各页面与参考图对照，观感一致、协调，与 Windows 版风格一致（装自检包看样式页）。
-  2. 手动连接 Jellyfin：输入地址、用户名、空密码，选媒体库，完成；输入时底部按钮在键盘上方。
-  3. 浏览：首页、媒体库切换和排序、详情选季选集、最近观看；返回手势和左上角返回一致；平板横竖切换不重新加载。
-  4. 关掉 Jellyfin 后下拉：提示连不上，页面变成离线样子，不闪退；再打开后下拉恢复。
-  5. 切到别的应用超过 10 分钟再回来：自动同步一次；10 分钟内回来不同步（执行者看日志里的同步记录）。
-  6. 设置 → 关于 → 分享日志：系统分享界面出现，发到自己的聊天或文件里能打开压缩包。
-- [ ] **步骤 8：文档登记**：
-  - `docs/tasks/2026-12-20-a1a-server-library/acceptance.md`：自动检查、截图对照、隐私、崩溃、签名指纹、用户检查的结论和日期。
-  - 规格文档里本计划实现的规则删除“目标规则，尚未实现”的标注：[architecture-android.md](../../../architecture/architecture-android.md) 第 3 节的同步一条、第 7 节签名一条、第 8 节；[product-design-android.md](../../../product-design/product-design-android.md) 本文开头的“本文全部为目标规则，尚未实现”改成只标出未实现的小节。
-  - `docs/status.md`：A1a 完成情况、未验证项、下一步为 A1b。本机说明 `CLAUDE.local.md` 不入库，提醒用户自己加一行发布密钥的位置（`E:\tools\cinegloss-android\signing\`）。
-- [ ] **步骤 9：交付**：提交并推送，PR 显示冲突时再变基一次并重跑步骤 1 的构建和测试。告诉用户执行目录路径，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1a` 删除；停止自己启动的服务器；设备上保留正式包。
+
+## T08：主题和控件按原型修正
+
+**目标与验收：** 字体各字重在两台设备上对中文和英文都生效；下面两张表的字号和控件数值与原型一致；样式页列出全部改过的控件；两种构建成功。
+
+**文件：** 修改 `Ui/Theme/Fonts.cs`、`Ui/Theme/TextStyles.cs`、`Ui/Theme/Dimens.cs`、`Ui/Theme/Palette.cs`、`Ui/Controls/CardControls.cs`、`Ui/Controls/NavigationControls.cs`、`Ui/Controls/PrimitiveControls.cs`、`SelfTest/StyleGalleryPage.cs`；控件签名变化时同步改调用处，让工程能编译。
+
+**阅读入口：** 原型 [android.html](../../../product-design/prototypes/android.html) 的 `<style>`，以及 `poster`、`topBar`、`tabbar`、`drawHome`、`drawLib`、`drawDetail`、`drawRecent`、`groupBody` 这几个函数。
+
+**Interfaces（Produces，T09 使用）：**
+
+- `TextStyles.Apply(TextView view, TextRole role, bool tablet = false)`、`ControlHelpers.Text(Context, string, TextRole, bool tablet = false)`
+- `StatusBadge`：`SetTranslation(StatusTag? tag)`（空时隐藏）、`SetOffline()`
+- `PosterCard`：`SetContent(string title, string? subtitle)`、`SetBadge(StatusTag? tag)`、`SetOffline(bool)`、`SetScore(string?)`、`SetPoster(Drawable?)`、`SetImageWidth(int px)`；高度由内容决定
+- `WideCard.SetContent(Drawable? image, string title, string? caption, float progress)`、`SetBadge(StatusTag?)`、`SetOffline(bool)`、`SetImageWidth(int px)`
+- `EpisodeRow(Context, float thumbnailWidthDp)`、`EpisodeCard(Context)`：`SetContent(Drawable? image, string title, string? meta, string? overview, float progress)`、`SetBadge(StatusTag?)`、`SetOffline(bool)`
+- `HeroBanner`：`SetTablet(bool)`、`SetContent(Drawable? image, string? eyebrow, string title, string? meta, bool offline)`
+- `DetailBackdrop`：`SetImage(Drawable?)`、`SetOffline(bool)`
+- `OutlineChip(Context, string text)`
+- `PillButton`：`SetIcon(int? drawableId)`、`Compact`（布尔）
+- `TopNav`：`SetMode(bool tablet, bool showBack)`、事件 `SettingsClick`、`BackClick`，标签只有首页、电影、电视剧、最近观看
+- `SettingsGroup`：`AddRow(string title, string? description, View? trailing, Action? click)`
+
+**失败与回滚：** 编译失败就地修复。字体按步骤 1 的顺序换方案，三种都不行时保留效果最好的一种，把实测比值写进“结果”行，继续后面的步骤。
+
+**结果：** 未完成
+
+### 字号
+
+| 角色 | 手机 | 平板 | 字重 | 行高 | 颜色 |
+| --- | --- | --- | --- | --- | --- |
+| `HeroTitle` 首页大图片名 | 36 | 60 | 800 | 1.05 | `Text` |
+| `DetailTitle` 详情页片名（新增） | 30 | 48 | 800 | 1.15 | `Text` |
+| `PageTitle` 媒体库、最近观看 | 28 | 34 | 800 | 1.15 | `Text` |
+| `SettingsTitle` 设置（新增） | 30 | 30 | 800 | 1.15 | `Text` |
+| `SectionTitle` 各节标题 | 18 | 18 | 700 | 1.25 | `Text` |
+| `Overline` 大图小标题、设置分组名 | 12 | 12 | 700 | 1.4 | `FaintText` |
+| `CardTitle` 图内片名 | 14 | 14 | 700 | 1.3 | `White` |
+| `PosterCaption` 海报下的片名（新增） | 13 | 13 | 700 | 1.35 | `Text` |
+| `FaintCaption` 海报、继续观看、剧集的第二行，来源小字（新增） | 12 | 12 | 400 | 1.5 | `FaintText` |
+| `Badge` 角标、评分（新增） | 11 | 11 | 600 | 1.2 | `Text` |
+| `Meta` 详情页信息行（新增） | 13 | 13 | 400 | 1.6 | `SecondaryText` |
+| `Overview` 详情页简介（新增） | 14 | 14 | 400 | 1.7 | `SecondaryText` |
+| `NavLabel` 底部导航（新增） | 11 | — | 600 | 1.2 | 见 C6 |
+
+### 控件
+
+| 编号 | 控件 | 现状 | 目标 |
+| --- | --- | --- | --- |
+| C1 | `PosterCard` | 片名压在图里，图下没有文字 | 图 2:3，圆角 12。图下 8 是片名（`PosterCaption`，一行，超出省略），再下一行是 `FaintCaption`。图里只有角标和评分；**没有海报图时**才在图中央写片名（15、字重 800、最多 3 行） |
+| C2 | 角标 `StatusBadge` | 纯文字胶囊，离左上 6 | 离左、上各 8，高 22，左右内边距 9，底色 `rgba(20,20,25,.78)`。翻译状态是 7 的圆点加文字（间距 6），圆点颜色：已翻译 `Success`、翻译中 `Accent`。离线是 12 的 `ic_wifioff` 图标加“离线”，代替翻译状态 |
+| C3 | 评分 | 内边距 6／4 | 离右、下各 6，内边距 7／2，`Badge` 字号但字重 700，底色同角标 |
+| C4 | 离线的图片（海报、继续观看、剧集） | 整张卡片透明度 0.58 | 图片去色，再盖一层 `rgba(10,10,13,.5)`；角标在这一层上面；卡片文字不变淡 |
+| C5 | `WideCard` | 宽 200；第二行在图里 | 图宽手机 236、平板 290，16:9，圆角 12。片名在图内左下（内边距左右 12、下 16）；进度条左右 10、离底 7、高 3、圆角 3，轨道 `FillSelected`。第二行在图下 7 处，`FaintCaption` |
+| C6 | `NavBar` | 选中项有灰底，图标不变色 | 底色 `RaisedBackground`，上边 1 的 `Divider` 线；内边距上 6、左右 6；每项最小高 48，图标 24 与文字间距 3。选中：图标和文字都是白色，**没有底色**；未选中：图标和文字都是 `FaintText` |
+| C7 | `TopNav` | 不透明底色；没有软件名；“设置”是文字标签 | 背景透明，浮在页面上。左边“CineGloss” 16、字重 700。平板：软件名右边 18 开始是标签，间距 4，高 42，左右内边距 16，15、字重 600；选中底色 `FillSelected`、白字。最右是 48 的 `ic_gear` 图标按钮（无底色，在设置页时图标用 `Accent`）。`showBack` 时软件名左边多一个 48 的返回按钮，向左偏 12。手机只显示软件名。左内边距手机 20、平板 40，右内边距手机 10、平板 30 |
+| C8 | `HeroBanner` | 没有小标题；内边距都是 20；按钮没有图标 | 自下而上渐变到 `Background`：25% 处透明，97% 处不透明。文字区手机内边距左右 20、下 18，平板左右 40、下 40。顺序：`Overline` 小标题、片名（上 4 下 6，最多 2 行）、信息行（14、`SecondaryText`，下 14）、按钮（间距 10）。离线：图去色并压暗到 55%，信息行末尾加 `Warning` 色的“服务器离线” |
+| C9 | `PillButton` | 不能带图标；竖排时被拉满整行 | 图标 18，与文字间距 8，颜色同文字；宽度按内容，调用处要求时才占满。`Compact`：高 38，字号 13 |
+| C10 | `IconButton` | 默认灰底 | 默认无底色，按下时 `FillSecondary`。另有深色底 `rgba(20,20,25,.55)`，用于手机详情页的返回按钮。大小 48，图标 24 |
+| C11 | `EpisodeRow` | 整行灰底；没有进度和角标 | 没有底色；内边距上下 8、左右 0；截帧 16:9、圆角 10，与文字间距 12，顶端对齐。截帧上有角标，进度条左右 8、离底 6、高 3。文字：集名 14、字重 700；信息行 `FaintCaption`；简介 12、`SecondaryText`、最多两行，上距 4 |
+| C12 | `EpisodeCard` | 灰底卡片，文字在卡片内 | 没有底色：上面是截帧（圆角 10，角标和进度条同 C11），下 10 是集名、信息行、两行简介，样式同 C11；高度由内容决定 |
+| C13 | `OutlineChip` | 无（规格标签混在信息行里） | 高 24，左右内边距 8，圆角 6，1 的 `FillSelected` 描边，无底色，11、字重 700、`SecondaryText` |
+| C14 | `DetailBackdrop` | 无 | 图片铺满；渐变从上到下：0% `rgba(0,0,0,.35)`，30% 和 45% 透明，98% `Background` |
+| C15 | `SettingsGroup` | 每行一个独立圆角块，行间留空 | 一个圆角 14 的 `Fill` 底，行最小高 56，内边距 16／10，行间 1 的 `Divider` 线。标题 14，说明 `FaintCaption` |
+| C16 | `CountPill` | 内边距 8／4 | 高 26，左右内边距 10，12、字重 600、`SecondaryText`，底色 `FillSecondary` |
+| C17 | `SegmentedControl`、排序按钮 | 选中文字 `Text` | 分段：选项高 38、内边距 14、13／600，选中底色 `FillSelected`、白字。排序按钮：高 40、内边距 14、底色 `Fill`、13／600，文字右边 16 的 `ic_down` |
+
+### 实施步骤
+
+- [ ] **步骤 1：字体**（时间上限 40 分钟）：在样式页最上面加四行“继续观看 Continue 128”，字重 400、600、700、800，字号 24。两台截图，用 Python 分别数中文部分和英文部分的亮像素（亮度大于 128）。判据：两台设备上，800 的亮像素都不少于 400 的 1.15 倍，中文和英文分别判断。按下面的顺序试，第一个达标的就用它：
+  1. `Font.Builder` 加 `SetWeight(<字重>)`，`CustomFallbackBuilder` 加 `SetStyle(new FontStyle(<字重>, FontSlant.Upright))`。现有代码只设了可变字体的 `wght`，没有告诉系统字重，中文回退字体因此可能一直取常规体（推测，以实测为准）。
+  2. 在 1 的结果上再用 `Typeface.Create(typeface, <字重>, false)`。
+  3. `new Typeface.Builder(assets, 路径)`，设 `SetFontVariationSettings`、`SetWeight`、`SetFallback("sans-serif")`。
+- [ ] **步骤 2：字号和常量**：按“字号”表改 `TextStyles`，平板值由 `tablet` 参数选择；控件表里的尺寸进 `Dimens`，新颜色进 `Palette`；删掉不再使用的常量。
+- [ ] **步骤 3：控件**：按“控件”表 C1～C17 修改；每个控件只管自己的样子，不读服务或 ViewModel。
+- [ ] **步骤 4：样式页**：每个改过的控件都有一份，状态包括有图、无图、离线、已翻译、有进度，手机和平板各用自己的数值。
+- [ ] **步骤 5：编译并提交**：正式包和自检包用各自的 `--artifacts-path`（同 T07 步骤 2）构建成功，页面代码仍没有颜色值、字号和间距数字。
+
+## T09：页面按原型修正并逐项对照
+
+**目标与验收：** 首页、媒体库、详情、最近观看、设置、连接页的布局与原型一致；`ui-parity.md` 里每一项都有结论和依据；用真实剧集资料截图对照。
+
+**文件：** 修改 `Shell/PageHost.cs`、`Pages/Home/`、`Pages/Library/`、`Pages/Detail/`、`Pages/Recent/`、`Pages/Settings/`、`Pages/Connect/`、`SelfTest/`；新建 `docs/tasks/2026-12-20-a1a-server-library/ui-parity.md`。
+
+**Interfaces：** Consumes T08 的控件；Produces 不适用。
+
+**禁止写入：** 共享项目。需要的文字都已有字段：`PosterCardItem.Subtitle`、`WideCardItem.Detail`／`Footer`／`Overview`／`Progress`／`Status`、`HeroItem.Eyebrow`／`Meta`、`TitleDetailViewModel.SpecTags`／`TranslationLabel`／`ServerMetadataNote`。
+
+**失败与回滚：** 对照不通过的项改完只重截那一页，每项最多改两轮；仍不一致时在 `ui-parity.md` 写明现状和原因，继续下一项，最后在回复里列给用户。
+
+**结果：** 未完成
+
+### 页面
+
+| 编号 | 页面 | 目标 |
+| --- | --- | --- |
+| P1 | 顶部栏（两端） | `TopNav` 从竖排布局里移出，叠在页面上层，页面内容从屏幕顶边开始；离顶 = 状态栏高度。平板所有主页面和详情页都显示；手机只在首页显示。登录失效的提示条在顶部栏下方，左右边距同页面。“同步中”胶囊在顶部栏右侧、设置图标左边；手机媒体库页在标题行右侧 |
+| P2 | 首页大图 | 手机高 430、平板 470，剧照铺到屏幕顶边。按 C8 写小标题、片名、信息行。“继续播放”带播放图标，“详情”是次要按钮；离线时主按钮不可点，图标 `ic_wifioff`，文字“服务器离线” |
+| P3 | 首页大图的切换圆点 | 叠在大图右下角，不占大图下面的高度。圆点 6、选中的宽 20，视觉间距 6，每个点的可点高度不小于 32 |
+| P4 | 首页各行 | 标题内边距上 20、下 10，左右手机 20、平板 40；卡片间距手机 12、平板 18，最后一张后面不留多余间距。继续观看卡第二行写“第 2 季 第 1 集 · 剩 19 分钟”，离线时“第 2 季 第 1 集 · 服务器离线”；海报第二行用 `Subtitle`，离线时“服务器离线” |
+| P5 | 手机媒体库 | 标题“媒体库”用 `PageTitle`；下面 12 是分段按钮、数量胶囊，最右是带下箭头的排序按钮，再下 16 是海报。每行 3 张、图宽 112、两端对齐（左右边距 20，中间的空由系统均分），行距 18 |
+| P6 | 平板媒体库 | 标题离顶 = 状态栏高度加 66。标题、数量胶囊在左，右边是分段按钮“最近添加、片名、年份、评分”，点哪个按哪个排，不再是循环切换。海报图宽 150，按宽度排满，列距不小于 18，行距 24，左右边距 40 |
+| P7 | 详情页头部 | `DetailBackdrop` 高：手机 300，平板竖屏 560、横屏 470。正文与剧照重叠：手机 86、平板 210；平板文字最宽 680。顺序：片名、原名（`Meta`）、信息行（`Meta`）、一排 `OutlineChip`（间距 6，上 10 下 16，可换行）、按钮、来源小字、简介。不再用 `HeroBanner` |
+| P8 | 详情页返回 | 手机：48 的深色底按钮，离左 8、离顶 = 状态栏高度。平板：在顶部栏里（`showBack`） |
+| P9 | 详情页按钮 | 主按钮带播放图标，手机占满宽度，平板按内容；下面 10（平板在同一行）是“从头播放”，以及圆点加 `TranslationLabel` 的胶囊。胶囊在 A3 之前只显示状态、不可点；没有翻译时圆点用 `FaintText` |
+| P10 | 详情页简介 | 去掉“简介”标题；`ServerMetadataNote` 有值时在按钮下 10 处写成 `FaintCaption`；简介用 `Overview`，上距 16 |
+| P11 | 详情页剧集 | “剧集”标题和季的分段按钮在同一行，分段按钮靠右，季多时可左右滑；标题行上 28、下 12。手机用 `EpisodeRow`（截帧宽 136），平板用 `EpisodeCard`，竖屏两列、横屏三列，列距 18、行距 22。离线的集可以点，点了提示“服务器‘名称’现在连不上” |
+| P12 | 详情页来源 | 卡片圆角 14、内边距 14／12，手机一列、平板两列，间距 10。图标加名称 14、字重 700；地址用等宽字体 12、`FaintText`、一行省略；规格 12。将要播放的一份有 1.5 的白色描边和右上角“将播放这一份”；离线时规格换成 `DangerText` 的“服务器离线” |
+| P13 | 最近观看 | 标题行同媒体库。每行截帧宽手机 128、平板 200，进度条同 C11；行内边距手机 8／左 20、平板 10／左 40；离线的行变暗，信息行末尾加 `Warning` 色“服务器离线” |
+| P14 | 设置首页 | 标题用 `SettingsTitle`。分组列表是一个圆角 16 的整块：行最小高 64，左边 36 的圆角 10 图标底（`FillSecondary`）和 20 的图标，组名 15／600，说明 `FaintCaption`，手机右边有箭头。平板左栏宽 300，右边 1 的分隔线，选中行底色 `FillSecondary`，右栏标题 22／700 |
+| P15 | 设置 → 媒体库 | 手机标题 20／700，与 48 的返回按钮同一行。分组名用 `Overline`。服务器卡圆角 14、内边距 16／14：服务器图标加“名称 · 类型”15／700；地址等宽 12、`FaintText`；用户行；状态是 7 的圆点加一行文字（没有底色和边框）；按钮“选择媒体库”“断开”并排、按内容宽、用 `Compact`。说明文字 `FaintCaption`。“连接媒体服务器”按内容宽，带服务器图标 |
+| P16 | 设置 → 关于 | 上面是 60 的圆角 16 软件图标（用应用自己的图标）、“CineGloss”18／700 和版本行；下面一个 `SettingsGroup`：源代码（右侧“GitHub”）、开源许可、分享日志（说明加带分享图标的 `Compact` 按钮“分享”） |
+| P17 | 连接页 | 手机占满一页，平板对话框宽 520、圆角 22。输入框高 52、圆角 14、底色 `Fill`，聚焦时 1.5 的 `Accent` 描边，出错时 1.5 的 `Danger` 描边；字段名 12／700、`FaintText`、上 18 下 6 |
+
+### 实施步骤
+
+- [ ] **步骤 1：示例观看记录**：自检包加 `cg_seed=watch`，经 `IWatchHistoryRepository`（签名以源码为准）给第一部剧集的第 1 集写 25%、第 2 集写 62%，给第一部电影写 30%；`cg_seed=clear` 只删这三条。正式包不编入。A1a 没有播放功能，没有观看记录就看不到首页大图的“继续观看”、继续观看行、进度条和最近观看。
+- [ ] **步骤 2：测试资料**：启动 `jellyfin-wizard` 实例，两台 `adb reverse tcp:8096 tcp:8096`，下拉同步后能看到《权力的游戏》和 6 部真实片名的电影。媒体库已由规划会话备好，不需要用户操作，也不改服务器数据。
+- [ ] **步骤 3：外壳、首页、媒体库**：P1～P6。
+- [ ] **步骤 4：详情、最近观看**：P7～P13。
+- [ ] **步骤 5：设置、连接页**：P14～P17。两种构建成功，提交。
+- [ ] **步骤 6：截图**（每台时间上限 20 分钟）：装自检包（覆盖安装，不清数据），下拉同步，确认《权力的游戏》是剧集，有海报、简介、截帧。用 `cg_seed=watch` 写入记录后截：`home`、`movies`、`tv`、详情（《权力的游戏》，顶部和滚动到剧集各一张）、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`gallery`；平板另截横屏的 `home`、`tv`、详情；`cg_offline=1` 再截 `home`、`tv`、详情。平板截完恢复自动旋转。
+- [ ] **步骤 7：逐项对照**（时间上限 60 分钟）：每页把设备截图和 `tmp/android-ref/` 的参考图缩放到同一宽度，左右拼成一张，存到 `tmp/a1a-shots/parity/`，**打开拼图看过再下结论**。`ui-parity.md` 按 C1～C17、P1～P17 每项一行，列“手机结论、平板结论、依据”。尺寸类的项用 `uiautomator dump` 的边界换算成 dp 核对，允许差 1.5；颜色和样式类的项看拼图。只有结论不是“一致”的项才修改和重截。
+- [ ] **步骤 8：收尾**：两台 `cg_seed=clear`；提交代码和 `ui-parity.md`。
+
+## T10：第二轮检查、文档登记和交付
+
+**目标与验收：** Emby 在两台设备上能连接和浏览（没有防火墙规则时如实记为未验证）；令牌不出现在 `secrets.json` 以外的任何文件，服务器地址不出现在日志和分享的压缩包里；用户确认观感、键盘和分享；文档登记完成，CI 通过，PR 转为正式。
+
+**失败与回滚：** 用户检查发现的界面问题回到 T08、T09 对应的项修改，只重截那一页。Emby 失败只重跑一次。
+
+**结果：** 未完成
+
+### 实施步骤
+
+- [ ] **步骤 1：变基和全量检查**：`git fetch` 后变基到 `origin/main`。`origin/main` 没有前进、T08 以来也没有改共享项目时，沿用 T07 的 Windows 测试结果，只构建两种安卓包；否则重跑 T07 步骤 1。两台装自检包，启动自检 `done failed=0`。
+- [ ] **步骤 2：Emby**（用户在场约 10 分钟；每台时间上限 15 分钟）：
+  - 先查规则：`Get-NetFirewallRule -DisplayName "CineGloss test servers 8096"`，要求 `Enabled=True`、`Direction=Inbound`、`Action=Block`。查不到就跳过本步骤，记为“未验证，原因：没有防火墙规则”，不启动 Emby，继续步骤 3。
+  - 停止 Jellyfin，启动 Emby，两台 `adb reverse tcp:8096 tcp:8096`。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库。执行者不接触密码。
+  - 截 `home`、`settings-media` 和一部剧集的详情。Jellyfin 此时显示离线属正常。
+  - 停止 Emby，确认 8096 没有监听，再启动 Jellyfin。
+- [ ] **步骤 3：隐私**（每台时间上限 5 分钟）：`CheckPrivacy` 输出 `privacy private_token=<n> log_address=<n> zip_token=<n> zip_address=<n> tested_tokens=<n>`。
+  - `private_token`：应用私有目录里除 `secrets.json` 以外的全部文件；`log_address`：只查 `Logs/`；`zip_*`：`LogSharing.CreateZip` 的产物。地址标记是 `localhost:8096` 和 `8096`。
+  - 判据：前四项都是 0，`tested_tokens` 不小于 1。应用私有 SQLite 里的服务器地址是重新连接必需的，不计入（原判据要求整个私有目录零命中，是计划写错了）。
+- [ ] **步骤 4：用户检查**（用户在场，约 20 分钟）：两台装正式包，用户完成下面各项，执行者把结果写进 `acceptance.md`：
+  1. 看首页、媒体库、详情、设置，对照 `tmp/a1a-shots/parity/` 的拼图：观感一致、协调。
+  2. 打开连接页，用普通的底部键盘（不是悬浮键盘）输入地址：“取消”“下一步”停在键盘上方，不被挡住。
+  3. 执行者停掉 Jellyfin 后下拉：提示连不上，页面变成离线样子；恢复后下拉，页面恢复。
+  4. 设置 → 关于 → 分享日志：发给自己，在电脑上能打开压缩包。
+- [ ] **步骤 5：文档登记**：
+  - `acceptance.md`：更新各项结论和日期；“截图对照”改为引用 `ui-parity.md`，删去把差异归因于样片的说法；“隐私”按新判据改写；写入 Emby、键盘、分享和观感的结果。
+  - `docs/status.md`：A1a 完成情况、仍未验证的项、下一步为 A1b。
+  - 规格文档的“尚未实现”标注已在 T07 处理，只核对没有遗漏。
+  - 提醒用户在 `CLAUDE.local.md` 里加一行发布密钥的位置（`E:\tools\cinegloss-android\signing\`）。
+- [ ] **步骤 6：交付**：提交并推送；CI 通过后，从 CI 取回的 APK 证书 SHA-256 仍与 T07 记录的相同；更新 PR 描述（不署名 AI），`gh pr ready` 转为正式，**不合并**。停止自己启动的服务器，设备上保留正式包。告诉用户：A1b 还要用执行目录 `tmp/a1a-servers/` 里的测试服务器，A1b 完成前不要删除 `E:\watch\tmp\worktrees\android-a1a`。
 
 ## 执行交接约定
 
 ### 串行执行
 
 - 执行入口：用户要求“按计划执行”后，由当前会话直接实施，不调用子代理、执行技能或审核流程。
-- 连续性：从首个未完成任务开始依序做到最后一个。任务之间不询问是否继续，不在中途结束回复；只有“执行授权”节列出的三类情况才停下，并说明事实与需要的决定。T07 步骤 7 需要用户在场，执行者提前告诉用户大约开始时间，用户不在时先完成步骤 8 中不依赖用户检查的部分，等用户回来再补。
+- 连续性：从首个未完成任务开始依序做到最后一个。任务之间不询问是否继续，不在中途结束回复；只有“执行授权”节列出的三类情况才停下，并说明事实与需要的决定。T10 步骤 2（Emby 登录）和步骤 4（用户检查）需要用户，执行者提前告诉用户大约开始时间；用户不在时先做后面不依赖它的步骤，等用户回来再补。
 - 失败处理：按任务“失败与回滚”自动处理，登记结果后继续或结束，不另行扩大修改或追加检查。
 - 登记：开始执行时把“计划状态”改为“执行中”；每完成一步勾选（一次只改一处），每完成一个任务填写其“结果”行；全部完成后把“计划状态”改为“已完成（日期，最终 SHA）”。不另写执行日志。
 - 中断恢复：中断后以复选框和“结果”行为断点，先只读核对现场实际状态（执行目录、设备上装的包、哪台服务器在运行），已完成的跳过，从第一个未勾选步骤继续。原项目根下找不到本计划时，到 `git worktree list` 里 `a1a/server-library` 的执行目录找。
@@ -510,7 +670,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
   - 开始执行：`git fetch`，从 `origin/main` 在 `E:\watch\tmp\worktrees\android-a1a` 建 worktree 和分支 `a1a/server-library`，把实际基线短 SHA 填进文件头；按全局约束准备不入库输入。本计划已入库时 worktree 里自带；未入库时复制到执行目录的同一相对路径，再删除原位置的这一份。之后只更新执行目录里的计划。
   - 只显式暂存本任务改动的路径，不用 `git add -A` 或 `git add .`。
   - 提交前在同一条命令里核对当前分支等于 `a1a/server-library`、`HEAD` 等于上一次提交的短 SHA（首个任务为基线）；一致时不输出，不一致就不提交，按第 3 类停下。
-  - 公共文件（`docs/status.md`、规格文档的更新日期行）只在 T07 变基之后改一次。
+  - 公共文件（`docs/status.md`、规格文档的更新日期行）在 T10 变基之后再改一次，T08、T09 不改。
   - 提交信息用英文，写明任务编号，不加 `Co-Authored-By` 或 “Generated with” 之类的行。先提交，再把短 SHA 填进该任务“结果”行；这次计划更新随下一个任务提交。“计划状态”的最终 SHA 写最后一个任务的提交，之后把计划记录单独提交一次。
   - 已推送后再次变基时，只对本任务分支用 `git push --force-with-lease`。
 - 并行现场预案：
@@ -519,8 +679,8 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
   | --- | --- |
   | 原目录有未提交改动、处在其他分支，或有其他会话在工作 | 与本计划无关，不读、不改、不 stash；只在执行目录工作 |
   | 任务分支名已存在 | 该分支已有本计划的执行目录，或提交都带本计划的任务编号时，按“中断恢复”继续；否则改用 `a1a/server-library-2`（依次递增），同步改执行目录名，写进文件头 |
-  | 默认分支在执行期间前进 | 中途不合并，只在 T07 开头变基一次；交付时 PR 显示冲突就再变基一次并重跑步骤 1 的构建和测试 |
+  | 默认分支在执行期间前进 | 中途不合并，只在 T10 开头变基一次；交付时 PR 显示冲突就再变基一次并重跑 T10 步骤 1 |
   | 变基冲突只在公共文件的更新日期行、版本号，或列表、表格的增补条目 | 保留双方内容；日期取当天；继续变基 |
   | 变基冲突涉及代码，或双方对同一段规则文字改法不同 | 属第 3 类：`git rebase --abort` 回到变基前，列出冲突文件后停下 |
-  | 8096 端口被别的进程占用 | 不结束那个进程；查是不是另一台测试服务器忘了停（`media-server` worktree 的 `*.pid`），是就停掉它；不是就按第 3 类停下 |
+  | 8096 端口被别的进程占用 | 不结束那个进程；查是不是另一台测试服务器忘了停（执行目录 `tmp/a1a-servers/*.owned` 或 `media-server` worktree 的 `*.pid`，核对进程路径后再停），是就停掉它；不是就按第 3 类停下 |
   | `media-server` worktree 不存在 | 按第 3 类停下（Emby 测试服务器只在那里） |
