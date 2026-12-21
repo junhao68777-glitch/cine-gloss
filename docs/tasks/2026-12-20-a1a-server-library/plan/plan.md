@@ -459,7 +459,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **目标与验收：** 在最新 `main` 之上，Windows 构建和测试通过；两台设备上自检全部通过；连上 Jellyfin 和 Emby；页面截图与参考图一致；凭证和服务器地址不出现在应用文件和分享的日志里；本机和 CI 的 APK 签名指纹相同；用户确认控件、页面和手动操作；文档登记完成，开一个 PR。
 
-**结果：** 本机发布签名、双设备自检和崩溃检查已验证。两台通过 Jellyfin 浏览电影和剧集，实停与恢复后确认缓存和重新同步。正式包首次覆盖安装时因程序集压缩索引不符启动中止，使用独立构建目录重建后双机启动通过。Emby 公共接口正常，但监听通配地址，已停进程。分享日志未检出地址和令牌，应用私有 SQLite 保存重连地址，私有目录地址零命中的判据未通过。详见[验收记录](../acceptance.md)。
+**结果：** 本机发布签名、双设备自检和崩溃检查已验证。两台通过 Jellyfin 浏览电影和剧集，下拉刷新验证断线时的缓存和服务恢复后的同步。Windows、Android 和 Windows 安装包检查通过，本机与 CI 的签名指纹一致。正式包首次覆盖安装时因程序集压缩索引不符启动中止，使用独立构建目录重建后双机启动通过。平板横竖切换曾导致详情页变空，修复后同一进程内保留第 2 季，两设备前后台同步和系统分享面板通过实测。Emby 公共接口正常，但监听通配地址，已停进程。分享日志未检出地址和令牌，应用私有 SQLite 保存重连地址，私有目录地址零命中的判据未通过。详见[验收记录](../acceptance.md)。
 
 ### 实施步骤
 
@@ -472,7 +472,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 预期：没有失败（测试样片缺失时按 `ci.yml` 的步骤生成）。然后在安卓工具链下构建正式包和自检包。
 
-- [x] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\\tools\\cinegloss-android\\signing\\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。加载工具链脚本后构建，正式包和自检包分别用不同的 `--artifacts-path`（如 `tmp/a1a-release/official` 和 `tmp/a1a-release/selftest`），避免混用程序集的中间文件。`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
+- [x] **步骤 2：签名和安装**（时间上限 20 分钟）：确认 `E:\tools\cinegloss-android\signing\` 里两个文件都在（只看是否存在），不在时按第 3 类停下。加载工具链脚本后构建，正式包和自检包分别用不同的 `--artifacts-path`（如 `tmp/a1a-release/official` 和 `tmp/a1a-release/selftest`），避免混用程序集的中间文件。`apksigner verify --print-certs` 显示 `CN=CineGloss`，记下证书 SHA-256。两台设备 `adb uninstall com.cinegloss.app`（A0 的调试签名包），装自检包。
 - [x] **步骤 3：自检**（每台时间上限 5 分钟）：`am start -W -n com.cinegloss.app/com.cinegloss.app.MainActivity`，`adb logcat -s CGSELFTEST:I` 出现 `done failed=0`（A0 的 7 项加本计划新增的项）。
 - [ ] **步骤 4：连接和截图**（每台每个服务器时间上限 15 分钟）：
   - 启动 Jellyfin，两台设备 `adb reverse tcp:8096 tcp:8096`，用 `cg_connect=http://localhost:8096`、`cg_user=cgtest` 连接，等 `connect=done`；同步结束后用 `cg_page` 依次打开 `home`、`movies`、`tv`、`detail-first`、`recent`、`settings`、`settings-media`、`settings-about`、`connect`、`gallery`，每页 `adb exec-out screencap -p` 存到 `tmp/a1a-shots/<设备>/`。平板另用 `adb shell settings put system accelerometer_rotation 0` 和 `adb shell settings put system user_rotation 1` 转成横屏，再截 `home`、`movies`、`detail-first`，截完 `adb shell settings put system accelerometer_rotation 1` 恢复自动旋转。
@@ -482,7 +482,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 - [ ] **步骤 5：隐私和崩溃**（每台时间上限 10 分钟）：
   - `cg_check=privacy`：自检代码读出已保存的令牌，在应用私有目录（`secrets.json` 除外）的全部文件和 `LogSharing.CreateZip` 生成的 zip 里搜令牌、`localhost:8096`、`8096`，输出 `privacy token=<次数> address=<次数>`，判据都是 0（TRN-02）。
   - `cg_crash=managed`：进程退出后再启动，自检输出今天日志里 `app.crash` 的条数 ≥1。`cg_crash=native` 同样检查 `app.native_crash`（或 tombstone 为空时的 `app.exit` 加 `reason=crash_native`）≥1。
-- [ ] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；缺少任一项时把签名指纹记为未验证，并写进 PR。
+- [x] **步骤 6：CI 和签名指纹**：推送分支，开 PR（描述不署名 AI）。CI 两端绿灯后 `gh run download` 取回 APK，`apksigner verify --print-certs` 的证书 SHA-256 与步骤 2 相同。`gh secret list` 里两项都在；缺少任一项时把签名指纹记为未验证，并写进 PR。
 - [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台设备装正式包（不是自检包），用户手动完成下面各项，执行者把结果写进 `acceptance.md`：
   1. 样式页和各页面与参考图对照，观感一致、协调，与 Windows 版风格一致（装自检包看样式页）。
   2. 手动连接 Jellyfin：输入地址、用户名、空密码，选媒体库，完成；输入时底部按钮在键盘上方。
