@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:30（UTC+08:00）
 
-**计划状态：** 执行中。T01～T07 已完成，从 T08 继续：按原型修正界面，再补 Emby 联调、隐私检查、用户检查和交付。
+**计划状态：** 已完成（2026-12-21，`800bf05`）。
 
 ## 开始前用户要做的事
 
@@ -631,7 +631,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 **失败与回滚：** 用户检查发现的界面问题回到 T08、T09 对应的项修改，只重截那一页。Emby 失败只重跑一次。
 
-**结果：** 未完成
+**结果：** 双机正式包人工检查、实际停服与恢复、隐私判据通过。Emby 认证重试未成功，双机选库和浏览未验证。Windows、Android 及安装包冒烟检查通过，CI APK 签名与 T07 一致。详见[验收记录](../acceptance.md)。提交 `800bf05`。
 
 ### 实施步骤
 
@@ -644,17 +644,17 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 - [x] **步骤 3：隐私**（每台时间上限 5 分钟）：`CheckPrivacy` 输出 `privacy private_token=<n> log_address=<n> zip_token=<n> zip_address=<n> tested_tokens=<n>`。
   - `private_token`：应用私有目录里除 `secrets.json` 以外的全部文件；`log_address`：只查 `Logs/`；`zip_*`：`LogSharing.CreateZip` 的产物。地址标记是 `localhost:8096` 和 `8096`。
   - 判据：前四项都是 0，`tested_tokens` 不小于 1。应用私有 SQLite 里的服务器地址是重新连接必需的，不计入（原判据要求整个私有目录零命中，是计划写错了）。
-- [ ] **步骤 4：用户检查**（用户在场，约 20 分钟）：两台装正式包，用户完成下面各项，执行者把结果写进 `acceptance.md`：
+- [x] **步骤 4：用户检查**（用户在场，约 20 分钟）：两台装正式包，用户完成下面各项，执行者把结果写进 `acceptance.md`：
   1. 看首页、媒体库、详情、设置，对照 `tmp/a1a-shots/parity/` 的拼图：观感一致、协调。
   2. 打开连接页，用普通的底部键盘（不是悬浮键盘）输入地址：“取消”“下一步”停在键盘上方，不被挡住。
   3. 执行者停掉 Jellyfin 后下拉：提示连不上，页面变成离线样子；恢复后下拉，页面恢复。
   4. 设置 → 关于 → 分享日志：发给自己，在电脑上能打开压缩包。
-- [ ] **步骤 5：文档登记**：
+- [x] **步骤 5：文档登记**：
   - `acceptance.md`：更新各项结论和日期；“截图对照”改为引用 `ui-parity.md`，删去把差异归因于样片的说法；“隐私”按新判据改写；写入 Emby、键盘、分享和观感的结果。
   - `docs/status.md`：A1a 完成情况、仍未验证的项、下一步为 A1b。
   - 规格文档的“尚未实现”标注已在 T07 处理，只核对没有遗漏。
   - 提醒用户在 `CLAUDE.local.md` 里加一行发布密钥的位置（`E:\tools\cinegloss-android\signing\`）。
-- [ ] **步骤 6：交付**：提交并推送；CI 通过后，从 CI 取回的 APK 证书 SHA-256 仍与 T07 记录的相同；更新 PR 描述（不署名 AI），`gh pr ready` 转为正式，**不合并**。停止自己启动的服务器，设备上保留正式包。告诉用户：A1b 还要用执行目录 `tmp/a1a-servers/` 里的测试服务器，A1b 完成前不要删除 `E:\watch\tmp\worktrees\android-a1a`。
+- [x] **步骤 6：交付**：提交并推送；CI 通过后，从 CI 取回的 APK 证书 SHA-256 仍与 T07 记录的相同；更新 PR 描述（不署名 AI），`gh pr ready` 转为正式，**不合并**。停止自己启动的服务器，设备上保留正式包。告诉用户：A1b 还要用执行目录 `tmp/a1a-servers/` 里的测试服务器，A1b 完成前不要删除 `E:\watch\tmp\worktrees\android-a1a`。
 
 ## 执行交接约定
 

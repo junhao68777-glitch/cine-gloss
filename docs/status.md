@@ -32,7 +32,7 @@
 
 ## 进行中任务
 
-- 安卓 A1a 已完成签名配置、日志、服务器连接与浏览，并按原型修正控件与页面。两台设备验证了 Jellyfin、字体字重、启动自检、日志隐私、界面观感、底部键盘和分享 ZIP。Emby 公开接口正常，设备登录未通过，选库和浏览未验证。截帧和其他剩余差异见 [界面对照](tasks/2026-12-20-a1a-server-library/ui-parity.md)。[PR #84](https://github.com/junhao68777-glitch/cine-gloss/pull/84) 等待最后一轮验收与 CI，详见 [验收记录](tasks/2026-12-20-a1a-server-library/acceptance.md)。
+- 安卓 A1a 已完成签名配置、日志、服务器连接与浏览，并按原型修正控件与页面。两台设备验证了 Jellyfin、字体字重、启动自检、日志隐私、界面观感、底部键盘、分享 ZIP，以及 Jellyfin 停服和恢复后的下拉。Emby 公开接口正常，设备登录未通过，选库和浏览未验证。截帧和其他剩余差异见 [界面对照](tasks/2026-12-20-a1a-server-library/ui-parity.md)。[PR #84](https://github.com/junhao68777-glitch/cine-gloss/pull/84) 已通过 Windows、Android 和安装包冒烟检查，CI APK 签名与本机一致，合并由用户决定。详见 [验收记录](tasks/2026-12-20-a1a-server-library/acceptance.md)。
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
