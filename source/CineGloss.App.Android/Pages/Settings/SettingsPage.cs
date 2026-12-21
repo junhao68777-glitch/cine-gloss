@@ -67,57 +67,100 @@ internal sealed class SettingsPage : FrameLayout
     {
         columns.RemoveAllViews();
         columns.Orientation = tablet ? Orientation.Horizontal : Orientation.Vertical;
-        var left = NewColumn();
+        var context = Context!;
         if (tablet || group is null)
         {
-            left.AddView(ControlHelpers.Text(Context!, "设置", TextRole.PageTitle));
-            AddGroup(left, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
-            AddGroup(left, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
-            var width = tablet ? Dimens.Dp(Context!, Dimens.SettingsColumnWidth) : LayoutParams.MatchParent;
-            columns.AddView(Wrap(left), new LinearLayout.LayoutParams(width, LayoutParams.MatchParent));
+            var left = NewColumn(tablet ? Dimens.Space16 : Dimens.PhonePageMargin);
+            if (!tablet)
+                left.SetPadding(left.PaddingLeft, Dimens.Dp(context, Dimens.PhoneSettingsHeadingOffset), left.PaddingRight, left.PaddingBottom);
+            var title = ControlHelpers.Text(context, "设置", TextRole.SettingsTitle);
+            if (tablet)
+                title.SetPadding(Dimens.Dp(context, Dimens.Space8), 0, 0, 0);
+            left.AddView(title);
+            var groups = new SettingsGroup(context, Dimens.Space16);
+            AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
+            AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
+            left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space18)
+            });
+            var width = tablet ? Dimens.Dp(context, Dimens.SettingsColumnWidth) : LayoutParams.MatchParent;
+            var dividerWidth = Dimens.Dp(context, Dimens.Hairline);
+            columns.AddView(Wrap(left), new LinearLayout.LayoutParams(tablet ? width - dividerWidth : width, LayoutParams.MatchParent));
+            if (tablet)
+                columns.AddView(new View(context) { Background = new global::Android.Graphics.Drawables.ColorDrawable(Palette.Divider) },
+                    new LinearLayout.LayoutParams(dividerWidth, LayoutParams.MatchParent));
         }
         if (!tablet && group is null)
             return;
 
         var active = group ?? "media";
-        var right = NewColumn();
-        var header = new LinearLayout(Context!) { Orientation = Orientation.Horizontal };
+        var titleText = active == "media" ? "媒体库" : "关于";
+        var right = NewColumn(Dimens.PhonePageMargin);
+        var header = new LinearLayout(context);
         header.SetGravity(GravityFlags.CenterVertical);
         if (!tablet)
         {
-            var back = new IconButton(Context!);
+            var back = new IconButton(context);
             back.SetIcon(Resource.Drawable.ic_back, "返回");
             back.Click += (_, _) => SelectGroup(null);
-            header.AddView(back);
+            var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+            header.AddView(back, new LinearLayout.LayoutParams(touch, touch)
+            {
+                LeftMargin = -Dimens.Dp(context, Dimens.Space12),
+                RightMargin = Dimens.Dp(context, Dimens.Space4)
+            });
         }
-        header.AddView(ControlHelpers.Text(Context!, active == "media" ? "媒体库" : "关于", TextRole.SectionTitle));
-        right.AddView(header);
+        header.AddView(ControlHelpers.Text(context, titleText, tablet ? TextRole.SettingsPaneTitle : TextRole.SettingsSubTitle));
+        right.AddView(header, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = tablet ? Dimens.Dp(context, Dimens.Space4) : 0,
+            BottomMargin = Dimens.Dp(context, Dimens.Space16)
+        });
         right.AddView(active == "media"
-            ? new MediaSettingsSection(Context!, services.Get<MediaServerListViewModel>(), connect, ShowDisconnect)
-            : new AboutSection(Context!, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory));
+            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), connect, ShowDisconnect)
+            : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory));
         columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));
     }
 
-    private void AddGroup(LinearLayout list, string key, string label, string description, int icon)
+    private void AddGroup(SettingsGroup list, string key, string label, string description, int icon)
     {
-        var row = new ListRow(Context!) { Clickable = true, Focusable = true };
-        row.SetLeadingIcon(icon, label);
-        row.SetContent(label, tablet ? null : description);
+        var context = Context!;
+        var row = new LinearLayout(context) { Clickable = true, Focusable = true, ContentDescription = label };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetMinimumHeight(Dimens.Dp(context, Dimens.Space64));
+        var vertical = Dimens.Dp(context, Dimens.Space8);
+        row.SetPadding(Dimens.Dp(context, Dimens.Space14), vertical, Dimens.Dp(context, Dimens.Space12), vertical);
         row.Selected = tablet && key == (group ?? "media");
         if (row.Selected)
-            row.Background = ControlHelpers.Shape(Context!, Palette.FillSelected, Dimens.ListRadius);
+            row.SetBackgroundColor(Palette.FillSecondary);
+        var imageBox = new FrameLayout(context) { Background = ControlHelpers.Shape(context, Palette.FillSecondary, Dimens.Space10) };
+        var glyph = new ImageView(context);
+        glyph.SetImageResource(icon);
+        glyph.SetColorFilter(Palette.Text);
+        var glyphSize = Dimens.Dp(context, Dimens.Space20);
+        imageBox.AddView(glyph, new FrameLayout.LayoutParams(glyphSize, glyphSize, GravityFlags.Center));
+        var iconBoxSize = Dimens.Dp(context, Dimens.SettingsGroupIconBox);
+        row.AddView(imageBox, new LinearLayout.LayoutParams(iconBoxSize, iconBoxSize)
+        {
+            RightMargin = Dimens.Dp(context, Dimens.Space14)
+        });
+        var text = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        text.AddView(ControlHelpers.Text(context, label, TextRole.SettingsGroupName));
+        if (!tablet)
+            text.AddView(ControlHelpers.Text(context, description, TextRole.FaintCaption));
+        row.AddView(text, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1));
         if (!tablet)
         {
-            var arrow = new ImageView(Context!);
+            var arrow = new ImageView(context);
             arrow.SetImageResource(Resource.Drawable.ic_chev);
             arrow.SetColorFilter(Palette.SecondaryText);
-            row.SetTrailing(arrow);
+            var size = Dimens.Dp(context, Dimens.Space18);
+            row.AddView(arrow, new LinearLayout.LayoutParams(size, size) { LeftMargin = Dimens.Dp(context, Dimens.Space14) });
         }
         row.Click += (_, _) => SelectGroup(key);
-        list.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
-        {
-            TopMargin = Dimens.Dp(Context!, Dimens.Space8)
-        });
+        ControlHelpers.AddPressFeedback(row);
+        list.AddRowView(row);
     }
 
     private void ShowDisconnect(MediaServerRowItem row)
@@ -153,17 +196,17 @@ internal sealed class SettingsPage : FrameLayout
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private LinearLayout NewColumn()
+    private LinearLayout NewColumn(float margin)
     {
         var column = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
-        var padding = Dimens.Dp(Context!, Dimens.PhonePageMargin);
-        column.SetPadding(padding, Dimens.Dp(Context!, Dimens.Space16), padding, padding);
+        var padding = Dimens.Dp(Context!, margin);
+        column.SetPadding(padding, 0, padding, Dimens.Dp(Context!, Dimens.PhonePageMargin));
         return column;
     }
 
     private ScrollView Wrap(View child)
     {
-        var scroll = new ScrollView(Context!);
+        var scroll = new ScrollView(Context!) { VerticalScrollBarEnabled = false };
         scroll.AddView(child);
         return scroll;
     }

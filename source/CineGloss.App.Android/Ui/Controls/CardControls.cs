@@ -246,7 +246,7 @@ public sealed class PosterCard : LinearLayout
 
     public void SetScore(string? value)
     {
-        score.Text = value;
+        score.Text = string.IsNullOrEmpty(value) ? null : $"★ {value}";
         score.Visibility = string.IsNullOrEmpty(value) ? ViewStates.Gone : ViewStates.Visible;
     }
 
@@ -340,6 +340,15 @@ internal sealed class EpisodeContent : LinearLayout
         });
     }
 
+    public void SetMetaSuffix(string suffix)
+    {
+        var label = $"{meta.Text} · {suffix}";
+        using var text = new SpannableString(label);
+        using var warning = new global::Android.Text.Style.ForegroundColorSpan(Palette.Warning);
+        text.SetSpan(warning, label.Length - suffix.Length, label.Length, SpanTypes.ExclusiveExclusive);
+        meta.SetText(text, TextView.BufferType.Spannable);
+    }
+
     public void SetText(string titleText, string? metaText, string? overviewText)
     {
         title.Text = titleText;
@@ -356,11 +365,11 @@ public sealed class EpisodeRow : LinearLayout
     private readonly CardProgress progress;
     private readonly EpisodeContent copy;
 
-    public EpisodeRow(Context context, float thumbnailWidthDp = Dimens.EpisodeThumbnailWidth) : base(context)
+    public EpisodeRow(Context context, float thumbnailWidthDp = Dimens.EpisodeThumbnailWidth, bool recent = false, bool tablet = false) : base(context)
     {
         Orientation = Orientation.Horizontal;
-        SetGravity(GravityFlags.Top);
-        var padding = Dimens.Dp(context, Dimens.Space8);
+        SetGravity(recent ? GravityFlags.CenterVertical : GravityFlags.Top);
+        var padding = Dimens.Dp(context, recent && tablet ? Dimens.Space10 : Dimens.Space8);
         SetPadding(0, padding, 0, padding);
         artwork = new CardArtwork(context, "剧集截帧", Dimens.Space10);
         progress = new CardProgress(context);
@@ -368,7 +377,7 @@ public sealed class EpisodeRow : LinearLayout
         var width = Dimens.Dp(context, thumbnailWidthDp);
         AddView(artwork, new LayoutParams(width, (int)MathF.Round(width / Dimens.WideCardRatio))
         {
-            RightMargin = Dimens.Dp(context, Dimens.Space12)
+            RightMargin = Dimens.Dp(context, recent && tablet ? Dimens.Space18 : Dimens.Space12)
         });
         copy = new EpisodeContent(context);
         AddView(copy, new LayoutParams(0, LayoutParams.WrapContent, 1f));
@@ -387,6 +396,12 @@ public sealed class EpisodeRow : LinearLayout
 
     public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
     public void SetOffline(bool value) => artwork.SetOffline(value);
+
+    public void SetMetaSuffix(string suffix)
+    {
+        copy.SetMetaSuffix(suffix);
+        ContentDescription += $"，{suffix}";
+    }
 }
 
 public sealed class EpisodeCard : LinearLayout

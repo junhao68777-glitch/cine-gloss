@@ -66,6 +66,7 @@ public static class Dimens
     public const float EpisodeCardWidth = 320;
     public const float SearchPanelWidth = 640;
     public const float DialogWidth = 520;
+    public const float ConnectDialogHeightRatio = 0.86f;
     public const float PhoneSidePanelWidth = 342;
     public const float TabletSidePanelWidth = 380;
     public const float SettingsColumnWidth = 300;
@@ -94,6 +95,17 @@ public static class Dimens
     public const float TabletPortraitDetailHeroHeight = 560;
     public const float TabletLandscapeDetailHeroHeight = 470;
     public const float TabletBreakpoint = 600;
+    public const float TabletHeadingOffset = 66;
+    public const float PhoneLibraryHeadingOffset = 4;
+    public const float PhoneSettingsHeadingOffset = 26;
+    public const float PhoneDetailOverlap = 86;
+    public const float TabletDetailOverlap = 210;
+    public const float TabletDetailCopyWidth = 680;
+    public const float PhoneRecentWidth = 128;
+    public const float TabletRecentWidth = 200;
+    public const float SettingsGroupIconBox = 36;
+    public const float AboutIconSize = 60;
+    public const float SelectedStroke = 1.5f;
     public const float RefreshDistance = 70;
     public const float SkeletonShimmerDuration = 1200;
 

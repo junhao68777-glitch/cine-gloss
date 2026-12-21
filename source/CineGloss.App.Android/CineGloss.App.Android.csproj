@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
     <AndroidResource Include="Resources\drawable\ic_*.xml" />
+    <AndroidResource Include="..\CineGloss.App.Windows\Assets\AppIcon.png" Link="Resources\drawable-nodpi\app_icon.png" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Xamarin.AndroidX.Core" />
     <PackageReference Include="Xamarin.AndroidX.RecyclerView" />

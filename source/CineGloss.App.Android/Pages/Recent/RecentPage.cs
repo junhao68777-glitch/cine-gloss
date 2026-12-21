@@ -5,6 +5,7 @@ using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Recent;
 
 namespace CineGloss.App.Android.Pages.Recent;
@@ -17,6 +18,8 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
     private readonly Action<string> showMessage;
     private readonly LinearLayout content;
     private CancellationTokenSource? imageRequests;
+    private bool tablet;
+    private int topInset;
 
     public RecentPage(Context context, RecentViewModel model, BitmapLoader images, Action<string, bool> play,
         Action<string> showMessage) : base(context)
@@ -26,39 +29,75 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         this.play = play;
         this.showMessage = showMessage;
         FillViewport = true;
+        VerticalScrollBarEnabled = false;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         AddView(content);
     }
 
     public void SetViewport(int width, bool tablet, int topInset)
     {
-        var margin = Dimens.Dp(Context!, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
-        content.SetPadding(margin, topInset + Dimens.Dp(Context!, Dimens.Space16), margin, margin);
+        if (this.tablet == tablet && this.topInset == topInset)
+            return;
+        this.tablet = tablet;
+        this.topInset = topInset;
+        if (IsAttachedToWindow)
+            Render();
     }
 
     public void Reload()
     {
+        model.Reload();
+        Render();
+    }
+
+    private void Render()
+    {
         Release();
         imageRequests = new CancellationTokenSource();
-        model.Reload();
+        var context = Context!;
         content.RemoveAllViews();
-        content.AddView(ControlHelpers.Text(Context!, "最近观看", TextRole.PageTitle));
+        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        content.SetPadding(0, topInset + Dimens.Dp(context,
+            tablet ? Dimens.TabletHeadingOffset : Dimens.PhoneLibraryHeadingOffset), 0, margin);
+        var header = new LinearLayout(context);
+        header.SetPadding(margin, 0, margin, Dimens.Dp(context, Dimens.Space12));
+        header.SetGravity(GravityFlags.CenterVertical);
+        header.AddView(ControlHelpers.Text(context, "最近观看", TextRole.PageTitle, tablet));
+        if (!model.IsEmpty)
+            header.AddView(new CountPill(context) { Text = model.Items.Count.ToString() },
+                new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                {
+                    LeftMargin = Dimens.Dp(context, Dimens.Space8)
+                });
+        content.AddView(header);
         if (model.IsEmpty)
         {
-            var state = new EmptyState(Context!);
+            var state = new EmptyState(context);
             state.SetContent("还没有观看记录", "开始播放后，看过的影片会出现在这里。");
             content.AddView(state);
         }
         foreach (var item in model.Items)
-            AddRow(item);
+            AddRow(item, margin);
     }
 
-    private void AddRow(RecentItem item)
+    private void AddRow(RecentItem item, int left)
     {
         var context = Context!;
-        var row = new EpisodeRow(context) { Alpha = item.IsOffline ? 0.58f : 1f };
-        var state = item.IsOffline ? "服务器离线" : item.IsSourceMissing ? "无法访问文件" : item.TranslationText;
-        row.SetContent(null, item.Title, item.Detail, state);
+        var thumbnail = tablet ? Dimens.TabletRecentWidth : Dimens.PhoneRecentWidth;
+        var row = new EpisodeRow(context, thumbnail, recent: true, tablet) { Alpha = item.IsOffline ? 0.58f : 1f };
+        row.SetPadding(left, row.PaddingTop, Dimens.Dp(context, tablet ? Dimens.Space30 : Dimens.Space4), row.PaddingBottom);
+        if (item.TranslationText == "已翻译")
+            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Success));
+        else if (item.TranslationText.StartsWith("翻译中", StringComparison.Ordinal))
+            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Accent));
+        void Bind(global::Android.Graphics.Drawables.Drawable? image)
+        {
+            row.SetContent(image, item.Title, string.Join(" · ", new[] { item.ServerName, item.Detail }.OfType<string>()),
+                item.IsSourceMissing ? "源文件已移动或删除" : null, (float)item.Progress);
+            if (item.IsOffline)
+                row.SetMetaSuffix("服务器离线");
+        }
+        Bind(null);
         row.Click += (_, _) =>
         {
             if (item.IsOffline)
@@ -66,13 +105,9 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
             else if (!item.IsSourceMissing)
                 play(item.Path, false);
         };
-        content.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
-        {
-            TopMargin = Dimens.Dp(context, Dimens.Space8)
-        });
-        var width = Dimens.Dp(context, Dimens.EpisodeThumbnailWidth);
-        _ = images.BindAsync(item.ImagePath, width, (int)(width / Dimens.WideCardRatio),
-            image => row.SetContent(image, item.Title, item.Detail, state), imageRequests!.Token);
+        content.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        var width = Dimens.Dp(context, thumbnail);
+        _ = images.BindAsync(item.ImagePath, width, (int)MathF.Round(width / Dimens.WideCardRatio), Bind, imageRequests!.Token);
     }
 
     public void Release()

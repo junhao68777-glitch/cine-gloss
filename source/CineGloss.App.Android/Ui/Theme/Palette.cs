@@ -30,7 +30,7 @@ public static class Palette
     public static readonly Color White = Color.White;
     public static readonly Color Black = Color.Black;
     public static readonly Color SkeletonBase = Color.ParseColor("#1C1C22");
-    public static readonly Color DialogScrim = Color.Argb(115, 0, 0, 0);
+    public static readonly Color DialogScrim = Color.Argb(140, 0, 0, 0);
     public static readonly Color PosterShade = Color.Argb(210, 0, 0, 0);
     public static readonly Color HeroShade = Color.Argb(242, 10, 10, 13);
     public static readonly Color HeroMidShade = Color.Argb(74, 10, 10, 13);

@@ -89,7 +89,10 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
                 services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
             .AddTransient<HomeViewModel>()
-            .AddTransient<RecentViewModel>()
+            .AddTransient(services => new RecentViewModel(
+                services.GetRequiredService<IWatchHistoryRepository>(), services.GetRequiredService<IMediaAvailability>(),
+                TimeZoneInfo.Local, frameImage: id => services.GetRequiredService<LibraryImages>().Frame($"{id}.jpg"),
+                states: services.GetRequiredService<MediaServerStates>(), clock: services.GetRequiredService<IClock>()))
             .AddSingleton<ScanIndicatorViewModel>()
             .AddSingleton<ServerNoticeViewModel>()
             .AddSingleton<Shell.SyncCoordinator>()

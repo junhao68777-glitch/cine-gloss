@@ -26,14 +26,18 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly SegmentedControl segments;
     private readonly SwipeRefreshLayout refresh;
     private readonly RecyclerView grid;
-    private readonly GridLayoutManager layout;
+    private readonly LinearLayout headingRow;
+    private readonly LinearLayout tools;
+    private readonly SegmentedControl sortSegments;
+    private readonly PillButton scanning;
     private readonly PosterAdapter adapter;
     private readonly FrameLayout viewport;
     private View? empty;
     private readonly CancellationTokenSource lifetime = new();
 
     public PosterWallPage(Context context, PosterWallViewModel model, MediaKind kind, MediaServerStates servers,
-        BitmapLoader images, SyncCoordinator sync, Action connect, Action<long> detail, Action<MediaKind> selectKind)
+        BitmapLoader images, SyncCoordinator sync, Action connect, Action<long> detail, Action<MediaKind> selectKind,
+        Action showProgress)
         : base(context)
     {
         this.model = model;
@@ -43,41 +47,36 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         this.connect = connect;
         Orientation = Orientation.Vertical;
 
-        heading = ControlHelpers.Text(context, kind == MediaKind.Movie ? "电影" : "电视剧", TextRole.SectionTitle);
-        AddView(heading);
-        var tools = new LinearLayout(context);
+        heading = ControlHelpers.Text(context, "媒体库", TextRole.PageTitle);
+        headingRow = new LinearLayout(context);
+        headingRow.SetGravity(GravityFlags.CenterVertical);
+        headingRow.AddView(heading);
+        AddView(headingRow);
+
+        scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Sort, Visibility = ViewStates.Gone };
+        scanning.SetIcon(Resource.Drawable.ic_refresh);
+        scanning.Click += (_, _) => showProgress();
+
+        tools = new LinearLayout(context);
         tools.SetGravity(GravityFlags.CenterVertical);
         segments = new SegmentedControl(context);
         segments.SetOptions(["电影", "电视剧"], kind == MediaKind.Movie ? 0 : 1);
         segments.SelectionChanged += (_, index) => selectKind(index == 0 ? MediaKind.Movie : MediaKind.Tv);
-        tools.AddView(segments, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
-        {
-            RightMargin = Dimens.Dp(context, Dimens.Space8)
-        });
-        count = new CountPill(context);
-        tools.AddView(count);
-        tools.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
-        sort = new PillButton(context) { Tone = ButtonTone.Secondary };
-        sort.Click += (_, _) =>
-        {
-            model.Sort = model.Sort switch
-            {
-                PosterSort.AddedTime => PosterSort.Title,
-                PosterSort.Title => PosterSort.Year,
-                PosterSort.Year => PosterSort.Rating,
-                _ => PosterSort.AddedTime
-            };
-            UpdateItems();
-            grid!.ScrollToPosition(0);
-        };
-        tools.AddView(sort);
         AddView(tools);
 
+        count = new CountPill(context);
+        sort = new PillButton(context) { Tone = ButtonTone.Sort };
+        sort.SetIcon(Resource.Drawable.ic_down);
+        sort.Click += (_, _) => ChangeSort(((int)model.Sort + 1) % SortLabels.Length);
+        sortSegments = new SegmentedControl(context);
+        sortSegments.SetOptions(SortLabels, (int)model.Sort);
+        sortSegments.SelectionChanged += (_, index) => ChangeSort(index);
+
         viewport = new FrameLayout(context);
-        grid = new RecyclerView(context);
-        layout = new GridLayoutManager(context, 3);
+        grid = new RecyclerView(context) { VerticalScrollBarEnabled = false };
         adapter = new PosterAdapter(images, detail, lifetime.Token);
-        grid.SetLayoutManager(layout);
+        grid.SetLayoutManager(new LinearLayoutManager(context));
+        grid.SetClipToPadding(false);
         grid.SetAdapter(adapter);
         viewport.AddView(grid, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         refresh = new SwipeRefreshLayout(context);
@@ -93,25 +92,74 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         };
         AddView(refresh, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1)
         {
-            TopMargin = Dimens.Dp(context, Dimens.Space12)
+            TopMargin = Dimens.Dp(context, Dimens.Space16)
         });
     }
+
+    private static readonly string[] SortLabels = ["最近添加", "片名", "年份", "评分"];
+    private bool? tablet;
 
     public void SetViewport(int width, bool isTablet, int topInset)
     {
         var context = Context!;
         var margin = Dimens.Dp(context, isTablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
-        SetPadding(margin, topInset + Dimens.Dp(context, Dimens.Space16), margin, 0);
-        heading.Text = isTablet ? (modelKind == MediaKind.Movie ? "电影" : "电视剧") : "媒体库";
-        segments.Visibility = isTablet ? ViewStates.Gone : ViewStates.Visible;
-        var gap = Dimens.Dp(context, Dimens.Space8);
-        var desired = Dimens.Dp(context, isTablet ? Dimens.TabletPosterWidth : Dimens.PhonePosterWidth);
+        SetPadding(margin, topInset + Dimens.Dp(context,
+            isTablet ? Dimens.TabletHeadingOffset : Dimens.PhoneLibraryHeadingOffset), margin, 0);
+        grid.SetPadding(0, 0, 0, Dimens.Dp(context, isTablet ? Dimens.Space40 : Dimens.Space28));
+        ((LinearLayout.LayoutParams)refresh.LayoutParameters!).TopMargin = Dimens.Dp(context,
+            isTablet ? Dimens.Space18 : Dimens.Space16);
+
+        if (tablet != isTablet)
+        {
+            tablet = isTablet;
+            heading.Text = isTablet ? (modelKind == MediaKind.Movie ? "电影" : "电视剧") : "媒体库";
+            TextStyles.Apply(heading, TextRole.PageTitle, isTablet);
+            headingRow.RemoveAllViews();
+            headingRow.AddView(heading);
+            tools.RemoveAllViews();
+            if (isTablet)
+            {
+                AddCount(headingRow);
+                headingRow.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
+                headingRow.AddView(sortSegments);
+            }
+            else
+            {
+                headingRow.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
+                headingRow.AddView(scanning);
+                tools.AddView(segments);
+                AddCount(tools);
+                tools.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
+                tools.AddView(sort);
+            }
+
+            tools.Visibility = isTablet ? ViewStates.Gone : ViewStates.Visible;
+            tools.SetPadding(0, Dimens.Dp(context, Dimens.Space12), 0, 0);
+        }
+
         var available = Math.Max(1, BrowseViews.Width(context, width) - margin * 2);
-        var span = isTablet ? Math.Max(1, (available + gap) / (desired + gap)) : 3;
-        var cardWidth = Math.Max(1, Math.Min(desired, available / span - gap));
-        if (layout.SpanCount != span)
-            layout.SpanCount = span;
-        adapter.SetWidth(cardWidth);
+        var desired = Dimens.Dp(context, isTablet ? Dimens.TabletPosterWidth : Dimens.PhonePosterWidth);
+        var minGap = Dimens.Dp(context, Dimens.Space18);
+        var columns = isTablet ? Math.Max(1, (available + minGap) / (desired + minGap)) : 3;
+        var cardWidth = Math.Max(1, Math.Min(desired, available / columns));
+        var gap = columns > 1 ? Math.Max(0, (available - cardWidth * columns) / (columns - 1)) : 0;
+        adapter.SetLayout(columns, cardWidth, gap, Dimens.Dp(context, isTablet ? Dimens.Space24 : Dimens.Space18));
+    }
+
+    private void AddCount(LinearLayout row) =>
+        row.AddView(count, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
+        });
+
+    public void SetScanning(bool active) => scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
+
+    private void ChangeSort(int index)
+    {
+        model.Sort = (PosterSort)index;
+        UpdateItems();
+        if (grid!.GetAdapter()?.ItemCount > 0)
+            grid.ScrollToPosition(0);
     }
 
     public void Reload()
@@ -130,13 +178,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private void UpdateItems()
     {
         count.Text = $"{model.Items.Count} 部";
-        sort.Label = model.Sort switch
-        {
-            PosterSort.Title => "片名",
-            PosterSort.Year => "年份",
-            PosterSort.Rating => "评分",
-            _ => "最近添加"
-        };
+        sort.Label = SortLabels[(int)model.Sort];
         if (empty is not null)
             viewport.RemoveView(empty);
         empty = null;
@@ -159,14 +201,15 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private sealed class PosterAdapter(BitmapLoader images, Action<long> open, CancellationToken lifetime) : RecyclerView.Adapter
     {
         private IReadOnlyList<PosterCardItem> items = [];
-        private int width;
-        public override int ItemCount => items.Count;
+        private (int Columns, int Width, int Gap, int RowGap) layout = (3, 1, 0, 0);
+        public override int ItemCount => (items.Count + layout.Columns - 1) / layout.Columns;
 
-        public void SetWidth(int value)
+        public void SetLayout(int columns, int width, int gap, int rowGap)
         {
-            if (width == value)
+            var next = (columns, width, gap, rowGap);
+            if (layout == next)
                 return;
-            width = value;
+            layout = next;
             NotifyDataSetChanged();
         }
 
@@ -178,44 +221,47 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             NotifyDataSetChanged();
         }
 
-        public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType) => new CardHolder(parent.Context!, open);
+        public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType) =>
+            new RowHolder(new LinearLayout(parent.Context!) { Orientation = Orientation.Horizontal });
 
-        public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position) =>
-            ((CardHolder)holder).Bind(items[position], Math.Max(1, width), images, lifetime);
+        public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
+        {
+            var row = (RowHolder)holder;
+            row.Clear();
+            row.Begin(lifetime);
+            var start = position * layout.Columns;
+            var end = Math.Min(start + layout.Columns, items.Count);
+            ((LinearLayout)row.ItemView).SetPadding(0, 0, 0, position == ItemCount - 1 ? 0 : layout.RowGap);
+            for (var index = start; index < end; index++)
+                row.AddCard(items[index], layout.Width, index == start ? 0 : layout.Gap, images, open);
+        }
 
         public override void OnViewRecycled(Java.Lang.Object holder)
         {
-            if (holder is CardHolder card)
-                card.Clear();
+            if (holder is RowHolder row)
+                row.Clear();
             base.OnViewRecycled(holder);
         }
     }
 
-    private sealed class CardHolder : RecyclerView.ViewHolder
+    private sealed class RowHolder(LinearLayout row) : RecyclerView.ViewHolder(row)
     {
-        private readonly PosterCard card;
-        private long titleId;
         private CancellationTokenSource? imageRequest;
 
-        public CardHolder(Context context, Action<long> open) : base(new FrameLayout(context))
+        public void Begin(CancellationToken lifetime)
         {
-            card = new PosterCard(context);
-            ((FrameLayout)ItemView).AddView(card);
-            card.Click += (_, _) => open(titleId);
+            imageRequest = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+            row.LayoutParameters = new RecyclerView.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent);
         }
 
-        public void Bind(PosterCardItem item, int width, BitmapLoader images, CancellationToken lifetime)
+        public void AddCard(PosterCardItem item, int width, int gap, BitmapLoader images, Action<long> open)
         {
-            Clear();
-            imageRequest = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-            titleId = item.TitleId;
-            var height = BrowseViews.PosterHeight(width);
-            ItemView.LayoutParameters = new RecyclerView.LayoutParams(LayoutParams.MatchParent,
-                LayoutParams.WrapContent);
-            card.LayoutParameters = new FrameLayout.LayoutParams(width, LayoutParams.WrapContent, GravityFlags.Top | GravityFlags.CenterHorizontal);
+            var card = new PosterCard(row.Context!);
             card.SetImageWidth(width);
             BrowseViews.BindPoster(card, item);
-            _ = images.BindAsync(item.ImagePath, width, height, card.SetPoster, imageRequest.Token);
+            card.Click += (_, _) => open(item.TitleId);
+            row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent) { LeftMargin = gap });
+            _ = images.BindAsync(item.ImagePath, width, BrowseViews.PosterHeight(width), card.SetPoster, imageRequest!.Token);
         }
 
         public void Clear()
@@ -223,7 +269,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             imageRequest?.Cancel();
             imageRequest?.Dispose();
             imageRequest = null;
-            card.SetPoster(null);
+            row.RemoveAllViews();
         }
     }
 }

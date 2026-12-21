@@ -48,6 +48,7 @@ internal sealed class PageHost : FrameLayout
     private readonly FrameLayout overlay;
     private readonly TopNav topNav;
     private readonly NavBar bottomNav;
+    private readonly IconButton detailBack;
     private readonly PillButton scanning;
     private readonly Banner expiredBanner;
     private readonly Ui.Controls.Toast toast;
@@ -78,6 +79,7 @@ internal sealed class PageHost : FrameLayout
         layout = new LinearLayout(context) { Orientation = Orientation.Vertical };
         topNav = new TopNav(context);
         topNav.SetItems(["首页", "电影", "电视剧", "最近观看"], 0);
+        topNav.BackClick += (_, _) => Back();
         topNav.SettingsClick += (_, _) => Navigate(new PageRequest(PageKey.Settings), fromMenu: true);
         topNav.SelectionChanged += (_, i) => Navigate(new PageRequest(TabletTabs[i]), fromMenu: true);
         pages = new FrameLayout(context);
@@ -94,16 +96,26 @@ internal sealed class PageHost : FrameLayout
             var page = PhoneTabs[i] == PageKey.Movies && phoneLibrary == MediaKind.Tv ? PageKey.Tv : PhoneTabs[i];
             Navigate(new PageRequest(page), fromMenu: true);
         };
-        layout.AddView(topNav, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         AddView(layout, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
-        scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Secondary };
+        scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Sort };
+        scanning.SetIcon(Resource.Drawable.ic_refresh);
+        topNav.SetStatus(scanning);
         scanning.Click += (_, _) => ShowProgress();
         expiredBanner = new Banner(context);
         expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
-        pages.AddView(scanning);
-        layout.AddView(expiredBanner, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        pages.AddView(topNav, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
+        detailBack = new IconButton(context);
+        detailBack.SetBackdrop(true);
+        detailBack.SetIcon(Resource.Drawable.ic_back, "返回");
+        detailBack.Click += (_, _) => Back();
+        var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+        pages.AddView(detailBack, new FrameLayout.LayoutParams(touch, touch, GravityFlags.Top | GravityFlags.Start)
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+        pages.AddView(expiredBanner, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         layout.AddView(pages, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
         layout.AddView(bottomNav, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         AddView(toast);
@@ -210,7 +222,7 @@ internal sealed class PageHost : FrameLayout
                 servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play, toast.Show),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
             PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play, toast.Show),
-            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Back, Play),
+            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, services.Get<IMediaAvailability>(), Play, toast.Show),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
             _ => new EmptyState(context)
         });
@@ -220,11 +232,13 @@ internal sealed class PageHost : FrameLayout
     {
         phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
         return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
-            images, sync, Connect, OpenDetail, SelectKind);
+            images, sync, Connect, OpenDetail, SelectKind, ShowProgress);
     }
 
     public void ReplacePage(View next)
     {
+        CloseConnection();
+        DismissProgress();
         if (current is SettingsPage priorSettings)
             priorSettings.BackStateChanged -= OnBackStateChanged;
         (current as IBrowserPage)?.Release();
@@ -269,35 +283,46 @@ internal sealed class PageHost : FrameLayout
 
     private void PlaceContent()
     {
-        topNav.Visibility = tablet ? ViewStates.Visible : ViewStates.Gone;
-        topNav.SetPadding(Dimens.Dp(Context!, Dimens.Space16), tablet ? topInset : 0,
-            Dimens.Dp(Context!, Dimens.Space16), 0);
-        topNav.SetMinimumHeight(Dimens.Dp(Context!, Dimens.Space56) + topInset);
-        bottomNav.Visibility = tablet ? ViewStates.Gone : ViewStates.Visible;
+        var context = Context!;
         var page = navigation.Current.Page;
+        var showTopNav = (current is IBrowserPage or SettingsPage) && (tablet || page == PageKey.Home);
+        topNav.Visibility = showTopNav ? ViewStates.Visible : ViewStates.Gone;
+        topNav.SetMode(tablet, tablet && page == PageKey.Detail);
+        topNav.SetTopInset(topInset);
+        topNav.SetMinimumHeight(Dimens.Dp(context, Dimens.IconButtonSize) + topInset);
+        topNav.SetSettingsSelected(page == PageKey.Settings);
         topNav.Select(Array.IndexOf(TabletTabs, page));
-        bottomNav.Select(Array.IndexOf(PhoneTabs, page == PageKey.Tv ? PageKey.Movies : page));
+        scanning.Visibility = scan.IsScanning && (page == PageKey.Home || (tablet && page is PageKey.Movies or PageKey.Tv))
+            ? ViewStates.Visible : ViewStates.Gone;
+        if (current is PosterWallPage wall)
+            wall.SetScanning(scan.IsScanning && !tablet);
 
-        var hasBanner = expiredBanner.Visibility == ViewStates.Visible;
-        var inset = tablet || hasBanner ? 0 : topInset;
+        bottomNav.Visibility = tablet || page == PageKey.Detail ? ViewStates.Gone : ViewStates.Visible;
+        bottomNav.SetBottomInset(bottomInset);
+        bottomNav.Select(Array.IndexOf(PhoneTabs, page == PageKey.Tv ? PageKey.Movies : page));
+        detailBack.Visibility = !tablet && page == PageKey.Detail && current is TitleDetailPage ? ViewStates.Visible : ViewStates.Gone;
+        var detailBackLayout = (FrameLayout.LayoutParams)detailBack.LayoutParameters!;
+        if (detailBackLayout.TopMargin != topInset)
+        {
+            detailBackLayout.TopMargin = topInset;
+            detailBack.LayoutParameters = detailBackLayout;
+        }
+
         var contentWidth = Math.Max(0, Width - layout.PaddingLeft - layout.PaddingRight);
         if (current is IBrowserPage browserPage)
-            browserPage.SetViewport(contentWidth, tablet, inset);
+            browserPage.SetViewport(contentWidth, tablet, topInset);
         if (current is SettingsPage settings)
         {
             settings.SetTabletLayout(tablet);
-            settings.SetPadding(0, inset, 0, 0);
+            settings.SetPadding(0, topInset + (tablet ? Dimens.Dp(context, Dimens.TabletHeadingOffset) : 0), 0, 0);
         }
 
-        var topOffset = tablet ? topInset + Dimens.Dp(Context!, Dimens.Space56) : topInset;
-        var chipMargin = Dimens.Dp(Context!, Dimens.Space8);
-        scanning.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
-            GravityFlags.Top | GravityFlags.End) { TopMargin = inset + chipMargin, RightMargin = chipMargin };
-        var bannerLayout = (LinearLayout.LayoutParams)expiredBanner.LayoutParameters!;
-        var bannerMargin = tablet ? chipMargin : topInset + chipMargin;
-        if (bannerLayout.TopMargin != bannerMargin || bannerLayout.LeftMargin != chipMargin)
+        var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
+        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        var bannerLayout = (FrameLayout.LayoutParams)expiredBanner.LayoutParameters!;
+        if (bannerLayout.TopMargin != topOffset || bannerLayout.LeftMargin != margin)
         {
-            bannerLayout.SetMargins(chipMargin, bannerMargin, chipMargin, chipMargin);
+            bannerLayout.SetMargins(margin, topOffset, margin, 0);
             expiredBanner.LayoutParameters = bannerLayout;
         }
         toast.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
@@ -337,8 +362,6 @@ internal sealed class PageHost : FrameLayout
 
     private void RefreshIndicators()
     {
-        scanning.Visibility = scan.IsScanning && navigation.Current.Page is PageKey.Home or PageKey.Movies or PageKey.Tv
-            ? ViewStates.Visible : ViewStates.Gone;
         expiredBanner.Visibility = notice.ExpiredText is null || navigation.Current.Page == PageKey.Settings
             ? ViewStates.Gone : ViewStates.Visible;
         if (notice.ExpiredText is { } message)

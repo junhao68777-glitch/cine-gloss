@@ -57,6 +57,9 @@ public sealed class NavBar : LinearLayout
         Select(selectedIndex);
     }
 
+    public void SetBottomInset(int inset) => SetPadding(PaddingLeft, PaddingTop, PaddingRight,
+        Math.Max(0, Dimens.Dp(Context!, Dimens.Space16) - inset));
+
     public void Select(int selectedIndex)
     {
         for (var index = 0; index < items.Count; index++)
@@ -65,7 +68,7 @@ public sealed class NavBar : LinearLayout
             var selected = index == selectedIndex;
             var color = selected ? Palette.White : Palette.FaintText;
             label.SetTextColor(color);
-            icon.SetColorFilter(color);
+            icon.SetColorFilter(color, PorterDuff.Mode.SrcIn);
             item.ContentDescription = selected ? $"{label.Text}，已选中" : label.Text;
         }
     }

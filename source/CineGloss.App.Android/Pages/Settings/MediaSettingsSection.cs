@@ -48,16 +48,18 @@ internal sealed class MediaSettingsSection : LinearLayout
     private void Render()
     {
         RemoveAllViews();
-        var header = new SectionHeader(Context!);
-        header.SetContent("媒体服务器");
-        AddView(header);
+        AddView(ControlHelpers.Text(Context!, "媒体服务器", TextRole.Overline));
 
         foreach (var server in model.Rows)
             AddServer(server);
-        AddRow(ControlHelpers.Text(Context!, "打开软件、从后台回到前台和在首页或媒体库下拉时，同步服务器上的变化。", TextRole.Caption));
+        AddRow(ControlHelpers.Text(Context!, "打开软件、从后台回到前台和在首页或媒体库下拉时，同步服务器上的变化。看过的进度和“已看”状态与服务器双向同步。", TextRole.FaintCaption));
         var add = new PillButton(Context!) { Label = "连接媒体服务器" };
+        add.SetIcon(Resource.Drawable.ic_server);
         add.Click += (_, _) => connect(new ServerConnectRequest());
-        AddRow(add);
+        AddView(add, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(Context!, Dimens.Space12)
+        });
     }
 
     private void AddServer(MediaServerRowItem server)
@@ -68,33 +70,58 @@ internal sealed class MediaSettingsSection : LinearLayout
             Orientation = Orientation.Vertical,
             Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.ListRadius)
         };
-        var inset = Dimens.Dp(context, Dimens.Space14);
-        card.SetPadding(inset, inset, inset, inset);
-        card.AddView(ControlHelpers.Text(context, server.Title, TextRole.BodyStrong));
-        card.AddView(ControlHelpers.Text(context, server.Info.Address, TextRole.Caption));
-        card.AddView(ControlHelpers.Text(context, server.Details, TextRole.Caption));
-        var status = new Banner(context);
-        status.SetStatus(server.Status, server.Tone switch
+        var horizontal = Dimens.Dp(context, Dimens.Space16);
+        var vertical = Dimens.Dp(context, Dimens.Space14);
+        card.SetPadding(horizontal, vertical, horizontal, vertical);
+        var heading = new LinearLayout(context);
+        heading.SetGravity(GravityFlags.CenterVertical);
+        var icon = new ImageView(context);
+        icon.SetImageResource(Resource.Drawable.ic_server);
+        icon.SetColorFilter(Palette.Text);
+        var iconSize = Dimens.Dp(context, Dimens.Space18);
+        heading.AddView(icon, new LinearLayout.LayoutParams(iconSize, iconSize)
+        {
+            RightMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+        heading.AddView(ControlHelpers.Text(context, server.Title, TextRole.ServerName));
+        card.AddView(heading);
+        var address = ControlHelpers.Text(context, server.Info.Address, TextRole.FaintCaption);
+        address.Typeface = global::Android.Graphics.Typeface.Monospace;
+        address.SetSingleLine();
+        address.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
+        card.AddView(address, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space4),
+            BottomMargin = Dimens.Dp(context, Dimens.Space2)
+        });
+        card.AddView(ControlHelpers.Text(context, server.Details, TextRole.ServerStatus));
+        var status = new DotLabel(context, server.Status, server.Tone switch
         {
             StatusTone.Online => Palette.Success,
             StatusTone.Offline => Palette.Warning,
             StatusTone.Expired => Palette.Danger,
             _ => Palette.Accent
-        });
+        }, TextRole.ServerStatus);
         card.AddView(status);
+
+        var buttons = new WrappingRow(context, Dimens.Space10);
         if (server.Info.State == ServerState.Expired)
         {
-            var login = new PillButton(context) { Label = "重新登录" };
+            var login = new PillButton(context) { Label = "重新登录", Compact = true };
             login.Click += (_, _) => connect(new ServerConnectRequest(server.Info));
-            card.AddView(login);
+            buttons.AddView(login);
         }
-        var libraries = new PillButton(context) { Label = "选择媒体库", Tone = ButtonTone.Secondary };
+        var libraries = new PillButton(context) { Label = "选择媒体库", Tone = ButtonTone.Secondary, Compact = true };
         libraries.SetButtonEnabled(server.Info.State == ServerState.Online);
         libraries.Click += (_, _) => connect(new ServerConnectRequest(server.Info, EditLibraries: true));
-        card.AddView(libraries);
-        var disconnect = new PillButton(context) { Label = "断开", Tone = ButtonTone.Danger };
+        buttons.AddView(libraries);
+        var disconnect = new PillButton(context) { Label = "断开", Tone = ButtonTone.Danger, Compact = true };
         disconnect.Click += (_, _) => confirmDisconnect(server);
-        card.AddView(disconnect);
+        buttons.AddView(disconnect);
+        card.AddView(buttons, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space10)
+        });
         AddRow(card);
     }
 

@@ -30,6 +30,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private CancellationTokenSource? imageRequests;
     private CancellationTokenSource? heroImageRequest;
     private FrameLayout? heroFrame;
+    private FrameLayout? heroSlides;
     private LinearLayout? heroChoices;
     private int heroIndex;
     private bool selectedHeroManually;
@@ -52,8 +53,12 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         this.play = play;
         this.showMessage = showMessage;
         heroTimer = timers.Create(TimeSpan.FromSeconds(9), repeating: true);
-        heroTimer.Tick += (_, _) => SelectHero((heroIndex + 1) % model.Hero.Count, animate: true);
-        scroll = new ScrollView(context) { FillViewport = true };
+        heroTimer.Tick += (_, _) =>
+        {
+            if (model.Hero.Count > 1)
+                SelectHero((heroIndex + 1) % model.Hero.Count, animate: true);
+        };
+        scroll = new ScrollView(context) { FillViewport = true, VerticalScrollBarEnabled = false };
         column = new LinearLayout(context) { Orientation = Orientation.Vertical };
         scroll.AddView(column);
         AddView(scroll);
@@ -129,7 +134,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         CancelImages();
         imageRequests = new CancellationTokenSource();
         column.RemoveAllViews();
-        column.SetPadding(0, 0, 0, Dimens.Dp(Context!, Dimens.Space24));
+        column.SetPadding(0, 0, 0, Dimens.Dp(Context!, Dimens.Space28));
         if (!sync.Status.IsScanning)
             Refreshing = false;
         var context = Context!;
@@ -137,14 +142,14 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         {
             column.AddView(new FirstUsePage(context, connect), new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1)
             {
-                TopMargin = safeTop
+                TopMargin = safeTop + Dimens.Dp(context, Dimens.IconButtonSize)
             });
             return;
         }
 
         if (model.Hero.Count == 0)
         {
-            column.SetPadding(0, safeTop, 0, Dimens.Dp(context, Dimens.Space24));
+            column.SetPadding(0, safeTop + Dimens.Dp(context, Dimens.IconButtonSize), 0, Dimens.Dp(context, Dimens.Space24));
             var state = BrowseViews.LibraryState(context, servers, sync, connect);
             column.AddView(state, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
             return;
@@ -155,7 +160,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         {
             var row = AddShelf("继续观看");
             foreach (var item in model.ContinueWatching)
-                AddContinueCard(row, item);
+                AddContinueCard(row, item, item != model.ContinueWatching[^1]);
         }
         AddPosters("最近添加的电视剧", model.RecentShows);
         AddPosters("最近添加的电影", model.RecentMovies);
@@ -167,10 +172,17 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var height = Dimens.Dp(context, tablet ? Dimens.TabletHomeHeroHeight : Dimens.PhoneHomeHeroHeight);
         heroFrame = new FrameLayout(context);
         column.AddView(heroFrame, new LinearLayout.LayoutParams(LayoutParams.MatchParent, height));
+        heroSlides = new FrameLayout(context);
+        heroFrame.AddView(heroSlides, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         heroChoices = new LinearLayout(context);
         heroChoices.SetGravity(GravityFlags.End | GravityFlags.CenterVertical);
         if (model.Hero.Count > 1)
-            column.AddView(heroChoices, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+            heroFrame.AddView(heroChoices, new FrameLayout.LayoutParams(LayoutParams.WrapContent,
+                Dimens.Dp(context, Dimens.Space32), GravityFlags.End | GravityFlags.Bottom)
+            {
+                RightMargin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin),
+                BottomMargin = Dimens.Dp(context, tablet ? Dimens.Space40 : Dimens.Space18)
+            });
         SelectHero(Math.Min(heroIndex, model.Hero.Count - 1), animate: false);
         StartHeroTimer();
     }
@@ -185,8 +197,14 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var hero = new HeroBanner(context);
         var summary = model.RecentMovies.Concat(model.RecentShows).FirstOrDefault(item => item.TitleId == fixture.TitleId);
         var offline = fixture.Remaining == "服务器离线" || summary?.IsOffline == true;
-        hero.SetContent(null, fixture.BigTitle, string.Join(" · ", (new[] { fixture.LocalTitle ?? fixture.Eyebrow }).Concat(fixture.Meta)));
-        hero.SetOffline(offline);
+        hero.SetTablet(tablet);
+        var metadata = fixture.CanPlay
+            ? new[] { fixture.LocalTitle, fixture.Meta.FirstOrDefault(text => text.StartsWith("第 ", StringComparison.Ordinal)),
+                offline ? null : fixture.Remaining }.OfType<string>()
+            : new[] { fixture.LocalTitle }.Concat(fixture.Meta).OfType<string>();
+        hero.SetContent(null, fixture.Eyebrow, fixture.BigTitle, string.Join(" · ", metadata), offline);
+        hero.PrimaryAction.Tone = fixture.CanPlay && offline ? ButtonTone.Secondary : ButtonTone.Primary;
+        hero.PrimaryAction.SetIcon(fixture.CanPlay ? (offline ? Resource.Drawable.ic_wifioff : Resource.Drawable.ic_play) : null);
         hero.PrimaryAction.Label = fixture.CanPlay ? offline ? "服务器离线" : "继续播放" : "详情";
         hero.PrimaryAction.SetButtonEnabled(!fixture.CanPlay || !offline);
         hero.PrimaryAction.Click += (_, _) =>
@@ -203,7 +221,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             if (fixture.TitleId is { } id)
                 detail(id);
         };
-        var frame = heroFrame!;
+        var frame = heroSlides!;
         var previous = frame.ChildCount > 0 ? frame.GetChildAt(frame.ChildCount - 1) : null;
         frame.RemoveAllViews();
         if (animate && previous is not null)
@@ -225,7 +243,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
                     frame.RemoveView(previous);
             }, Motion.HeroTransition);
         }
-        var height = frame.LayoutParameters!.Height;
+        var height = heroFrame!.LayoutParameters!.Height;
         _ = images.BindAsync(fixture.ImagePath, BrowseViews.Width(context, viewportWidth), height,
             hero.SetBackdrop, heroImageRequest.Token);
         RenderHeroChoices();
@@ -236,7 +254,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var row = heroChoices!;
         row.RemoveAllViews();
         var context = Context!;
-        var touchSize = Dimens.Dp(context, Dimens.IconButtonSize);
+        var touchHeight = Dimens.Dp(context, Dimens.Space32);
         for (var index = 0; index < model.Hero.Count; index++)
         {
             var choice = index;
@@ -260,24 +278,29 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
                 heroTimer.Stop();
                 SelectHero(choice, animate: choice != heroIndex);
             };
-            row.AddView(button, new LinearLayout.LayoutParams(touchSize, touchSize));
+            row.AddView(button, new LinearLayout.LayoutParams(
+                Dimens.Dp(context, selected ? Dimens.Space20 : Dimens.Space6), touchHeight)
+            {
+                LeftMargin = choice == 0 ? 0 : Dimens.Dp(context, Dimens.Space6)
+            });
         }
     }
 
-    private void AddContinueCard(LinearLayout row, WideCardItem item)
+    private void AddContinueCard(LinearLayout row, WideCardItem item, bool hasNext)
     {
         var context = Context!;
-        var width = Dimens.Dp(context, Dimens.ContinueCardWidth);
+        var width = Dimens.Dp(context, tablet ? Dimens.TabletContinueCardWidth : Dimens.ContinueCardWidth);
         var height = (int)MathF.Round(width / Dimens.WideCardRatio);
         var card = new WideCard(context);
         card.SetImageWidth(width);
         card.SetOffline(item.IsOffline);
-        var subtitle = string.Join(" · ", new[] { item.Detail, item.Footer }.OfType<string>());
+        card.SetBadge(item.Status);
+        var subtitle = string.Join(" · ", new[] { item.Detail.Split(" · ").LastOrDefault(), item.Footer }.Where(value => !string.IsNullOrEmpty(value)));
         card.SetContent(null, item.Title, subtitle, (float)item.Progress);
         card.Click += (_, _) => Play(item.Path);
         row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
         {
-            RightMargin = Dimens.Dp(context, Dimens.Space12)
+            RightMargin = hasNext ? Dimens.Dp(context, tablet ? Dimens.Space18 : Dimens.Space12) : 0
         });
         _ = images.BindAsync(item.ImagePath, width, height,
             drawable => card.SetContent(drawable, item.Title, subtitle, (float)item.Progress), imageRequests!.Token);
@@ -300,7 +323,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             card.Click += (_, _) => detail(item.TitleId);
             row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
             {
-                RightMargin = Dimens.Dp(context, Dimens.Space12)
+                RightMargin = item != posters[^1] ? Dimens.Dp(context, tablet ? Dimens.Space18 : Dimens.Space12) : 0
             });
             _ = images.BindAsync(item.ImagePath, width, height, card.SetPoster, imageRequests!.Token);
         }
@@ -312,11 +335,11 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
         var section = new SectionHeader(context);
         section.SetContent(title);
-        section.SetPadding(margin, Dimens.Dp(context, Dimens.Space16), margin, Dimens.Dp(context, Dimens.Space8));
+        section.SetPadding(margin, Dimens.Dp(context, Dimens.Space20), margin, Dimens.Dp(context, Dimens.Space10));
         column.AddView(section);
         var horizontal = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false };
         var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        row.SetPadding(margin, 0, margin, Dimens.Dp(context, Dimens.Space12));
+        row.SetPadding(margin, 0, margin, 0);
         horizontal.AddView(row);
         column.AddView(horizontal);
         return row;

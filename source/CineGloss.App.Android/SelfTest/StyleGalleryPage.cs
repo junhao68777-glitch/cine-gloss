@@ -16,6 +16,7 @@ internal sealed class StyleGalleryPage : ScrollView
     {
         tablet = context.Resources!.Configuration!.SmallestScreenWidthDp >= Dimens.TabletBreakpoint;
         FillViewport = true;
+        VerticalScrollBarEnabled = false;
         SetBackgroundColor(Palette.Background);
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         content.SetPadding(Dimens.Dp(context, Dimens.PhonePageMargin), Dimens.Dp(context, Dimens.Space20),

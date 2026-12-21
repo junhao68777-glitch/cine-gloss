@@ -51,8 +51,8 @@ public sealed class PillButton : FrameLayout
         Focusable = true;
         ContentDescription = "按钮";
         ControlHelpers.AddPressFeedback(this);
-        ApplyTone();
         ApplySize();
+        ApplyTone();
     }
 
     public bool Compact
@@ -401,20 +401,23 @@ public sealed class TextField : LinearLayout
 {
     private readonly EditText input;
     private readonly TextView error;
+    private string? errorMessage;
+
+    public string FieldName { get; set; } = "输入框";
 
     public TextField(Context context) : base(context)
     {
         Orientation = Orientation.Vertical;
         input = new EditText(context);
         input.SetSingleLine(true);
-        TextStyles.Apply(input, TextRole.Body);
-        input.SetPadding(Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space8),
-            Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space8));
+        TextStyles.Apply(input, TextRole.Input);
+        var inset = Dimens.Dp(context, Dimens.Space14);
+        input.SetPadding(inset, 0, inset, 0);
         input.SetHintTextColor(Palette.FaintText);
         input.Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.InputRadius);
-        input.SetMinimumHeight(Dimens.Dp(context, Dimens.IconButtonSize));
+        input.FocusChange += (_, _) => ApplyBorder();
         input.ContentDescription = "输入框";
-        AddView(input, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        AddView(input, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.InputHeight)));
         error = ControlHelpers.Text(context, string.Empty, TextRole.Error);
         error.Visibility = ViewStates.Gone;
         error.SetPadding(Dimens.Dp(context, Dimens.Space4), Dimens.Dp(context, Dimens.Space4),
@@ -426,12 +429,18 @@ public sealed class TextField : LinearLayout
 
     public void SetError(string? message)
     {
+        errorMessage = message;
         error.Text = message;
         error.Visibility = string.IsNullOrEmpty(message) ? ViewStates.Gone : ViewStates.Visible;
+        input.ContentDescription = string.IsNullOrEmpty(message) ? FieldName : $"{FieldName}，{message}";
+        ApplyBorder();
+    }
+
+    private void ApplyBorder()
+    {
         var background = ControlHelpers.Shape(Context!, Palette.Fill, Dimens.InputRadius);
-        if (!string.IsNullOrEmpty(message))
-            background.SetStroke(Dimens.Dp(Context!, Dimens.Hairline), Palette.Danger);
+        if (!string.IsNullOrEmpty(errorMessage) || input.HasFocus)
+            background.SetStroke(Dimens.Dp(Context!, Dimens.SelectedStroke), !string.IsNullOrEmpty(errorMessage) ? Palette.Danger : Palette.Accent);
         input.Background = background;
-        input.ContentDescription = string.IsNullOrEmpty(message) ? input.Hint : $"{input.Hint}，{message}";
     }
 }

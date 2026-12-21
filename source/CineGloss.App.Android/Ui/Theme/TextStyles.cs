@@ -10,7 +10,7 @@ public enum TextRole
     SectionTitle, PageTitle, DialogTitle, HeroTitle, DetailTitle, SettingsTitle,
     PosterCaption, PosterPlaceholder, FaintCaption, Badge, Score, Meta, Overview,
     NavLabel, TopNavLabel, Brand, HeroMeta, EpisodeTitle, Count, SettingsGroupTitle,
-    SettingsGroupName, SettingsPaneTitle, ServerName, AboutName, Input, Error, Translation,
+    SettingsGroupName, SettingsPaneTitle, SettingsSubTitle, ServerName, ServerStatus, AboutName, ConnectTitle, Input, Error, Translation,
 }
 
 public static class TextStyles
@@ -64,6 +64,9 @@ public static class TextStyles
         TextRole.Count => new(12, 600, 1.2f, Palette.SecondaryText),
         TextRole.SettingsGroupTitle => new(14, 400, 1.4f, Palette.Text),
         TextRole.SettingsGroupName => new(15, 600, 1.4f, Palette.Text),
+        TextRole.SettingsSubTitle => new(20, 700, 1.25f, Palette.Text),
+        TextRole.ConnectTitle => new(19, 700, 1.25f, Palette.Text),
+        TextRole.ServerStatus => new(13, 400, 1.7f, Palette.SecondaryText),
         TextRole.SettingsPaneTitle => new(22, 700, 1.25f, Palette.Text),
         TextRole.ServerName => new(15, 700, 1.35f, Palette.Text),
         TextRole.AboutName => new(18, 700, 1.25f, Palette.Text),

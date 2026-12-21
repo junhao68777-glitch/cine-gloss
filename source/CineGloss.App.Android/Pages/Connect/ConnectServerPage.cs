@@ -17,8 +17,9 @@ internal sealed class ConnectServerPage : FrameLayout
 {
     private readonly ConnectServerViewModel model;
     private readonly Action close;
-    private readonly LinearLayout panel;
+    private readonly ConnectPanel panel;
     private readonly LinearLayout header;
+    private readonly TextView title;
     private readonly LinearLayout content;
     private readonly LinearLayout footer;
     private readonly IconButton back;
@@ -36,16 +37,17 @@ internal sealed class ConnectServerPage : FrameLayout
     {
         this.model = model;
         this.close = close;
-        panel = new LinearLayout(context) { Orientation = Orientation.Vertical, Clickable = true };
+        panel = new ConnectPanel(context) { Orientation = Orientation.Vertical, Clickable = true };
         header = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         header.SetGravity(GravityFlags.CenterVertical);
         back = new IconButton(context);
         back.Click += (_, _) => Back();
         header.AddView(back);
-        header.AddView(ControlHelpers.Text(context, "连接媒体服务器", TextRole.SectionTitle));
+        title = ControlHelpers.Text(context, "连接媒体服务器", TextRole.SettingsSubTitle);
+        header.AddView(title);
         panel.AddView(header);
 
-        var scroll = new ScrollView(context);
+        var scroll = new ScrollView(context) { VerticalScrollBarEnabled = false };
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         var inset = Dimens.Dp(context, Dimens.PhonePageMargin);
         content.SetPadding(inset, Dimens.Dp(context, Dimens.Space10), inset, inset);
@@ -53,7 +55,7 @@ internal sealed class ConnectServerPage : FrameLayout
         panel.AddView(scroll, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
 
         footer = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        footer.SetPadding(inset, Dimens.Dp(context, Dimens.Space12), inset, inset);
+        footer.SetPadding(inset, Dimens.Dp(context, Dimens.Space12), inset, Dimens.Dp(context, Dimens.Space22));
         secondary = new PillButton(context) { Tone = ButtonTone.Secondary };
         secondary.Click += (_, _) => Back();
         primary = new PillButton(context);
@@ -69,6 +71,7 @@ internal sealed class ConnectServerPage : FrameLayout
         panel.AddView(footer);
         AddView(panel, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
         FocusableInTouchMode = true;
+        Clickable = true;
     }
 
     public async Task StartAsync(ServerConnectRequest request)
@@ -97,15 +100,30 @@ internal sealed class ConnectServerPage : FrameLayout
 
     public void LayoutFor(bool tablet, int availableHeight)
     {
-        SetBackgroundColor(tablet ? Palette.Scrim : Palette.Background);
-        panel.Background = tablet
-            ? ControlHelpers.Shape(Context!, Palette.PanelBackground, Dimens.LargeRadius)
-            : null;
-        panel.LayoutParameters = new FrameLayout.LayoutParams(
-            tablet ? Dimens.Dp(Context!, Dimens.DialogWidth) : LayoutParams.MatchParent,
-            tablet && availableHeight > 0 ? Math.Min(availableHeight, Dimens.Dp(Context!, Dimens.DialogWidth))
-                : LayoutParams.MatchParent,
-            GravityFlags.Center);
+        var context = Context!;
+        SetBackgroundColor(tablet ? Palette.DialogScrim : Palette.Background);
+        var panelWidth = tablet ? Dimens.Dp(context, Dimens.DialogWidth) : LayoutParams.MatchParent;
+        if (tablet)
+        {
+            var shape = ControlHelpers.Shape(context, Palette.PanelBackground, Dimens.ControlRadius);
+            shape.SetStroke(Dimens.Dp(context, Dimens.Hairline), Palette.Divider);
+            panel.Background = shape;
+        }
+        else
+        {
+            panel.Background = null;
+        }
+        panel.ClipToOutline = tablet;
+        back.Visibility = tablet ? ViewStates.Gone : ViewStates.Visible;
+        TextStyles.Apply(title, tablet ? TextRole.ConnectTitle : TextRole.SettingsSubTitle);
+        header.SetPadding(Dimens.Dp(context, tablet ? Dimens.Space24 : Dimens.Space8),
+            tablet ? Dimens.Dp(context, Dimens.Space22) : 0, 0,
+            Dimens.Dp(context, tablet ? Dimens.Space4 : Dimens.Space10));
+        var inset = Dimens.Dp(context, tablet ? Dimens.Space24 : Dimens.PhonePageMargin);
+        content.SetPadding(inset, Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space10), inset, Dimens.Dp(context, Dimens.Space20));
+        panel.MaxHeight = tablet && availableHeight > 0 ? (int)(availableHeight * Dimens.ConnectDialogHeightRatio) : null;
+        panel.LayoutParameters = new FrameLayout.LayoutParams(panelWidth,
+            tablet ? LayoutParams.WrapContent : LayoutParams.MatchParent, GravityFlags.Center);
     }
 
     public void Back()
@@ -173,9 +191,8 @@ internal sealed class ConnectServerPage : FrameLayout
     {
         discoveredRows = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
         Add(discoveredRows);
-        Add(ControlHelpers.Text(Context!, "或手动输入地址", TextRole.BodyStrong));
-        var field = AddField("例如 http://192.168.1.10:8096", model.Address,
-            InputTypes.ClassText | InputTypes.TextVariationUri);
+        var field = AddField("或手动输入地址", model.Address,
+            InputTypes.ClassText | InputTypes.TextVariationUri, "例如 http://192.168.1.10:8096");
         address = field;
         field.Input.TextChanged += (_, _) =>
         {
@@ -201,7 +218,7 @@ internal sealed class ConnectServerPage : FrameLayout
             return;
         discoveredRows.RemoveAllViews();
         discoveredRows.Visibility = model.Discovered.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
-        discoveredRows.AddView(ControlHelpers.Text(Context!, "在局域网里找到的服务器", TextRole.BodyStrong));
+        discoveredRows.AddView(ControlHelpers.Text(Context!, "在局域网里找到的服务器", TextRole.Overline));
         availableServers = model.Discovered.Select(server =>
         {
             var row = new ListRow(Context!) { Clickable = true, Focusable = true };
@@ -249,7 +266,7 @@ internal sealed class ConnectServerPage : FrameLayout
 
     private void RenderLibraries()
     {
-        Add(ControlHelpers.Text(Context!, "要加入 CineGloss 的媒体库", TextRole.BodyStrong));
+        Add(ControlHelpers.Text(Context!, "要加入 CineGloss 的媒体库", TextRole.Overline));
         foreach (var item in model.Libraries)
         {
             var toggle = new Toggle(Context!);
@@ -333,14 +350,22 @@ internal sealed class ConnectServerPage : FrameLayout
         }
     }
 
-    private TextField AddField(string hint, string value, InputTypes type)
+    private TextField AddField(string label, string value, InputTypes type, string? hint = null)
     {
-        var field = new TextField(Context!);
+        var context = Context!;
+        content.AddView(ControlHelpers.Text(context, label, TextRole.Overline),
+            new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dimens.Dp(context, Dimens.Space18),
+                BottomMargin = Dimens.Dp(context, Dimens.Space6)
+            });
+        var field = new TextField(context) { FieldName = label };
         field.Input.Hint = hint;
-        field.Input.ContentDescription = hint;
+        field.Input.ContentDescription = label;
         field.Input.InputType = type;
+        TextStyles.Apply(field.Input, TextRole.Input);
         field.Input.Text = value;
-        Add(field);
+        content.AddView(field, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         return field;
     }
 
@@ -354,6 +379,19 @@ internal sealed class ConnectServerPage : FrameLayout
     {
         BottomMargin = Dimens.Dp(Context!, Dimens.Space10)
     });
+
+    private sealed class ConnectPanel(Context context) : LinearLayout(context)
+    {
+        public int? MaxHeight { get; set; }
+
+        protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
+        {
+            if (MaxHeight is { } limit)
+                heightMeasureSpec = MeasureSpec.MakeMeasureSpec(Math.Min(limit, MeasureSpec.GetSize(heightMeasureSpec)),
+                    MeasureSpecMode.AtMost);
+            base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
 
     private void UpdateButtons() => primary.SetButtonEnabled(!model.IsBusy && (model.Step switch
     {

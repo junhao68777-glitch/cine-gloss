@@ -112,6 +112,8 @@ public sealed class MainActivity : Activity
             await AppSelfTest.ConnectAsync(MainApplication.Services, address, intent.GetStringExtra("cg_user") ?? string.Empty, token);
         if (token.IsCancellationRequested)
             return;
+        if (intent?.GetStringExtra("cg_seed") is "watch" or "clear")
+            WatchHistorySeed.Apply(MainApplication.Services, intent.GetStringExtra("cg_seed") == "clear");
         if (intent?.GetStringExtra("cg_offline") == "1")
         {
             var states = MainApplication.Services.Get<MediaServerStates>();
@@ -130,7 +132,13 @@ public sealed class MainActivity : Activity
 
         switch (intent?.GetStringExtra("cg_page"))
         {
-            case "gallery": host.ReplacePage(new StyleGalleryPage(this)); break;
+            case "gallery":
+                var gallery = new StyleGalleryPage(this);
+                var top = host.RootWindowInsets?.GetInsets(global::Android.Views.WindowInsets.Type.SystemBars() |
+                    global::Android.Views.WindowInsets.Type.DisplayCutout()).Top ?? 0;
+                gallery.SetPadding(0, top, 0, 0);
+                host.ReplacePage(gallery);
+                break;
             case "connect": host.OpenConnection(new ServerConnectRequest()); break;
             case "movies": host.Navigate(new PageRequest(PageKey.Movies)); break;
             case "tv": host.Navigate(new PageRequest(PageKey.Tv)); break;
@@ -140,6 +148,10 @@ public sealed class MainActivity : Activity
             case "settings-about":
                 host.Navigate(new PageRequest(PageKey.Settings));
                 host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "about"));
+                break;
+            case "detail-parity":
+                if (WatchHistorySeed.Show(MainApplication.Services.Get<ILibraryRepository>()) is { } show)
+                    host.Navigate(new PageRequest(PageKey.Detail, show.Id));
                 break;
             case "detail-first":
                 var first = MainApplication.Services.Get<ILibraryRepository>().ListTitles(MediaKind.Tv).FirstOrDefault();
