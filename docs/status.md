@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-21（登记安卓 A1a 的双设备 Jellyfin、正式包启动和 Emby 联调情况）。
+更新：2026-12-21（登记安卓 A1a 的原型对照和双设备验收）。
 
 ## 阶段
 
@@ -32,7 +32,7 @@
 
 ## 进行中任务
 
-- 安卓 A1a 已实现签名配置、日志、控件、服务器连接与浏览。Windows Release 构建和测试通过，本机签名与双设备自检及崩溃检查已验证。红米 K70 和小米平板 5 均从 Jellyfin 同步 2 个库、6 个媒体项目，已检查剧集详情、离线缓存和恢复。正式包使用独立构建目录重建后在两台均启动成功。Emby 测试副本监听通配地址，待具备仅本机可访问的实例后补测。隐私自检未发现明文令牌或分享 ZIP 地址，应用私有 SQLite 中的重连地址触发了原定判据。[草稿 PR #84](https://github.com/junhao68777-glitch/cine-gloss/pull/84) 的 Windows、Android 和 Windows 安装包检查通过，本机与 CI 签名指纹一致。两台前后台同步与分享面板已验证，平板旋转导致的详情页空白已修复。键盘避让、分享文件由外部应用接收和用户观感待确认。详见 [A1a 计划](tasks/2026-12-20-a1a-server-library/plan/plan.md)和[验收记录](tasks/2026-12-20-a1a-server-library/acceptance.md)。
+- 安卓 A1a 已完成签名配置、日志、服务器连接与浏览，并按原型修正控件与页面。两台设备验证了 Jellyfin、字体字重、启动自检、日志隐私、界面观感、底部键盘和分享 ZIP。Emby 公开接口正常，设备登录未通过，选库和浏览未验证。截帧和其他剩余差异见 [界面对照](tasks/2026-12-20-a1a-server-library/ui-parity.md)。[PR #84](https://github.com/junhao68777-glitch/cine-gloss/pull/84) 等待最后一轮验收与 CI，详见 [验收记录](tasks/2026-12-20-a1a-server-library/acceptance.md)。
 
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
@@ -42,4 +42,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓从 A1a 的双设备服务器联调继续，完成验收并合并后开始 A1b。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步为 A1b 播放，计划见 [A1b](tasks/2026-12-20-a1b-playback/plan/plan.md)。

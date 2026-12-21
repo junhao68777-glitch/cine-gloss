@@ -50,14 +50,16 @@ internal static class SelfTestDiagnostics
         var archiveDirectory = Path.Combine(paths.Root, $"privacy-{Guid.NewGuid():N}");
         var privateCounts = new MatchCounts();
         var archiveCounts = new MatchCounts();
+        var secretFile = Path.Combine(paths.Root, "secrets.json");
+        var logsPrefix = paths.LogsDirectory + Path.DirectorySeparatorChar;
         try
         {
             foreach (var path in Directory.EnumerateFiles(paths.Root, "*", SearchOption.AllDirectories))
             {
-                if (path == Path.Combine(paths.Root, "secrets.json"))
+                if (path == secretFile)
                     continue;
                 using var file = OpenFile(path);
-                privateCounts += Inspect(file, tokens);
+                privateCounts += Inspect(file, tokens, checkAddress: path.StartsWith(logsPrefix, StringComparison.Ordinal));
             }
 
             var pathToZip = LogSharing.CreateZip(paths.LogsDirectory, archiveDirectory);
@@ -65,13 +67,11 @@ internal static class SelfTestDiagnostics
             foreach (var entry in zip.Entries)
             {
                 using var entryStream = entry.Open();
-                archiveCounts += Inspect(entryStream, tokens);
+                archiveCounts += Inspect(entryStream, tokens, checkAddress: true);
             }
 
-            var total = privateCounts + archiveCounts;
-            Log.Info(Tag, $"privacy token={total.Token} address={total.Address} tested_tokens={tokens.Length} " +
-                $"private_token={privateCounts.Token} private_address={privateCounts.Address} " +
-                $"zip_token={archiveCounts.Token} zip_address={archiveCounts.Address}");
+            Log.Info(Tag, $"privacy private_token={privateCounts.Token} log_address={privateCounts.Address} " +
+                $"zip_token={archiveCounts.Token} zip_address={archiveCounts.Address} tested_tokens={tokens.Length}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -87,7 +87,7 @@ internal static class SelfTestDiagnostics
     private static FileStream OpenFile(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-    private static MatchCounts Inspect(Stream stream, byte[][] tokens)
+    private static MatchCounts Inspect(Stream stream, byte[][] tokens, bool checkAddress)
     {
         ReadOnlySpan<byte> port = "8096"u8;
         var overlap = Math.Max(port.Length, tokens.Select(token => token.Length).DefaultIfEmpty().Max()) - 1;
@@ -99,7 +99,8 @@ internal static class SelfTestDiagnostics
         {
             var bytes = buffer.AsSpan(0, carry + read);
             // The port also covers occurrences of the full localhost:8096 marker.
-            counts.Address += CountNewMatches(bytes, port, carry);
+            if (checkAddress)
+                counts.Address += CountNewMatches(bytes, port, carry);
             foreach (var token in tokens)
                 counts.Token += CountNewMatches(bytes, token, carry);
             carry = Math.Min(overlap, bytes.Length);

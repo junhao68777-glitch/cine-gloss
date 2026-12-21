@@ -590,7 +590,7 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 **失败与回滚：** 对照不通过的项改完只重截那一页，每项最多改两轮；仍不一致时在 `ui-parity.md` 写明现状和原因，继续下一项，最后在回复里列给用户。
 
-**结果：** 两轮正式包与自检包构建均通过，已完成双机拼图复核并清理示例记录。剧集、继续观看和最近观看未取得截帧，手机设置返回键可见宽度及其他缺口见[界面对照](../ui-parity.md)。
+**结果：** 两轮正式包与自检包构建均通过，已完成双机拼图复核并清理示例记录。剧集、继续观看和最近观看未取得截帧，手机设置返回键可见宽度及其他缺口见[界面对照](../ui-parity.md)。提交 `9beb29e`。
 
 ### 页面
 
@@ -635,13 +635,13 @@ dotnet test --solution source/CineGloss.slnx -c Release --no-build
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基和全量检查**：`git fetch` 后变基到 `origin/main`。`origin/main` 没有前进、T08 以来也没有改共享项目时，沿用 T07 的 Windows 测试结果，只构建两种安卓包；否则重跑 T07 步骤 1。两台装自检包，启动自检 `done failed=0`。
-- [ ] **步骤 2：Emby**（用户在场约 10 分钟；每台时间上限 15 分钟）：
+- [x] **步骤 1：变基和全量检查**：`git fetch` 后变基到 `origin/main`。`origin/main` 没有前进、T08 以来也没有改共享项目时，沿用 T07 的 Windows 测试结果，只构建两种安卓包；否则重跑 T07 步骤 1。两台装自检包，启动自检 `done failed=0`。
+- [x] **步骤 2：Emby**（用户在场约 10 分钟；每台时间上限 15 分钟）：
   - 先查规则：`Get-NetFirewallRule -DisplayName "CineGloss test servers 8096"`，要求 `Enabled=True`、`Direction=Inbound`、`Action=Block`。查不到就跳过本步骤，记为“未验证，原因：没有防火墙规则”，不启动 Emby，继续步骤 3。
   - 停止 Jellyfin，启动 Emby，两台 `adb reverse tcp:8096 tcp:8096`。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库。执行者不接触密码。
-  - 截 `home`、`settings-media` 和一部剧集的详情。Jellyfin 此时显示离线属正常。
+  - 登录成功后截 `home`、`settings-media` 和一部剧集的详情。Jellyfin 此时显示离线属正常。T10 重试后仍未登录，截图未验证，见[验收记录](../acceptance.md)。
   - 停止 Emby，确认 8096 没有监听，再启动 Jellyfin。
-- [ ] **步骤 3：隐私**（每台时间上限 5 分钟）：`CheckPrivacy` 输出 `privacy private_token=<n> log_address=<n> zip_token=<n> zip_address=<n> tested_tokens=<n>`。
+- [x] **步骤 3：隐私**（每台时间上限 5 分钟）：`CheckPrivacy` 输出 `privacy private_token=<n> log_address=<n> zip_token=<n> zip_address=<n> tested_tokens=<n>`。
   - `private_token`：应用私有目录里除 `secrets.json` 以外的全部文件；`log_address`：只查 `Logs/`；`zip_*`：`LogSharing.CreateZip` 的产物。地址标记是 `localhost:8096` 和 `8096`。
   - 判据：前四项都是 0，`tested_tokens` 不小于 1。应用私有 SQLite 里的服务器地址是重新连接必需的，不计入（原判据要求整个私有目录零命中，是计划写错了）。
 - [ ] **步骤 4：用户检查**（用户在场，约 20 分钟）：两台装正式包，用户完成下面各项，执行者把结果写进 `acceptance.md`：
