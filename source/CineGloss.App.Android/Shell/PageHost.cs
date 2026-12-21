@@ -258,7 +258,12 @@ internal sealed class PageHost : FrameLayout
     protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
     {
         base.OnSizeChanged(w, h, oldw, oldh);
-        PlaceContent();
+        // Some pages replace child views when the viewport changes. Let the current layout pass finish first.
+        Post(() =>
+        {
+            if (!released)
+                PlaceContent();
+        });
     }
 
     private void PlaceContent()
