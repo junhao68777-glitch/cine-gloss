@@ -130,6 +130,16 @@ public sealed class MainActivity : Activity
         if (intent?.GetStringExtra("cg_check") == "privacy")
             await Task.Run(() => SelfTestDiagnostics.CheckPrivacy(MainApplication.Services), token);
 
+        if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
+        {
+            var audioIndex = intent.GetIntExtra("cg_audio", -1);
+            if (audioIndex < 0 && int.TryParse(intent.GetStringExtra("cg_audio"), out var picked))
+                audioIndex = picked;
+            await MainApplication.Services.OpenSelfTestPlaybackAsync(this, mediaTitle,
+                intent.GetStringExtra("cg_episode"), audioIndex >= 0 ? audioIndex : null);
+            return;
+        }
+
         switch (intent?.GetStringExtra("cg_page"))
         {
             case "gallery":

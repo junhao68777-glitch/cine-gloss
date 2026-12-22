@@ -1,4 +1,7 @@
+using Android.App;
+using Android.Content;
 using Build = Android.OS.Build;
+using CineGloss.App.Android.Player;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
@@ -12,10 +15,12 @@ using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
+using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Infrastructure.Threading;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
@@ -27,6 +32,7 @@ namespace CineGloss.App.Android;
 internal sealed class AppServices : IDisposable
 {
     private readonly ServiceProvider provider;
+    private bool openingPlayback;
 
     public AppServices(string dataRoot)
     {
@@ -63,6 +69,9 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<EmbyClient>()
             .AddSingleton<IMediaServerClients, MediaServerClients>()
             .AddSingleton<IServerProbe, ServerTypeProbe>()
+            .AddSingleton<LocalFileVideoSourceFactory>()
+            .AddSingleton<IVideoSourceFactory, MediaVideoSourceFactory>()
+            .AddSingleton<PlaybackLauncher>()
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<ILibraryRepository, SqliteLibraryRepository>()
             .AddSingleton<IMediaServerRepository, SqliteMediaServerRepository>()
@@ -124,6 +133,110 @@ internal sealed class AppServices : IDisposable
     public TitleDetailViewModel CreateDetail(long id) => new(id, Get<ILibraryRepository>(),
         Get<IWatchHistoryRepository>(), Get<LibraryImages>(), Get<Func<string, VideoTranslationStatus>>(),
         Get<IMediaAvailability>(), Get<MediaServerStates>(), File.Exists);
+    public async Task OpenPlaybackAsync(Activity activity, string path, bool fromStart, Action<string> showMessage,
+        Action? openLibrarySettings = null, int? audioIndex = null)
+    {
+        if (openingPlayback || activity.IsFinishing || activity.IsDestroyed)
+            return;
+
+        openingPlayback = true;
+        var host = Get<PlayerHost>();
+        try
+        {
+            var launch = Get<PlaybackLauncher>().Prepare(path, fromStart);
+            if (launch is LaunchResult.Ready ready)
+            {
+                await host.OpenAsync(ready.Session);
+                if (activity.IsFinishing || activity.IsDestroyed)
+                {
+                    await host.CloseAsync();
+                    return;
+                }
+
+                if (audioIndex is { } index && index >= 0 && host.Current is { } model && index < model.AudioTracks.Count)
+                    model.SelectAudioTrack(model.AudioTracks[index].Id);
+
+                using var intent = new Intent(activity, typeof(PlayerActivity));
+                intent.PutExtra("media_path", path);
+                intent.PutExtra("from_start", fromStart);
+                activity.StartActivity(intent);
+            }
+            else if (launch is LaunchResult.Unavailable unavailable)
+            {
+                var expired = unavailable.Availability.Kind == AvailabilityKind.ServerExpired;
+                var name = unavailable.Availability.ServerName;
+                ShowPlaybackNotice(activity, expired ? "登录已失效" : "服务器离线",
+                    expired ? $"服务器“{name}”的登录已失效" : $"服务器“{name}”现在连不上",
+                    expired ? openLibrarySettings : null);
+            }
+            else
+            {
+                ShowPlaybackNotice(activity, "找不到源文件", string.Empty);
+            }
+        }
+        catch (PlaybackOpenException error)
+        {
+            if (!activity.IsFinishing && !activity.IsDestroyed)
+                showMessage(error.Message);
+        }
+        catch (OperationCanceledException) { }
+        finally { openingPlayback = false; }
+    }
+
+#if CINEGLOSS_SELFTEST
+    public Task OpenSelfTestPlaybackAsync(Activity activity, string title, string? episode, int? audioIndex)
+    {
+        var log = Get<IAppLog>();
+        var library = Get<ILibraryRepository>();
+        var availability = Get<IMediaAvailability>();
+        var titles = library.ListTitles(MediaKind.Movie).Concat(library.ListTitles(MediaKind.Tv))
+            .Where(entry => entry.Title.Contains(title, StringComparison.OrdinalIgnoreCase));
+        var files = titles.SelectMany(entry => library.GetTitle(entry.Id)?.Files ?? []);
+        if (episode is not null)
+        {
+            var parts = episode.Split('x', 'X');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var season) || !int.TryParse(parts[1], out var number))
+            {
+                log.Write("playback.selftest", "result=invalid_episode");
+                return Task.CompletedTask;
+            }
+            files = files.Where(file => file.Season == season && file.Episode == number);
+        }
+
+        var file = files.FirstOrDefault(file => availability.Check(file.Path).Kind == AvailabilityKind.Available);
+        if (file is null)
+        {
+            log.Write("playback.selftest", "result=no_available_match");
+            return Task.CompletedTask;
+        }
+
+        return OpenPlaybackAsync(activity, file.Path, fromStart: true,
+            _ => log.Write("playback.selftest", "result=open_failed"), audioIndex: audioIndex);
+    }
+#endif
+
+    private static void ShowPlaybackNotice(Activity activity, string title, string message, Action? signIn = null)
+    {
+        var overlay = new Ui.Controls.Dialog(activity);
+        overlay.SetContent(title, message);
+        var window = new Dialog(activity);
+        window.RequestWindowFeature((int)global::Android.Views.WindowFeatures.NoTitle);
+        window.SetContentView(overlay);
+        window.Window?.SetBackgroundDrawableResource(global::Android.Resource.Color.Transparent);
+
+        var ok = new Ui.Controls.PillButton(activity) { Label = "确定" };
+        ok.Click += (_, _) => window.Dismiss();
+        overlay.AddAction(ok);
+        if (signIn is not null)
+        {
+            var login = new Ui.Controls.PillButton(activity) { Label = "去重新登录" };
+            login.Click += (_, _) => { window.Dismiss(); signIn(); };
+            overlay.AddAction(login);
+        }
+        window.Show();
+        window.Window?.SetLayout(-1, -1);
+    }
+
     public void Dispose() => provider.Dispose();
 
     private static MediaBrowserClientOptions CreateClientOptions(ISettingsStore settings)

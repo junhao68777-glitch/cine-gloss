@@ -132,6 +132,7 @@
 
 用户要求“按计划执行”即授权本节全部操作，执行中不再逐步确认。
 
+- T04～T07 可修改 `source/CineGloss.App.Android/` 下完成对应任务所必需的接线。原清单外改动要补进对应任务的 Files，并在“结果”中用一句话说明原因。修改共享项目（Core、Presentation、Infrastructure）或 Windows 宿主前仍需用户确认；本节其他停下条件继续适用。
 - 固定操作：按“执行交接约定”建立执行目录和任务分支、`git fetch`、移入本计划文件、交付前变基到最新默认分支。
 - 允许的操作：
   - 在全局约束列出的位置读写、复制和删除本计划产生的文件。
@@ -366,7 +367,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包构建均为 0 警告、0 错误，播放和统计在 T08 双机检查，提交 3b4b363。
 
 ### 实施步骤
 
@@ -386,10 +387,10 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **Files：**
 
-- Create：`Player/PlayerActivity.cs`、`Player/VideoSurfaceLayout.cs`（按比例算尺寸）、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Player/OrientationController.cs`
-- Modify：`AppServices.cs`（`PlaybackLauncher`、`IVideoSourceFactory`=`MediaVideoSourceFactory`、`LocalFileVideoSourceFactory`）、`AndroidManifest.xml`（如需要）、A1a 的 `TitleDetailPage`、`HomePage`（回调改为打开播放页；`LaunchResult` 为不可用或文件缺失时提示，文字同 Windows）
+- Create：`Player/PlayerActivity.cs`、`Player/VideoSurfaceLayout.cs`（按比例算尺寸）、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Player/OrientationController.cs`、`Ui/Controls/PlaybackControls.cs`、`ui-parity.md`
+- Modify：`AppServices.cs`（`PlaybackLauncher`、视频源工厂、播放入口和提示）、`Shell/PageHost.cs`（首页、详情和最近观看的共用回调）、`Home/MainActivity.cs`（自检入口）、`Pages/Detail/TitleDetailPage.cs`、`Pages/Home/HomePage.cs`、`Pages/Recent/RecentPage.cs`（统一交由播放入口处理不可用文件和登录失效）
 - Test：编译
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：**
@@ -403,11 +404,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：Activity 和画面**：无标题栏主题；横屏用 `WindowInsetsController.Hide(SystemBars)`，行为 `BehaviorShowTransientBarsBySwipe`；`SurfaceView` 回调接 `AttachSurface`；`VideoSurfaceLayout` 按规格依据 B 算尺寸。
-- [ ] **步骤 2：控件**：先从原型 `<style>` 和 `drawPlay` 取出播放页每个控件的大小、间距、字号、颜色和图标，写成 `docs/tasks/2026-12-20-a1b-playback/ui-parity.md` 的“目标”一栏，再照着写。横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
-- [ ] **步骤 3：方向**：`OrientationController` 按规格依据 B。
-- [ ] **步骤 4：打开和退出**：详情页的回调用 `PlaybackLauncher.Prepare`，成功时由 `PlayerHost.OpenAsync` 打开再启动 `PlayerActivity`；返回时 `PlayerHost.CloseAsync` 后结束 Activity。自检入口 `cg_play`、`cg_episode`、`cg_audio`。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：Activity 和画面**：无标题栏主题；横屏用 `WindowInsetsController.Hide(SystemBars)`，行为 `BehaviorShowTransientBarsBySwipe`；`SurfaceView` 回调接 `AttachSurface`；`VideoSurfaceLayout` 按规格依据 B 算尺寸。
+- [x] **步骤 2：控件**：先从原型 `<style>` 和 `drawPlay` 取出播放页每个控件的大小、间距、字号、颜色和图标，写成 `docs/tasks/2026-12-20-a1b-playback/ui-parity.md` 的“目标”一栏，再照着写。横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
+- [x] **步骤 3：方向**：`OrientationController` 按规格依据 B。
+- [x] **步骤 4：打开和退出**：首页、详情和最近观看共用的回调用 `PlaybackLauncher.Prepare`，成功时由 `PlayerHost.OpenAsync` 打开再启动 `PlayerActivity`；返回时 `PlayerHost.CloseAsync` 后结束 Activity。自检入口 `cg_play`、`cg_episode`、`cg_audio`。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T05：暂停规则、续播、历史、写回进度、重连
 
@@ -420,7 +421,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - Create：`Player/PausePolicy.cs`
 - Modify：`Player/PlayerActivity.cs`、`Playback/PlayerHost.cs`（建 `PlayerViewModel` 时传 `WatchProgressTracker`、`ServerReconnectMonitor`，同 Windows；订阅 `IPlaybackReporter.Notice` 显示进度未写回的提示）
 - Test：编译
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：** Consumes T03、T04；Produces 不适用。
@@ -446,7 +447,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - Create：`Player/GestureLayer.cs`（覆盖在画面上的透明 View：`MotionEvent` 的像素坐标除以 `DisplayMetrics.Density` 交给分类器；每 50 ms 调 `Tick`；把结果转成播放命令、窗口亮度、系统音量、2 倍速；拖动进度时显示目标时间和差值，松手才 `Seek`）、`Player/LevelIndicator.cs`
 - Modify：`Player/PlayerActivity.cs`
 - Test：编译；手感由用户检查
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：** Consumes T02、T04；Produces 不适用。
@@ -469,7 +470,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - Create：`Player/MeteredNetworkPrompt.cs`
 - Modify：T04 打开播放的路径（打开前询问）、A1a 的 `Pages/Settings/MediaSettingsSection.cs`（加设置行）、`AndroidManifest.xml`（`ACCESS_NETWORK_STATE` 若 A1a 未加）
 - Test：编译；在 T08 由用户在手机上检查
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目（设置属性已在 T02 加好）。
 
 **Interfaces：** Consumes T02 的 `AskBeforeMeteredPlayback`、T04；Produces 不适用。

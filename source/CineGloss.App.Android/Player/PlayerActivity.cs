@@ -1,0 +1,402 @@
+using System.ComponentModel;
+using System.Globalization;
+using Android.App;
+using Android.Content.PM;
+using Configuration = Android.Content.Res.Configuration;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.OS;
+using Android.Text;
+using Android.Views;
+using Android.Widget;
+using Android.Window;
+using CineGloss.App.Android.Playback;
+using CineGloss.App.Android.Shell;
+using CineGloss.App.Android.Ui.Controls;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Input;
+using CineGloss.Core.Playback;
+using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Threading;
+using ITimer = CineGloss.Presentation.Threading.ITimer;
+using Menu = CineGloss.App.Android.Ui.Controls.PopupMenu;
+
+namespace CineGloss.App.Android.Player;
+
+[Activity(Name = "com.cinegloss.app.PlayerActivity", Exported = false, LaunchMode = LaunchMode.SingleTask,
+    Theme = "@android:style/Theme.Material.NoActionBar", ScreenOrientation = ScreenOrientation.Behind,
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
+        ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.UiMode |
+        ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation)]
+public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
+{
+    private PlayerHost host = null!;
+    private PlayerViewModel? model;
+    private Media3PlaybackEngine engine = null!;
+    private FrameLayout root = null!;
+    private LinearLayout content = null!;
+    private VideoSurfaceLayout video = null!;
+    private LinearLayout top = null!;
+    private View topShade = null!;
+    private View bottomShade = null!;
+    private PlaybackIconButton fullscreen = null!;
+    private LandscapeControls landscapeControls = null!;
+    private PortraitControls portraitControls = null!;
+    private Ui.Controls.Spinner buffering = null!;
+    private OrientationController orientation = null!;
+    private BackCallback back = null!;
+    private ITimer hideTimer = null!;
+    private IDisposable? playbackSubscription;
+    private PopupWindow? menu;
+    private bool controlsVisible = true;
+    private bool landscape;
+    private bool closing;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        var services = MainApplication.Services;
+        host = services.Get<PlayerHost>();
+        if (host.Current is not { } current || host.Engine is not { } playback || host.Session is not { } session)
+        {
+            Finish();
+            return;
+        }
+
+        model = current;
+        engine = playback;
+        services.Get<IAppLog>().Write("player.activity_created", string.Empty);
+        hideTimer = services.Get<ITimerFactory>().Create(TimeSpan.FromSeconds(3.5), repeating: false);
+        hideTimer.Tick += (_, _) => SetControlsVisible(false);
+        orientation = new OrientationController(this);
+
+        var item = services.Get<IMediaItemRepository>().Find(session.MediaId);
+        var title = item?.Binding?.Title ?? model.Title;
+        var episode = item?.Identification is { Season: { } season, Episode: { } number }
+            ? $"第 {season} 季 · 第 {number} 集" : null;
+        if (episode is not null && item?.Binding is { } binding &&
+            services.Get<ILibraryRepository>().GetTitle(binding.TitleId)?.Files
+                .FirstOrDefault(file => file.MediaId == session.MediaId)?.EpisodeName is { Length: > 0 } episodeName)
+            episode = $"{episode} · {episodeName}";
+
+        SystemBars.Configure(Window!);
+        root = new FrameLayout(this);
+        root.SetBackgroundColor(Palette.Black);
+        root.SetOnApplyWindowInsetsListener(new InsetsListener(this));
+        content = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        root.AddView(content, new FrameLayout.LayoutParams(-1, -1));
+        video = new VideoSurfaceLayout(this, engine);
+        video.Click += (_, _) => ToggleControls();
+        content.AddView(video);
+        topShade = Shade(top: true);
+        video.AddView(topShade, new FrameLayout.LayoutParams(-1, Dp(96), GravityFlags.Top));
+        bottomShade = Shade(top: false);
+        video.AddView(bottomShade, new FrameLayout.LayoutParams(-1, Dp(170), GravityFlags.Bottom));
+        buffering = new Ui.Controls.Spinner(this) { Visibility = ViewStates.Gone };
+        video.AddView(buffering, new FrameLayout.LayoutParams(Dp(Dimens.SpinnerSize), Dp(Dimens.SpinnerSize), GravityFlags.Center));
+
+        top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        top.SetGravity(GravityFlags.CenterVertical);
+        top.SetPadding(Dp(8), Dp(6), Dp(8), Dp(6));
+        var returnButton = new PlaybackIconButton(this, 48, 22);
+        returnButton.SetIcon(Resource.Drawable.ic_back, "返回");
+        returnButton.Click += (_, _) => _ = CloseAsync();
+        top.AddView(returnButton);
+        var titleStack = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        var titleText = ControlHelpers.Text(this, title, TextRole.TopNavLabel);
+        titleText.SetSingleLine();
+        titleText.Ellipsize = TextUtils.TruncateAt.End;
+        titleStack.AddView(titleText);
+        if (episode is not null)
+            titleStack.AddView(ControlHelpers.Text(this, episode, TextRole.Caption));
+        top.AddView(titleStack, new LinearLayout.LayoutParams(0, -2, 1) { LeftMargin = Dp(8), RightMargin = Dp(8) });
+        fullscreen = new PlaybackIconButton(this, 48, 22);
+        fullscreen.Click += (_, _) =>
+        {
+            ShowControls();
+            orientation.Toggle(landscape);
+        };
+        top.AddView(fullscreen);
+        video.AddView(top, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Top));
+
+        landscapeControls = new LandscapeControls(this, this, model);
+        video.AddView(landscapeControls, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom)
+        {
+            LeftMargin = Dp(20), RightMargin = Dp(20), BottomMargin = Dp(12)
+        });
+        portraitControls = new PortraitControls(this, this, model, title, episode);
+        content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        back = new BackCallback(() => _ = CloseAsync());
+        OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
+        engine.VideoSizeChanged += video.SetVideoSize;
+        engine.Failed += ShowError;
+        model.PropertyChanged += ModelChanged;
+        playbackSubscription = engine.State.Subscribe(this);
+
+        SetContentView(root);
+        ApplyOrientation(Resources!.Configuration!.Orientation);
+        root.Post(orientation.FollowDevice);
+        if (engine.ErrorMessage is { } failure)
+            ShowError(failure);
+    }
+
+    protected override void OnStart()
+    {
+        base.OnStart();
+        if (model is not null)
+            ShowControls();
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        if (model is not null)
+            ApplyOrientation(newConfig.Orientation);
+    }
+
+    private void ApplyOrientation(global::Android.Content.Res.Orientation value)
+    {
+        menu?.Dismiss();
+        landscape = value == global::Android.Content.Res.Orientation.Landscape;
+        video.Landscape = landscape;
+        video.LayoutParameters = new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1 : 0);
+        portraitControls.Visibility = landscape ? ViewStates.Gone : ViewStates.Visible;
+        fullscreen.SetIcon(landscape ? Resource.Drawable.ic_unfull : Resource.Drawable.ic_full, landscape ? "退出全屏" : "全屏");
+        if (Window?.InsetsController is { } bars)
+        {
+            bars.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+            if (landscape)
+                bars.Hide(WindowInsets.Type.SystemBars());
+            else
+                bars.Show(WindowInsets.Type.SystemBars());
+        }
+        root.RequestApplyInsets();
+        Render();
+        ShowControls();
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus && landscape)
+            Window?.InsetsController?.Hide(WindowInsets.Type.SystemBars());
+    }
+
+    private void ApplyInsets(WindowInsets insets)
+    {
+        var cutout = insets.GetInsetsIgnoringVisibility(WindowInsets.Type.DisplayCutout());
+        var system = insets.GetInsets(WindowInsets.Type.SystemBars());
+        root.SetPadding(Math.Max(cutout.Left, landscape ? 0 : system.Left),
+            Math.Max(cutout.Top, landscape ? 0 : system.Top),
+            Math.Max(cutout.Right, landscape ? 0 : system.Right),
+            Math.Max(cutout.Bottom, landscape ? 0 : system.Bottom));
+    }
+
+    public void ShowControls()
+    {
+        SetControlsVisible(true);
+        if (menu is null)
+            hideTimer.Start();
+    }
+
+    private void ToggleControls()
+    {
+        if (controlsVisible)
+        {
+            hideTimer.Stop();
+            SetControlsVisible(false);
+        }
+        else
+        {
+            ShowControls();
+        }
+    }
+
+    private void SetControlsVisible(bool visible)
+    {
+        controlsVisible = visible;
+        ShowOverlay(top, visible);
+        ShowOverlay(topShade, visible);
+        ShowOverlay(bottomShade, visible && landscape);
+        ShowOverlay(landscapeControls, visible && landscape);
+    }
+
+    private static void ShowOverlay(View view, bool visible)
+    {
+        view.Animate()?.Cancel();
+        if (visible)
+        {
+            view.Visibility = ViewStates.Visible;
+            view.Alpha = 1;
+        }
+        else if (view.Visibility == ViewStates.Visible)
+        {
+            view.Animate()!.Alpha(0).SetDuration(Motion.Standard)
+                .WithEndAction(new EndFade(view));
+        }
+    }
+
+    public void TogglePlay()
+    {
+        model!.Handle(new InputCommand(InputAction.TogglePlay));
+        ShowControls();
+    }
+
+    public PillButton NewSpeedButton(bool above)
+    {
+        var button = new PillButton(this) { Compact = true, Tone = ButtonTone.Text };
+        button.SetPadding(Dp(12), 0, Dp(12), 0);
+        button.Click += (_, _) => ShowSpeedMenu(button, above);
+        return button;
+    }
+
+    public static string SpeedLabel(double speed) => $"{speed.ToString("0.##", CultureInfo.InvariantCulture)}×";
+
+    private void ShowSpeedMenu(View anchor, bool above)
+    {
+        var current = model!;
+        var speeds = current.Speeds.ToArray();
+        ShowMenu(anchor, above, speeds.Select(SpeedLabel).ToArray(), Array.IndexOf(speeds, current.Speed),
+            index => current.SetSpeed(speeds[index]));
+    }
+
+    public void ShowAudioMenu(View anchor, bool above)
+    {
+        var current = model!;
+        var tracks = current.AudioTracks.ToArray();
+        ShowMenu(anchor, above, tracks.Select(track => track.Label).ToArray(),
+            Array.FindIndex(tracks, track => track.IsSelected), index => current.SelectAudioTrack(tracks[index].Id));
+    }
+
+    private void ShowMenu(View anchor, bool above, IReadOnlyList<string> labels, int selected, Action<int> activate)
+    {
+        if (labels.Count == 0 || menu is not null)
+            return;
+
+        var choices = new Menu(this);
+        choices.SetItems(labels, selected);
+        var scroll = new ScrollView(this) { FillViewport = true };
+        scroll.AddView(choices);
+        var width = Math.Min(root.Width, Dp(230));
+        var height = Math.Min(root.Height / 2, Dp(12 + 48 * labels.Count));
+        var popup = new PopupWindow(scroll, width, height, true)
+        {
+            OutsideTouchable = true,
+            Elevation = Dp(12)
+        };
+        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent));
+        popup.DismissEvent += (_, _) =>
+        {
+            menu = null;
+            if (!closing)
+                ShowControls();
+        };
+        choices.ItemSelected += (_, index) =>
+        {
+            activate(index);
+            popup.Dismiss();
+        };
+
+        menu = popup;
+        hideTimer.Stop();
+        var anchorPosition = new int[2];
+        anchor.GetLocationInWindow(anchorPosition);
+        var x = Math.Clamp(anchorPosition[0], 0, Math.Max(0, root.Width - width - root.PaddingRight));
+        var y = above ? anchorPosition[1] - height - Dp(6) : anchorPosition[1] + anchor.Height + Dp(6);
+        popup.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, x,
+            Math.Clamp(y, 0, Math.Max(0, root.Height - height - root.PaddingBottom)));
+    }
+
+    private void ModelChanged(object? sender, PropertyChangedEventArgs args) => Render();
+
+    private void Render()
+    {
+        landscapeControls.Update(model!);
+        portraitControls.Update(model!);
+    }
+
+    void IObserver<PlaybackState>.OnNext(PlaybackState state) =>
+        buffering.Visibility = state.IsBuffering ? ViewStates.Visible : ViewStates.Gone;
+    void IObserver<PlaybackState>.OnError(Exception error) { }
+    void IObserver<PlaybackState>.OnCompleted() { }
+
+    private void ShowError(string message)
+    {
+        if (closing)
+            return;
+
+        var dialog = new Ui.Controls.Dialog(this);
+        dialog.SetContent(message, string.Empty);
+        var ok = new PillButton(this) { Label = "确定" };
+        ok.Click += (_, _) => _ = CloseAsync();
+        dialog.AddAction(ok);
+        root.AddView(dialog, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private async Task CloseAsync()
+    {
+        if (closing)
+            return;
+        closing = true;
+        try
+        {
+            if (host.Engine == engine)
+                await host.CloseAsync();
+        }
+        finally { Finish(); }
+    }
+
+    protected override void OnDestroy()
+    {
+        closing = true;
+        if (model is not null)
+        {
+            playbackSubscription?.Dispose();
+            model.PropertyChanged -= ModelChanged;
+            engine.Failed -= ShowError;
+            engine.VideoSizeChanged -= video.SetVideoSize;
+            menu?.Dismiss();
+            hideTimer.Dispose();
+            orientation.Disable();
+            orientation.Dispose();
+            video.Release();
+            OnBackInvokedDispatcher!.UnregisterOnBackInvokedCallback(back);
+            back.Dispose();
+        }
+        base.OnDestroy();
+    }
+
+    private int Dp(float size) => Dimens.Dp(this, size);
+
+    private View Shade(bool top) => new(this)
+    {
+        Background = ShadeDrawable(top),
+        ImportantForAccessibility = ImportantForAccessibility.No
+    };
+
+    private static GradientDrawable ShadeDrawable(bool top) => new(
+        GradientDrawable.Orientation.TopBottom, top
+            ? [Color.Argb(166, 0, 0, 0), Color.Transparent]
+            : [Color.Transparent, Color.Argb(153, 0, 0, 0)]);
+
+    private sealed class InsetsListener(PlayerActivity activity) : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+    {
+        public WindowInsets OnApplyWindowInsets(View view, WindowInsets insets)
+        {
+            activity.ApplyInsets(insets);
+            return insets;
+        }
+    }
+
+    private sealed class EndFade(View target) : Java.Lang.Object, Java.Lang.IRunnable
+    {
+        public void Run() => target.Visibility = ViewStates.Invisible;
+    }
+
+    private sealed class BackCallback(Action action) : Java.Lang.Object, IOnBackInvokedCallback
+    {
+        public void OnBackInvoked() => action();
+    }
+}

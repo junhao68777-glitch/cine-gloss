@@ -1,0 +1,93 @@
+using Android.Content;
+using ColorStateList = Android.Content.Res.ColorStateList;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Views;
+using Android.Widget;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Presentation.Player;
+
+namespace CineGloss.App.Android.Ui.Controls;
+
+internal sealed class PlaybackIconButton : FrameLayout
+{
+    private readonly ImageView image;
+    private readonly Color tint;
+
+    public PlaybackIconButton(Context context, int size, int iconSize, bool filled = false) : base(context)
+    {
+        tint = filled ? Palette.Background : Palette.Text;
+        var pixels = Dimens.Dp(context, size);
+        LayoutParameters = new ViewGroup.LayoutParams(pixels, pixels);
+        var iconPixels = Dimens.Dp(context, iconSize);
+        image = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        AddView(image, new LayoutParams(iconPixels, iconPixels, GravityFlags.Center));
+
+        var backgrounds = new StateListDrawable();
+        backgrounds.AddState([global::Android.Resource.Attribute.StatePressed],
+            ControlHelpers.Shape(context, filled ? Palette.SecondaryText : Palette.FillSecondary, Dimens.PillRadius));
+        backgrounds.AddState([], ControlHelpers.Shape(context, filled ? Palette.Text : Color.Transparent, Dimens.PillRadius));
+        Background = backgrounds;
+        Clickable = true;
+        Focusable = true;
+        ControlHelpers.AddPressFeedback(this);
+    }
+
+    public void SetIcon(int icon, string label)
+    {
+        image.SetImageResource(icon);
+        image.SetColorFilter(tint);
+        ContentDescription = label;
+    }
+}
+
+internal sealed class PlaybackProgress : LinearLayout
+{
+    private const int Maximum = 10_000;
+    private readonly TextView time;
+    private readonly TextView remaining;
+    private readonly SeekBar seek;
+    private bool dragging;
+
+    public PlaybackProgress(Context context, PlayerViewModel model, Action interacted) : base(context)
+    {
+        Orientation = Orientation.Horizontal;
+        SetGravity(GravityFlags.CenterVertical);
+        time = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
+        remaining = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
+        seek = new SeekBar(context) { Max = Maximum, SplitTrack = false, ContentDescription = "播放进度" };
+        seek.ProgressTintList = ColorStateList.ValueOf(Palette.White);
+        seek.ProgressBackgroundTintList = ColorStateList.ValueOf(Palette.PlaybackProgressTrack);
+        var thumb = ControlHelpers.Shape(context, Palette.White, 8);
+        thumb.SetSize(Dimens.Dp(context, 16), Dimens.Dp(context, 16));
+        seek.SetThumb(thumb);
+        seek.SetPadding(Dimens.Dp(context, 8), 0, Dimens.Dp(context, 8), 0);
+        seek.StartTrackingTouch += (_, _) => { dragging = true; interacted(); };
+        seek.StopTrackingTouch += (_, _) =>
+        {
+            model.SeekTo(model.Duration * (seek.Progress / (double)Maximum));
+            dragging = false;
+            interacted();
+        };
+        seek.ProgressChanged += (_, args) =>
+        {
+            if (args.FromUser && !dragging)
+                model.SeekTo(model.Duration * (args.Progress / (double)Maximum));
+        };
+        var gap = Dimens.Dp(context, 2);
+        AddView(time);
+        AddView(seek, new LayoutParams(0, Dimens.Dp(context, 32), 1) { LeftMargin = gap, RightMargin = gap });
+        AddView(remaining);
+    }
+
+    public void Update(PlayerViewModel model)
+    {
+        time.Text = model.PositionText;
+        remaining.Text = model.RemainingText;
+        seek.Enabled = model.Duration > TimeSpan.Zero;
+        if (!dragging)
+            seek.Progress = seek.Enabled
+                ? (int)Math.Clamp(model.Position / model.Duration * Maximum, 0, Maximum)
+                : 0;
+    }
+}
