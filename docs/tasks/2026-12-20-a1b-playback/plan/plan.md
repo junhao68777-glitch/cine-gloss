@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 暂停于 T02 步骤 5，等待两台设备接入。
 
 ## 开始前用户要做的事
 
@@ -225,7 +225,7 @@
 - 对齐检查不通过：先确认 CMake 目标名（`CMakeLists.txt` 里 `add_library` 的名字）与追加的 `target_link_options` 一致，改正后重跑工作流；两次仍不通过时按第 3 类停下（16 KB 对齐是路线图验收项）。
 - 发布后发现附件有误：`gh release delete <标签> --cleanup-tag --yes` 删除自己建的版本，改正后用下一个 `r<n>` 重新发布。
 
-**结果：** 未完成
+**结果：** 完成。CI 50957936818 通过 arm64-v8a 与 16 KB 对齐检查，AAR 发布为 deps-media3-ffmpeg-1.11.1-r1，依赖下载及错误哈希检查通过。提交 333087e、8335b3a。
 
 ### 实施步骤
 
@@ -326,7 +326,7 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
   - `MediaServerSyncServiceTests`：`Frame_download_failure_does_not_fail_sync`（一张截帧下载抛错，同步仍成功，其余截帧照常保存）。
   - `ConnectServerViewModelTests`：`Locked_out_shows_lockout_text`（密码错误文字为规格依据 B 的原文）。
 - [x] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
-- [ ] **步骤 3：运行测试并提交**：
+- [x] **步骤 3：运行测试并提交**：
 
 ```powershell
 dotnet test --project source/tests/CineGloss.Core.Tests -c Release --filter "FullyQualifiedName~DefaultAudioTrack"
@@ -337,7 +337,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 预期：全部通过。用系统 SDK 运行。
 
-- [ ] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
+- [x] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
 - [ ] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
 - [ ] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
 

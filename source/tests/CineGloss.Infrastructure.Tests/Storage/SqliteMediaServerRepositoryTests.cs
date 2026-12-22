@@ -25,6 +25,41 @@ public sealed class SqliteMediaServerRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void ApplySync_lists_frames_by_item_type()
+    {
+        var server = AddServer();
+        var series = new ServerItem("series", ServerItemType.Series, "Sample Show");
+        var episode = new ServerItem("episode", ServerItemType.Episode, "Episode")
+        {
+            Images = new("still", "fanart", null) { Thumb = "thumb" }
+        };
+        var thumb = Movie() with { Images = new("poster", "fanart", null) { Thumb = "thumb" } };
+        var backdrop = Movie() with { Id = "backdrop", Images = new("poster", "fanart", null) };
+        var noFrame = Movie() with { Id = "no-frame", Images = new("poster", null, null) };
+        var result = servers.ApplySync(server.Id, new(
+            [new(series, MediaKind.Tv), new(thumb, MediaKind.Movie), new(backdrop, MediaKind.Movie), new(noFrame, MediaKind.Movie)],
+            [new(episode, series.Id, "shows"), new(thumb, null, "movies"), new(backdrop, null, "movies"), new(noFrame, null, "movies")]), Now);
+
+        Assert.Collection(result.FramesToFetch,
+            frame => Assert.Equal(("episode", "Primary", "still"), (frame.ItemId, frame.ImageType, frame.Tag)),
+            frame => Assert.Equal(("movie", "Thumb", "thumb"), (frame.ItemId, frame.ImageType, frame.Tag)),
+            frame => Assert.Equal(("backdrop", "Backdrop", "fanart"), (frame.ItemId, frame.ImageType, frame.Tag)));
+    }
+
+    [Fact]
+    public void ApplySync_skips_saved_frame_until_tag_changes()
+    {
+        var server = AddServer();
+        var movie = Movie() with { Images = new("poster", null, null) { Thumb = "old" } };
+        var frame = Assert.Single(SyncMovie(server.Id, movie).FramesToFetch);
+        servers.SaveMediaFrame(frame.MediaId, $"srv-{server.ServerId}-{movie.Id}-frame-old.jpg");
+
+        Assert.Empty(SyncMovie(server.Id, movie).FramesToFetch);
+        var changed = movie with { Images = movie.Images with { Thumb = "new" } };
+        Assert.Equal(frame with { Tag = "new" }, Assert.Single(SyncMovie(server.Id, changed).FramesToFetch));
+    }
+
+    [Fact]
     public void Apply_sync_attaches_to_local_title_with_same_tmdb()
     {
         var local = AddLocal("Sample.Show.S01E01.mkv", MediaKind.Tv);

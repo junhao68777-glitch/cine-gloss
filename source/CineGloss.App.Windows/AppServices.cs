@@ -99,7 +99,7 @@ internal sealed class AppServices : IDisposable
                     new ServerStatus(server.Id, server.ServerId, server.Name, server.Kind, server.State)));
                 return states;
             })
-            .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, services.GetRequiredService<IMediaServerRepository>()))
+            .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, paths.FramesDirectory, services.GetRequiredService<IMediaServerRepository>()))
             .AddSingleton<ServerPlaybackReporter>()
             .AddSingleton<IPendingProgressReplayer>(services => services.GetRequiredService<ServerPlaybackReporter>())
             .AddSingleton<IPlaybackReporter>(services => services.GetRequiredService<ServerPlaybackReporter>())

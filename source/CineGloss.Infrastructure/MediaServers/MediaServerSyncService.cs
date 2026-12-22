@@ -33,6 +33,7 @@ public sealed class MediaServerSyncService(IMediaServerRepository repository, IM
             var batch = await ReadBatchAsync(client, connection, libraries, readItems, ct).ConfigureAwait(false);
             applied = repository.ApplySync(serverRowId, batch, clock.UtcNow);
             await images.SaveAsync(client, connection, server.ServerId, applied.ImagesToFetch, ct).ConfigureAwait(false);
+            await images.SaveFramesAsync(client, connection, server.ServerId, applied.FramesToFetch, ct).ConfigureAwait(false);
             foreach (var item in applied.Progress)
             {
                 var decision = ProgressConflictResolver.Resolve(history.Find(item.MediaId), repository.GetPushedUtc(item.MediaId), item.UserData);

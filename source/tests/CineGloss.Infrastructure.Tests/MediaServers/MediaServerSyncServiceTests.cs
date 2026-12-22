@@ -27,7 +27,7 @@ public sealed class MediaServerSyncServiceTests : IDisposable
         info = repository.Upsert(new(new(ServerKind.Jellyfin, "http://nas.invalid", "nas", "NAS", "12.4"), "u", "User", "fake"), Now);
         repository.SaveLibraries(info.Id, [new("movies", "Movies", MediaKind.Movie, 0, true), new("shows", "Shows", MediaKind.Tv, 0, true)]);
         runner = new MediaServerSyncService(repository, server, new Secrets(), history, states,
-            new ServerImageCache(Path.Combine(directory, "art"), repository), new EmptyPendingProgressReplayer(), new Clock(), new Log());
+            new ServerImageCache(Path.Combine(directory, "art"), Path.Combine(directory, "frames"), repository), new EmptyPendingProgressReplayer(), new Clock(), new Log());
     }
 
     [Fact]
@@ -47,6 +47,22 @@ public sealed class MediaServerSyncServiceTests : IDisposable
         var imported = Assert.Single(history.List());
         Assert.True(imported.FromOtherDevice);
         Assert.Equal(TimeSpan.FromMinutes(1), imported.Record.Position);
+    }
+
+    [Fact]
+    public async Task Frame_download_failure_does_not_fail_sync()
+    {
+        server.IncludeFrames = true;
+        server.FailFirstFrame = true;
+        Assert.Equal(ServerState.Online, (await Sync()).State);
+
+        var frames = Path.Combine(directory, "frames");
+        Assert.False(File.Exists(Path.Combine(frames, "srv-nas-e1-frame-still.jpg")));
+        Assert.True(File.Exists(Path.Combine(frames, "srv-nas-e2-frame-still.jpg")));
+
+        server.FailFirstFrame = false;
+        Assert.Equal(ServerState.Online, (await Sync()).State);
+        Assert.True(File.Exists(Path.Combine(frames, "srv-nas-e1-frame-still.jpg")));
     }
 
     [Fact]
@@ -93,6 +109,8 @@ public sealed class MediaServerSyncServiceTests : IDisposable
     private sealed class FakeServer : IMediaServerClient, IMediaServerClients
     {
         public int ImageDownloads { get; private set; }
+        public bool IncludeFrames { get; set; }
+        public bool FailFirstFrame { get; set; }
         public MediaServerError? PageError { get; set; }
         public ServerKind Kind => ServerKind.Jellyfin;
         public IMediaServerClient Get(ServerKind kind) => this;
@@ -107,16 +125,22 @@ public sealed class MediaServerSyncServiceTests : IDisposable
             {
                 ServerItemType.Series => new([new("series", ServerItemType.Series, "Sample Show")], 1),
                 ServerItemType.Episode => new(Enumerable.Range(1, 3).Select(index => new ServerItem($"e{index}", ServerItemType.Episode, $"Episode {index}")
-                { SeriesId = "series", SeasonNumber = 1, EpisodeNumber = index }).ToArray(), 3),
+                {
+                    SeriesId = "series", SeasonNumber = 1, EpisodeNumber = index,
+                    Images = new(IncludeFrames ? "still" : null, null, null)
+                }).ToArray(), 3),
                 _ when query.StartIndex == 0 => new([new ServerItem("one", ServerItemType.Movie, "First")
                 { Images = new("poster", null, null), UserData = new(TimeSpan.FromMinutes(1).Ticks, false, Now) }], 501),
                 _ => new([new("two", ServerItemType.Movie, "Second")], 501)
             });
         }
-        public Uri ImageUri(ServerConnection c, string itemId, string imageType, string tag, int maxWidth) => new("http://nas.invalid/image");
+        public Uri ImageUri(ServerConnection c, string itemId, string imageType, string tag, int maxWidth) => new($"http://nas.invalid/image/{itemId}/{maxWidth}");
         public Task<Stream> DownloadAsync(ServerConnection c, Uri uri, CancellationToken ct)
         {
-            ImageDownloads++;
+            if (FailFirstFrame && uri.AbsolutePath == "/image/e1/480")
+                throw new MediaServerException(MediaServerError.Failed);
+            if (!IncludeFrames)
+                ImageDownloads++;
             return Task.FromResult<Stream>(new MemoryStream([0]));
         }
         public Task<ServerSession> LoginAsync(ServerEndpoint endpoint, string userName, string password, CancellationToken ct) => throw new NotSupportedException();

@@ -13,6 +13,7 @@ public interface IMediaServerRepository
     void SetState(long serverRowId, ServerState state, DateTimeOffset utc);
     ServerSyncApplied ApplySync(long serverRowId, ServerSyncBatch batch, DateTimeOffset utc);
     void SaveTitleImages(long titleId, string? posterFile, string? backdropFile, string? logoFile, string tagsSignature);
+    void SaveMediaFrame(string mediaId, string frameFile);
     string? GetTitleImageSignature(long titleId);
     void ApplyRemoteProgress(string mediaId, WatchRecord record);
     DateTimeOffset? GetPushedUtc(string mediaId);

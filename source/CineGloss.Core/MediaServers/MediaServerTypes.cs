@@ -34,7 +34,10 @@ public sealed record ServerMediaStream(int Index, string Type, string? Codec, st
     int? Channels, string? Path);
 public sealed record ServerMediaSource(string Id, string? Container, long? Size, IReadOnlyList<ServerMediaStream> Streams);
 public sealed record ServerUserData(long PlaybackPositionTicks, bool Played, DateTimeOffset? LastPlayedDate);
-public sealed record ServerImageTags(string? Primary, string? Backdrop, string? Logo);
+public sealed record ServerImageTags(string? Primary, string? Backdrop, string? Logo)
+{
+    public string? Thumb { get; init; }
+}
 
 public sealed record ServerItem(string Id, ServerItemType Type, string Name)
 {
@@ -65,7 +68,7 @@ public enum PlaybackEvent { Started, Progress, Stopped }
 public sealed record PlaybackReport(PlaybackEvent Event, string ItemId, string MediaSourceId, long PositionTicks,
     bool IsPaused, string PlaySessionId);
 
-public enum MediaServerError { Unreachable, NotMediaServer, TooOld, BadCredentials, Unauthorized, Failed }
+public enum MediaServerError { Unreachable, NotMediaServer, TooOld, BadCredentials, Unauthorized, Failed, LockedOut }
 public sealed class MediaServerException(MediaServerError error, string? detail = null)
     : Exception(detail ?? error.ToString())
 {
@@ -78,9 +81,10 @@ public sealed record ServerTitleWrite(ServerItem Item, MediaKind Kind);
 public sealed record ServerMediaWrite(ServerItem Item, string? SeriesItemId, string LibraryId);
 public sealed record ServerSyncBatch(IReadOnlyList<ServerTitleWrite> Titles, IReadOnlyList<ServerMediaWrite> Media);
 public sealed record ServerTitleImages(long TitleId, string ItemId, ServerImageTags Tags);
+public sealed record ServerFrameImage(string MediaId, string ItemId, string ImageType, string Tag);
 public sealed record RemoteProgress(string MediaId, ServerUserData UserData, TimeSpan? Duration);
 public sealed record ServerSyncApplied(int Added, int Updated, int Missing,
-    IReadOnlyList<ServerTitleImages> ImagesToFetch, IReadOnlyList<RemoteProgress> Progress);
+    IReadOnlyList<ServerTitleImages> ImagesToFetch, IReadOnlyList<RemoteProgress> Progress, IReadOnlyList<ServerFrameImage> FramesToFetch);
 public sealed record PendingProgress(string MediaId, string ItemId, string MediaSourceId, TimeSpan Position,
     bool Completed, DateTimeOffset RecordedUtc);
 public sealed record ServerMediaRef(string MediaId, long ServerRowId, string ItemId, string MediaSourceId,

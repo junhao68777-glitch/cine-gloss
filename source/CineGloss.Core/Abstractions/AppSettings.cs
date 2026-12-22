@@ -40,6 +40,7 @@ public sealed record AppSettings
 public sealed record MediaServerSettings
 {
     public string? DeviceId { get; init; }
+    public bool AskBeforeMeteredPlayback { get; init; } = true;
 }
 
 public sealed record UpdateSettings
