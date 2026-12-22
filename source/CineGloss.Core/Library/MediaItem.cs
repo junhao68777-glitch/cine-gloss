@@ -12,6 +12,7 @@ public sealed record TitleBinding(
 public sealed record MediaItem(string Id, string Path, long Size, DateTimeOffset LastWriteTimeUtc, string Title)
 {
     public long? ServerId { get; init; }
+    public string? FrameFile { get; init; }
     public MediaIdentification? Identification { get; init; }
     public TitleBinding? Binding { get; init; }
 }

@@ -246,12 +246,13 @@ internal sealed class AppServices : IDisposable
                 var queue = services.GetRequiredService<TranslationQueue>();
                 var images = services.GetRequiredService<LibraryImages>();
                 var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
+                var items = services.GetRequiredService<IMediaItemRepository>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(),
                     services.GetRequiredService<IMediaAvailability>(),
                     TimeZoneInfo.Local,
                     id => TranslationText.VideoStatus(queue.StatusOf(id, choices.Find(id)?.TrackId)),
-                    id => images.Frame($"{id}.jpg"),
+                    id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     services.GetRequiredService<MediaServerStates>(),
                     services.GetRequiredService<IClock>());
             })

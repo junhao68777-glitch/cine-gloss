@@ -120,7 +120,7 @@ public sealed class HomeViewModel(
     {
         var episodeText = string.Join(" · ", new[] { w.ServerName, EpisodeText(w.Season, w.Episode) }.OfType<string>());
         return new WideCardItem(w.Item.Id, w.Item.Path, w.Title, episodeText, Progress(w.Record),
-            images.Frame($"{w.Item.Id}.jpg"), TitleStatus.ForFile(statusOf(w.Item.Id)))
+            images.Frame(w.Item.FrameFile ?? $"{w.Item.Id}.jpg"), TitleStatus.ForFile(statusOf(w.Item.Id)))
         {
             Footer = WatchFooter(w),
             IsOffline = w.IsOffline
@@ -138,7 +138,7 @@ public sealed class HomeViewModel(
         var (big, local) = Titles(w.Title, w.Detail?.Summary.OriginalTitle);
         return new HeroItem(w.Detail?.Summary.Id, w.Item.Id, w.Item.Path, "继续观看", big, local,
             images.Cached(w.Detail?.LogoFile),
-            images.Backdrop(w.Detail?.BackdropFile) ?? images.Frame($"{w.Item.Id}.jpg"),
+            images.Backdrop(w.Detail?.BackdropFile) ?? images.Frame(w.Item.FrameFile ?? $"{w.Item.Id}.jpg"),
             meta, TitleStatus.ForFile(statusOf(w.Item.Id)), Progress(w.Record), WatchFooter(w));
     }
 

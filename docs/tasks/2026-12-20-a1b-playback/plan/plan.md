@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
-**计划状态：** 暂停于 T02 步骤 5，等待两台设备接入。
+**计划状态：** 执行中
 
 ## 开始前用户要做的事
 
@@ -109,7 +109,7 @@
 
 ## 全局约束
 
-- 共享项目不引用安卓 API；共享改动只有 T02 列出的几处，跑 Windows 相关测试。Windows 宿主只改 `AppServices.cs` 里 `ServerImageCache` 的构造参数（Windows 是否改用新的默认音轨规则另行决定）。
+- 共享项目不引用安卓 API；共享改动只有 T02 列出的几处，跑 Windows 相关测试。Windows 宿主只改 `AppServices.cs` 里 `ServerImageCache` 的构造参数和最近观看的取图回调（Windows 是否改用新的默认音轨规则另行决定）。
 - 页面只用 A1a 的 `Ui/Theme` 和 `Ui/Controls`；缺控件时先加进 `Ui/Controls`。界面以原型 CSS 的数值为准（px 对应 dp），原型与产品设计文档不同时以文档为准；不得用“样片资料少”解释差异。
 - ExoPlayer 只在主线程访问，其他线程的调用经 `IUiDispatcher` 转过去。认证信息只放请求头，不放 URL。
 - 日志不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
@@ -247,8 +247,8 @@
 **Files：**
 
 - Create：`source/CineGloss.Core/Playback/DefaultAudioTrack.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureClassifier.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureTypes.cs`、`source/tests/CineGloss.Core.Tests/Playback/DefaultAudioTrackTests.cs`、`source/tests/CineGloss.Presentation.Tests/Player/PlayerGestureClassifierTests.cs`
-- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`；`source/CineGloss.Core/MediaServers/MediaServerTypes.cs`、`IMediaServerRepository.cs`；上表 T02 的 Infrastructure、Presentation 文件；`source/CineGloss.App.Android/AppServices.cs`、`source/CineGloss.App.Windows/AppServices.cs`（只改 `ServerImageCache` 的构造参数）；`source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs`
-- Test：上面两个新测试文件，加上 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`、`ConnectServerViewModelTests`
+- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`、`source/CineGloss.Core/Library/MediaItem.cs`；`source/CineGloss.Core/MediaServers/MediaServerTypes.cs`、`IMediaServerRepository.cs`；上表 T02 的 Infrastructure、Presentation 文件；`source/CineGloss.Infrastructure/Storage/SqliteMediaItemRepository.cs`、`source/CineGloss.Presentation/Library/HomeViewModel.cs`；`source/CineGloss.App.Android/AppServices.cs`、`source/CineGloss.App.Windows/AppServices.cs`（Windows 只改 `ServerImageCache` 的构造参数和最近观看的取图回调）；`source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs`
+- Test：上面两个新测试文件，加上 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`、`ConnectServerViewModelTests`、`source/tests/CineGloss.Infrastructure.Tests/Storage/SqliteMediaItemRepositoryTests.cs`、`source/tests/CineGloss.Presentation.Tests/Library/HomeViewModelTests.cs`
 - 允许写入：上述文件；`docs/tasks/2026-12-20-a1b-playback/acceptance.md`（步骤 6 的结果）。
 - 禁止写入：Windows 宿主的其余文件。
 
@@ -304,7 +304,7 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
 
 **失败与回滚：** 修复后重跑本任务检查。步骤 6 的 Emby 登录再次失败时，先看 Emby 日志里登录请求的结果（只看结果，不记录请求头）：是密码错误或锁定就请用户核对密码再试一次，仍失败记为未验证；是应用的问题就修复后重测。
 
-**结果：** 未完成
+**结果：** 双机首轮发现首页继续观看和最近观看仍按旧文件名取图，T02 补上读取媒体条目的截帧文件名并保留旧文件名回退。
 
 ### 实施步骤
 
@@ -338,7 +338,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 预期：全部通过。用系统 SDK 运行。
 
 - [x] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
-- [ ] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
+- [x] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
 - [ ] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
 
 ## T03：Media3 引擎和播放器宿主
