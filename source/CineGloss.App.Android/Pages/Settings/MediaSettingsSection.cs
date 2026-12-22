@@ -5,6 +5,7 @@ using Android.Widget;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.MediaServers;
 
@@ -13,13 +14,15 @@ namespace CineGloss.App.Android.Pages.Settings;
 internal sealed class MediaSettingsSection : LinearLayout
 {
     private readonly MediaServerListViewModel model;
+    private readonly ISettingsStore settings;
     private readonly Action<ServerConnectRequest> connect;
     private readonly Action<MediaServerRowItem> confirmDisconnect;
 
-    public MediaSettingsSection(Context context, MediaServerListViewModel model,
+    public MediaSettingsSection(Context context, MediaServerListViewModel model, ISettingsStore settings,
         Action<ServerConnectRequest> connect, Action<MediaServerRowItem> confirmDisconnect) : base(context)
     {
         this.model = model;
+        this.settings = settings;
         this.connect = connect;
         this.confirmDisconnect = confirmDisconnect;
         Orientation = Orientation.Vertical;
@@ -60,6 +63,26 @@ internal sealed class MediaSettingsSection : LinearLayout
         {
             TopMargin = Dimens.Dp(Context!, Dimens.Space12)
         });
+        AddMeteredPlaybackSetting();
+    }
+
+    private void AddMeteredPlaybackSetting()
+    {
+        var group = new SettingsGroup(Context!);
+        string CurrentValue() => settings.Current.MediaServer.AskBeforeMeteredPlayback ? "每次询问" : "直接播放";
+        var value = ControlHelpers.Text(Context!, CurrentValue(), TextRole.Meta);
+        group.AddRow("用移动数据播放服务器影片", "原始文件很大，一集可能有几 GB", value, () =>
+        {
+            settings.Update(current => current with
+            {
+                MediaServer = current.MediaServer with
+                {
+                    AskBeforeMeteredPlayback = !current.MediaServer.AskBeforeMeteredPlayback
+                }
+            });
+            value.Text = CurrentValue();
+        });
+        AddRow(group);
     }
 
     private void AddServer(MediaServerRowItem server)

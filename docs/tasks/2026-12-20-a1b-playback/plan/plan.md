@@ -454,7 +454,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误，手势手感和位置跳转留待 T08 双机检查，提交 0165f68。
 
 ### 实施步骤
 
@@ -468,7 +468,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 **Files：**
 
 - Create：`Player/MeteredNetworkPrompt.cs`
-- Modify：T04 打开播放的路径（打开前询问）、A1a 的 `Pages/Settings/MediaSettingsSection.cs`（加设置行）、`AndroidManifest.xml`（`ACCESS_NETWORK_STATE` 若 A1a 未加）
+- Modify：`AppServices.cs`（打开前询问）、`Pages/Settings/MediaSettingsSection.cs`（设置行）、`Pages/Settings/SettingsPage.cs`（传入设置服务）、`Ui/Controls/OverlayControls.cs`（对话框复选框）
 - Test：编译；在 T08 由用户在手机上检查
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目（设置属性已在 T02 加好）。
@@ -481,9 +481,9 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：询问框**：用 `Ui/Controls.Dialog`，文字和按钮同 UX-AND-11；勾选“不再询问”后点“播放”时把设置改为假。
-- [ ] **步骤 2：设置行**：值在“每次询问”“直接播放”之间切换。
-- [ ] **步骤 3：编译并提交**：两种构建都成功。
+- [x] **步骤 1：询问框**：用 `Ui/Controls.Dialog`，文字和按钮同 UX-AND-11；勾选“不再询问”后点“播放”时把设置改为假。
+- [x] **步骤 2：设置行**：值在“每次询问”“直接播放”之间切换。
+- [x] **步骤 3：编译并提交**：两种构建都成功。
 
 ## T08：样片和测试库、集成检查、用户检查、文档登记、PR
 

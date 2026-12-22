@@ -4,6 +4,7 @@ using Android.Widget;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Settings;
@@ -119,7 +120,7 @@ internal sealed class SettingsPage : FrameLayout
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
         right.AddView(active == "media"
-            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), connect, ShowDisconnect)
+            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect)
             : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory),
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
         columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));

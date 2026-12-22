@@ -148,6 +148,12 @@ internal sealed class AppServices : IDisposable
             var launch = Get<PlaybackLauncher>().Prepare(path, fromStart);
             if (launch is LaunchResult.Ready ready)
             {
+                if (ready.Session.Source is ServerVideoSource remote &&
+                    !await MeteredNetworkPrompt.ConfirmAsync(activity, Get<ISettingsStore>(), remote.Media.Size))
+                    return;
+                if (activity.IsFinishing || activity.IsDestroyed)
+                    return;
+
                 await host.OpenAsync(ready.Session);
                 if (activity.IsFinishing || activity.IsDestroyed)
                 {
