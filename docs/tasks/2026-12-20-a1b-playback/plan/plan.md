@@ -23,13 +23,13 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a1b`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a1b/playback`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a1b/playback`；基线：89a8e6d
 
 **本计划：** 以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 开始前用户要做的事
 
@@ -229,7 +229,7 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：构建脚本**：在 `android.ndkVersion` 那一行之后再追加 `android.defaultConfig.ndk.abiFilters.add("arm64-v8a")`；向 `$module/src/main/jni/CMakeLists.txt` 末尾追加 `target_link_options(<目标名> PRIVATE "-Wl,-z,max-page-size=16384")`；在输出目录的检查段加：用 NDK 的 `llvm-readelf -lW` 读 `libffmpegJNI.so`，每个 `LOAD` 行的对齐列都是 `0x4000`，否则退出码 1；确认 AAR 里的 `jni/` 只有 `arm64-v8a`。
+- [x] **步骤 1：构建脚本**：在 `android.ndkVersion` 那一行之后再追加 `android.defaultConfig.ndk.abiFilters.add("arm64-v8a")`；向 `$module/src/main/jni/CMakeLists.txt` 末尾追加 `target_link_options(<目标名> PRIVATE "-Wl,-z,max-page-size=16384")`；在输出目录的检查段加：用 NDK 的 `llvm-readelf -lW` 读 `libffmpegJNI.so`，每个 `LOAD` 行的对齐列都是 `0x4000`，否则退出码 1；确认 AAR 里的 `jni/` 只有 `arm64-v8a`。
 - [ ] **步骤 2：在 CI 编译**：提交步骤 1，推送分支，等 `android-ffmpeg` 工作流完成（时间上限 60 分钟），`gh run download <run> -n media3-decoder-ffmpeg -D tmp/media3-ffmpeg`。
 - [ ] **步骤 3：发布**：按“执行授权”建预发布版本并上传五个文件；用 `gh release view <标签> --json assets` 确认五个附件都在、AAR 的大小与本地一致。
 - [ ] **步骤 4：锁定和下载**：`Get-Deps.ps1` 的 `ValidateSet` 加 `android`；`deps.lock.json` 加锁定项，`url` 是附件的下载地址，`size` 和 `sha256` 取本地文件；运行 `./scripts/Get-Deps.ps1 -Purpose android` 成功。
