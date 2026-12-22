@@ -25,7 +25,7 @@
 
 **任务分支与基线：** `a1b/playback`；基线：未建立（执行开始时填实际短 SHA）
 
-**本计划：** 合并前在 `E:\watch\tmp\worktrees\a1-design\docs\tasks\2026-12-20-a1b-playback\plan\plan.md`；合并到 `main` 后以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
+**本计划：** 以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
@@ -35,7 +35,7 @@
 
 1. A1a 已合并到 `main`（执行者在“开始执行”时检查 `origin/main` 里有 `source/CineGloss.App.Android/Shell/PageHost.cs`，没有就按第 3 类停下）。`E:\watch\tmp\worktrees\android-a1a` 还在，里面的 `tmp/a1a-servers/` 是本计划用的测试服务器数据，A1b 完成前不要删除它。
 2. 防火墙规则“CineGloss test servers 8096”还在（A1a 计划“开始前”第 1 项）。没有它就不能启动 Emby。
-3. T08 步骤 3 由用户在 Emby 的网页里新建一个测试库（约 3 分钟），并在两台设备上登录 Emby（A1a 没登录过时）。Jellyfin 的媒体库由执行者改，不需要用户。
+3. 准备好 Emby 测试服务器 `cgtest` 的密码（A1a 时输错几次被临时锁定，原因是不知道密码）。T02 步骤 6 由用户在两台设备上登录 Emby（约 10 分钟）；T08 步骤 3 由用户在 Emby 的网页里新建一个测试库（约 3 分钟）。Jellyfin 的媒体库由执行者改，不需要用户。
 4. 可选，影响 TrueHD 实片检查：在 `D:\迅雷云盘\` 下新建文件夹 `Mad Max Fury Road (2015)`，把 `Mad.Max.Fury.Road.2015.2160p.BluRay.REMUX.4K.UltraHD.HEVC.HDR.TrueHD.Atmos.7.1.mkv` 移进去（同一个盘，瞬间完成）。不做的话 TrueHD 只用合成样片检查，实片一项记为未验证。原因：把单个文件加进测试服务器的媒体库需要管理员权限才能建文件链接，文件夹链接不需要。
 5. 两台设备用 USB 接到电脑，亮屏、解锁、插电，音量调到能听见。
 6. 在 T08 的用户检查时段在场（约 60 分钟）：看画面、听声音、试手势、锁屏和解锁、手机切到移动数据。手机上需要一副有线或蓝牙耳机，还需要另一部手机打电话过来（没有就用语音消息代替来电）。
@@ -96,6 +96,12 @@
 - **亮度和音量**：亮度改 `Window.Attributes.ScreenBrightness`，退出播放页时设回 `-1`（跟随系统）；音量改 `AudioManager.STREAM_MUSIC`，按 `GetStreamMaxVolume` 换算。调节时画面中间显示图标和百分比，松手 0.8 秒后淡出。
 - **移动数据**：打开服务器影片前，`ConnectivityManager.GetNetworkCapabilities(ActiveNetwork)` 有 `TransportCellular` 且没有 `TransportWifi`、`TransportEthernet` 时询问（UX-AND-11 原文）。文件大小来自 `ServerVideoSource.Media.Size`，按“约 x.x GB”（小于 1 GB 时“约 n MB”）显示；大小未知时只写“正在使用移动数据。”。“不再询问”存进共享设置 `MediaServerSettings.AskBeforeMeteredPlayback`（布尔，默认真）；设置 → 媒体库加一行“用移动数据播放服务器影片”，值“每次询问”或“直接播放”，说明“原始文件很大，一集可能有几 GB”（原型原文）。
 - **网络慢和解码慢分开记录**：每 30 秒和关闭时写一条 `playback.stats`：`rebuffers`（进入缓冲的次数，开头那次不算）、`rebuffer_ms`、`dropped`（`OnDroppedVideoFrames` 累计）、`underruns`（`OnAudioUnderrun` 次数）、`bandwidth_kbps`（最近一次 `OnBandwidthEstimate`）、`video_decoder`、`audio_decoder`。判断：有缓冲而掉帧少，记为“网络读不够快”；没有缓冲而掉帧多或音频欠载，记为“解码跟不上”。打开耗时写 `playback.first_frame ms=<从调用 OpenAsync 到 OnRenderedFirstFrame>`。
+- **服务器影片的截帧**（A1a 遗留：继续观看、剧集行、最近观看只有纯色占位）：服务器上的每个媒体条目也要有截帧，写进 `media_item.frame_file`，浏览页按现有规则读 `Cache\frames\`。
+  - 来源：剧集的一集用该集条目的 `Primary`（服务器的集剧照，16:9）；电影用 `Thumb`，没有时用第一张 `Backdrop`；都没有时保持为空，仍显示占位。
+  - 下载 `maxWidth=480`，文件名 `srv-<服务器 Id>-<条目 ID>-frame-<tag>.jpg`（各段沿用 `ServerImageCache.SafeSegment`），放 `Cache\frames\`；与作品图片共用每台服务器最多 4 个同时下载、先写临时文件再改名的做法。标签变了文件名就变，只有存的文件名与应有的不同时才下载；离线时继续用已有文件。
+  - Windows 和安卓共用这段代码，两端一起生效；本机文件的截帧不变（`MediaProbeWorker` 本来就跳过 `server_id` 不为空的条目）。
+- **账户被锁定**（A1a 遗留：Emby 锁定账户后返回 403，应用写成“连不上这个地址”）：登录请求返回 403 时报 `MediaServerError.LockedOut`，密码框下写“这个账户暂时被服务器锁定了，通常是密码输错次数太多。等几分钟再试，或请服务器管理员解除锁定。”。登录以外的请求返回 403 不变。
+- **设置子页返回键**（A1a `ui-parity.md` 的 P15）：手机设置子页的返回键现在因左负边距只露出 36 × 48 dp；去掉负边距，可点区域为完整的 48 × 48 dp，图标在屏幕上的位置不变（标题行的左内边距相应减 12 dp）。
 - **自检包的调试入口**（`#if CINEGLOSS_SELFTEST`，加在 A1a 的入口旁边）：
   - `cg_play=<片名中的一段>`，可选 `cg_episode=<季>x<集>`：在媒体库里找到第一条匹配的影片或剧集，走和点“播放”相同的路径打开播放页。
   - `cg_audio=<轨号>`：打开后手动选第 n 条音轨，用来测“手动换轨后不再自动改”。
@@ -103,7 +109,7 @@
 
 ## 全局约束
 
-- 共享项目不引用安卓 API；共享改动只有 T02 列出的三处，跑 Windows 相关测试。Windows 宿主不改（Windows 是否改用新的默认音轨规则另行决定）。
+- 共享项目不引用安卓 API；共享改动只有 T02 列出的几处，跑 Windows 相关测试。Windows 宿主只改 `AppServices.cs` 里 `ServerImageCache` 的构造参数（Windows 是否改用新的默认音轨规则另行决定）。
 - 页面只用 A1a 的 `Ui/Theme` 和 `Ui/Controls`；缺控件时先加进 `Ui/Controls`。界面以原型 CSS 的数值为准（px 对应 dp），原型与产品设计文档不同时以文档为准；不得用“样片资料少”解释差异。
 - ExoPlayer 只在主线程访问，其他线程的调用经 `IUiDispatcher` 转过去。认证信息只放请求头，不放 URL。
 - 日志不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
@@ -114,7 +120,7 @@
   - 安卓工具链：同 A1a。
   - 测试服务器和真实片源：见规格依据 A“测试片源”。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
-- 验证强度：个人项目，单人使用；两台设备上的数据可以清掉重装；测试服务器只在本机。验证只使用各任务列出的命令与判据；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、播放、截图集中在 T08；听感、观感、手感写进用户检查清单。
+- 验证强度：个人项目，单人使用；两台设备保留现有数据和服务器登录，只覆盖安装，不清数据、不卸载；测试服务器只在本机。验证只使用各任务列出的命令与判据；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、播放、截图集中在 T08；听感、观感、手感写进用户检查清单。
 - **A0 的教训**：
   - 每项设备检查有时间上限（写在步骤里），超时按失败处理，失败项只重跑一次。
   - 连续播放最长 20 分钟。
@@ -150,6 +156,7 @@
 | 4K REMUX 码率超过 USB 转发的带宽 | 能播但会缓冲；`playback.stats` 记为网络读不够快，不当成解码失败 | T03 的统计；T08 步骤 5 |
 | 解锁时系统把页面转成竖屏再转回 | 不重建播放器，不重新打开视频 | T04 的 `ConfigChanges` 和 `PlayerHost`；T08 步骤 6 的 `playback.open` 计数 |
 | 从系统边缘开始的滑动 | 不触发进度、亮度、音量，留给系统返回手势 | T02 测试 `Edge_touch_is_left_to_system`；用户检查第 5 项 |
+| 服务器条目没有任何可用图片，或图片下载失败 | 截帧保持为空，显示占位；下次同步再试，不影响同步结果 | T02 测试 `ApplySync_lists_frames_by_item_type`；步骤 6 截图 |
 | 发布了 AAR 但锁定文件的哈希写错 | `Get-Deps` 校验失败，构建中止，不会用错文件 | T01 步骤 6 |
 
 ## 文件职责
@@ -165,6 +172,11 @@
 | `source/CineGloss.Presentation/Player/Touch/PlayerGestureClassifier.cs` 等 | 手势分类 | T02 |
 | `source/tests/CineGloss.Core.Tests/Playback/DefaultAudioTrackTests.cs` | 选轨测试 | T02 |
 | `source/tests/CineGloss.Presentation.Tests/Player/PlayerGestureClassifierTests.cs` | 手势测试 | T02 |
+| `source/CineGloss.Infrastructure/MediaServers/ServerImageCache.cs`、`MediaServerSyncService.cs` | 下载服务器截帧 | T02 |
+| `source/CineGloss.Infrastructure/Storage/SqliteMediaServerRepository.cs` | 列出要下载的截帧、保存截帧文件名 | T02 |
+| `source/CineGloss.Infrastructure/MediaServers/Http/MediaBrowserClient.cs` | 读 `Thumb` 标签；登录 403 报锁定 | T02 |
+| `source/CineGloss.Presentation/MediaServers/ConnectServerViewModel.cs` | 锁定提示文字 | T02 |
+| `source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs` | 手机设置子页返回键 | T02 |
 | `source/CineGloss.App.Android/Playback/Media3PlaybackEngine.cs` | `IPlaybackEngine` 实现 | T03 |
 | `source/CineGloss.App.Android/Playback/PlaybackStats.cs` | 缓冲、掉帧、欠载、打开耗时 | T03 |
 | `source/CineGloss.App.Android/Playback/PlayerHost.cs` | 持有当前播放器，跨 Activity | T03、T04 |
@@ -179,7 +191,7 @@
 | 任务 | 交付物 | 前置依赖 | 文件／写入边界 |
 | --- | --- | --- | --- |
 | T01 | 16 KB 对齐的 AAR 已发布、锁定并接入工程 | 无 | 构建脚本、锁定文件、Get-Deps、ci.yml、csproj、许可说明 |
-| T02 | 默认音轨、手势分类、移动数据设置项 | 无 | Core、Presentation 和测试中上表列出的文件 |
+| T02 | 默认音轨、手势分类、移动数据设置项；服务器截帧、账户锁定提示、设置返回键；Emby 补测 | 无 | Core、Presentation、Infrastructure 和测试中上表列出的文件，两端 `AppServices.cs`，`SettingsPage.cs` |
 | T03 | Media3 引擎和播放器宿主 | T01、T02 | `Playback/` |
 | T04 | 播放页 | T03 | `Player/`（除 T05～T07 的文件）、`TitleDetailPage` 回调、`AppServices.cs` |
 | T05 | 暂停规则、续播、历史、写回进度、重连 | T04 | `Player/PausePolicy.cs`、`PlayerActivity.cs` 的接线 |
@@ -224,21 +236,21 @@
 - [ ] **步骤 5：工程和 CI**：`Directory.Packages.props` 登记 `Xamarin.AndroidX.Media3.ExoPlayer` 1.11.1；csproj 加 `PackageReference` 和 `<AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />`，加一个构建前目标，文件不存在时报错 “Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android.”；`ci.yml` 的 `android` 任务在构建前运行 `pwsh ./scripts/Get-Deps.ps1 -Purpose android`。
 - [ ] **步骤 6：许可说明并提交**：`THIRD-PARTY-NOTICES.md` 在第 5 节之后加“安卓版”一节（原第 6 节顺延，核对仓库里指向这些标题的链接）：Media3（Apache-2.0）、Media3 FFmpeg 解码模块（Apache-2.0）及其中的 FFmpeg（LGPL 2.1 或更高版本，提交号，预发布版本的地址里有对应源码说明）、AndroidX 程序库（Apache-2.0）。不放进第 3 节的 NuGet 表格（那张表由 Windows 的组件核对检查）。安卓构建成功，`deps.lock.json` 的 `sha256` 改错一位时 `Get-Deps` 报校验失败（检查后改回）。
 
-## T02：默认音轨、手势分类、移动数据设置项
+## T02：共享规则和 A1a 遗留修正
 
-**目标与验收：** 三处共享改动各有规则测试；Windows 相关测试不受影响。
+**目标与验收：** 默认音轨、手势分类、移动数据设置项、服务器截帧、账户锁定各有规则测试；Windows 相关测试不受影响。两台设备上 Jellyfin 的剧集行、继续观看、最近观看显示服务器剧照，设置子页返回键为 48 × 48 dp；Emby 在两台设备上登录、选库、同步和浏览（补 A1a 未验证项）。
 
-**依赖与已知事实：** 规格依据 B 的“默认音轨”“手势分类”“移动数据”。
+**依赖与已知事实：** 规格依据 B 的“默认音轨”“手势分类”“移动数据”“服务器影片的截帧”“账户被锁定”“设置子页返回键”。A1a 的 `ui-parity.md` 和 `acceptance.md` 在 `docs/tasks/2026-12-20-a1a-server-library/`。
 
-**阅读入口：** `source/CineGloss.Core/Playback/MediaTrack.cs`；`source/CineGloss.Core/Abstractions/AppSettings.cs`；`source/tests/CineGloss.Core.Tests/` 和 `source/tests/CineGloss.Presentation.Tests/Player/` 的现有测试写法；设置存储的 JSON 往返测试（Infrastructure 测试里 `JsonSettingsStore` 相关）。
+**阅读入口：** `source/CineGloss.Core/Playback/MediaTrack.cs`；`source/CineGloss.Core/Abstractions/AppSettings.cs`；`source/tests/CineGloss.Core.Tests/` 和 `source/tests/CineGloss.Presentation.Tests/Player/` 的现有测试写法；设置存储的 JSON 往返测试（Infrastructure 测试里 `JsonSettingsStore` 相关）；`source/CineGloss.Infrastructure/MediaServers/ServerImageCache.cs`、`MediaServerSyncService.cs`；`SqliteMediaServerRepository.ApplySync` 和 `SaveMedia`；`MediaBrowserClient.SendAsync`、`MapItem`；`source/tests/CineGloss.Infrastructure.Tests/MediaServers/` 下的 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`；`source/tests/CineGloss.Presentation.Tests/MediaServers/ConnectServerViewModelTests.cs`。
 
 **Files：**
 
 - Create：`source/CineGloss.Core/Playback/DefaultAudioTrack.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureClassifier.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureTypes.cs`、`source/tests/CineGloss.Core.Tests/Playback/DefaultAudioTrackTests.cs`、`source/tests/CineGloss.Presentation.Tests/Player/PlayerGestureClassifierTests.cs`
-- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`
-- Test：上面两个测试文件
-- 允许写入：上述文件。
-- 禁止写入：Windows 宿主。
+- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`；`source/CineGloss.Core/MediaServers/MediaServerTypes.cs`、`IMediaServerRepository.cs`；上表 T02 的 Infrastructure、Presentation 文件；`source/CineGloss.App.Android/AppServices.cs`、`source/CineGloss.App.Windows/AppServices.cs`（只改 `ServerImageCache` 的构造参数）；`source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs`
+- Test：上面两个新测试文件，加上 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`、`ConnectServerViewModelTests`
+- 允许写入：上述文件；`docs/tasks/2026-12-20-a1b-playback/acceptance.md`（步骤 6 的结果）。
+- 禁止写入：Windows 宿主的其余文件。
 
 **Interfaces：**
 
@@ -280,9 +292,17 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
 ```
 
   规则：边缘开始的触摸整段忽略；移动超过 14 dp 前不定方向，之后横向为进度、纵向按按下点在左半边或右半边为亮度或音量，方向不再改变；单击要等 300 ms 内没有第二次点才发出 `SingleTap`；第二次点在 300 ms 内、距离不超过 32 dp 时按第二次点的横坐标三等分发出双击，且不再发出单击；按住 500 ms 未移动发出 `HoldStart`，松手发出 `HoldEnd`，按住期间的移动不再改为拖动；拖动中每次 `Move` 发出 `IsFinal=false` 的结果，`Up` 发出 `IsFinal=true`；进度偏移 = 横向位移 ÷ 宽度 × 90 秒；亮度音量变化 = 向上位移 ÷ 高度。
+- 截帧和锁定（名称以此为准，现有类型的其余成员不变）：
+  - `ServerImageTags` 加 `public string? Thumb { get; init; }`；`MediaBrowserClient.MapItem` 从 `ImageTags["Thumb"]` 读。`SqliteMediaServerRepository.ImageSignature` 不包含它（作品图片的签名不变）。
+  - `public sealed record ServerFrameImage(string MediaId, string ItemId, string ImageType, string Tag);`
+  - `ServerSyncApplied` 末尾加参数 `IReadOnlyList<ServerFrameImage> FramesToFetch`。`ApplySync` 按规格依据 B“服务器影片的截帧”给每个写入的媒体条目算出应有的来源和文件名，存的 `frame_file` 不同时加进列表。
+  - 新文件 `source/CineGloss.Infrastructure/MediaServers/ServerImageNames.cs`：`public static string Frame(string serverId, string itemId, string tag)`，作品图片的文件名也改由这里生成（`SafeSegment` 移到这里）；`ApplySync` 和 `ServerImageCache` 都用它。
+  - `IMediaServerRepository` 加 `void SaveMediaFrame(string mediaId, string frameFile);`
+  - `ServerImageCache(string postersDirectory, string framesDirectory, IMediaServerRepository repository)`；加 `Task SaveFramesAsync(IMediaServerClient client, ServerConnection connection, string serverId, IReadOnlyList<ServerFrameImage> frames, CancellationToken ct)`。单张下载失败只跳过这一张（`MediaServerException` 或 `IOException`），不让同步失败。`MediaServerSyncService` 在保存作品图片之后调用它。
+  - `MediaServerError` 加 `LockedOut`；`MediaBrowserClient.SendAsync` 在 `operation == "login"` 且状态码为 403 时抛出它；`ConnectServerViewModel.ErrorText` 用规格依据 B 的原文。
 - Consumes：不适用。
 
-**失败与回滚：** 修复后重跑本任务检查。
+**失败与回滚：** 修复后重跑本任务检查。步骤 6 的 Emby 登录再次失败时，先看 Emby 日志里登录请求的结果（只看结果，不记录请求头）：是密码错误或锁定就请用户核对密码再试一次，仍失败记为未验证；是应用的问题就修复后重测。
 
 **结果：** 未完成
 
@@ -299,16 +319,27 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
     - `Double_tap_thirds`：在 x=400 连点两次发出 `DoubleTapCenter` 且之后 `Tick` 不再发出单击；x=100 为左、x=700 为右。
     - `Hold_starts_and_ends`：按下不动，`Tick(500)` 发出 `HoldStart`，`Up` 发出 `HoldEnd`；按住后移动 50 dp 不发出拖动。
   - 设置：在已有的设置 JSON 往返测试里加一条断言，旧的设置文件（没有该字段）读出来 `AskBeforeMeteredPlayback` 为真。
-- [ ] **步骤 2：实现**：按 Interfaces。
+  - `SqliteMediaServerRepositoryTests`：
+    - `ApplySync_lists_frames_by_item_type`：一集有 `Primary` → 列出 `Primary`；电影有 `Thumb` 和 `Backdrop` → `Thumb`；电影只有 `Backdrop` → 第一张 `Backdrop`；什么都没有 → 不列出。
+    - `ApplySync_skips_saved_frame_until_tag_changes`：`SaveMediaFrame` 存入应有的文件名后，同样的条目再同步不列出；标签改变后再次列出。
+  - `MediaServerClientTests`：`Login_403_is_locked_out`（登录返回 403 → `LockedOut`；取媒体库返回 403 仍是原来的错误）；`Maps_thumb_tag`。
+  - `MediaServerSyncServiceTests`：`Frame_download_failure_does_not_fail_sync`（一张截帧下载抛错，同步仍成功，其余截帧照常保存）。
+  - `ConnectServerViewModelTests`：`Locked_out_shows_lockout_text`（密码错误文字为规格依据 B 的原文）。
+- [ ] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
 - [ ] **步骤 3：运行测试并提交**：
 
 ```powershell
 dotnet test --project source/tests/CineGloss.Core.Tests -c Release --filter "FullyQualifiedName~DefaultAudioTrack"
 dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --filter "FullyQualifiedName~PlayerGestureClassifier"
-dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --filter "FullyQualifiedName~Settings"
+dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --filter "FullyQualifiedName~Settings|FullyQualifiedName~MediaServer"
+dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --filter "FullyQualifiedName~ConnectServer"
 ```
 
 预期：全部通过。用系统 SDK 运行。
+
+- [ ] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
+- [ ] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
+- [ ] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
 
 ## T03：Media3 引擎和播放器宿主
 
@@ -499,6 +530,8 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --f
   - `docs/tasks/2026-12-20-a1b-playback/acceptance.md`：各项结论、打开耗时、网络和解码的分开结论、未验证项。
   - [architecture-android.md](../../../architecture/architecture-android.md)：第 4.2 节写入 AAR 的发布标签、SHA-256 和对齐结论，删去“目标规则，尚未实现”；第 4.3 节默认音轨一条、第 5 节、第 6 节手势分类一条删去该标注；第 6.1 节的 DTS-HD MA 掉帧若仍存在，保留在 status 的未完成里。
   - [architecture-release.md](../../../architecture/architecture-release.md) 第 2 节加一条：安卓的 FFmpeg 扩展由预发布版本提供，按锁定文件下载。
+  - [architecture-sources-sync.md](../../../architecture/architecture-sources-sync.md) 第 1.3 节加“服务器影片的截帧”一条（规格依据 B 原文的规则）；[product-design-sources.md](../../../product-design/product-design-sources.md) UX-SRC-05 加锁定时的提示原文。
+  - `docs/tasks/2026-12-20-a1a-server-library/ui-parity.md` 不改（任务记录完成后不再修改）；A1a 遗留项的结论写在本计划的 `acceptance.md`。
   - [product-design-android.md](../../../product-design/product-design-android.md) UX-AND-11 补“大小未知时只写‘正在使用移动数据。’”；本计划实现的规则删去“尚未实现”的说法。
   - `docs/status.md`：A1 完成情况、未验证项（例如麦克斯实片、HDR 主观观感）、下一步 A2；“未完成”里删去“JNI 16 KB 对齐待验证”。
 - [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止自己启动的服务器；两个测试库和文件夹链接保留，在 `acceptance.md` 里写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1b` 删除。
@@ -508,7 +541,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --f
 ### 串行执行
 
 - 执行入口：用户要求“按计划执行”后，由当前会话直接实施，不调用子代理、执行技能或审核流程。
-- 连续性：从首个未完成任务开始依序做到最后一个。任务之间不询问是否继续；只有“执行授权”节列出的三类情况才停下。T01 步骤 2 等 CI 时先做 T02。T08 步骤 7 需要用户在场，执行者提前告诉用户大约开始时间；用户不在时先完成步骤 8 中不依赖用户检查的部分。
+- 连续性：从首个未完成任务开始依序做到最后一个。任务之间不询问是否继续；只有“执行授权”节列出的三类情况才停下。T01 步骤 2 等 CI 时先做 T02。T02 步骤 6 需要用户在场，执行者提前告诉用户。T08 步骤 7 需要用户在场，执行者提前告诉用户大约开始时间；用户不在时先完成步骤 8 中不依赖用户检查的部分。
 - 失败处理：按任务“失败与回滚”自动处理，登记结果后继续或结束，不另行扩大修改或追加检查。
 - 登记：开始执行时把“计划状态”改为“执行中”；每完成一步勾选（一次只改一处），每完成一个任务填写其“结果”行；全部完成后把“计划状态”改为“已完成（日期，最终 SHA）”。不另写执行日志。
 - 中断恢复：中断后以复选框和“结果”行为断点，先只读核对现场实际状态（执行目录、预发布版本是否已建、设备上装的包、哪台服务器在运行），已完成的跳过，从第一个未勾选步骤继续。原项目根下找不到本计划时，到 `git worktree list` 里 `a1b/playback` 的执行目录找。
