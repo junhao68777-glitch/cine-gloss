@@ -400,7 +400,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；共用播放回调和自检参数在宿主入口接入，最近观看沿用共用回调，进度和按键用共用控件实现，提交 457f479。
 
 ### 实施步骤
 
@@ -419,7 +419,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 **Files：**
 
 - Create：`Player/PausePolicy.cs`
-- Modify：`Player/PlayerActivity.cs`、`Playback/PlayerHost.cs`（建 `PlayerViewModel` 时传 `WatchProgressTracker`、`ServerReconnectMonitor`，同 Windows；订阅 `IPlaybackReporter.Notice` 显示进度未写回的提示）
+- Modify：`Player/PlayerActivity.cs`、`Playback/PlayerHost.cs`（进度、重连及写回提示）、`Playback/Media3PlaybackEngine.cs`（中断后的播放开关）、`AppServices.cs`（装配历史和进度服务）、`Home/MainActivity.cs`（从播放器返回媒体库设置）
 - Test：编译
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
@@ -432,9 +432,9 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：`PausePolicy`**：`OnStop` 暂停；音频焦点请求和放弃（开始播放时请求，退出时放弃），失去焦点一律暂停；`KeepScreenOn` 随播放状态切换。回到 `OnStart` 时显示控制栏。
-- [ ] **步骤 2：进度和重连**：按 Windows 的接法组装；退出播放页时 `tracker` 写最后位置并通知服务器停止播放。
-- [ ] **步骤 3：编译并提交**：两种构建都成功。
+- [x] **步骤 1：`PausePolicy`**：`OnStop` 暂停；音频焦点请求和放弃（开始播放时请求，退出时放弃），失去焦点一律暂停；`KeepScreenOn` 随播放状态切换。回到 `OnStart` 时显示控制栏。
+- [x] **步骤 2：进度和重连**：按 Windows 的接法组装；退出播放页时 `tracker` 写最后位置并通知服务器停止播放。
+- [x] **步骤 3：编译并提交**：两种构建都成功。
 
 ## T06：屏幕手势
 

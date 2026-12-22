@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Configuration = Android.Content.Res.Configuration;
 using Android.Graphics;
@@ -10,14 +11,18 @@ using Android.Text;
 using Android.Views;
 using Android.Widget;
 using Android.Window;
+using CineGloss.App.Android.Home;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Input;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
+using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
 using Menu = CineGloss.App.Android.Ui.Controls.PopupMenu;
@@ -52,6 +57,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private bool controlsVisible = true;
     private bool landscape;
     private bool closing;
+    private bool startPlayback;
+    private PausePolicy pausePolicy = null!;
+    private Banner notice = null!;
+    private View? connectionPrompt;
+    private string serverName = "媒体服务器";
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -66,7 +76,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         model = current;
         engine = playback;
-        services.Get<IAppLog>().Write("player.activity_created", string.Empty);
+        startPlayback = savedInstanceState is null;
+        var log = services.Get<IAppLog>();
+        log.Write("player.activity_created", string.Empty);
+        pausePolicy = new PausePolicy(this, engine, log);
+        if (session.Source is ServerVideoSource remote)
+            serverName = services.Get<IMediaServerRepository>().Find(remote.Media.ServerRowId)?.Name ?? serverName;
         hideTimer = services.Get<ITimerFactory>().Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
         orientation = new OrientationController(this);
@@ -128,6 +143,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         portraitControls = new PortraitControls(this, this, model, title, episode);
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        notice = new Banner(this) { Visibility = ViewStates.Gone };
+        notice.Action.Click += (_, _) => _ = GoToLibrarySettingsAsync();
+        root.AddView(notice, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Top)
+        {
+            LeftMargin = Dp(16), RightMargin = Dp(16), TopMargin = Dp(8)
+        });
+
         back = new BackCallback(() => _ = CloseAsync());
         OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
         engine.VideoSizeChanged += video.SetVideoSize;
@@ -146,7 +168,31 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         base.OnStart();
         if (model is not null)
+        {
+            pausePolicy.Start();
             ShowControls();
+        }
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (model is not null && startPlayback)
+        {
+            startPlayback = false;
+            if (pausePolicy.RequestPlayback())
+                engine.SetPaused(false);
+        }
+    }
+
+    protected override void OnStop()
+    {
+        if (model is not null)
+        {
+            hideTimer.Stop();
+            pausePolicy.Stop();
+        }
+        base.OnStop();
     }
 
     public override void OnConfigurationChanged(Configuration newConfig)
@@ -240,7 +286,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void TogglePlay()
     {
-        model!.Handle(new InputCommand(InputAction.TogglePlay));
+        if (model is not { ConnectionPhase: ReconnectPhase.Connected } current)
+            return;
+
+        if (engine.CurrentState.IsEnded)
+        {
+            if (pausePolicy.RequestPlayback())
+            {
+                current.SeekTo(TimeSpan.Zero);
+                engine.SetPaused(false);
+            }
+        }
+        else if (!current.IsPaused || pausePolicy.RequestPlayback())
+        {
+            current.Handle(new InputCommand(InputAction.TogglePlay));
+        }
         ShowControls();
     }
 
@@ -309,7 +369,15 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             Math.Clamp(y, 0, Math.Max(0, root.Height - height - root.PaddingBottom)));
     }
 
-    private void ModelChanged(object? sender, PropertyChangedEventArgs args) => Render();
+    private void ModelChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(PlayerViewModel.ConnectionPhase))
+            RenderConnection();
+        else if (args.PropertyName == nameof(PlayerViewModel.Notice))
+            RenderNotice();
+        else
+            Render();
+    }
 
     private void Render()
     {
@@ -317,8 +385,59 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         portraitControls.Update(model!);
     }
 
-    void IObserver<PlaybackState>.OnNext(PlaybackState state) =>
-        buffering.Visibility = state.IsBuffering ? ViewStates.Visible : ViewStates.Gone;
+    private void RenderNotice()
+    {
+        if (model?.Notice is not { } message)
+            return;
+        var expired = message.Kind == ServerNoticeKind.LoginExpired;
+        notice.SetStatus(expired ? $"服务器“{message.ServerName}”的登录已失效"
+            : "服务器离线，播放进度先记在本机，恢复后自动写回",
+            expired ? Palette.Danger : Palette.Warning, expired ? "去重新登录" : null);
+        notice.Visibility = ViewStates.Visible;
+    }
+
+    private void RenderConnection()
+    {
+        if (connectionPrompt is not null)
+        {
+            root.RemoveView(connectionPrompt);
+            connectionPrompt = null;
+        }
+
+        var current = model!;
+        if (current.ConnectionPhase == ReconnectPhase.Reconnecting)
+        {
+            var card = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            card.SetGravity(GravityFlags.Center);
+            card.SetPadding(Dp(20), Dp(16), Dp(20), Dp(16));
+            card.Background = ControlHelpers.Shape(this, Palette.Frosted, Dimens.LargeRadius);
+            card.AddView(new Ui.Controls.Spinner(this));
+            card.AddView(ControlHelpers.Text(this, "正在重新连接…", TextRole.BodyStrong));
+            card.AddView(ControlHelpers.Text(this, $"与服务器“{serverName}”的连接中断", TextRole.Caption));
+            connectionPrompt = card;
+            root.AddView(card, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Center));
+        }
+        else if (current.ConnectionPhase == ReconnectPhase.ConnectionLost)
+        {
+            var dialog = new Ui.Controls.Dialog(this);
+            dialog.SetContent("服务器连接中断", $"连不上“{serverName}”。已记下播放位置 {TimeText.Format(current.ReconnectPosition)}，下次可以从这里继续。");
+            var exit = new PillButton(this) { Label = "退出播放", Tone = ButtonTone.Secondary };
+            exit.Click += (_, _) => _ = CloseAsync();
+            dialog.AddAction(exit);
+            var retry = new PillButton(this) { Label = "重试" };
+            retry.Click += (_, _) => current.RetryConnection();
+            dialog.AddAction(retry);
+            connectionPrompt = dialog;
+            root.AddView(dialog, new FrameLayout.LayoutParams(-1, -1));
+        }
+    }
+
+    void IObserver<PlaybackState>.OnNext(PlaybackState state)
+    {
+        pausePolicy.Update(state);
+        buffering.Visibility = state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected
+            ? ViewStates.Visible : ViewStates.Gone;
+    }
     void IObserver<PlaybackState>.OnError(Exception error) { }
     void IObserver<PlaybackState>.OnCompleted() { }
 
@@ -335,11 +454,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         root.AddView(dialog, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private async Task GoToLibrarySettingsAsync()
+    {
+        await CloseAsync();
+        using var intent = new Intent(this, typeof(MainActivity));
+        intent.AddFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+        intent.PutExtra("open_media_settings", true);
+        StartActivity(intent);
+    }
+
     private async Task CloseAsync()
     {
         if (closing)
             return;
         closing = true;
+        pausePolicy.Stop();
         try
         {
             if (host.Engine == engine)
@@ -354,6 +483,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is not null)
         {
             playbackSubscription?.Dispose();
+            pausePolicy.Dispose();
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
             engine.VideoSizeChanged -= video.SetVideoSize;

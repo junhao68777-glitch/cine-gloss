@@ -40,6 +40,7 @@ public sealed class MainActivity : Activity
         host.BackStateChanged += BackStateChanged;
         SetContentView(host);
         UpdateBackCallback();
+        OpenMediaSettings(Intent);
 #if CINEGLOSS_SELFTEST
         _ = AppSelfTest.RunAsync(MainApplication.Services);
         _ = RunSelfTestCommandAsync(Intent);
@@ -55,6 +56,7 @@ public sealed class MainActivity : Activity
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
+        OpenMediaSettings(intent);
 #if CINEGLOSS_SELFTEST
         _ = RunSelfTestCommandAsync(intent);
 #endif
@@ -80,6 +82,12 @@ public sealed class MainActivity : Activity
         host.Release();
         back.Dispose();
         base.OnDestroy();
+    }
+
+    private void OpenMediaSettings(Intent? intent)
+    {
+        if (intent?.GetBooleanExtra("open_media_settings", false) == true)
+            host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true });
     }
 
     private bool IsTablet => (Resources?.Configuration?.SmallestScreenWidthDp ?? 0) >= Ui.Theme.Dimens.TabletBreakpoint;

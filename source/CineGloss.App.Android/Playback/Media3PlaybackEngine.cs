@@ -35,6 +35,7 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     private bool started;
     private bool streamFailed;
     private bool remote;
+    private bool playbackBlocked = true;
     private bool disposed;
 
     // PlayerHost creates the engine on the main looper.
@@ -126,7 +127,7 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             stats.Begin(startedAt);
             player.SetMediaItem(item, ToMilliseconds(startAt ?? TimeSpan.Zero));
             player.Prepare();
-            player.PlayWhenReady = true;
+            player.PlayWhenReady = !playbackBlocked;
         }
         catch (Exception error)
         {
@@ -151,7 +152,14 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         completion.TrySetCanceled(ct);
     }
 
-    public void SetPaused(bool paused) => Run(p => p.PlayWhenReady = !paused);
+    public void SetPaused(bool paused) => Run(p => p.PlayWhenReady = !paused && !playbackBlocked);
+
+    public void SetPlaybackBlocked(bool blocked) => Run(p =>
+    {
+        playbackBlocked = blocked;
+        if (blocked)
+            p.PlayWhenReady = false;
+    });
     public void Seek(TimeSpan position) => Run(p => p.SeekTo(ToMilliseconds(position)));
     public void SetSpeed(double speed) => Run(p => p.SetPlaybackSpeed((float)speed));
     public void SetVolume(double volume) => Run(p => p.Volume = (float)(Math.Clamp(volume, 0, 100) / 100));

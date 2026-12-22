@@ -56,7 +56,9 @@ internal sealed class AppServices : IDisposable
             })
             .AddSingleton(services => new PlayerHost(global::Android.App.Application.Context,
                 services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(),
-                services.GetRequiredService<IAppLog>()))
+                services.GetRequiredService<IAppLog>(), services.GetRequiredService<IWatchHistoryRepository>(),
+                services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(),
+                services.GetRequiredService<IPlaybackReporter>()))
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<ISecretStore>(services =>
