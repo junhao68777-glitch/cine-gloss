@@ -304,7 +304,7 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
 
 **失败与回滚：** 修复后重跑本任务检查。步骤 6 的 Emby 登录再次失败时，先看 Emby 日志里登录请求的结果（只看结果，不记录请求头）：是密码错误或锁定就请用户核对密码再试一次，仍失败记为未验证；是应用的问题就修复后重测。
 
-**结果：** 双机首轮发现首页继续观看和最近观看仍按旧文件名取图，T02 补上读取媒体条目的截帧文件名并保留旧文件名回退。
+**结果：** 双机首轮发现首页继续观看和最近观看仍按旧文件名取图，T02 补上读取媒体条目的截帧文件名并保留旧文件名回退；补修提交 `0137453`，双机 Jellyfin 截帧、返回键尺寸和 Emby 登录、同步、截帧均通过，详见[验收记录](../acceptance.md)。
 
 ### 实施步骤
 
@@ -339,7 +339,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 - [x] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
 - [x] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
-- [ ] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
+- [x] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
 
 ## T03：Media3 引擎和播放器宿主
 
