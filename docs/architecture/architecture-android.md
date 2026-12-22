@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-20，v1.4（定签名密钥、FFmpeg 扩展的获取方式、日志和崩溃记录、媒体服务器同步时机、手势分类的位置、中文用系统字体；v1.3 ASS 原样模式改为先修好 libass 接入再测；v1.2 登记 A0 试验结果）。
+更新：2026-12-21，v1.5（登记 A1a 的安卓宿主、同步、签名配置和日志实现）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -46,9 +46,9 @@ App.Android → Infrastructure → Core
 
 - 与 App.Windows 平级，两个宿主互不引用。
 - 安卓专用代码只放在 App.Android；共享项目不引用任何安卓 API，也不为安卓加条件编译。确实要扩展共享接口时，加平台无关的成员，并跑 Windows 的相关测试。
-- `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、主线程调度和计时器。`Home/MainActivity.cs` 显示应用名和版本。目标规则，尚未实现的部分是播放页面、`IPlaybackEngine` 的 Media3 适配、触屏输入和 `ISecretStore` 的 Keystore 实现。
+- `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、服务器仓储及客户端、主线程调度和计时器。`MainActivity` 用 `PageHost` 和共享的 `NavigationStack` 切换浏览页，配置变化时保留 Activity。服务器令牌由 `ISecretStore` 的 Android Keystore 实现加密保存，服务器连接地址保存在应用私有 SQLite 数据库。播放页、`IPlaybackEngine` 的 Media3 适配和播放手势是目标规则，尚未实现。
 - 数据放应用私有目录，内部结构沿用 [architecture.md](architecture.md) 第 4 节；每台设备各翻各的，不同步翻译缓存。
-- 目标规则，尚未实现：媒体服务器的同步（`ILibraryService.SyncServers`）在应用启动、回到前台且距上次同步完成超过 10 分钟、用户下拉刷新时触发，同一时间只跑一次；应用在后台时不同步，不用 `WorkManager`。“上次同步完成”的时间只存在内存里，冷启动必然同步一次。共享层没有安卓版的媒体探测器（Windows 的 `MpvMediaProber` 依赖 libmpv），A1 的媒体库只来自服务器，本机文件夹扫描在 A4 接入。
+- `SyncCoordinator` 在应用启动、回到前台且距上次同步完成超过 10 分钟、用户下拉刷新时调用 `ILibraryService.SyncServers`。同步已在运行时跳过触发，后台不安排新一轮同步。“上次同步完成”的时间只存在内存里，有可同步的服务器时冷启动会同步一次。A1 的媒体库来自服务器，本机文件夹扫描在 A4 接入。
 
 ## 4. 播放内核
 
@@ -117,22 +117,20 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 ## 7. 打包
 
 - `dict.db` 约 52.6 MB，占试做 APK（75 MB）的大部分。SQLite 不能直接打开 APK 里的文件，首次启动时复制到应用私有目录，版本变化时替换，所以安装后占两份空间。能否压缩后随包，开发时再定。
-- 签名：目标规则，尚未实现。A1 开头由用户生成一个发布用密钥库（PKCS12，别名 `cinegloss`），和口令文件一起放在仓库外的工具目录，路径写在本机说明里；密钥库、口令和 Base64 都不入库、不进日志。工程只在设置了 `CINEGLOSS_ANDROID_KEYSTORE`（密钥库路径）和 `CINEGLOSS_ANDROID_KEYPASS_FILE`（口令文件路径）时用它签名，口令用 `file:` 前缀传给 MSBuild，不出现在构建日志里；没设置时用调试密钥，方便别人构建。本机构建由 `Use-AndroidToolchain.ps1` 在文件存在时设好这两个变量。CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`）还原到 `$RUNNER_TEMP`，用完删除；拿不到密钥（例如别人仓库发来的 PR）时退回调试密钥。从 A1 起本机、CI 和发布的 APK 都用这一个密钥，更新时签名一致才能覆盖安装、保留缓存和观看记录。A0 装的调试签名包要先卸载一次。
+- 签名：`New-SigningKey.ps1` 将发布用密钥库（PKCS12，别名 `cinegloss`）和口令文件放在仓库外的工具目录。工程在设置了 `CINEGLOSS_ANDROID_KEYSTORE` 和 `CINEGLOSS_ANDROID_KEYPASS_FILE` 时启用发布签名，口令用 `file:` 前缀传给 MSBuild。本机由 `Use-AndroidToolchain.ps1` 在文件存在时设好这两个变量。CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`）还原到 `$RUNNER_TEMP`，用完删除。缺少签名配置时使用调试密钥。本机、CI 和发布的 APK 使用同一发布密钥才能覆盖安装并保留数据。A0 装的调试签名包要先卸载一次。
 - 家用服务器多为 HTTP 地址，需要允许明文 HTTP。
 - 字体：只随包 Inter；中文用系统字体（小米上是 MiSans），不随包思源黑体，安装包因此少约 10 MB。原型里两种并排对照过，看不出明显区别。用 `Typeface.CustomFallbackBuilder` 以 Inter 为主字体、系统 `sans-serif` 为后备。
 - 应用内更新、CI 构建和随包许可文件在发布里程碑里定，写进 [architecture-release.md](architecture-release.md)。
 
 ## 8. 日志和崩溃记录
 
-目标规则，尚未实现。
-
-- 运行日志沿用共享的 `FileAppLog`：写在应用私有目录的 `logs/`，每天一个文件，保留 7 天。字段规则同 Windows：不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
+- 运行日志沿用共享的 `FileAppLog`：写在应用私有目录的 `Logs/`，每天一个文件，保留 7 天。字段规则同 Windows：不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
 - 托管代码的未处理异常：`AppDomain.CurrentDomain.UnhandledException`、`AndroidEnvironment.UnhandledExceptionRaiser`、`TaskScheduler.UnobservedTaskException` 各挂一个处理器，写一条 `app.crash` 日志（异常类型、消息、调用栈）并立即落盘。异常消息可能带地址，写前按日志规则去掉 URL 和 IP。
-- 原生崩溃和无响应：每次启动后在后台读 `ActivityManager.GetHistoricalProcessExitReasons(包名, 0, 5)`，只处理时间晚于上次已处理记录的项，处理完把最新时间存进设置。
+- 原生崩溃和无响应：每次启动后在后台读 `ActivityManager.GetHistoricalProcessExitReasons(包名, 0, 5)`，只处理时间晚于上次已处理记录的项，处理完把最新时间存进私有目录的 `exit-history.txt`。
   - `REASON_CRASH_NATIVE`：`GetTraceInputStream()` 给的是 tombstone 的 protobuf，可能为空。只解析信号、中止消息、出事线程名和该线程的调用栈（每帧的库文件名、函数名、相对地址、build id），不读内存、寄存器和日志缓冲；写一条 `app.native_crash`。解析器是 App.Android 里的一个小型 protobuf 读取器，字段号以 AOSP `system/core/debuggerd/proto/tombstone.proto` 为准。
   - `REASON_ANR`：给的是文本，只保留主线程那一段，最多 200 行，写一条 `app.anr`。
   - 其他退出原因只写一条 `app.exit`（原因、状态码、时间），用来对照设备上的问题。
-- 分享日志（UX-AND-45）：把 `logs/` 下的文件打成 zip 放进缓存目录，经 `FileProvider` 给出 `content://` 地址，用 `ACTION_SEND` 打开系统分享。日志在写入时就已脱敏，打包时不再改内容。
+- 分享日志（UX-AND-45）：把 `Logs/` 下的日志打成 zip 放进缓存目录，经 `FileProvider` 给出 `content://` 地址，用 `ACTION_SEND` 打开系统分享。日志脱敏在写入时进行，打包时不再改内容。
 
 ## 9. 测试
 

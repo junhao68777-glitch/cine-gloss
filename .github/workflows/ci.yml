@@ -73,12 +73,31 @@ jobs:
           global-json-file: global.json
       - name: Install Android workload
         run: dotnet workload install android --version 10.0.405.1
+      - name: Get Inter font
+        run: ./scripts/Get-Deps.ps1 -Name inter
+        shell: pwsh
+      - name: Restore release key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cinegloss-release.p12"
+            printf '%s\n%s\n' "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_PASSWORD" > "$RUNNER_TEMP/keypass.txt"
+            echo "CINEGLOSS_ANDROID_KEYSTORE=$RUNNER_TEMP/cinegloss-release.p12" >> "$GITHUB_ENV"
+            echo "CINEGLOSS_ANDROID_KEYPASS_FILE=$RUNNER_TEMP/keypass.txt" >> "$GITHUB_ENV"
+          else
+            echo "Release key unavailable; using the debug key."
+          fi
       - name: Build Android app
         run: >
           dotnet build source/CineGloss.App.Android/CineGloss.App.Android.csproj -c Release
           -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME_21_X64"
+      - name: Remove release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cinegloss-release.p12" "$RUNNER_TEMP/keypass.txt"
       - uses: actions/upload-artifact@v7
         with:
-          name: cinegloss-android-debug
+          name: cinegloss-android
           path: source/CineGloss.App.Android/bin/Release/**/*-Signed.apk
           if-no-files-found: error

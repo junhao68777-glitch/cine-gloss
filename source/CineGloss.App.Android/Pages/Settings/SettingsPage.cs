@@ -1,0 +1,213 @@
+using Android.Content;
+using Android.Views;
+using Android.Widget;
+using CineGloss.App.Android.Pages.Connect;
+using CineGloss.App.Android.Ui.Controls;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Infrastructure.Storage;
+using CineGloss.Presentation.MediaServers;
+using CineGloss.Presentation.Settings;
+
+namespace CineGloss.App.Android.Pages.Settings;
+
+internal sealed class SettingsPage : FrameLayout
+{
+    private readonly AppServices services;
+    private readonly Action<ServerConnectRequest> connect;
+    private readonly LinearLayout columns;
+    private string? group;
+    private bool tablet;
+    private Ui.Controls.Dialog? dialog;
+
+    public event EventHandler? BackStateChanged;
+    public bool HasBackAction => dialog is not null || !tablet && group is not null;
+
+    public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
+        string? group = null) : base(context)
+    {
+        this.services = services;
+        this.connect = connect;
+        this.group = group;
+        this.tablet = tablet;
+        columns = new LinearLayout(context);
+        AddView(columns, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        Render();
+    }
+
+    public void SetTabletLayout(bool value)
+    {
+        if (tablet == value)
+            return;
+        tablet = value;
+        Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public bool HandleBack()
+    {
+        if (dialog is not null)
+        {
+            DismissDialog();
+            return true;
+        }
+        if (group is null || tablet)
+            return false;
+        SelectGroup(null);
+        return true;
+    }
+
+    private void SelectGroup(string? value)
+    {
+        group = value;
+        Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Render()
+    {
+        columns.RemoveAllViews();
+        columns.Orientation = tablet ? Orientation.Horizontal : Orientation.Vertical;
+        var context = Context!;
+        if (tablet || group is null)
+        {
+            var left = NewColumn(tablet ? Dimens.Space16 : Dimens.PhonePageMargin);
+            if (!tablet)
+                left.SetPadding(left.PaddingLeft, Dimens.Dp(context, Dimens.PhoneSettingsHeadingOffset), left.PaddingRight, left.PaddingBottom);
+            var title = ControlHelpers.Text(context, "设置", TextRole.SettingsTitle);
+            if (tablet)
+                title.SetPadding(Dimens.Dp(context, Dimens.Space8), 0, 0, 0);
+            left.AddView(title);
+            var groups = new SettingsGroup(context, Dimens.Space16);
+            AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
+            AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
+            left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space18)
+            });
+            var width = tablet ? Dimens.Dp(context, Dimens.SettingsColumnWidth) : LayoutParams.MatchParent;
+            var dividerWidth = Dimens.Dp(context, Dimens.Hairline);
+            columns.AddView(Wrap(left), new LinearLayout.LayoutParams(tablet ? width - dividerWidth : width, LayoutParams.MatchParent));
+            if (tablet)
+                columns.AddView(new View(context) { Background = new global::Android.Graphics.Drawables.ColorDrawable(Palette.Divider) },
+                    new LinearLayout.LayoutParams(dividerWidth, LayoutParams.MatchParent));
+        }
+        if (!tablet && group is null)
+            return;
+
+        var active = group ?? "media";
+        var titleText = active == "media" ? "媒体库" : "关于";
+        var right = NewColumn(Dimens.PhonePageMargin);
+        var header = new LinearLayout(context);
+        header.SetGravity(GravityFlags.CenterVertical);
+        if (!tablet)
+        {
+            var back = new IconButton(context);
+            back.SetIcon(Resource.Drawable.ic_back, "返回");
+            back.Click += (_, _) => SelectGroup(null);
+            var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+            header.AddView(back, new LinearLayout.LayoutParams(touch, touch)
+            {
+                LeftMargin = -Dimens.Dp(context, Dimens.Space12),
+                RightMargin = Dimens.Dp(context, Dimens.Space4)
+            });
+        }
+        header.AddView(ControlHelpers.Text(context, titleText, tablet ? TextRole.SettingsPaneTitle : TextRole.SettingsSubTitle));
+        right.AddView(header, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = tablet ? Dimens.Dp(context, Dimens.Space4) : 0,
+            BottomMargin = Dimens.Dp(context, Dimens.Space16)
+        });
+        right.AddView(active == "media"
+            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), connect, ShowDisconnect)
+            : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory));
+        columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));
+    }
+
+    private void AddGroup(SettingsGroup list, string key, string label, string description, int icon)
+    {
+        var context = Context!;
+        var row = new LinearLayout(context) { Clickable = true, Focusable = true, ContentDescription = label };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetMinimumHeight(Dimens.Dp(context, Dimens.Space64));
+        var vertical = Dimens.Dp(context, Dimens.Space8);
+        row.SetPadding(Dimens.Dp(context, Dimens.Space14), vertical, Dimens.Dp(context, Dimens.Space12), vertical);
+        row.Selected = tablet && key == (group ?? "media");
+        if (row.Selected)
+            row.SetBackgroundColor(Palette.FillSecondary);
+        var imageBox = new FrameLayout(context) { Background = ControlHelpers.Shape(context, Palette.FillSecondary, Dimens.Space10) };
+        var glyph = new ImageView(context);
+        glyph.SetImageResource(icon);
+        glyph.SetColorFilter(Palette.Text);
+        var glyphSize = Dimens.Dp(context, Dimens.Space20);
+        imageBox.AddView(glyph, new FrameLayout.LayoutParams(glyphSize, glyphSize, GravityFlags.Center));
+        var iconBoxSize = Dimens.Dp(context, Dimens.SettingsGroupIconBox);
+        row.AddView(imageBox, new LinearLayout.LayoutParams(iconBoxSize, iconBoxSize)
+        {
+            RightMargin = Dimens.Dp(context, Dimens.Space14)
+        });
+        var text = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        text.AddView(ControlHelpers.Text(context, label, TextRole.SettingsGroupName));
+        if (!tablet)
+            text.AddView(ControlHelpers.Text(context, description, TextRole.FaintCaption));
+        row.AddView(text, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1));
+        if (!tablet)
+        {
+            var arrow = new ImageView(context);
+            arrow.SetImageResource(Resource.Drawable.ic_chev);
+            arrow.SetColorFilter(Palette.SecondaryText);
+            var size = Dimens.Dp(context, Dimens.Space18);
+            row.AddView(arrow, new LinearLayout.LayoutParams(size, size) { LeftMargin = Dimens.Dp(context, Dimens.Space14) });
+        }
+        row.Click += (_, _) => SelectGroup(key);
+        ControlHelpers.AddPressFeedback(row);
+        list.AddRowView(row);
+    }
+
+    private void ShowDisconnect(MediaServerRowItem row)
+    {
+        if (dialog is not null)
+            return;
+        var context = Context!;
+        dialog = new Ui.Controls.Dialog(context);
+        dialog.SetContent($"断开“{row.Info.Name}”？",
+            $"这台服务器上的 {row.Info.ItemCount} 部影片会从媒体库和最近观看里移除。翻译缓存保留，以后重新连接这台服务器时接着用。");
+        var cancel = new PillButton(context) { Label = "取消", Tone = ButtonTone.Secondary };
+        cancel.Click += (_, _) => DismissDialog();
+        var disconnect = new PillButton(context) { Label = "断开", Tone = ButtonTone.Danger };
+        disconnect.Click += async (_, _) =>
+        {
+            disconnect.SetLoading(true);
+            cancel.SetButtonEnabled(false);
+            try { await services.Get<MediaServerListViewModel>().DisconnectAsync(row, CancellationToken.None); }
+            finally { DismissDialog(); }
+        };
+        dialog.AddAction(cancel);
+        dialog.AddAction(disconnect);
+        AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void DismissDialog()
+    {
+        if (dialog is null)
+            return;
+        RemoveView(dialog);
+        dialog = null;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private LinearLayout NewColumn(float margin)
+    {
+        var column = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
+        var padding = Dimens.Dp(Context!, margin);
+        column.SetPadding(padding, 0, padding, Dimens.Dp(Context!, Dimens.PhonePageMargin));
+        return column;
+    }
+
+    private ScrollView Wrap(View child)
+    {
+        var scroll = new ScrollView(Context!) { VerticalScrollBarEnabled = false };
+        scroll.AddView(child);
+        return scroll;
+    }
+}

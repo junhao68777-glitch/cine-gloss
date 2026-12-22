@@ -1,56 +1,165 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
-using Android.Graphics;
+using Android.Content.Res;
 using Android.OS;
-using Android.Views;
-using Android.Widget;
+using Android.Window;
+using CineGloss.App.Android.Shell;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
+using CineGloss.Presentation.Navigation;
 #if CINEGLOSS_SELFTEST
 using CineGloss.App.Android.SelfTest;
+using CineGloss.App.Android.Pages.Connect;
 #endif
 
 namespace CineGloss.App.Android.Home;
 
 [Activity(Name = "com.cinegloss.app.MainActivity", MainLauncher = true, Exported = true,
-    LaunchMode = LaunchMode.SingleTask, Theme = "@android:style/Theme.Material.NoActionBar")]
+    LaunchMode = LaunchMode.SingleTask, Theme = "@android:style/Theme.Material.NoActionBar",
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
+        ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.UiMode |
+        ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
 public sealed class MainActivity : Activity
 {
+    private PageHost host = null!;
+    private BackCallback back = null!;
+    private bool backRegistered;
+#if CINEGLOSS_SELFTEST
+    private readonly CancellationTokenSource lifetime = new();
+#endif
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-
-        var home = new HomeLayout(this)
-        {
-            Orientation = Orientation.Vertical
-        };
-        home.SetBackgroundColor(Color.Rgb(10, 10, 13));
-        home.SetGravity(GravityFlags.Center);
-        home.AddView(CreateText("CineGloss"));
-        home.AddView(CreateText(AppVersion.Informational));
-        SetContentView(home);
-
+        SetOrientation();
+        SystemBars.Configure(Window!);
+        back = new BackCallback(() => host.Back());
+        host = new PageHost(this, MainApplication.Services, IsTablet);
+        host.BackStateChanged += BackStateChanged;
+        SetContentView(host);
+        UpdateBackCallback();
 #if CINEGLOSS_SELFTEST
         _ = AppSelfTest.RunAsync(MainApplication.Services);
+        _ = RunSelfTestCommandAsync(Intent);
 #endif
     }
 
-    private TextView CreateText(string text)
+    protected override void OnStart()
     {
-        var view = new TextView(this) { Text = text };
-        view.SetTextColor(Color.White);
-        return view;
+        base.OnStart();
+        host.OnForeground();
     }
 
-    private sealed class HomeLayout(Context context) : LinearLayout(context)
+    protected override void OnNewIntent(Intent? intent)
     {
-        public override WindowInsets? OnApplyWindowInsets(WindowInsets? insets)
-        {
-            if (insets is null)
-                return base.OnApplyWindowInsets(insets);
+        base.OnNewIntent(intent);
+#if CINEGLOSS_SELFTEST
+        _ = RunSelfTestCommandAsync(intent);
+#endif
+    }
 
-            var contentInsets = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
-            SetPadding(contentInsets.Left, contentInsets.Top, contentInsets.Right, contentInsets.Bottom);
-            return insets;
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        SetOrientation();
+        host.SetTabletLayout(IsTablet);
+        host.RequestApplyInsets();
+    }
+
+    protected override void OnDestroy()
+    {
+#if CINEGLOSS_SELFTEST
+        lifetime.Cancel();
+        lifetime.Dispose();
+#endif
+        host.BackStateChanged -= BackStateChanged;
+        if (backRegistered)
+            OnBackInvokedDispatcher!.UnregisterOnBackInvokedCallback(back);
+        host.Release();
+        back.Dispose();
+        base.OnDestroy();
+    }
+
+    private bool IsTablet => (Resources?.Configuration?.SmallestScreenWidthDp ?? 0) >= Ui.Theme.Dimens.TabletBreakpoint;
+
+    private void SetOrientation() => RequestedOrientation = IsTablet ? ScreenOrientation.Unspecified : ScreenOrientation.Portrait;
+
+    private void BackStateChanged(object? sender, EventArgs args) => UpdateBackCallback();
+
+    private void UpdateBackCallback()
+    {
+        if (backRegistered == host.CanHandleBack)
+            return;
+        backRegistered = host.CanHandleBack;
+        if (backRegistered)
+            OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
+        else
+            OnBackInvokedDispatcher!.UnregisterOnBackInvokedCallback(back);
+    }
+
+    private sealed class BackCallback(Action action) : Java.Lang.Object, IOnBackInvokedCallback
+    {
+        public void OnBackInvoked() => action();
+    }
+
+#if CINEGLOSS_SELFTEST
+    private async Task RunSelfTestCommandAsync(Intent? intent)
+    {
+        var token = lifetime.Token;
+        if (intent?.GetStringExtra("cg_connect") is { } address)
+            await AppSelfTest.ConnectAsync(MainApplication.Services, address, intent.GetStringExtra("cg_user") ?? string.Empty, token);
+        if (token.IsCancellationRequested)
+            return;
+        if (intent?.GetStringExtra("cg_seed") is "watch" or "clear")
+            WatchHistorySeed.Apply(MainApplication.Services, intent.GetStringExtra("cg_seed") == "clear");
+        if (intent?.GetStringExtra("cg_offline") == "1")
+        {
+            var states = MainApplication.Services.Get<MediaServerStates>();
+            foreach (var status in states.All)
+                states.Set(status with { State = ServerState.Offline });
+        }
+        if (intent?.GetStringExtra("cg_crash") is { } crash)
+        {
+            if (crash == "native")
+                SelfTestDiagnostics.CrashNative();
+            if (crash == "managed")
+                host.Post(() => throw new InvalidOperationException("Self-test managed crash"));
+        }
+        if (intent?.GetStringExtra("cg_check") == "privacy")
+            await Task.Run(() => SelfTestDiagnostics.CheckPrivacy(MainApplication.Services), token);
+
+        switch (intent?.GetStringExtra("cg_page"))
+        {
+            case "gallery":
+                var gallery = new StyleGalleryPage(this);
+                var top = host.RootWindowInsets?.GetInsets(global::Android.Views.WindowInsets.Type.SystemBars() |
+                    global::Android.Views.WindowInsets.Type.DisplayCutout()).Top ?? 0;
+                gallery.SetPadding(0, top, 0, 0);
+                host.ReplacePage(gallery);
+                break;
+            case "connect": host.OpenConnection(new ServerConnectRequest()); break;
+            case "movies": host.Navigate(new PageRequest(PageKey.Movies)); break;
+            case "tv": host.Navigate(new PageRequest(PageKey.Tv)); break;
+            case "recent": host.Navigate(new PageRequest(PageKey.Recent)); break;
+            case "settings": host.Navigate(new PageRequest(PageKey.Settings)); break;
+            case "settings-media": host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }); break;
+            case "settings-about":
+                host.Navigate(new PageRequest(PageKey.Settings));
+                host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "about"));
+                break;
+            case "detail-parity":
+                if (WatchHistorySeed.Show(MainApplication.Services.Get<ILibraryRepository>()) is { } show)
+                    host.Navigate(new PageRequest(PageKey.Detail, show.Id));
+                break;
+            case "detail-first":
+                var first = MainApplication.Services.Get<ILibraryRepository>().ListTitles(MediaKind.Tv).FirstOrDefault();
+                if (first is not null)
+                    host.Navigate(new PageRequest(PageKey.Detail, first.Id));
+                break;
+            case "home": host.Navigate(new PageRequest(PageKey.Home)); break;
         }
     }
+#endif
 }

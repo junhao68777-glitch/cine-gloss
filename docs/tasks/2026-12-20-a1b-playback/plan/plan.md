@@ -33,10 +33,12 @@
 
 ## 开始前用户要做的事
 
-1. A1a 已合并到 `main`（执行者在“开始执行”时检查 `origin/main` 里有 `source/CineGloss.App.Android/Shell/PageHost.cs`，没有就按第 3 类停下）。
-2. 可选，影响 TrueHD 实片检查：在 `D:\迅雷云盘\` 下新建文件夹 `Mad Max Fury Road (2015)`，把 `Mad.Max.Fury.Road.2015.2160p.BluRay.REMUX.4K.UltraHD.HEVC.HDR.TrueHD.Atmos.7.1.mkv` 移进去（同一个盘，瞬间完成）。不做的话 TrueHD 只用合成样片检查，实片一项记为未验证。原因：把单个文件加进测试服务器的媒体库需要管理员权限才能建文件链接，文件夹链接不需要。
-3. 两台设备用 USB 接到电脑，亮屏、解锁、插电，音量调到能听见。
-4. 在 T08 的用户检查时段在场（约 60 分钟）：看画面、听声音、试手势、锁屏和解锁、手机切到移动数据。手机上需要一副有线或蓝牙耳机，还需要另一部手机打电话过来（没有就用语音消息代替来电）。
+1. A1a 已合并到 `main`（执行者在“开始执行”时检查 `origin/main` 里有 `source/CineGloss.App.Android/Shell/PageHost.cs`，没有就按第 3 类停下）。`E:\watch\tmp\worktrees\android-a1a` 还在，里面的 `tmp/a1a-servers/` 是本计划用的测试服务器数据，A1b 完成前不要删除它。
+2. 防火墙规则“CineGloss test servers 8096”还在（A1a 计划“开始前”第 1 项）。没有它就不能启动 Emby。
+3. T08 步骤 3 由用户在 Emby 的网页里新建一个测试库（约 3 分钟），并在两台设备上登录 Emby（A1a 没登录过时）。Jellyfin 的媒体库由执行者改，不需要用户。
+4. 可选，影响 TrueHD 实片检查：在 `D:\迅雷云盘\` 下新建文件夹 `Mad Max Fury Road (2015)`，把 `Mad.Max.Fury.Road.2015.2160p.BluRay.REMUX.4K.UltraHD.HEVC.HDR.TrueHD.Atmos.7.1.mkv` 移进去（同一个盘，瞬间完成）。不做的话 TrueHD 只用合成样片检查，实片一项记为未验证。原因：把单个文件加进测试服务器的媒体库需要管理员权限才能建文件链接，文件夹链接不需要。
+5. 两台设备用 USB 接到电脑，亮屏、解锁、插电，音量调到能听见。
+6. 在 T08 的用户检查时段在场（约 60 分钟）：看画面、听声音、试手势、锁屏和解锁、手机切到移动数据。手机上需要一副有线或蓝牙耳机，还需要另一部手机打电话过来（没有就用语音消息代替来电）。
 
 ## 规格依据
 
@@ -76,9 +78,9 @@
 
 **测试片源**
 
-- 《权力的游戏》S06E01（Jellyfin 已有）：3840×2160，HEVC 杜比视界加 HDR10，音轨 1 是英语 E-AC3 5.1（标了默认），音轨 2 是中文 E-AC3 2.0。中文系统上 Media3 默认会选音轨 2。
+- 《权力的游戏》S07E04（`D:\迅雷云盘\` 的第七季文件夹，7.4 GB，只读；2026-12-21 用 ffprobe 核实）：3840×2160，HEVC 杜比视界 Profile 5（没有 HDR10 兼容层），音轨 1 是粤语 E-AC3 2.0（标了默认），音轨 2 是英语 E-AC3 5.1。同一文件夹里其余各集还没下载完（`.xltd`），不使用。
 - 《疯狂的麦克斯：狂暴之路》REMUX（42.6 GB）：3840×2160 HEVC HDR，2.39:1；音轨 1 是俄语 AC3 5.1 配音（标了默认），音轨 2 是英语 TrueHD 7.1 “Original”，音轨 3 是英语 AC3 5.1。码率很高，经 USB 转发可能读不够快。
-- 测试服务器（只在本机的 `E:\watch\tmp\worktrees\media-server\tmp\servers\`）：启动命令、账号 `cgtest`（空密码）、两台轮流占用 `localhost:8096`，见 A1a 计划规格依据 A“测试服务器”。Emby 的媒体库只有合成样片。
+- 测试服务器（只在本机的 `E:\watch\tmp\worktrees\media-server\tmp\servers\`）：程序在这里，数据目录用 `E:\watch\tmp\worktrees\android-a1a\tmp\a1a-servers\`（Jellyfin 是 `jellyfin-wizard`，Emby 是 `emby`），见 A1a 计划规格依据 A“测试服务器”。账号 `cgtest` 设了密码，由用户登录，执行者不接触密码。两台轮流占用 `localhost:8096`；Emby 只在防火墙规则“CineGloss test servers 8096”存在、已启用且动作为 Block 时启动。Emby 的媒体库只有合成样片。
 - 不用管理员权限能建的是文件夹链接（`New-Item -ItemType Junction`），不能建文件链接。
 - 公开的 DTS-HD MA 样片：`https://samples.ffmpeg.org/A-codecs/DTS/bond_sample_dtshdma.m2ts`，10,485,760 字节，MD5 `3d99cebd66a37f7a6acac088cfd7624e`；A0 中它的视频在两台设备上掉 75、80 帧。
 
@@ -102,7 +104,7 @@
 ## 全局约束
 
 - 共享项目不引用安卓 API；共享改动只有 T02 列出的三处，跑 Windows 相关测试。Windows 宿主不改（Windows 是否改用新的默认音轨规则另行决定）。
-- 页面只用 A1a 的 `Ui/Theme` 和 `Ui/Controls`；缺控件时先加进 `Ui/Controls`。
+- 页面只用 A1a 的 `Ui/Theme` 和 `Ui/Controls`；缺控件时先加进 `Ui/Controls`。界面以原型 CSS 的数值为准（px 对应 dp），原型与产品设计文档不同时以文档为准；不得用“样片资料少”解释差异。
 - ExoPlayer 只在主线程访问，其他线程的调用经 `IUiDispatcher` 转过去。认证信息只放请求头，不放 URL。
 - 日志不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
 - 允许写入：执行目录内的 `source/CineGloss.App.Android/`、`source/CineGloss.Core/Playback/DefaultAudioTrack.cs`、`source/CineGloss.Core/Abstractions/AppSettings.cs`（只加一个属性）、`source/CineGloss.Presentation/Player/Touch/`、`source/tests/` 对应测试、`source/Directory.Packages.props`、`scripts/android/`、`scripts/deps.lock.json`、`scripts/Get-Deps.ps1`（只加用途 `android`）、`.github/workflows/ci.yml`、`THIRD-PARTY-NOTICES.md`、`docs/`、执行目录的 `tmp/`。仓库外：`E:\tools\cinegloss-android\temp\`；`E:\watch\tmp\worktrees\media-server\tmp\servers\` 下新建的 `a1-movies\`、`a1-emby-shows\` 和两台服务器的运行时数据。
@@ -130,8 +132,8 @@
   - NuGet 还原；`Get-Deps.ps1`；下载规格依据 A 列出的 DTS-HD MA 样片。
   - 推送分支 `a1b/playback`（变基后用 `--force-with-lease`）；推送触发 `android-ffmpeg` 工作流，或用 `gh workflow run android-ffmpeg.yml --ref a1b/playback` 手动触发；`gh run download` 取回产物。
   - **在本仓库建一个预发布版本**：标签 `deps-media3-ffmpeg-1.11.1-r1`（已存在时用 `-r2`，依次递增），`gh release create <标签> --prerelease --latest=false --target <T01 的提交> --title "Media3 FFmpeg audio extension 1.11.1 (r<n>)" --notes <说明>`，上传 T01 产出的五个文件。说明写明：只供安卓构建下载，FFmpeg 配置为 LGPL 2.1 或更高版本，对应源码提交见 `revisions.txt`。
-  - 启动和停止测试服务器（只停自己启动的进程）；用 `cgtest` 空密码在服务器接口上取令牌（只在本次 PowerShell 会话的变量里，不写文件），用它新建媒体库“A1 Movies”（Jellyfin，电影，路径 `…\servers\a1-movies`）和“A1 Shows”（Emby，剧集，路径 `…\servers\a1-emby-shows`），关闭章节图和缩略图提取，触发扫描；读取用户观看数据核对进度。
-  - 在 `…\servers\a1-emby-shows\` 建指向《权力的游戏》第六季文件夹的文件夹链接；用户做了“开始前”第 2 项时，在 `…\servers\a1-movies\` 建指向 `D:\迅雷云盘\Mad Max Fury Road (2015)` 的文件夹链接。
+  - 启动和停止测试服务器（只停自己启动的进程）；数据目录用 A1a 的 `tmp/a1a-servers/`；只读查询防火墙规则，不新建、不修改。Jellyfin 的媒体库由执行者在它停止时改 `jellyfin-wizard` 的库配置文件（先备份，做法见 T08 步骤 3）；Emby 的媒体库由用户在网页里新建。
+  - 在 `…\servers\a1-emby-shows\` 建指向《权力的游戏》第七季文件夹的文件夹链接；用户做了“开始前”第 4 项时，在 `…\servers\a1-movies\` 建指向 `D:\迅雷云盘\Mad Max Fury Road (2015)` 的文件夹链接。
   - 对两台设备：A1a 计划允许的 `adb` 操作，加 `settings put system accelerometer_rotation` 和 `user_rotation`（测完恢复自动旋转）、`input keyevent KEYCODE_POWER` 和 `KEYCODE_WAKEUP`（锁屏和点亮；设备有锁屏密码时解锁留给用户）、`dumpsys SurfaceFlinger`、`dumpsys media.audio_flinger`。
   - 开一个 PR、读取 CI 结果。
 - 必须停下的情况，仅限：
@@ -371,7 +373,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --f
 ### 实施步骤
 
 - [ ] **步骤 1：Activity 和画面**：无标题栏主题；横屏用 `WindowInsetsController.Hide(SystemBars)`，行为 `BehaviorShowTransientBarsBySwipe`；`SurfaceView` 回调接 `AttachSurface`；`VideoSurfaceLayout` 按规格依据 B 算尺寸。
-- [ ] **步骤 2：控件**：横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
+- [ ] **步骤 2：控件**：先从原型 `<style>` 和 `drawPlay` 取出播放页每个控件的大小、间距、字号、颜色和图标，写成 `docs/tasks/2026-12-20-a1b-playback/ui-parity.md` 的“目标”一栏，再照着写。横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
 - [ ] **步骤 3：方向**：`OrientationController` 按规格依据 B。
 - [ ] **步骤 4：打开和退出**：详情页的回调用 `PlaybackLauncher.Prepare`，成功时由 `PlayerHost.OpenAsync` 打开再启动 `PlayerActivity`；返回时 `PlayerHost.CloseAsync` 后结束 Activity。自检入口 `cg_play`、`cg_episode`、`cg_audio`。
 - [ ] **步骤 5：编译并提交**：两种构建都成功。
@@ -457,7 +459,7 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --f
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
+- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（如 `tmp/a1b-release/official`、`tmp/a1b-release/selftest`；共用中间目录会让正式包启动即崩溃）；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
 - [ ] **步骤 2：样片**（时间上限 15 分钟）：新建 `scripts/android/New-A1Samples.ps1`（参照 `scripts/New-DecodeSamples.ps1` 找 FFmpeg 的写法；参数 `-OutDir`，必须在 `E:\watch\tmp\` 之下），生成 60 秒的样片，每个放进以片名命名的文件夹：
   - `CineGloss Sample EAC3 (2026)`：1920×1080 H.264 + E-AC3 5.1（英语，标默认）。
   - `CineGloss Sample DTS (2026)`：同一画面 + DTS 5.1（`-c:a dca -strict -2`，英语）。
@@ -465,19 +467,27 @@ dotnet test --project source/tests/CineGloss.Infrastructure.Tests -c Release --f
   - `CineGloss Sample Dub (2026)`：同一画面，音轨 1 俄语 AC3 5.1 标默认、音轨 2 英语 AC3 5.1 不标默认，标题分别为 `Dub`、`Original`。
   - `CineGloss Sample Scope (2026)`：1920×804（2.39:1）H.264 + AAC 立体声。
   - `CineGloss Sample Academy (2026)`：1440×1080（4:3）H.264 + AAC 立体声。
+  - `CineGloss Sample HDR10 (2026)`：3840×2160、24 fps、60 秒，HEVC Main 10（`hvc1`），BT.2020、PQ（`smpte2084`），带 HDR10 静态元数据，AAC 立体声；生成后用 `ffprobe` 确认 `color_transfer=smpte2084`。
   - 另把 DTS-HD MA 公开样片下载为 `CineGloss Sample DTSHDMA (2026)\…m2ts` 并核对 MD5。
-  输出到 `E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\`。用户做了“开始前”第 2 项时，在同一目录建文件夹链接 `Mad Max Fury Road (2015)` → `D:\迅雷云盘\Mad Max Fury Road (2015)`。在 `…\servers\a1-emby-shows\` 建文件夹链接 `Game of Thrones (2011)` → 第六季文件夹。
-- [ ] **步骤 3：测试库**（每台服务器时间上限 20 分钟）：启动 Jellyfin，新建“A1 Movies”并扫描；停止 Jellyfin，启动 Emby，新建“A1 Shows”并扫描；完成后切回 Jellyfin。两台设备装自检包，`adb reverse tcp:8096 tcp:8096`，用 A1a 的 `cg_connect` 连接（两台服务器都连上，轮流启动时另一台显示离线，属正常）。
-- [ ] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S06E01 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
+  输出到 `E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\`。用户做了“开始前”第 4 项时，在同一目录建文件夹链接 `Mad Max Fury Road (2015)` → `D:\迅雷云盘\Mad Max Fury Road (2015)`。在 `…\servers\a1-emby-shows\` 建文件夹链接 `Game of Thrones (2011)` → 第七季文件夹。
+- [ ] **步骤 3：测试库**（用户在场；每台服务器时间上限 20 分钟）：Jellyfin 由执行者改，不需要登录：
+  1. 确认 Jellyfin 已停止，把 `jellyfin-wizard/root` 备份到 `tmp/a1a-servers/backup-a1b/`。
+  2. 在 `root/default/电影` 和 `root/default/剧集测试库` 里，把 `options.xml` 的 `ui-media\Movies`、`ui-media\Shows` 路径分别换成 `…\servers\a1-movies`、`…\servers\a1-emby-shows`，两个 `ui-*.mblink`（内容就是路径，UTF-8 无 BOM）同样换掉。换掉是为了避免同名的合成样片与真实片源合并。
+  3. 新建 `jellyfin-wizard/config/ScheduledTasks/7738148f-fcd0-7979-c7ce-b148e06b3aed.js`，内容 `[{"Type":"StartupTrigger"}]`，启动 Jellyfin 后会自动扫描；日志出现“扫描媒体库 Completed”后删除这个文件。
+
+  然后停止 Jellyfin，核对防火墙规则后启动 Emby，请用户新建剧集库“A1 Shows”（路径 `…\servers\a1-emby-shows`，关闭章节图和进度条预览图）并扫描；完成后切回 Jellyfin。两台设备覆盖安装自检包（不清数据），`adb reverse tcp:8096 tcp:8096`。A1a 的登录仍有效，Jellyfin 沿用原来两个库，不用重新勾选；Emby 的新库由用户在设置 → 媒体库 → 选择媒体库里勾上，没登录过时由用户登录。轮流启动时另一台显示离线，属正常。没有防火墙规则时跳过 Emby 的全部检查，记为未验证。
+- [ ] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S07E04 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
 - [ ] **步骤 5：4K 和打开耗时**（每台时间上限 30 分钟）：
-  - Jellyfin S06E01 播 5 分钟，Emby 上同一集播 3 分钟：`HasStarted`，视频解码器为硬件解码，`dumpsys SurfaceFlinger` 里视频层的数据空间为 PQ（同 A0 的判据），`playback.stats` 记录。
-  - 打开耗时：S06E01 从详情页的播放路径打开 3 次（每次先退出），取 `playback.first_frame` 的中位数，两台分别记录（NFR-02 的 2 秒针对本机文件，这里只记录）。
+  - Jellyfin S07E04 播 5 分钟，Emby 上同一集播 3 分钟：`HasStarted`，视频解码器为硬件解码，`playback.stats` 记录。它是杜比视界 Profile 5，设备不支持时颜色可能偏绿偏紫；数据空间、解码器名和颜色是否正常只如实记录，不作为通过判据。
+  - HDR10 样片播完一遍：`dumpsys SurfaceFlinger` 里视频层的数据空间为 PQ（同 A0 的判据）。
+  - 打开耗时：S07E04 从详情页的播放路径打开 3 次（每次先退出），取 `playback.first_frame` 的中位数，两台分别记录（NFR-02 的 2 秒针对本机文件，这里只记录）。
   - 麦克斯实片（有链接时）每台播 10 分钟：自动选中英语 TrueHD；按规格依据 B 判断缓冲来自网络还是解码，两类都如实写进验收；没有链接时写“实片未验证，原因：用户未移动文件”。
 - [ ] **步骤 6：生命周期**（每台时间上限 15 分钟）：
   - 播放中用 `settings put system accelerometer_rotation 0` 和 `user_rotation 0/1` 连续切换 5 次横竖屏，`playback.open` 只出现 1 次，`PlayerActivity` 的创建日志只出现 1 次；结束后恢复自动旋转。
   - Scope、Academy 样片横屏和竖屏各截一张图：画面比例正确，不被系统栏遮挡。
   - 播放中 `input keyevent KEYCODE_POWER` 锁屏，日志显示暂停；`KEYCODE_WAKEUP` 点亮，设备无锁屏密码时 `wm dismiss-keyguard` 解锁，否则由用户解锁；K70 上重复 5 次，`playback.open` 不增加。
-  - 播放 2 分钟后退出，再从详情页播放：从上次位置开始；用 Jellyfin 接口读该集的 `UserData.PlaybackPositionTicks` 与退出位置相差不超过 10 秒。
+  - 播放 2 分钟后退出，再从详情页播放：从上次位置开始；自检包用已登录的连接读服务器上该集的观看位置并写进 `CGSELFTEST`（只写秒数），与退出位置相差不超过 10 秒。
+  - 界面对照：横屏、竖屏播放页和移动数据询问框，每张与 `tmp/android-ref/` 的参考图左右拼图，打开看过后在 `ui-parity.md` 逐项写“一致”“已改并复核”或“不适用（原因）”；尺寸用 `uiautomator dump` 换算成 dp，允许差 1.5。每项最多改两轮。
 - [ ] **步骤 7：用户检查**（用户在场，约 60 分钟）：两台装正式包。执行者把结果写进 `acceptance.md`：
   1. 4K HDR 画面的明暗和颜色正常；E-AC3、DTS、TrueHD 都能听到声音；麦克斯（有链接时）原声是英语。
   2. 横屏控制栏、竖屏布局、全屏按钮、系统锁定旋转时的表现符合 UX-AND-12～UX-AND-14。

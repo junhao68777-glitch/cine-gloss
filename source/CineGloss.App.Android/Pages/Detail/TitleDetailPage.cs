@@ -1,0 +1,287 @@
+using Android.Content;
+using Android.Views;
+using Android.Widget;
+using CineGloss.App.Android.Shell;
+using CineGloss.App.Android.Ui.Controls;
+using CineGloss.App.Android.Ui.Images;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
+using CineGloss.Presentation.Library;
+
+namespace CineGloss.App.Android.Pages.Detail;
+
+internal sealed class TitleDetailPage : ScrollView, IBrowserPage
+{
+    private readonly TitleDetailViewModel model;
+    private readonly BitmapLoader images;
+    private readonly IMediaAvailability availability;
+    private readonly Action<string, bool> play;
+    private readonly Action<string> showMessage;
+    private readonly LinearLayout content;
+    private CancellationTokenSource? imageRequests;
+    private int width;
+    private int safeTop;
+    private bool tablet;
+
+    public TitleDetailPage(Context context, TitleDetailViewModel model, BitmapLoader images, IMediaAvailability availability,
+        Action<string, bool> play, Action<string> showMessage) : base(context)
+    {
+        this.model = model;
+        this.images = images;
+        this.availability = availability;
+        this.play = play;
+        this.showMessage = showMessage;
+        content = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        FillViewport = true;
+        VerticalScrollBarEnabled = false;
+        AddView(content);
+    }
+
+    private bool Landscape => Resources?.Configuration?.Orientation == global::Android.Content.Res.Orientation.Landscape;
+    private int PageMargin => Dp(tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+    private int BodyWidth => Math.Max(1, BrowseViews.Width(Context!, width) - PageMargin * 2);
+    private bool Offline => model.Sources.Count > 0 && model.Sources.All(source => !source.IsAvailable);
+
+    public void SetViewport(int width, bool tablet, int topInset)
+    {
+        if (this.width == width && this.tablet == tablet && safeTop == topInset)
+            return;
+        this.width = width;
+        this.tablet = tablet;
+        safeTop = topInset;
+        if (IsAttachedToWindow)
+            Render();
+    }
+
+    public void Reload()
+    {
+        model.Reload();
+        Render();
+    }
+
+    public void Release()
+    {
+        imageRequests?.Cancel();
+        imageRequests?.Dispose();
+        imageRequests = null;
+    }
+
+    private void Render()
+    {
+        Release();
+        imageRequests = new CancellationTokenSource();
+        var scrollPosition = ScrollY;
+        content.RemoveAllViews();
+        AddBackdrop();
+
+        var body = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
+        body.SetPadding(PageMargin, 0, PageMargin, Dp(tablet ? Dimens.Space40 : Dimens.Space30));
+        content.AddView(body, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = -Dp(tablet ? Dimens.TabletDetailOverlap : Dimens.PhoneDetailOverlap)
+        });
+        AddTitle(body);
+        if (model.Kind == MediaKind.Tv && model.Exists)
+            AddEpisodes(body);
+        AddSources(body);
+        if (scrollPosition > 0)
+            Post(() => ScrollTo(0, scrollPosition));
+    }
+
+    private void AddBackdrop()
+    {
+        var context = Context!;
+        var height = Dp(!tablet ? Dimens.PhoneDetailHeroHeight :
+            Landscape ? Dimens.TabletLandscapeDetailHeroHeight : Dimens.TabletPortraitDetailHeroHeight);
+        var backdrop = new DetailBackdrop(context);
+        backdrop.SetOffline(Offline);
+        content.AddView(backdrop, new LinearLayout.LayoutParams(LayoutParams.MatchParent, height));
+        _ = images.BindAsync(model.BackdropPath ?? model.PosterPath, BrowseViews.Width(context, width),
+            height, backdrop.SetImage, imageRequests!.Token);
+    }
+
+    private void AddTitle(LinearLayout body)
+    {
+        var context = Context!;
+        var copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        body.AddView(copy, new LinearLayout.LayoutParams(tablet ? Math.Min(BodyWidth, Dp(Dimens.TabletDetailCopyWidth))
+            : LayoutParams.MatchParent, LayoutParams.WrapContent));
+        copy.AddView(ControlHelpers.Text(context, model.Exists ? model.Title : "影片已从媒体库移除", TextRole.DetailTitle, tablet));
+        if (!model.Exists)
+            return;
+        if (!string.IsNullOrWhiteSpace(model.OriginalTitle))
+            AddSpaced(copy, ControlHelpers.Text(context, model.OriginalTitle, TextRole.Meta), Dimens.Space2);
+        copy.AddView(ControlHelpers.Text(context, string.Join(" · ", model.Meta), TextRole.Meta));
+        if (model.SpecTags.Count > 0)
+        {
+            var chips = new WrappingRow(context, Dimens.Space6);
+            foreach (var tag in model.SpecTags)
+                chips.AddView(new OutlineChip(context, tag.Text));
+            AddSpaced(copy, chips, Dimens.Space10);
+        }
+
+        var actions = new WrappingRow(context, Dimens.Space10);
+        var main = PlayButton(Offline ? "服务器离线" : model.PrimaryLabel, model.Primary,
+            Offline ? ButtonTone.Secondary : ButtonTone.Primary);
+        main.SetIcon(Offline ? Resource.Drawable.ic_wifioff : Resource.Drawable.ic_play);
+        if (tablet)
+            actions.AddView(main);
+        else
+            AddSpaced(copy, main, Dimens.Space16);
+        actions.AddView(PlayButton("从头播放", model.FromStart, ButtonTone.Secondary));
+        var status = new DotLabel(context, model.TranslationLabel, model.TranslationTone switch
+        {
+            StatusTone.Success => Palette.Success,
+            StatusTone.Accent => Palette.Accent,
+            StatusTone.Warning => Palette.Warning,
+            _ => Palette.FaintText
+        }, TextRole.Button);
+        status.SetPill();
+        actions.AddView(status);
+        AddSpaced(copy, actions, tablet ? Dimens.Space16 : Dimens.Space10);
+        if (!string.IsNullOrWhiteSpace(model.ServerMetadataNote))
+            AddSpaced(copy, ControlHelpers.Text(context, model.ServerMetadataNote, TextRole.FaintCaption), Dimens.Space10);
+        if (!string.IsNullOrWhiteSpace(model.Overview))
+            AddSpaced(copy, ControlHelpers.Text(context, model.Overview, TextRole.Overview), Dimens.Space16);
+    }
+
+    private void AddEpisodes(LinearLayout body)
+    {
+        var context = Context!;
+        var heading = new LinearLayout(context);
+        heading.SetGravity(GravityFlags.CenterVertical);
+        heading.AddView(ControlHelpers.Text(context, "剧集", TextRole.SectionTitle));
+        var seasons = model.Seasons;
+        if (seasons.Count > 0)
+        {
+            var horizontal = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false, FillViewport = true };
+            var choices = new SegmentedControl(context);
+            var selected = Array.IndexOf(seasons.ToArray(), model.SelectedSeason ?? seasons[0]);
+            choices.SetOptions(seasons.Select(season => season == 0 ? "特别篇" : $"第 {season} 季").ToArray(), Math.Max(0, selected));
+            choices.SelectionChanged += (_, choice) =>
+            {
+                if (model.SelectSeason(seasons[choice]))
+                    Render();
+            };
+            var rail = new LinearLayout(context);
+            rail.SetGravity(GravityFlags.End);
+            rail.AddView(choices);
+            horizontal.AddView(rail);
+            heading.AddView(horizontal, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f)
+            {
+                LeftMargin = Dp(Dimens.Space10)
+            });
+        }
+
+        AddSpaced(body, heading, Dimens.Space28, Dimens.Space12);
+        if (tablet)
+            AddEpisodeCards(body);
+        else
+            foreach (var episode in model.Episodes)
+            {
+                var row = new EpisodeRow(context);
+                var thumbnail = Dp(Dimens.EpisodeThumbnailWidth);
+                row.SetBadge(episode.Status);
+                row.SetOffline(episode.IsOffline);
+                AttachEpisodeAction(row, episode);
+                body.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+                row.SetContent(null, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress);
+                _ = images.BindAsync(episode.ImagePath, thumbnail, (int)MathF.Round(thumbnail / Dimens.WideCardRatio),
+                    image => row.SetContent(image, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress),
+                    imageRequests!.Token);
+            }
+    }
+
+    private void AddEpisodeCards(LinearLayout body)
+    {
+        var context = Context!;
+        var columns = Landscape ? 3 : 2;
+        var gap = Dp(Dimens.Space18);
+        var cardWidth = Math.Max(1, (BodyWidth - (columns - 1) * gap) / columns);
+        var thumbnail = (int)MathF.Round(cardWidth / Dimens.WideCardRatio);
+        var rows = model.Episodes.Chunk(columns).ToArray();
+        for (var index = 0; index < rows.Length; index++)
+        {
+            var row = new LinearLayout(context);
+            foreach (var episode in rows[index])
+            {
+                var card = new EpisodeCard(context);
+                card.Resize(cardWidth);
+                card.SetContent(null, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress);
+                card.SetOffline(episode.IsOffline);
+                card.SetBadge(episode.Status);
+                AttachEpisodeAction(card, episode);
+                row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.WrapContent)
+                {
+                    LeftMargin = row.ChildCount == 0 ? 0 : gap
+                });
+                _ = images.BindAsync(episode.ImagePath, cardWidth, thumbnail,
+                    image => card.SetContent(image, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress),
+                    imageRequests!.Token);
+            }
+            AddSpaced(body, row, index == 0 ? 0 : Dimens.Space22);
+        }
+    }
+
+    private void AttachEpisodeAction(View row, WideCardItem episode)
+    {
+        row.Click += (_, _) =>
+        {
+            if (episode.IsOffline)
+                showMessage($"服务器“{availability.Check(episode.Path).ServerName}”现在连不上");
+            else
+                play(episode.Path, false);
+        };
+    }
+
+    private void AddSources(LinearLayout body)
+    {
+        if (model.Sources.Count == 0)
+            return;
+        var context = Context!;
+        AddSpaced(body, ControlHelpers.Text(context, "来源", TextRole.SectionTitle), Dimens.Space28, Dimens.Space12);
+        var gap = Dp(Dimens.Space10);
+        var columns = tablet ? 2 : 1;
+        var cardWidth = (BodyWidth - (columns - 1) * gap) / columns;
+        foreach (var items in model.Sources.Chunk(columns))
+        {
+            var row = new LinearLayout(context);
+            foreach (var source in items)
+            {
+                var card = new DetailSourceCard(context, source.Label, source.Location, source.Specification,
+                    source.IsLocal, source.IsSelected, source.IsAvailable);
+                card.Click += (_, _) =>
+                {
+                    if (model.SelectSource(source.Key))
+                        Render();
+                };
+                row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.MatchParent)
+                {
+                    LeftMargin = row.ChildCount == 0 ? 0 : gap
+                });
+            }
+            AddSpaced(body, row, 0, Dimens.Space10);
+        }
+    }
+
+    private void AddSpaced(LinearLayout row, View child, float top, float bottom = 0) =>
+        row.AddView(child, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dp(top), BottomMargin = Dp(bottom)
+        });
+
+    private PillButton PlayButton(string title, PlayAction? action, ButtonTone tone)
+    {
+        var button = new PillButton(Context!) { Label = title, Tone = tone };
+        button.SetButtonEnabled(action is not null && !Offline);
+        button.Click += (_, _) =>
+        {
+            if (action is not null)
+                play(action.Path, action.FromStart);
+        };
+        return button;
+    }
+
+    private int Dp(float value) => Dimens.Dp(Context!, value);
+}

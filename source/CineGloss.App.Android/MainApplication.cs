@@ -1,8 +1,8 @@
 using Android.App;
 using Android.OS;
 using Android.Runtime;
-using Android.Util;
 using CineGloss.Core.Abstractions;
+using CineGloss.App.Android.Diagnostics;
 
 namespace CineGloss.App.Android;
 
@@ -10,6 +10,9 @@ namespace CineGloss.App.Android;
 public sealed class MainApplication(IntPtr handle, JniHandleOwnership transfer) : Application(handle, transfer)
 {
     internal static AppServices Services { get; private set; } = null!;
+#if CINEGLOSS_SELFTEST
+    internal static Task ExitHistoryRecorded { get; private set; } = Task.CompletedTask;
+#endif
 
     public override void OnCreate()
     {
@@ -17,25 +20,12 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership transfer) 
         Services = new AppServices(FilesDir!.AbsolutePath);
         var log = Services.Get<IAppLog>();
 
-        AppDomain.CurrentDomain.UnhandledException += (_, args) => WriteCrash(log, args.ExceptionObject);
-        AndroidEnvironment.UnhandledExceptionRaiser += (_, args) => WriteCrash(log, args.Exception);
+        CrashRecorder.Install(log);
+        var exitHistory = Task.Run(() => new ExitHistoryReader(this, log, Services.Get<ISettingsStore>())
+            .RunAsync(CancellationToken.None));
+#if CINEGLOSS_SELFTEST
+        ExitHistoryRecorded = exitHistory;
+#endif
         log.Write("app.started", $"version={AppVersion.Informational} android={Build.VERSION.Release}");
-    }
-
-    private static void WriteCrash(IAppLog log, object failure)
-    {
-        var fields = $"type={failure.GetType().Name}";
-        try
-        {
-            log.Write("app.crashed", fields);
-        }
-        catch (IOException)
-        {
-            Log.Error("CineGloss", $"app.crashed {fields}");
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Log.Error("CineGloss", $"app.crashed {fields}");
-        }
     }
 }

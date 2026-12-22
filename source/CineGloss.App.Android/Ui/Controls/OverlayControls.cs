@@ -1,0 +1,410 @@
+using Android.Content;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Views;
+using Android.Views.Accessibility;
+using Android.Widget;
+using CineGloss.App.Android.Ui.Theme;
+
+namespace CineGloss.App.Android.Ui.Controls;
+
+public sealed class Dialog : FrameLayout
+{
+    private readonly TextView title;
+    private readonly TextView message;
+    private readonly LinearLayout actions;
+
+    public Dialog(Context context) : base(context)
+    {
+        SetBackgroundColor(Palette.Scrim);
+        Clickable = true;
+        Focusable = true;
+
+        var card = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        card.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
+            Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space16));
+        card.SetBackground(ControlHelpers.Shape(context, Palette.Frosted, Dimens.LargeRadius));
+        card.Elevation = Dimens.Dp(context, Dimens.Space12);
+        card.ContentDescription = "对话框";
+        title = ControlHelpers.Text(context, string.Empty, TextRole.DialogTitle);
+        message = ControlHelpers.Text(context, string.Empty, TextRole.Body);
+        message.SetTextColor(Palette.SecondaryText);
+        actions = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        actions.SetGravity(GravityFlags.Right);
+        var cardParams = new FrameLayout.LayoutParams(Math.Min(Dimens.Dp(context, Dimens.DialogWidth), (context.Resources?.DisplayMetrics?.WidthPixels ?? int.MaxValue) - Dimens.Dp(context, Dimens.Space32)), LayoutParams.WrapContent, GravityFlags.Center);
+        AddView(card, cardParams);
+        card.AddView(title);
+        card.AddView(message, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space12)
+        });
+        card.AddView(actions, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space20)
+        });
+        SetAccessibilityDelegate(new DialogAccessibilityDelegate());
+    }
+
+    public void SetContent(string titleText, string messageText)
+    {
+        title.Text = titleText;
+        message.Text = messageText;
+        ContentDescription = $"{titleText}，{messageText}";
+    }
+
+    public void AddAction(PillButton button)
+    {
+        actions.AddView(button, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
+        });
+    }
+
+    private sealed class DialogAccessibilityDelegate : View.AccessibilityDelegate
+    {
+        public override void OnInitializeAccessibilityNodeInfo(View? host, AccessibilityNodeInfo? info)
+        {
+            if (host is null || info is null)
+            {
+                return;
+            }
+
+            base.OnInitializeAccessibilityNodeInfo(host, info);
+            info.ClassName = Java.Lang.Class.FromType(typeof(global::Android.App.Dialog)).Name;
+        }
+    }
+}
+
+public sealed class FullPageSheet : FrameLayout
+{
+    private readonly FrameLayout content;
+    private readonly TextView title;
+
+    public FullPageSheet(Context context) : base(context)
+    {
+        SetBackgroundColor(Palette.Scrim);
+        Clickable = true;
+        var panel = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        panel.SetBackground(ControlHelpers.Shape(context, Palette.PanelBackground, Dimens.ControlRadius));
+        title = ControlHelpers.Text(context, string.Empty, TextRole.SectionTitle);
+        title.SetPadding(Dimens.Dp(context, Dimens.Space16), Dimens.Dp(context, Dimens.Space14),
+            Dimens.Dp(context, Dimens.Space16), Dimens.Dp(context, Dimens.Space8));
+        content = new FrameLayout(context);
+        panel.AddView(title);
+        panel.AddView(content, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1f));
+        var heightPixels = context.Resources?.DisplayMetrics?.HeightPixels ?? 0;
+        AddView(panel, new FrameLayout.LayoutParams(LayoutParams.MatchParent,
+            (int)(heightPixels * Dimens.TranslationSheetHeightRatio), GravityFlags.Bottom));
+        ContentDescription = "面板";
+    }
+
+    public void SetTitle(string value)
+    {
+        title.Text = value;
+        ContentDescription = value;
+    }
+
+    public void SetContent(View view)
+    {
+        content.RemoveAllViews();
+        content.AddView(view, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+    }
+}
+
+public sealed class PopupMenu : LinearLayout
+{
+    private readonly List<PillButton> items = [];
+    private int selectedIndex;
+
+    public PopupMenu(Context context) : base(context)
+    {
+        Orientation = Orientation.Vertical;
+        SetPadding(Dimens.Dp(context, Dimens.Space6), Dimens.Dp(context, Dimens.Space6),
+            Dimens.Dp(context, Dimens.Space6), Dimens.Dp(context, Dimens.Space6));
+        Background = ControlHelpers.Shape(context, Palette.MenuBackground, Dimens.ListRadius);
+        Elevation = Dimens.Dp(context, Dimens.Space12);
+        ContentDescription = "菜单";
+    }
+
+    public event EventHandler<int>? ItemSelected;
+
+    public void SetItems(IReadOnlyList<string> labels, int selected = 0)
+    {
+        RemoveAllViews();
+        items.Clear();
+        selectedIndex = labels.Count == 0 ? 0 : Math.Clamp(selected, 0, labels.Count - 1);
+        for (var index = 0; index < labels.Count; index++)
+        {
+            var itemIndex = index;
+            var item = new PillButton(Context!) { Label = labels[index], Tone = ButtonTone.Text };
+            item.SetButtonEnabled(true);
+            item.SetLabelGravity(GravityFlags.Left | GravityFlags.CenterVertical);
+            item.ContentDescription = labels[index];
+            item.Click += (_, _) =>
+            {
+                selectedIndex = itemIndex;
+                ItemSelected?.Invoke(this, itemIndex);
+            };
+            items.Add(item);
+            AddView(item, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.Space48)));
+        }
+        UpdateSelection();
+    }
+
+    private void UpdateSelection()
+    {
+        for (var index = 0; index < items.Count; index++)
+        {
+            items[index].Alpha = index == selectedIndex ? 1f : 0.72f;
+            items[index].ContentDescription = index == selectedIndex ? $"{items[index].Label}，已选中" : items[index].Label;
+        }
+    }
+}
+
+public sealed class Toast : TextView
+{
+    public Toast(Context context) : base(context)
+    {
+        TextStyles.Apply(this, TextRole.ButtonSmall);
+        SetPadding(Dimens.Dp(context, Dimens.Space18), Dimens.Dp(context, Dimens.Space10),
+            Dimens.Dp(context, Dimens.Space18), Dimens.Dp(context, Dimens.Space10));
+        Background = ControlHelpers.Shape(context, Palette.Frosted, Dimens.PillRadius);
+        Gravity = GravityFlags.Center;
+        ContentDescription = "提示";
+        Alpha = 0;
+    }
+
+    public void Show(string value)
+    {
+        Text = value;
+        ContentDescription = value;
+        Alpha = 1;
+        PostDelayed(() => Alpha = 0, 2500);
+    }
+}
+
+public sealed class Banner : LinearLayout
+{
+    private readonly View indicator;
+    private readonly TextView text;
+    private readonly PillButton action;
+
+    public Banner(Context context) : base(context)
+    {
+        Orientation = Orientation.Horizontal;
+        SetGravity(GravityFlags.CenterVertical);
+        SetPadding(Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space8),
+            Dimens.Dp(context, Dimens.Space8), Dimens.Dp(context, Dimens.Space8));
+        Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.CardRadius);
+        var dotSize = Dimens.Dp(context, Dimens.Space8);
+        indicator = new View(context);
+        AddView(indicator, new LinearLayout.LayoutParams(dotSize, dotSize)
+        {
+            RightMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+        text = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
+        AddView(text, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+        action = new PillButton(context) { Tone = ButtonTone.Text };
+        action.SetButtonEnabled(false);
+        AddView(action);
+        ContentDescription = "状态提示";
+    }
+
+    public PillButton Action => action;
+
+    public void SetStatus(string message, Color color, string? actionLabel = null)
+    {
+        text.Text = message;
+        indicator.SetBackground(ControlHelpers.Shape(Context!, color, Dimens.PillRadius));
+        action.Label = actionLabel ?? string.Empty;
+        action.Visibility = string.IsNullOrEmpty(actionLabel) ? ViewStates.Gone : ViewStates.Visible;
+        action.SetButtonEnabled(!string.IsNullOrEmpty(actionLabel));
+        ContentDescription = string.IsNullOrEmpty(actionLabel) ? message : $"{message}，{actionLabel}";
+    }
+}
+
+public sealed class SkeletonBlock : FrameLayout
+{
+    private readonly View highlight;
+    private readonly LinearLayout content;
+
+    public SkeletonBlock(Context context) : base(context)
+    {
+        Background = ControlHelpers.Shape(context, Palette.SkeletonBase, Dimens.CardRadius);
+        ClipToOutline = true;
+        content = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        content.SetPadding(Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space12),
+            Dimens.Dp(context, Dimens.Space12), Dimens.Dp(context, Dimens.Space12));
+        AddView(content, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        highlight = new View(context);
+        highlight.SetBackground(new GradientDrawable(GradientDrawable.Orientation.LeftRight,
+            [Color.Transparent, Palette.SkeletonHighlight, Color.Transparent]));
+        AddView(highlight, new FrameLayout.LayoutParams(Dimens.Dp(context, Dimens.SkeletonShimmerWidth), LayoutParams.MatchParent, GravityFlags.Left));
+        ContentDescription = "正在加载";
+    }
+
+    public void AddLine(float widthFraction = 0.7f, float height = 14)
+    {
+        var line = new View(Context!);
+        line.SetBackground(ControlHelpers.Shape(Context!, Palette.FillSecondary, Dimens.PillRadius));
+        var parameters = new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, height))
+        {
+            BottomMargin = Dimens.Dp(Context!, Dimens.Space8)
+        };
+        line.LayoutParameters = parameters;
+        line.ScaleX = Math.Clamp(widthFraction, 0.1f, 1f);
+        line.TranslationX = (Dimens.Dp(Context!, Dimens.Space12) * (1f - Math.Clamp(widthFraction, 0.1f, 1f))) / 2f;
+        content.AddView(line);
+    }
+
+    protected override void OnAttachedToWindow()
+    {
+        base.OnAttachedToWindow();
+        AnimateHighlight();
+    }
+
+    private void AnimateHighlight()
+    {
+        if (Width == 0 || Height == 0)
+            return;
+        highlight.TranslationX = -highlight.Width;
+        highlight.Animate()!
+            .TranslationX(Width)
+            .SetDuration((long)Dimens.SkeletonShimmerDuration)
+            .WithEndAction(new ShimmerRepeat(this));
+    }
+
+    private sealed class ShimmerRepeat(SkeletonBlock owner) : Java.Lang.Object, Java.Lang.IRunnable
+    {
+        public void Run() => owner.AnimateHighlight();
+    }
+}
+
+public sealed class Spinner : FrameLayout
+{
+    public Spinner(Context context) : base(context)
+    {
+        var size = Dimens.Dp(context, Dimens.SpinnerSize);
+        var progress = new ProgressBar(context) { Indeterminate = true };
+        progress.IndeterminateTintList = global::Android.Content.Res.ColorStateList.ValueOf(Palette.Accent);
+        AddView(progress, new FrameLayout.LayoutParams(size, size, GravityFlags.Center));
+        ContentDescription = "正在加载";
+    }
+}
+
+public sealed class EmptyState : LinearLayout
+{
+    private readonly TextView title;
+    private readonly TextView description;
+    private readonly LinearLayout actions;
+
+    public EmptyState(Context context) : base(context)
+    {
+        Orientation = Orientation.Vertical;
+        SetGravity(GravityFlags.Center);
+        SetPadding(Dimens.Dp(context, Dimens.Space24), Dimens.Dp(context, Dimens.Space24),
+            Dimens.Dp(context, Dimens.Space24), Dimens.Dp(context, Dimens.Space24));
+        title = ControlHelpers.Text(context, string.Empty, TextRole.SectionTitle);
+        title.Gravity = GravityFlags.Center;
+        description = ControlHelpers.Text(context, string.Empty, TextRole.Body);
+        description.Gravity = GravityFlags.Center;
+        description.SetTextColor(Palette.SecondaryText);
+        actions = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        actions.SetGravity(GravityFlags.Center);
+        AddView(title);
+        AddView(description, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space8)
+        });
+        AddView(actions, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space16)
+        });
+        ContentDescription = "空白状态";
+    }
+
+    public void SetContent(string titleText, string? descriptionText)
+    {
+        title.Text = titleText;
+        description.Text = descriptionText;
+        description.Visibility = string.IsNullOrEmpty(descriptionText) ? ViewStates.Gone : ViewStates.Visible;
+        ContentDescription = string.IsNullOrEmpty(descriptionText) ? titleText : $"{titleText}，{descriptionText}";
+    }
+
+    public void AddAction(PillButton button)
+    {
+        actions.AddView(button, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(Context!, Dimens.Space4),
+            RightMargin = Dimens.Dp(Context!, Dimens.Space4)
+        });
+    }
+}
+
+public sealed class SectionHeader : LinearLayout
+{
+    private readonly TextView title;
+    private readonly TextView trailing;
+
+    public SectionHeader(Context context) : base(context)
+    {
+        Orientation = Orientation.Horizontal;
+        SetGravity(GravityFlags.CenterVertical);
+        title = ControlHelpers.Text(context, string.Empty, TextRole.SectionTitle);
+        trailing = ControlHelpers.Text(context, string.Empty, TextRole.Caption);
+        AddView(title, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+        AddView(trailing);
+        ContentDescription = "分区标题";
+    }
+
+    public void SetContent(string titleText, string? trailingText = null)
+    {
+        title.Text = titleText;
+        trailing.Text = trailingText;
+        trailing.Visibility = string.IsNullOrEmpty(trailingText) ? ViewStates.Gone : ViewStates.Visible;
+        ContentDescription = string.IsNullOrEmpty(trailingText) ? titleText : $"{titleText}，{trailingText}";
+    }
+}
+
+public sealed class StepIndicator : LinearLayout
+{
+    public StepIndicator(Context context) : base(context)
+    {
+        Orientation = Orientation.Horizontal;
+        ImportantForAccessibility = ImportantForAccessibility.Yes;
+    }
+
+    public void SetStep(int activeStep, int totalSteps = 3)
+    {
+        RemoveAllViews();
+        ContentDescription = $"连接步骤，第 {activeStep} 步，共 {totalSteps} 步";
+        for (var index = 1; index <= totalSteps; index++)
+        {
+            var segment = new View(Context!);
+            segment.Background = ControlHelpers.Shape(Context!,
+                index <= activeStep ? Palette.Accent : Palette.FillSecondary, Dimens.Space4);
+            var position = new LinearLayout.LayoutParams(0, Dimens.Dp(Context!, Dimens.Space4), 1);
+            if (index < totalSteps)
+                position.MarginEnd = Dimens.Dp(Context!, Dimens.Space6);
+            AddView(segment, position);
+        }
+    }
+}
+
+public sealed class CardMenu(View anchor, PopupMenu menu, bool showAbove) : Java.Lang.Object
+{
+    public void Show()
+    {
+        var popup = new PopupWindow(menu, Math.Max(anchor.Width, Dimens.Dp(anchor.Context!, Dimens.PopupMinWidth)),
+            ViewGroup.LayoutParams.WrapContent, true)
+        {
+            OutsideTouchable = true,
+            Elevation = Dimens.Dp(anchor.Context!, Dimens.Space12)
+        };
+        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent));
+        if (showAbove)
+            popup.ShowAsDropDown(anchor, 0, -anchor.Height - Dimens.Dp(anchor.Context!, Dimens.Space6), GravityFlags.Top | GravityFlags.Left);
+        else
+            popup.ShowAsDropDown(anchor, 0, Dimens.Dp(anchor.Context!, Dimens.Space6), GravityFlags.Left);
+    }
+}

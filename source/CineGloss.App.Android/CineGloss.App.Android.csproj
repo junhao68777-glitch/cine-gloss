@@ -11,17 +11,34 @@
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(CINEGLOSS_ANDROID_KEYSTORE)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>cinegloss</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(CINEGLOSS_ANDROID_KEYPASS_FILE)</AndroidSigningKeyPass>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CineGlossSelfTest)' == 'true'">
     <DefineConstants>$(DefineConstants);CINEGLOSS_SELFTEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <AndroidEnvironment Include="Environment.txt" />
+    <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
+    <AndroidResource Include="Resources\drawable\ic_*.xml" />
+    <AndroidResource Include="..\CineGloss.App.Windows\Assets\AppIcon.png" Link="Resources\drawable-nodpi\app_icon.png" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Xamarin.AndroidX.Core" />
+    <PackageReference Include="Xamarin.AndroidX.RecyclerView" />
+    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
   </ItemGroup>
+  <Target Name="CheckAndroidInterFont" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('$(DepsDir)inter\extracted\InterVariable.ttf')">
+    <Error Text="Fonts missing; run scripts/Get-Deps.ps1 -Purpose runtime." />
+  </Target>
 </Project>
