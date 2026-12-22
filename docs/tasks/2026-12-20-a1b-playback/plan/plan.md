@@ -230,11 +230,11 @@
 ### 实施步骤
 
 - [x] **步骤 1：构建脚本**：在 `android.ndkVersion` 那一行之后再追加 `android.defaultConfig.ndk.abiFilters.add("arm64-v8a")`；向 `$module/src/main/jni/CMakeLists.txt` 末尾追加 `target_link_options(<目标名> PRIVATE "-Wl,-z,max-page-size=16384")`；在输出目录的检查段加：用 NDK 的 `llvm-readelf -lW` 读 `libffmpegJNI.so`，每个 `LOAD` 行的对齐列都是 `0x4000`，否则退出码 1；确认 AAR 里的 `jni/` 只有 `arm64-v8a`。
-- [ ] **步骤 2：在 CI 编译**：提交步骤 1，推送分支，等 `android-ffmpeg` 工作流完成（时间上限 60 分钟），`gh run download <run> -n media3-decoder-ffmpeg -D tmp/media3-ffmpeg`。
-- [ ] **步骤 3：发布**：按“执行授权”建预发布版本并上传五个文件；用 `gh release view <标签> --json assets` 确认五个附件都在、AAR 的大小与本地一致。
-- [ ] **步骤 4：锁定和下载**：`Get-Deps.ps1` 的 `ValidateSet` 加 `android`；`deps.lock.json` 加锁定项，`url` 是附件的下载地址，`size` 和 `sha256` 取本地文件；运行 `./scripts/Get-Deps.ps1 -Purpose android` 成功。
-- [ ] **步骤 5：工程和 CI**：`Directory.Packages.props` 登记 `Xamarin.AndroidX.Media3.ExoPlayer` 1.11.1；csproj 加 `PackageReference` 和 `<AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />`，加一个构建前目标，文件不存在时报错 “Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android.”；`ci.yml` 的 `android` 任务在构建前运行 `pwsh ./scripts/Get-Deps.ps1 -Purpose android`。
-- [ ] **步骤 6：许可说明并提交**：`THIRD-PARTY-NOTICES.md` 在第 5 节之后加“安卓版”一节（原第 6 节顺延，核对仓库里指向这些标题的链接）：Media3（Apache-2.0）、Media3 FFmpeg 解码模块（Apache-2.0）及其中的 FFmpeg（LGPL 2.1 或更高版本，提交号，预发布版本的地址里有对应源码说明）、AndroidX 程序库（Apache-2.0）。不放进第 3 节的 NuGet 表格（那张表由 Windows 的组件核对检查）。安卓构建成功，`deps.lock.json` 的 `sha256` 改错一位时 `Get-Deps` 报校验失败（检查后改回）。
+- [x] **步骤 2：在 CI 编译**：提交步骤 1，推送分支，等 `android-ffmpeg` 工作流完成（时间上限 60 分钟），`gh run download <run> -n media3-decoder-ffmpeg -D tmp/media3-ffmpeg`。
+- [x] **步骤 3：发布**：按“执行授权”建预发布版本并上传五个文件；用 `gh release view <标签> --json assets` 确认五个附件都在、AAR 的大小与本地一致。
+- [x] **步骤 4：锁定和下载**：`Get-Deps.ps1` 的 `ValidateSet` 加 `android`；`deps.lock.json` 加锁定项，`url` 是附件的下载地址，`size` 和 `sha256` 取本地文件；运行 `./scripts/Get-Deps.ps1 -Purpose android` 成功。
+- [x] **步骤 5：工程和 CI**：`Directory.Packages.props` 登记 `Xamarin.AndroidX.Media3.ExoPlayer` 1.11.1；csproj 加 `PackageReference` 和 `<AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />`，加一个构建前目标，文件不存在时报错 “Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android.”；`ci.yml` 的 `android` 任务在构建前运行 `pwsh ./scripts/Get-Deps.ps1 -Purpose android`。
+- [x] **步骤 6：许可说明并提交**：`THIRD-PARTY-NOTICES.md` 在第 5 节之后加“安卓版”一节（原第 6 节顺延，核对仓库里指向这些标题的链接）：Media3（Apache-2.0）、Media3 FFmpeg 解码模块（Apache-2.0）及其中的 FFmpeg（LGPL 2.1 或更高版本，提交号，预发布版本的地址里有对应源码说明）、AndroidX 程序库（Apache-2.0）。不放进第 3 节的 NuGet 表格（那张表由 Windows 的组件核对检查）。安卓构建成功，`deps.lock.json` 的 `sha256` 改错一位时 `Get-Deps` 报校验失败（检查后改回）。
 
 ## T02：共享规则和 A1a 遗留修正
 
@@ -308,7 +308,7 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `DefaultAudioTrackTests`：`Prefers_first_english_over_default_dub`（俄语标默认、英语 TrueHD、英语 AC3 → 第二条）；`Falls_back_to_default_then_first`（无英语时选标默认的；都没标时选第一条；没有音轨返回 `null`）；`Language_match_ignores_case`（`ENG`）。
   - `PlayerGestureClassifierTests`（画面 800×400 dp）：
     - `Edge_touch_is_left_to_system`：从 x=10 横滑 300 dp，不发出任何结果。
@@ -325,7 +325,7 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
   - `MediaServerClientTests`：`Login_403_is_locked_out`（登录返回 403 → `LockedOut`；取媒体库返回 403 仍是原来的错误）；`Maps_thumb_tag`。
   - `MediaServerSyncServiceTests`：`Frame_download_failure_does_not_fail_sync`（一张截帧下载抛错，同步仍成功，其余截帧照常保存）。
   - `ConnectServerViewModelTests`：`Locked_out_shows_lockout_text`（密码错误文字为规格依据 B 的原文）。
-- [ ] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
+- [x] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
 - [ ] **步骤 3：运行测试并提交**：
 
 ```powershell

@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <AndroidEnvironment Include="Environment.txt" />
+    <AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />
     <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
   </ItemGroup>
   <ItemGroup>
@@ -31,12 +32,17 @@
     <AndroidResource Include="..\CineGloss.App.Windows\Assets\AppIcon.png" Link="Resources\drawable-nodpi\app_icon.png" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Xamarin.AndroidX.Core" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" />
     <PackageReference Include="Xamarin.AndroidX.RecyclerView" />
     <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
   </ItemGroup>
+  <Target Name="CheckAndroidMedia3Ffmpeg" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar')">
+    <Error Text="Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android." />
+  </Target>
   <Target Name="CheckAndroidInterFont" BeforeTargets="PrepareForBuild"
           Condition="!Exists('$(DepsDir)inter\extracted\InterVariable.ttf')">
     <Error Text="Fonts missing; run scripts/Get-Deps.ps1 -Purpose runtime." />

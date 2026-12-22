@@ -72,6 +72,16 @@
       "license": "BSD-2-Clause"
     },
     {
+      "name": "media3-ffmpeg",
+      "version": "1.11.1-r1",
+      "purpose": "android",
+      "url": "https://github.com/junhao68777-glitch/cine-gloss/releases/download/deps-media3-ffmpeg-1.11.1-r1/media3-decoder-ffmpeg-1.11.1.aar",
+      "size": 514297,
+      "sha256": "a6ad0783cf7178fe0b86e5b0daf44695d14c12d2fb25d41c8950aa4aa5095499",
+      "archive": "none",
+      "license": "LGPL-2.1-or-later AND Apache-2.0"
+    },
+    {
       "name": "ffmpeg",
       "version": "9.1",
       "purpose": "devtool",

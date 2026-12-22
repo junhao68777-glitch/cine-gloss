@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string[]] $Name,
-    [ValidateSet('runtime', 'data', 'devtool')]
+    [ValidateSet('runtime', 'data', 'devtool', 'android')]
     [string[]] $Purpose,
     [string] $LockFile = "$PSScriptRoot/deps.lock.json",
     [string] $OutDir = $env:CINEGLOSS_DEPS_DIR
