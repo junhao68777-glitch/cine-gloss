@@ -370,11 +370,11 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：创建和释放**：按试做写法建播放器；`ExtensionRendererModeOn`；`SetAudioAttributes(..., handleAudioFocus: false)`；`SetHandleAudioBecomingNoisy(true)`。`DisposeAsync` 先移除全部监听器，再 `Stop`、`Release`。
-- [ ] **步骤 2：打开**：`SetDefaultRequestProperties` 放 `IVideoSource.HttpHeaders`；`SetMediaItem(MediaItem.FromUri(PlaybackUri), startMs)`、`Prepare`、`PlayWhenReady=true`。第一次 `OnTracksChanged` 时算默认音轨，用 `TrackSelectionOverride` 选中（用户调用过 `SelectAudioTrack` 后不再自动选）。
-- [ ] **步骤 3：状态**：监听器事件和一个每 250 ms 的主线程计时器（只在播放时运行）合成 `PlaybackState` 推给订阅者：`Position`、`Duration`、`IsPaused`、`Speed`、`Volume`、`Tracks`、`SelectedAudioTrackId`、`IsLoaded`（`STATE_READY` 出现过）、`HasStarted`（首帧出现过）、`IsEnded`、`IsBuffering`（`STATE_BUFFERING`）、`StreamFailed`（`PlaybackException` 的错误码属于 `ERROR_CODE_IO_*`）、`Video`（宽高；色彩用 `ColorInfo` 的 `ColorSpace`、`ColorTransfer` 换算成 `bt.2020`/`pq`/`hlg` 等与 Windows 相同的字符串）。其他错误写 `playback.error`（错误码名）并作为 `StreamFailed` 以外的失败交给 `PlayerViewModel`（看它现有的处理方式）。
-- [ ] **步骤 4：统计**：按规格依据 B 写 `playback.open`（编码、分辨率、动态范围，不写地址）、`playback.first_frame`、`playback.stats`、`playback.decoders`。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：创建和释放**：按试做写法建播放器；`ExtensionRendererModeOn`；`SetAudioAttributes(..., handleAudioFocus: false)`；`SetHandleAudioBecomingNoisy(true)`。`DisposeAsync` 先移除全部监听器，再 `Stop`、`Release`。
+- [x] **步骤 2：打开**：`SetDefaultRequestProperties` 放 `IVideoSource.HttpHeaders`；`SetMediaItem(MediaItem.FromUri(PlaybackUri), startMs)`、`Prepare`、`PlayWhenReady=true`。第一次 `OnTracksChanged` 时算默认音轨，用 `TrackSelectionOverride` 选中（用户调用过 `SelectAudioTrack` 后不再自动选）。
+- [x] **步骤 3：状态**：监听器事件和一个每 250 ms 的主线程计时器（只在播放时运行）合成 `PlaybackState` 推给订阅者：`Position`、`Duration`、`IsPaused`、`Speed`、`Volume`、`Tracks`、`SelectedAudioTrackId`、`IsLoaded`（`STATE_READY` 出现过）、`HasStarted`（首帧出现过）、`IsEnded`、`IsBuffering`（`STATE_BUFFERING`）、`StreamFailed`（`PlaybackException` 的错误码属于 `ERROR_CODE_IO_*`）、`Video`（宽高；色彩用 `ColorInfo` 的 `ColorSpace`、`ColorTransfer` 换算成 `bt.2020`/`pq`/`hlg` 等与 Windows 相同的字符串）。其他错误写 `playback.error`（错误码名）并作为 `StreamFailed` 以外的失败交给 `PlayerViewModel`（看它现有的处理方式）。
+- [x] **步骤 4：统计**：按规格依据 B 写 `playback.open`（编码、分辨率、动态范围，不写地址）、`playback.first_frame`、`playback.stats`、`playback.decoders`。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T04：播放页
 

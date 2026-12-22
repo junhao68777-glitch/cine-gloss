@@ -1,4 +1,5 @@
 using Build = Android.OS.Build;
+using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
 using CineGloss.App.Android.Updates;
@@ -38,7 +39,18 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ITimerFactory, MainThreadTimerFactory>()
             .AddSingleton<IClock, SystemClock>()
             .AddSingleton<IDelay, TaskDelay>()
-            .AddSingleton<IAppLog>(services => new FileAppLog(paths.LogsDirectory, services.GetRequiredService<IClock>()))
+            .AddSingleton<IAppLog>(services =>
+            {
+                var log = new FileAppLog(paths.LogsDirectory, services.GetRequiredService<IClock>());
+#if CINEGLOSS_SELFTEST
+                return new SelfTest.LogcatMirrorAppLog(log);
+#else
+                return log;
+#endif
+            })
+            .AddSingleton(services => new PlayerHost(global::Android.App.Application.Context,
+                services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(),
+                services.GetRequiredService<IAppLog>()))
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<ISecretStore>(services =>
