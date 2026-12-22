@@ -62,6 +62,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private Banner notice = null!;
     private View? connectionPrompt;
     private string serverName = "媒体服务器";
+    private GestureLayer gestures = null!;
+    private LevelIndicator brightness = null!;
+    private LevelIndicator volume = null!;
+    private TextView seekPreview = null!;
+    private TextView playerToast = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -82,7 +87,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         pausePolicy = new PausePolicy(this, engine, log);
         if (session.Source is ServerVideoSource remote)
             serverName = services.Get<IMediaServerRepository>().Find(remote.Media.ServerRowId)?.Name ?? serverName;
-        hideTimer = services.Get<ITimerFactory>().Create(TimeSpan.FromSeconds(3.5), repeating: false);
+        var timers = services.Get<ITimerFactory>();
+        hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
         orientation = new OrientationController(this);
 
@@ -102,8 +108,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         content = new LinearLayout(this) { Orientation = Orientation.Vertical };
         root.AddView(content, new FrameLayout.LayoutParams(-1, -1));
         video = new VideoSurfaceLayout(this, engine);
-        video.Click += (_, _) => ToggleControls();
         content.AddView(video);
+        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel);
+        video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         topShade = Shade(top: true);
         video.AddView(topShade, new FrameLayout.LayoutParams(-1, Dp(96), GravityFlags.Top));
         bottomShade = Shade(top: false);
@@ -135,6 +142,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         top.AddView(fullscreen);
         video.AddView(top, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Top));
 
+        seekPreview = GestureText(TextRole.BodyStrong, 18);
+        video.AddView(seekPreview, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Center));
+        brightness = new LevelIndicator(this, timers, Resource.Drawable.ic_sun);
+        volume = new LevelIndicator(this, timers, Resource.Drawable.ic_vol);
+        video.AddView(brightness, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Center));
+        video.AddView(volume, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Center));
+
         landscapeControls = new LandscapeControls(this, this, model);
         video.AddView(landscapeControls, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom)
         {
@@ -142,6 +156,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode);
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
+        playerToast = GestureText(TextRole.ButtonSmall, Dimens.PillRadius);
+        root.AddView(playerToast, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.CenterHorizontal)
+        {
+            TopMargin = Dp(18)
+        });
 
         notice = new Banner(this) { Visibility = ViewStates.Gone };
         notice.Action.Click += (_, _) => _ = GoToLibrarySettingsAsync();
@@ -190,6 +209,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is not null)
         {
             hideTimer.Stop();
+            gestures.Cancel();
+            brightness.Hide();
+            volume.Hide();
             pausePolicy.Stop();
         }
         base.OnStop();
@@ -375,6 +397,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             RenderConnection();
         else if (args.PropertyName == nameof(PlayerViewModel.Notice))
             RenderNotice();
+        else if (args.PropertyName == nameof(PlayerViewModel.Toast))
+        {
+            playerToast.Text = model?.Toast;
+            playerToast.Visibility = string.IsNullOrEmpty(model?.Toast) ? ViewStates.Invisible : ViewStates.Visible;
+        }
         else
             Render();
     }
@@ -383,6 +410,31 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         landscapeControls.Update(model!);
         portraitControls.Update(model!);
+    }
+
+    private TextView GestureText(TextRole role, float radius)
+    {
+        var text = ControlHelpers.Text(this, string.Empty, role);
+        text.Gravity = GravityFlags.Center;
+        text.Background = ControlHelpers.Shape(this, Palette.Frosted, radius);
+        text.SetPadding(Dp(18), Dp(9), Dp(18), Dp(9));
+        text.Visibility = ViewStates.Invisible;
+        return text;
+    }
+
+    private void ShowSeekPreview(TimeSpan? target, TimeSpan delta)
+    {
+        seekPreview.Visibility = target is null ? ViewStates.Invisible : ViewStates.Visible;
+        if (target is { } position)
+            seekPreview.Text = $"{TimeText.Format(position)}  {(delta < TimeSpan.Zero ? "−" : "+")}{TimeText.Format(delta.Duration())}";
+    }
+
+    private void ShowLevel(bool isBrightness, double level, bool final)
+    {
+        var indicator = isBrightness ? brightness : volume;
+        var other = isBrightness ? volume : brightness;
+        other.Hide();
+        indicator.Show(level, final);
     }
 
     private void RenderNotice()
@@ -484,6 +536,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             playbackSubscription?.Dispose();
             pausePolicy.Dispose();
+            gestures.Release();
+            brightness.Release();
+            volume.Release();
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
             engine.VideoSizeChanged -= video.SetVideoSize;

@@ -428,7 +428,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；引擎拦住离开页面或失去焦点后的恢复播放，宿主装配进度和重连服务，主页面承接重新登录入口，提交 3909f7e。
 
 ### 实施步骤
 
@@ -458,8 +458,8 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：接线**：`SingleTap` 显示或隐藏控制栏；`DoubleTapCenter` 播放或暂停；`DoubleTapLeft`/`Right` 暂不处理；`SeekDrag` 显示目标时间和差值，`IsFinal` 时跳转；`BrightnessDrag`、`VolumeDrag` 改亮度和音量；`HoldStart` 设 2 倍速并显示 `TemporarySpeedToast`，`HoldEnd` 恢复原倍速。画面尺寸变化时调用 `Resize`。退出播放页时亮度设回 `-1`。
-- [ ] **步骤 2：编译并提交**：两种构建都成功。
+- [x] **步骤 1：接线**：`SingleTap` 显示或隐藏控制栏；`DoubleTapCenter` 播放或暂停；`DoubleTapLeft`/`Right` 暂不处理；`SeekDrag` 显示目标时间和差值，`IsFinal` 时跳转；`BrightnessDrag`、`VolumeDrag` 改亮度和音量；`HoldStart` 设 2 倍速并显示 `TemporarySpeedToast`，`HoldEnd` 恢复原倍速。画面尺寸变化时调用 `Resize`。退出播放页时亮度设回 `-1`。
+- [x] **步骤 2：编译并提交**：两种构建都成功。
 
 ## T07：移动数据询问和设置行
 
