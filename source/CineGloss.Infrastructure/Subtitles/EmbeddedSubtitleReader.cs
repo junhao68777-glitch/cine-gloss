@@ -36,6 +36,15 @@ public static class EmbeddedSubtitleReader
         return container == EmbeddedContainer.Matroska ? MatroskaSubtitleReader.Open(stream).Tracks : Mp4SubtitleReader.Open(stream).Tracks;
     }
 
+    public static async ValueTask<TimeSpan> ReadStartTimeAsync(Func<CancellationToken, ValueTask<Stream>> open,
+        EmbeddedContainer container, CancellationToken ct)
+    {
+        if (container != EmbeddedContainer.Matroska)
+            return TimeSpan.Zero;
+        await using var stream = await open(ct).ConfigureAwait(false);
+        return MatroskaSubtitleReader.Open(stream).StartTime;
+    }
+
     public static async ValueTask<SubtitleReadResult> ReadAsync(Func<CancellationToken, ValueTask<Stream>> open,
         EmbeddedContainer container, IReadOnlyCollection<string> trackIds, IProgress<double>? progress, CancellationToken ct)
     {

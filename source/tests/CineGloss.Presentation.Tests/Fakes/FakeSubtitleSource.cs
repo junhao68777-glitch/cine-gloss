@@ -12,10 +12,12 @@ internal sealed class FakeSubtitleSource : ISubtitleSource
     public TaskCompletionSource? DelayRead { get; set; }
     public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public IProgress<double>? LastProgress { get; private set; }
+    public int ListCalls { get; private set; }
     public bool ReadWasCanceled { get; private set; }
 
     public ValueTask<IReadOnlyList<SubtitleTrack>> ListTracksAsync(CancellationToken ct)
     {
+        ListCalls++;
         ct.ThrowIfCancellationRequested();
         if (ListError is not null)
             throw ListError;

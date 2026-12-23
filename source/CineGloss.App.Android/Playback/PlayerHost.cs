@@ -1,23 +1,32 @@
+using System.Diagnostics;
 using Android.Content;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
+using CineGloss.Core.Subtitles;
 using CineGloss.Infrastructure.MediaServers;
+using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Threading;
 
 namespace CineGloss.App.Android.Playback;
 
 internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITimerFactory timers, IAppLog log,
-    IWatchHistoryRepository history, ISettingsStore settings, IClock clock, IPlaybackReporter reporter)
+    IWatchHistoryRepository history, ISettingsStore settings, IClock clock, IPlaybackReporter reporter,
+    ISubtitleSourceFactory subtitleSources, SubtitleLoader subtitleLoader, ISubtitleChoiceRepository subtitleChoices)
 {
     private EventHandler<ServerNotice>? noticeHandler;
+    private CancellationTokenSource? openCts;
+    private CancellationTokenSource? originCts;
 
     public PlayerViewModel? Current { get; private set; }
     public Media3PlaybackEngine? Engine { get; private set; }
     public PlayerSession? Session { get; private set; }
+    public SubtitleAutoRetry? SubtitleRetry { get; private set; }
+    public Task Opening { get; private set; } = Task.CompletedTask;
 
-    public Task OpenAsync(PlayerSession session) => OnMainThreadAsync(async () =>
+    public Task BeginAsync(PlayerSession session) => OnMainThreadAsync(async () =>
     {
         await CloseCurrentAsync();
         var engine = new Media3PlaybackEngine(context, dispatcher, timers, log);
@@ -25,11 +34,17 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         try
         {
             var remote = session.Source as ServerVideoSource;
-            var reconnect = remote is null ? null
-                : new ServerReconnectMonitor(ct => remote.Client.PingAsync(remote.Connection, ct), timers, clock);
+            Func<CancellationToken, Task>? ping = remote is null ? null
+                : ct => remote.Client.PingAsync(remote.Connection, ct);
+            var reconnect = ping is null ? null : new ServerReconnectMonitor(ping, timers, clock);
             var tracker = new WatchProgressTracker(session.MediaId, history, settings, clock, timers,
                 remote is null ? null : reporter);
-            var viewModel = new PlayerViewModel(session, engine, dispatcher, timers, tracker, reconnect: reconnect);
+            var subtitleSource = subtitleSources.Create(session.Source);
+            var watch = Stopwatch.StartNew();
+            var subtitles = new PlayerSubtitles(session, subtitleSource, subtitleLoader, engine, dispatcher, log,
+                subtitleChoices, settings, timers, () => watch.Elapsed);
+            var retry = ping is null ? null : new SubtitleAutoRetry(subtitles, ping, timers);
+            var viewModel = new PlayerViewModel(session, engine, dispatcher, timers, tracker, subtitles, reconnect: reconnect);
             if (remote is not null)
             {
                 noticeHandler = (_, notice) =>
@@ -43,9 +58,21 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
                 };
                 reporter.Notice += noticeHandler;
             }
+            var cts = new CancellationTokenSource();
+            openCts = cts;
             Session = session;
             Current = viewModel;
-            await viewModel.OpenAsync(CancellationToken.None);
+            SubtitleRetry = retry;
+            subtitles.Start();
+            if (remote is not null)
+            {
+                var oCts = new CancellationTokenSource();
+                originCts = oCts;
+                _ = ReadOriginAsync(remote, engine, oCts);
+            }
+            var openTask = RunOpenAsync(viewModel, cts);
+            Opening = openTask;
+            _ = openTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
         catch
         {
@@ -55,10 +82,74 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         }
     });
 
+    private async Task ReadOriginAsync(ServerVideoSource remote, Media3PlaybackEngine engine, CancellationTokenSource cts)
+    {
+        try
+        {
+            var container = EmbeddedSubtitleReader.FromServerContainer(remote.Media.Container);
+            var origin = await Task.Run(
+                () => EmbeddedSubtitleReader.ReadStartTimeAsync(token => remote.OpenReadAsync(64 * 1024, token), container, cts.Token).AsTask(),
+                cts.Token).ConfigureAwait(false);
+            dispatcher.Post(() =>
+            {
+                if (!cts.IsCancellationRequested && Engine == engine)
+                {
+                    engine.SetTimeOrigin(origin);
+                    log.Write("playback.origin", FormattableString.Invariant($"ms={(long)Math.Round(origin.TotalMilliseconds)}"));
+                }
+            });
+        }
+        catch (System.OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            dispatcher.Post(() =>
+            {
+                if (!cts.IsCancellationRequested)
+                    log.Write("playback.origin", $"failed={error.GetType().Name}");
+            });
+        }
+        finally
+        {
+            dispatcher.Post(() =>
+            {
+                if (ReferenceEquals(originCts, cts))
+                    originCts = null;
+                cts.Dispose();
+            });
+        }
+    }
+
+    private async Task RunOpenAsync(PlayerViewModel viewModel, CancellationTokenSource cts)
+    {
+        try
+        {
+            await viewModel.OpenAsync(cts.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(openCts, cts))
+                openCts = null;
+            cts.Dispose();
+        }
+    }
+
     public Task CloseAsync() => OnMainThreadAsync(CloseCurrentAsync);
 
     private async Task CloseCurrentAsync()
     {
+        if (openCts is { } cts)
+        {
+            openCts = null;
+            cts.Cancel();
+        }
+        if (originCts is { } oCts)
+        {
+            originCts = null;
+            oCts.Cancel();
+        }
+        var retry = SubtitleRetry;
+        SubtitleRetry = null;
+        retry?.Dispose();
         var viewModel = Current;
         var engine = Engine;
         if (noticeHandler is not null)
@@ -69,6 +160,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         Current = null;
         Engine = null;
         Session = null;
+        Opening = Task.CompletedTask;
         try
         {
             if (viewModel is not null)

@@ -1,7 +1,7 @@
 # 产品设计：安卓版
 
 用途：安卓手机和平板上浏览、添加视频和设置的界面与交互，规则 UX-AND；只写和 Windows 版不同的部分，没写到的沿用对应文档。播放页（布局、手势、字幕与查词、离开与后台）见 [product-design-android-player.md](product-design-android-player.md)，两份共用一套编号。需求和验收见 [requirements-android.md](../requirements/requirements-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23，v1.3（播放页拆到 product-design-android-player.md；定播放、字幕、查词三组设置和菜单样式）。
+更新：2026-12-23，v1.4（播放、字幕两组设置与 UX-AND-50 菜单样式已实现）。
 
 原型：[android.html](prototypes/android.html)（播放、首页、媒体库、详情、搜索、最近观看、连接媒体服务器、请求与回复、首次使用、设置；可切换手机 / 平板、横屏 / 竖屏、本集翻译状态、页面状态和中文字体）。参考图用 `scripts/android/Export-PrototypeShots.ps1` 按设备的 dp 尺寸导出。原型与这两份文档不一致时以文档为准。
 
@@ -45,7 +45,7 @@
 
 ## 3. 设置
 
-媒体库和关于分组提供服务器管理、版本、源代码、开源许可和分享日志。目标规则，尚未实现的部分是文件夹设置和其余设置分组：播放、字幕、查词随 A2 接入（字幕组里和译文有关的行随 A3），AI 翻译随 A3，通用和缓存随 A5。还没接入的分组不显示。
+播放、字幕（不含译文相关行）、媒体库和关于分组以及 UX-AND-50 菜单样式已实现。目标规则，尚未实现的部分是文件夹设置和其余设置分组：查词随 A2b 接入，字幕组里和译文有关的行及 AI 翻译随 A3 接入，通用和缓存随 A5 接入。还没接入的分组不显示。
 
 | ID | 规则 |
 | --- | --- |

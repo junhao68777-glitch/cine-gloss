@@ -32,11 +32,19 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     private bool choseAudio;
     private bool opened;
     private bool loaded;
+    private bool everLoaded;
+    private bool seekable;
     private bool started;
     private bool streamFailed;
     private bool remote;
     private bool playbackBlocked = true;
     private bool disposed;
+    private TimeSpan timeOrigin;
+    private TimeSpan? loopStart;
+    private TimeSpan? loopEnd;
+    private PlayerMessage? loopMessage;
+    private LoopTarget? loopTarget;
+    private long loopGeneration;
 
     // PlayerHost creates the engine on the main looper.
     public Media3PlaybackEngine(Context context, IUiDispatcher dispatcher, ITimerFactory timers, IAppLog log)
@@ -47,8 +55,13 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         renderers.SetExtensionRendererMode(DefaultRenderersFactory.ExtensionRendererModeOn);
         using var dataSource = new DefaultDataSource.Factory(context, httpFactory);
         using var mediaSource = new DefaultMediaSourceFactory(dataSource);
+        using var loadControlBuilder = new DefaultLoadControl.Builder();
+        loadControlBuilder.SetBufferDurationsMs(30_000, 50_000, 500, 2_000);
+        loadControlBuilder.SetBackBuffer(10_000, true);
+        using var loadControl = loadControlBuilder.Build();
         using var builder = new ExoPlayerBuilder(context, renderers);
         builder.SetMediaSourceFactory(mediaSource);
+        builder.SetLoadControl(loadControl);
         player = builder.Build() ?? throw new InvalidOperationException("Could not create ExoPlayer.");
 
         using var audioBuilder = new AudioAttributes.Builder();
@@ -75,10 +88,15 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
 
     public IObservable<PlaybackState> State => state;
     public PlaybackState CurrentState => state.Current;
+    public bool CanSeek => loaded && seekable;
     public (int Width, int Height, float PixelRatio) VideoSize { get; private set; } = (0, 0, 1);
     public string? ErrorMessage { get; private set; }
     public event Action<int, int, float>? VideoSizeChanged;
     public event Action<string>? Failed;
+    internal event Action? LoopSeeking;
+#if CINEGLOSS_SELFTEST
+    internal event Action<TimeSpan, TimeSpan>? LoopReached;
+#endif
 
     public async ValueTask OpenAsync(IVideoSource source, TimeSpan? startAt, CancellationToken ct)
     {
@@ -111,13 +129,14 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             if (opened)
             {
                 opened = false;
+                CancelLoopMessage();
                 positionTimer.Stop();
                 stats.End();
                 player.Stop();
             }
 
             tracks = [];
-            loaded = started = streamFailed = choseAudio = false;
+            loaded = seekable = started = streamFailed = choseAudio = false;
             ErrorMessage = null;
             remote = source is ServerVideoSource;
             VideoSize = (0, 0, 1);
@@ -125,7 +144,7 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             using var item = MediaItem.FromUri(source.PlaybackUri);
             opened = true;
             stats.Begin(startedAt);
-            player.SetMediaItem(item, ToMilliseconds(startAt ?? TimeSpan.Zero));
+            player.SetMediaItem(item, ToMillisecondsCeil((startAt ?? TimeSpan.Zero) + timeOrigin));
             player.Prepare();
             player.PlayWhenReady = !playbackBlocked;
         }
@@ -146,6 +165,8 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
 
         pendingOpen = null;
         opened = false;
+        seekable = false;
+        CancelLoopMessage();
         stats.End();
         positionTimer.Stop();
         player.Stop();
@@ -160,7 +181,23 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         if (blocked)
             p.PlayWhenReady = false;
     });
-    public void Seek(TimeSpan position) => Run(p => p.SeekTo(ToMilliseconds(position)));
+    public void SetTimeOrigin(TimeSpan origin) => Run(p =>
+    {
+        var next = origin > TimeSpan.Zero ? origin : TimeSpan.Zero;
+        if (timeOrigin == next)
+            return;
+        timeOrigin = next;
+        if (loopStart is not null && loopEnd is not null && opened && loaded && seekable)
+            ScheduleLoop(p);
+        PublishState(isEnded: player.PlaybackState == Ended && !(loopStart is not null && seekable));
+    });
+
+    public void Seek(TimeSpan position) => Run(p =>
+    {
+        if (loaded && !seekable)
+            return;
+        p.SeekTo(ToMillisecondsCeil(position + timeOrigin));
+    });
     public void SetSpeed(double speed) => Run(p => p.SetPlaybackSpeed((float)speed));
     public void SetVolume(double volume) => Run(p => p.Volume = (float)(Math.Clamp(volume, 0, 100) / 100));
 
@@ -180,7 +217,23 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
 
     public void SetEngineSubtitle(string? trackId, bool visible) { }
     public void AddSubtitleFile(string path) { }
-    public void SetLoop(TimeSpan? start, TimeSpan? end) { }
+    public void SetLoop(TimeSpan? start, TimeSpan? end) => Run(p =>
+    {
+        if (loaded && !seekable)
+            return;
+        if (start is not { } s || end is not { } e || e <= s)
+        {
+            loopGeneration++;
+            loopStart = null;
+            loopEnd = null;
+            CancelLoopMessage();
+            return;
+        }
+        loopStart = s > TimeSpan.Zero ? s : TimeSpan.Zero;
+        loopEnd = e;
+        if (opened && loaded)
+            ScheduleLoop(p);
+    });
 
     private void Run(Action<IExoPlayer> command) => dispatcher.Post(() =>
     {
@@ -210,7 +263,15 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         if (phase == Ready && !loaded)
         {
             loaded = true;
+            everLoaded = true;
+            seekable = player.IsCurrentMediaItemSeekable;
             stats.WriteOpen(player.VideoFormat ?? Media3Tracks.SelectedVideo(player.CurrentTracks));
+            if (loopStart is not null && loopEnd is not null && seekable)
+                ScheduleLoop(player);
+        }
+        else if (loaded)
+        {
+            seekable = player.IsCurrentMediaItemSeekable;
         }
         stats.ObserveBuffering(phase == Buffering, loaded);
         if (player.IsPlaying)
@@ -223,17 +284,21 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             positionTimer.Stop();
         }
 
-        var duration = player.Duration;
-        state.Publish(new PlaybackState(
-            ReadPosition(), duration >= 0 ? TimeSpan.FromMilliseconds(duration) : null,
-            !player.PlayWhenReady || player.PlayerError is not null,
-            player.PlaybackParameters?.Speed ?? 1, player.Volume * 100, tracks,
-            tracks.FirstOrDefault(track => track.Kind == MediaTrackKind.Audio && track.IsSelected)?.Id,
-            loaded, started, phase == Ended, ReadVideo())
+        if (phase == Ended && loopStart is { } loopFrom && loopEnd is { } loopTo && seekable)
         {
-            IsBuffering = phase == Buffering,
-            StreamFailed = streamFailed
-        });
+            var actual = ReadPosition();
+#if CINEGLOSS_SELFTEST
+            LoopReached?.Invoke(loopTo, actual);
+#endif
+            LoopSeeking?.Invoke();
+            player.SeekTo(ToMillisecondsCeil(loopFrom + timeOrigin));
+            if (!playbackBlocked)
+                player.PlayWhenReady = true;
+            PublishState(isEnded: false);
+            return;
+        }
+
+        PublishState(isEnded: phase == Ended);
 
         if (loaded && pendingOpen is { } completion)
         {
@@ -242,7 +307,86 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         }
     }
 
-    private TimeSpan ReadPosition() => TimeSpan.FromMilliseconds(Math.Max(0, player.CurrentPosition));
+    private void PublishState(bool isEnded)
+    {
+        var rawDuration = player.Duration;
+        TimeSpan? duration = null;
+        if (rawDuration >= 0)
+        {
+            var shifted = TimeSpan.FromMilliseconds(rawDuration) - timeOrigin;
+            duration = shifted > TimeSpan.Zero ? shifted : TimeSpan.Zero;
+        }
+        state.Publish(new PlaybackState(
+            ReadPosition(), duration,
+            !player.PlayWhenReady || player.PlayerError is not null,
+            player.PlaybackParameters?.Speed ?? 1, player.Volume * 100, tracks,
+            tracks.FirstOrDefault(track => track.Kind == MediaTrackKind.Audio && track.IsSelected)?.Id,
+            loaded, started, isEnded, ReadVideo())
+        {
+            IsBuffering = loaded && player.PlaybackState == Buffering,
+            StreamFailed = everLoaded && streamFailed
+        });
+    }
+
+    private TimeSpan ReadPosition()
+    {
+        var shifted = TimeSpan.FromMilliseconds(Math.Max(0, player.CurrentPosition)) - timeOrigin;
+        return shifted > TimeSpan.Zero ? shifted : TimeSpan.Zero;
+    }
+
+    private void ScheduleLoop(IExoPlayer p)
+    {
+        CancelLoopMessage();
+        var generation = ++loopGeneration;
+        if (loopStart is null || loopEnd is not { } end || !opened)
+            return;
+        var endMs = ToMillisecondsCeil(end + timeOrigin);
+        var durationMs = p.Duration;
+        if (durationMs >= 0 && endMs >= durationMs - 50)
+            return;
+
+        var target = new LoopTarget(this, generation);
+        if (p.CreateMessage(target) is not { } message)
+        {
+            target.Dispose();
+            return;
+        }
+        message.SetLooper(global::Android.OS.Looper.MainLooper!);
+        message.SetPosition(endMs);
+        message.SetDeleteAfterDelivery(false);
+        message.Send();
+        loopTarget = target;
+        loopMessage = message;
+    }
+
+    private void CancelLoopMessage()
+    {
+        if (loopMessage is { } msg)
+        {
+            loopMessage = null;
+            msg.Cancel();
+            msg.Dispose();
+        }
+        if (loopTarget is { } target)
+        {
+            loopTarget = null;
+            target.Dispose();
+        }
+    }
+
+    private void OnLoopMessage(long generation)
+    {
+        if (disposed || !opened || generation != loopGeneration || loopStart is not { } start || loopEnd is not { } end)
+            return;
+        if (loaded && !seekable)
+            return;
+        var actual = ReadPosition();
+#if CINEGLOSS_SELFTEST
+        LoopReached?.Invoke(end, actual);
+#endif
+        LoopSeeking?.Invoke();
+        player.SeekTo(ToMillisecondsCeil(start + timeOrigin));
+    }
 
     private VideoParams? ReadVideo()
     {
@@ -305,6 +449,7 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
                     disposed = true;
                     pendingOpen?.TrySetCanceled();
                     pendingOpen = null;
+                    CancelLoopMessage();
                     player.RemoveListener(listener);
                     player.RemoveAnalyticsListener(stats);
                     positionTimer.Dispose();
@@ -327,7 +472,12 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         return new ValueTask(completion.Task);
     }
 
-    private static long ToMilliseconds(TimeSpan value) => (long)Math.Max(0, value.TotalMilliseconds);
+    private static long ToMillisecondsCeil(TimeSpan value) => (long)Math.Max(0, Math.Ceiling(value.TotalMilliseconds));
+
+    private sealed class LoopTarget(Media3PlaybackEngine engine, long generation) : Java.Lang.Object, PlayerMessage.ITarget
+    {
+        public void HandleMessage(int messageType, Java.Lang.Object? message) => engine.OnLoopMessage(generation);
+    }
 
     private sealed class Listener(Media3PlaybackEngine engine) : Java.Lang.Object, IPlayerListener
     {

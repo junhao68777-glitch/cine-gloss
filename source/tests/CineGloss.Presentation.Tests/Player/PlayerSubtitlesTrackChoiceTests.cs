@@ -319,6 +319,33 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         Assert.Equal("已翻译", subs.TrackItems[0].Badge);
     }
 
+    [Fact]
+    public async Task Track_items_split_name_and_detail()
+    {
+        var source = new FakeSubtitleSource
+        {
+            Tracks =
+            [
+                new("mkv:4", "en", "Full", false, SubtitleFormat.Srt) { ContainerTrackNumber = 4, ExtractorVersion = "mkv-1" },
+                new("file:signs.srt", "en", "Signs", true, SubtitleFormat.Srt) { IsExternal = true, ExtractorVersion = "srt-1" },
+            ]
+        };
+        source.Cues["mkv:4"] = MakeCues(20);
+        source.Cues["file:signs.srt"] = MakeCues(2);
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
+
+        var auto = Assert.Single(subs.TrackItems, i => i.Id == "mkv:4");
+        var item = Assert.Single(subs.TrackItems, i => i.Id == "file:signs.srt");
+        Assert.Equal("Signs", item.Name);
+        Assert.Equal("SRT · 外挂 · 强制 · 2 条", item.Detail);
+        Assert.True(auto.IsAuto);
+        Assert.DoesNotContain("自动选择", auto.Detail);
+    }
+
     private sealed class StubVideoSource : IVideoSource
     {
         public string PlaybackUri => "v.mkv";

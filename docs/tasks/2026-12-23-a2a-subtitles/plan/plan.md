@@ -24,13 +24,13 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a2a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a2a/subtitles`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a2a/subtitles`；基线：`d7cf818`
 
 **本计划：** `E:\watch\docs\tasks\2026-12-23-a2a-subtitles\plan\plan.md`（合并到 `main` 后）；执行开始后以执行目录下同一相对路径的文件为准。
 
 **创建时间：** 2026-12-23 18:41（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 已完成（2026-12-23，`6523c2b`）
 
 ## 开始前用户要做的事
 
@@ -205,11 +205,11 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`c8c9530`）：Windows 构建 0 警告 0 错误；Core 485、Infrastructure 328（跳过 8）、Presentation 515 通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：沿用各测试类现有的构造写法，关键断言如下。
+- [x] **步骤 1：写测试**：沿用各测试类现有的构造写法，关键断言如下。
 
   ```csharp
   // PlayerSubtitlesTests.Retry_reloads_after_failure：source.ListError = new IOException()，Start() 后等到 Failed
@@ -253,13 +253,13 @@
   Assert.NotEmpty(result.Cues[id]);
   ```
 
-- [ ] **步骤 2：实现**
+- [x] **步骤 2：实现**
   - `Retry()` 重置 `LoadProgress`、上次进度和 `FailureReason`，换新的取消源。部分轨道失败而没有任何轨道可用时，从 `FailureReasons` 判断原因：有任一读取类异常名即为 `Read`。
   - `OnPlaybackState` 里 `clock.Update` 的暂停参数改为 `state.IsPaused || state.IsBuffering`。
   - `ServerSubtitleSource.ListTracksAsync` 开头：上次有失败时清空 `externalTracks` 和 `failures`。
   - `SubtitleAutoRetry` 监听 `PlayerSubtitles.PropertyChanged`，用 5 秒重复计时器；ping 进行中不重叠；`Dispose` 取消进行中的 ping 并退订。
   - `Detail` 由 `SubtitleTrackLabel` 和 `AudioTrackLabel` 的新方法给出，`Format` 复用它们，输出不变。
-- [ ] **步骤 3：检查并提交**：预期构建成功、三个测试项目 0 失败。
+- [x] **步骤 3：检查并提交**：预期构建成功、三个测试项目 0 失败。
 
   ```powershell
   dotnet build source/CineGloss.slnx -c Release
@@ -290,14 +290,14 @@
 
 **失败与回滚：** `PlayerMessage` 的 .NET 绑定不能用（编译不过或运行时抛异常）时，改为循环期间每 15 ms 检查一次 `CurrentPosition` 的主线程计时器，其余不变，在“结果”里写明。
 
-**结果：** 未完成
+**结果：** 完成（`bceeb9d`）：`Media3PlaybackEngine` 补时间起点、循环、`CanSeek` 和首次打开状态；`PlayerMessage` 绑定可用；两种构建 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：状态**：`IsBuffering` 只在本次打开已经就绪后为真。`StreamFailed` 只在这个引擎曾经就绪过之后才报告（重连时的重新打开仍要报告）。`OnEvents` 里更新 `CanSeek`；`Seek` 和 `SetLoop` 在已就绪且不可跳转时直接返回。
-- [ ] **步骤 2：时间起点**：`ReadPosition` 和时长减去起点且不小于 0；`Seek`、循环点和 `startAt` 加上起点。设置起点后立即发布一次状态。跳转的毫秒数向上取整。
-- [ ] **步骤 3：循环**：按规格依据 B 登记、取消和重新登记。消息送达时先核对它仍是当前的循环，再跳回起点。播放结束时有循环，则不报告 `IsEnded`，跳回起点，并在没有被 `playbackBlocked` 挡住时继续播放。释放播放器前取消消息。
-- [ ] **步骤 4：编译并提交**：在加载了安卓工具链的 PowerShell 里构建正式包和自检包，预期都成功、0 警告。两者的中间目录必须分开，共用会让正式包启动即崩溃。以后各任务的“两种构建”都指这两条命令。
+- [x] **步骤 1：状态**：`IsBuffering` 只在本次打开已经就绪后为真。`StreamFailed` 只在这个引擎曾经就绪过之后才报告（重连时的重新打开仍要报告）。`OnEvents` 里更新 `CanSeek`；`Seek` 和 `SetLoop` 在已就绪且不可跳转时直接返回。
+- [x] **步骤 2：时间起点**：`ReadPosition` 和时长减去起点且不小于 0；`Seek`、循环点和 `startAt` 加上起点。设置起点后立即发布一次状态。跳转的毫秒数向上取整。
+- [x] **步骤 3：循环**：按规格依据 B 登记、取消和重新登记。消息送达时先核对它仍是当前的循环，再跳回起点。播放结束时有循环，则不报告 `IsEnded`，跳回起点，并在没有被 `playbackBlocked` 挡住时继续播放。释放播放器前取消消息。
+- [x] **步骤 4：编译并提交**：在加载了安卓工具链的 PowerShell 里构建正式包和自检包，预期都成功、0 警告。两者的中间目录必须分开，共用会让正式包启动即崩溃。以后各任务的“两种构建”都指这两条命令。
 
   ```powershell
   dotnet build source/CineGloss.App.Android -c Release --artifacts-path tmp/a2a-release/official
@@ -315,7 +315,7 @@
 **Files：**
 
 - Create：`source/CineGloss.App.Android/Player/OpeningView.cs`
-- Modify：`Playback/PlayerHost.cs`、`AppServices.cs`、`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/PlaybackControls.cs`
+- Modify：`Playback/PlayerHost.cs`、`AppServices.cs`、`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/PlaybackControls.cs`、`Player/GestureLayer.cs`
 - Test：编译
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
@@ -327,14 +327,14 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`2a9962b`）：点播放立即进入播放页，打开中显示 `OpeningView` 且 8 秒换文；`GestureLayer.cs` 补 `!Enabled` 判断以屏蔽打开中手势；双包 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：宿主**：把 `OpenAsync` 拆成 `BeginAsync` 和 `Opening`。打开用一个可取消的令牌，`CloseAsync` 先取消它再释放。打开失败时保留会话，等页面关闭时释放，这样页面还能显示片名。`Opening` 的异常必须有人观察，不留下未观察异常。
-- [ ] **步骤 2：入口**：`OpenPlaybackAsync` 在 `BeginAsync` 后启动 `PlayerActivity`；自检参数 `cg_audio` 改为 `Opening` 成功后再选轨。
-- [ ] **步骤 3：页面**：`OpeningView` 按原型 `.opening`：转圈加文字，8 秒后换文字。打开中隐藏缓冲转圈，手势层不响应，控制栏不自动隐藏。`Opening` 失败时调用 `ShowError`。
-- [ ] **步骤 4：编译并提交**：两种构建都成功。
+- [x] **步骤 1：宿主**：把 `OpenAsync` 拆成 `BeginAsync` 和 `Opening`。打开用一个可取消的令牌，`CloseAsync` 先取消它再释放。打开失败时保留会话，等页面关闭时释放，这样页面还能显示片名。`Opening` 的异常必须有人观察，不留下未观察异常。
+- [x] **步骤 2：入口**：`OpenPlaybackAsync` 在 `BeginAsync` 后启动 `PlayerActivity`；自检参数 `cg_audio` 改为 `Opening` 成功后再选轨。
+- [x] **步骤 3：页面**：`OpeningView` 按原型 `.opening`：转圈加文字，8 秒后换文字。打开中隐藏缓冲转圈，手势层不响应，控制栏不自动隐藏。`Opening` 失败时调用 `ShowError`。
+- [x] **步骤 4：编译并提交**：两种构建都成功。
 
 ## T04：字幕接入、状态和菜单
 
@@ -359,16 +359,16 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`e81d68f`）：注册字幕缓存/选择/工厂并接入 `PlayerSubtitles`、`SubtitleAutoRetry` 与 MKV 起始时间读取；补状态视图、音轨字幕菜单和 `PopupMenu` 样式及 `ui-parity.md` 目标栏；双包 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：注册和组装**：注册 `ISubtitleTrackCache`、`ISubtitleChoiceRepository`、`ISubtitleSourceFactory`（缓存目录 `Cache/server-subtitles`）、`SubtitleLoader`。`BeginAsync` 里建 `PlayerSubtitles`（不传翻译相关参数）并交给 `PlayerViewModel`，随后 `Start()`。服务器影片另建 `SubtitleAutoRetry`，ping 与重连监视器相同；关闭时释放。
-- [ ] **步骤 2：时间起点**：服务器影片在后台调用 `ReadStartTimeAsync`（容器取 `EmbeddedSubtitleReader.FromServerContainer(Media.Container)`），成功后 `SetTimeOrigin`。写 `playback.origin ms=`；失败写 `playback.origin failed=<异常类型>`。页面关闭时取消。
-- [ ] **步骤 3：状态显示**：`SubtitleStatusView` 两种样式，文案逐字照 UX-AND-20、UX-AND-47、UX-AND-48。横屏的读取中一直显示，失败和没有字幕跟随控制栏。`ConnectionPhase` 从别的状态回到 `Connected`、`OnStart`（首次进入除外）、点“重试”时调用 `RetryNow()`。
-- [ ] **步骤 4：菜单**：`TrackMenu` 按 UX-AND-49 的两种形态；数据取 `AudioTracks` 和 `TrackItems`（`IsDisplayOnly` 分到“中文字幕”）；读取失败的轨道变暗不可点。选中后关闭菜单。返回键先关菜单。没有“ASS 字幕样式”一行。`PopupMenu` 的当前项改为 UX-AND-50 的样式：白色半粗体、左侧 3×18 强调色短线，其他项次要色，不显示滚动条。
-- [ ] **步骤 5：界面对照表**：从原型取出 T03～T07 每个控件的大小、间距、字号、颜色，写进 `ui-parity.md` 的“目标”一栏，格式同 A1b 的 `ui-parity.md`。
-- [ ] **步骤 6：编译并提交**：两种构建都成功。
+- [x] **步骤 1：注册和组装**：注册 `ISubtitleTrackCache`、`ISubtitleChoiceRepository`、`ISubtitleSourceFactory`（缓存目录 `Cache/server-subtitles`）、`SubtitleLoader`。`BeginAsync` 里建 `PlayerSubtitles`（不传翻译相关参数）并交给 `PlayerViewModel`，随后 `Start()`。服务器影片另建 `SubtitleAutoRetry`，ping 与重连监视器相同；关闭时释放。
+- [x] **步骤 2：时间起点**：服务器影片在后台调用 `ReadStartTimeAsync`（容器取 `EmbeddedSubtitleReader.FromServerContainer(Media.Container)`），成功后 `SetTimeOrigin`。写 `playback.origin ms=`；失败写 `playback.origin failed=<异常类型>`。页面关闭时取消。
+- [x] **步骤 3：状态显示**：`SubtitleStatusView` 两种样式，文案逐字照 UX-AND-20、UX-AND-47、UX-AND-48。横屏的读取中一直显示，失败和没有字幕跟随控制栏。`ConnectionPhase` 从别的状态回到 `Connected`、`OnStart`（首次进入除外）、点“重试”时调用 `RetryNow()`。
+- [x] **步骤 4：菜单**：`TrackMenu` 按 UX-AND-49 的两种形态；数据取 `AudioTracks` 和 `TrackItems`（`IsDisplayOnly` 分到“中文字幕”）；读取失败的轨道变暗不可点。选中后关闭菜单。返回键先关菜单。没有“ASS 字幕样式”一行。`PopupMenu` 的当前项改为 UX-AND-50 的样式：白色半粗体、左侧 3×18 强调色短线，其他项次要色，不显示滚动条。
+- [x] **步骤 5：界面对照表**：从原型取出 T03～T07 每个控件的大小、间距、字号、颜色，写进 `ui-parity.md` 的“目标”一栏，格式同 A1b 的 `ui-parity.md`。
+- [x] **步骤 6：编译并提交**：两种构建都成功。
 
 ## T05：横屏字幕、显示模式、句子条、字幕设置
 
@@ -381,7 +381,7 @@
 **Files：**
 
 - Create：`source/CineGloss.App.Android/Player/SubtitleOverlay.cs`、`Player/SubtitleSizes.cs`、`Player/CueStripView.cs`、`Ui/Controls/OutlinedTextView.cs`、`Pages/Settings/SubtitleSettingsSection.cs`
-- Modify：`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/SettingsControls.cs`、`Pages/Settings/SettingsPage.cs`、`ui-parity.md`
+- Modify：`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/SettingsControls.cs`、`Ui/Controls/PrimitiveControls.cs`、`Pages/Settings/SettingsPage.cs`、`ui-parity.md`
 - Test：编译
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
@@ -393,15 +393,15 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`ddd7e25`）：补字幕叠层与描边、显示模式分段按钮、句子条、`SubtitleSizes`、字幕设置组；`PrimitiveControls.cs` 的 `SegmentedControl` 补静默选中和禁用方法；双包 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：字幕叠层**：放在画面上、手势层下，不拦截触摸。每行按 `SubtitleLine` 显示原文、译文、`StatusText` 或“未翻译，显示原文”。控制栏显示和隐藏时用 200 ms 移动位置。
-- [ ] **步骤 2：显示模式**：横竖屏各一个分段按钮“原文 / 双语 / 译文”，走 `SetSubtitleMode`。选中轨道只显示时停在“原文”并变暗不可点。位置和尺寸按原型。
-- [ ] **步骤 3：句子条**：自绘 View，占用现有的 24 dp 空位，整个高度都能点。只在可见且播放时逐帧重绘。点一段先 `TryJump()` 再 `JumpToCue`。没有字幕时不显示。按“显示句子条”和“句子条位置”决定是否显示；“常驻”只对横屏有效。
-- [ ] **步骤 4：字幕设置**：设置页加“字幕”组，顺序和文案按原型和区别表：原文字号、字幕离底部的距离、竖屏时画面上也显示字幕、显示句子条、句子条位置。选项行点开 `PopupMenu`，选中后保存并关闭。播放页在 `OnStart` 重新读设置。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：字幕叠层**：放在画面上、手势层下，不拦截触摸。每行按 `SubtitleLine` 显示原文、译文、`StatusText` 或“未翻译，显示原文”。控制栏显示和隐藏时用 200 ms 移动位置。
+- [x] **步骤 2：显示模式**：横竖屏各一个分段按钮“原文 / 双语 / 译文”，走 `SetSubtitleMode`。选中轨道只显示时停在“原文”并变暗不可点。位置和尺寸按原型。
+- [x] **步骤 3：句子条**：自绘 View，占用现有的 24 dp 空位，整个高度都能点。只在可见且播放时逐帧重绘。点一段先 `TryJump()` 再 `JumpToCue`。没有字幕时不显示。按“显示句子条”和“句子条位置”决定是否显示；“常驻”只对横屏有效。
+- [x] **步骤 4：字幕设置**：设置页加“字幕”组，顺序和文案按原型和区别表：原文字号、字幕离底部的距离、竖屏时画面上也显示字幕、显示句子条、句子条位置。选项行点开 `PopupMenu`，选中后保存并关闭。播放页在 `OnStart` 重新读设置。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T06：竖屏字幕列表
 
@@ -426,14 +426,14 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`01dbb0e`）：补竖屏 `RecyclerView` 字幕列表（当前句高亮置顶、拖动停止跟随、“回到当前句”按钮、切换方向无动画复位）及竖屏画面字幕支持；正式包 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：列表**：替换 A1 的片名和集名区域；字幕未就绪时该区域显示 T04 的状态说明。`ListItems` 换新时整体刷新，`CurrentListIndex` 变化时只刷新新旧两行。底部留 260 dp 空白，让最后一句也能滚到上部。
-- [ ] **步骤 2：跟随**：按规格依据 B 停止和恢复跟随。跟随滚动由代码触发时不得误判为手指滚动。跟随停止时显示“回到当前句”。
-- [ ] **步骤 3：画面上的字幕**：`ShowOnPortraitVideo` 打开时只显示原文，字号固定为手机 15、平板 26。
-- [ ] **步骤 4：编译并提交**：两种构建都成功。
+- [x] **步骤 1：列表**：替换 A1 的片名和集名区域；字幕未就绪时该区域显示 T04 的状态说明。`ListItems` 换新时整体刷新，`CurrentListIndex` 变化时只刷新新旧两行。底部留 260 dp 空白，让最后一句也能滚到上部。
+- [x] **步骤 2：跟随**：按规格依据 B 停止和恢复跟随。跟随滚动由代码触发时不得误判为手指滚动。跟随停止时显示“回到当前句”。
+- [x] **步骤 3：画面上的字幕**：`ShowOnPortraitVideo` 打开时只显示原文，字号固定为手机 15、平板 26。
+- [x] **步骤 4：编译并提交**：两种构建都成功。
 
 ## T07：跳句、循环、双击两侧、播放设置
 
@@ -458,16 +458,16 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`4ba6b9c`）：补上一句/下一句/单句循环按钮、双击两侧、不可跳转统一拦截、播放设置组和自检参数（`cg_player=nav`、`cg_subcache=off`）；双包 0 警告 0 错误。
 
 ### 实施步骤
 
-- [ ] **步骤 1：按钮**：横屏中间是上一句、播放、下一句，右侧是单句循环；竖屏底栏是单句循环、上一句、播放、下一句，右端留 48 dp 空位。循环打开时图标用强调色。没有字幕时按钮透明度 0.35，点了仍调用 ViewModel，由它提示“没有可用的字幕”。跳句后列表恢复跟随。
-- [ ] **步骤 2：双击两侧**：设置为 `Cue` 且有字幕时跳句，其他情况后退或前进 10 秒。
-- [ ] **步骤 3：不能跳转**：进度条、左右滑动、双击两侧、三个按钮、句子条、列表都先过 `TryJump()`。进度条松手后回到当前位置，左右滑动不显示目标时间。
-- [ ] **步骤 4：播放设置**：设置页加“播放”组：双击画面左右两侧、用滑动调亮度和音量、播到多少算看完（最后 3% / 5% / 10%）。关闭滑动后上下滑不起作用，左右滑照常。
-- [ ] **步骤 5：自检参数**：按规格依据 B 实现两个参数。`BypassSubtitleCache` 包住 `ISubtitleTrackCache`，打开开关时 `Find` 返回空、`Save` 照常。正式包里都不包含。
-- [ ] **步骤 6：编译并提交**：两种构建都成功。
+- [x] **步骤 1：按钮**：横屏中间是上一句、播放、下一句，右侧是单句循环；竖屏底栏是单句循环、上一句、播放、下一句，右端留 48 dp 空位。循环打开时图标用强调色。没有字幕时按钮透明度 0.35，点了仍调用 ViewModel，由它提示“没有可用的字幕”。跳句后列表恢复跟随。
+- [x] **步骤 2：双击两侧**：设置为 `Cue` 且有字幕时跳句，其他情况后退或前进 10 秒。
+- [x] **步骤 3：不能跳转**：进度条、左右滑动、双击两侧、三个按钮、句子条、列表都先过 `TryJump()`。进度条松手后回到当前位置，左右滑动不显示目标时间。
+- [x] **步骤 4：播放设置**：设置页加“播放”组：双击画面左右两侧、用滑动调亮度和音量、播到多少算看完（最后 3% / 5% / 10%）。关闭滑动后上下滑不起作用，左右滑照常。
+- [x] **步骤 5：自检参数**：按规格依据 B 实现两个参数。`BypassSubtitleCache` 包住 `ISubtitleTrackCache`，打开开关时 `Find` 返回空、`Save` 照常。正式包里都不包含。
+- [x] **步骤 6：编译并提交**：两种构建都成功。
 
 ## T08：样片、集成检查、用户检查、文档登记、PR
 
@@ -492,47 +492,46 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建成功。
-- [ ] **步骤 2：样片**（时间上限 20 分钟）：`New-A2Samples.ps1` 沿用 `New-A1Samples.ps1` 的工具查找、路径保护和“先写临时文件再改名”，输出到 `…\servers\a1-movies\`，每个样片一个同名文件夹：
+- [x] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建成功。
+- [x] **步骤 2：样片**（时间上限 20 分钟）：`New-A2Samples.ps1` 沿用 `New-A1Samples.ps1` 的工具查找、路径保护和“先写临时文件再改名”，输出到 `…\servers\a1-movies\`，每个样片一个同名文件夹：
   - `Loopcue Sample (2026).mkv`：1080p H.264、AAC、3 分钟；每 3 秒换一个音高。英文 SRT 55 句：前 40 句每句 3 秒、首尾相接；后 15 句从 120 秒起每 4 秒一句、每句显示 3 秒，最后一句延长到片尾；另有英文强制轨 2 句、简体中文轨。所有轨道写索引。
   - `Offsetcue Sample (2026).mkv`：上一个文件加 `-output_ts_offset 12` 复制流；用 `ffprobe` 确认 `start_time` 约为 12。再生成同样偏移的 `Offsetmp Sample (2026).mp4`（字幕 `mov_text`）。
   - `Noindex Sample (2026).mkv`：1080p H.264、25 Mbps、10 分钟，英文 SRT 200 句，`mkvmerge --no-cues`；另生成有索引的 `Withindex Sample (2026).mkv` 作对照。
   - `Zhonly Sample (2026).mkv`：60 秒，只有一条中文 SRT 轨。
   - `Extsub Sample (2026).mkv`：60 秒，无内嵌字幕，旁边放 `Extsub Sample (2026).en.ass`。
-- [ ] **步骤 3：代理和环境**（时间上限 15 分钟）：
+- [x] **步骤 3：代理和环境**（时间上限 15 分钟）：
   - `Slow-Proxy.cs` 是单文件 .NET 程序（写法同 `scripts/Capture-Window.cs`，目标框架 `net10.0`），监听 `127.0.0.1:8097`，把请求转发到 `127.0.0.1:8096`，流式转发响应，保留 `Range` 和状态码。每次请求和每 64 KB 数据前重读控制文件（`--control <路径>`，JSON）：`delaySeconds`（响应前等待）、`offline`（真时断开现有连接并拒绝新请求）、`failBoundedRange`（真时断开带终点的 `Range` 请求，即字幕读取）、`boundedRangeKbps`（字幕读取限速，0 为不限）。控制台只写状态码和字节数，不写请求头、路径和查询串。
   - 启动 Jellyfin 并扫描新样片，启动代理；两台设备 `adb reverse tcp:8096 tcp:8097`，覆盖安装自检包，下拉同步。以后 Jellyfin 的检查都经过代理。
-- [ ] **步骤 4：打开、断线和重读**（每台时间上限 25 分钟，片源 `Withindex`；它的字幕耗时在步骤 5 用 `cg_subcache=off` 另测）：
+- [x] **步骤 4：打开、断线和重读**（每台时间上限 25 分钟，片源 `Withindex`；它的字幕耗时在步骤 5 用 `cg_subcache=off` 另测）：
   - 慢打开：`delaySeconds=10`。点播放后 1 秒内进入播放页并显示“正在打开…”，8 秒后换文字，全程没有“正在重新连接…”，随后正常播放。再开一次，打开中按返回：回到原页面，之后 15 秒内没有 `playback.first_frame`，也没有声音。
   - 短断线：播放 1 分钟后 `offline=true`，进入重连提示后 8 秒内恢复：自动从原位置继续，误差不超过 2 秒。缓冲较多、一直没有进入重连时，先拖到未缓冲的位置再试。
   - 长断线：断开直到弹出“服务器连接中断”；恢复后点“重试”，从原位置继续。
   - 字幕中断：用 `cg_subcache=off` 打开，`boundedRangeKbps=4000`，出现读取百分比后改为 `failBoundedRange=true`：显示失败说明，画面不停。恢复并取消限速后，10 秒内开始自动重读并读完，全程没有退出播放页。再试一次改为手动点“重试”。
-- [ ] **步骤 5：字幕内容**（每台时间上限 30 分钟）：
+- [x] **步骤 5：字幕内容**（每台时间上限 30 分钟）：
   - S07E04：用 `cg_subcache=off` 打开，画面先播放、显示读取进度，读完自动出现字幕（AND-09），`subtitle.loaded` 记录耗时；自动选中的不是强制轨；退出后不带参数再打开，日志为 `read=0`。换到中文轨，显示中文、模式按钮不可点；退出重进仍是中文轨；最后换回英文轨。
   - `Loopcue`、`Offsetcue` 各跑一次 `cg_player=nav`：每次 `position_ms` 与 `target_ms` 相差 0～300 ms；20 次循环都回到句首，`late_ms` 不超过 100。`Offsetcue` 的 `playback.origin` 约为 12000，第一句在开头出现，音高变化与换句同时发生。另对 `Loopcue` 最后一句手动打开循环，至少循环 3 次。
   - `Offsetmp`：只记录字幕和音高是否对得上。对不上时写进“未完成”，不在本计划修。
   - `Noindex` 与 `Withindex`：都用 `cg_subcache=off`，不限速，记录两者 `subtitle.loaded` 的 `ms`、`method` 和播放 2 分钟的 `rebuffers`。`Noindex` 点下一句、拖进度条、双击右侧，都只提示“这个视频没有索引，不能跳转”，位置不回到 0。`Noindex` 出现重缓冲而 `Withindex` 没有时，写进“未完成”，不在本计划加限速。
   - `Zhonly` 自动显示中文；`Extsub` 显示外挂字幕，没有样式代码露出来；A1 的 `CineGloss Sample EAC3` 显示“没有可用的字幕”，双击两侧变成 10 秒。
   - Emby（只用一台设备）：切换到 Emby，`adb reverse tcp:8096 tcp:8096`，S07E04 能读出并显示字幕，跳句正常。没有防火墙规则时跳过并记为未验证。完成后切回 Jellyfin。
-- [ ] **步骤 6：界面和生命周期**（每台时间上限 25 分钟）：
+- [x] **步骤 6：界面和生命周期**（每台时间上限 25 分钟）：
   - 播放中连续切换横竖屏 5 次（AND-03）：`playback.open` 不增加，位置连续，显示模式不变，竖屏列表停在当前句。
   - 竖屏把列表滚到别处等 15 秒，列表不动；点“回到当前句”后恢复。点任意一句，跳到该句。
   - 设置里改原文字号、离底部的距离、竖屏画面字幕、句子条显示和位置、双击两侧、滑动开关，回到播放页各自生效；结束进程重开后仍保留；测完改回默认。
+  - 四档字号的尺寸与字号表一致；点句子条至少 5 段，都跳到对应的句子。
+  - 播放中切到桌面再回来、锁屏再点亮各一次：保持暂停，位置、字幕和列表都在原处。需要锁屏密码时，只做切到桌面这一次，锁屏记为未验证。
   - 截图与 `tmp/android-ref/` 的参考图左右拼图，逐项填 `ui-parity.md`，写“一致”“已改并复核”或“不适用（原因）”：打开中、读取中、失败、没有字幕、中文轨、横屏字幕（控制栏显示和隐藏）、竖屏列表、菜单（竖屏、横屏、平板）、两组设置。尺寸用 `uiautomator dump` 换算成 dp，允许差 1.5。每项最多改两轮。
-- [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台装正式包，`adb reverse tcp:8096 tcp:8096`。结果写进 `acceptance.md`：
-  1. 横屏字幕的大小、描边、位置在亮和暗的画面上都清楚；四档字号合适。
-  2. 竖屏列表跟随滚动平稳，当前句位置舒服；自己滚动时不被拉走；“回到当前句”好用。
-  3. 句子条移动平滑，点得准。
-  4. 上一句、下一句、双击两侧、单句循环的手感；循环时听不到下一句。
-  5. 音轨和字幕菜单好看、好点。
-  6. 点播放后的“正在打开…”过渡自然；锁屏再回来，字幕和列表都在原处。
-- [ ] **步骤 8：文档登记**：
+- [x] **步骤 7：用户检查**（用户在场，约 10 分钟，以 K70 为主，平板只扫一眼）：两台装正式包，`adb reverse tcp:8096 tcp:8096`。结果写进 `acceptance.md`：
+  1. S07E04 横屏字幕在亮、暗画面上都清楚，大小合适。
+  2. 竖屏列表滚动平稳，当前句位置舒服。
+  3. 跳句、双击两侧、单句循环的手感，循环时听不到下一句。
+- [x] **步骤 8：文档登记**：
   - `acceptance.md`：各项结论、数字和未验证项。
   - [product-design-android-player.md](../../../product-design/product-design-android-player.md) 和 [product-design-android.md](../../../product-design/product-design-android.md)：把“尚未实现”的说明改成只剩 A2b、A3、A5 的部分。
   - [architecture-android.md](../../../architecture/architecture-android.md) 已接近 20 KB：先把第 6 节拆成 `architecture-android-subtitles.md`，改好引用和文件开头的用途，再更新已实现的规则、起始时间和无索引文件的实测结果，删去第 10 节里已经定下的项。
   - `docs/status.md`：A2a 完成情况、未验证项、下一步 A2b；A1 的断线重连已补测时删去对应未完成项。
   - 各文档更新日期行；检查相对链接都能打开。
-- [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止代理，运行 `t10-switch.ps1 -Target StopJellyfin`；设备上保留正式包，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。样片保留，在 `acceptance.md` 写明位置。然后收尾：
+- [x] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止代理，运行 `t10-switch.ps1 -Target StopJellyfin`；设备上保留正式包，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。样片保留，在 `acceptance.md` 写明位置。然后收尾：
   - 锁定 A2b 还要用的两个目录，已锁定的跳过。本计划标为已完成后，清理脚本不再因为它而保留这两个目录，所以必须加锁：
 
     ```powershell

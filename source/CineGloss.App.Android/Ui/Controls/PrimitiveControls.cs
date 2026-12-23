@@ -246,6 +246,25 @@ public sealed class SegmentedControl : LinearLayout
         SelectionChanged?.Invoke(this, index);
     }
 
+    public void SetSelectedIndex(int index)
+    {
+        if (index < 0 || index >= options.Count || selectedIndex == index)
+            return;
+        selectedIndex = index;
+        UpdateSelection();
+    }
+
+    public void SetEnabledState(bool enabled)
+    {
+        Enabled = enabled;
+        Alpha = enabled ? 1f : 0.45f;
+        foreach (var option in options)
+        {
+            option.Enabled = enabled;
+            option.Clickable = enabled;
+        }
+    }
+
     private void UpdateSelection()
     {
         for (var index = 0; index < options.Count; index++)

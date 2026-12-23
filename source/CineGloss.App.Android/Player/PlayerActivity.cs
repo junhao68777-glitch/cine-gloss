@@ -22,6 +22,7 @@ using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
@@ -51,10 +52,16 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private Ui.Controls.Spinner buffering = null!;
     private OrientationController orientation = null!;
     private BackCallback back = null!;
+    private static readonly TimeSpan BufferingSpinnerDelay = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan SeekSpinnerDelay = TimeSpan.FromMilliseconds(600);
     private ITimer hideTimer = null!;
+    private ITimer bufferingTimer = null!;
+    private ITimer seekSpinnerTimer = null!;
     private IDisposable? playbackSubscription;
     private PopupWindow? menu;
     private bool controlsVisible = true;
+    private bool isBuffering;
+    private long seekGraceUntilTick;
     private bool landscape;
     private bool closing;
     private bool startPlayback;
@@ -67,6 +74,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private LevelIndicator volume = null!;
     private TextView seekPreview = null!;
     private TextView playerToast = null!;
+    private OpeningView openingView = null!;
+    private SubtitleOverlay subtitleOverlay = null!;
+    private CueStripView persistentCueStrip = null!;
+    private SubtitleStatusView landscapeStatus = null!;
+    private SubtitleStatusView portraitStatus = null!;
+    private PortraitSubtitleList portraitList = null!;
+    private ISettingsStore settingsStore = null!;
+    private SubtitleSettings subtitleSettings = new();
+    private PlaybackSettings playbackSettings = new();
+    private bool opening;
+    private bool errorShown;
+    private bool isServerMedia;
+    private bool isTablet;
+    private bool startedOnce;
+    private ReconnectPhase lastConnectionPhase = ReconnectPhase.Connected;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -86,10 +108,22 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         log.Write("player.activity_created", string.Empty);
         pausePolicy = new PausePolicy(this, engine, log);
         if (session.Source is ServerVideoSource remote)
+        {
+            isServerMedia = true;
             serverName = services.Get<IMediaServerRepository>().Find(remote.Media.ServerRowId)?.Name ?? serverName;
+        }
+        var smallestWidth = Resources?.Configuration?.SmallestScreenWidthDp ?? 0;
+        isTablet = smallestWidth >= Dimens.TabletBreakpoint;
+        settingsStore = services.Get<ISettingsStore>();
+        subtitleSettings = settingsStore.Current.Subtitle;
+        playbackSettings = settingsStore.Current.Playback;
         var timers = services.Get<ITimerFactory>();
         hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
+        bufferingTimer = timers.Create(BufferingSpinnerDelay, repeating: false);
+        bufferingTimer.Tick += (_, _) => ShowBufferingSpinnerIfActive();
+        seekSpinnerTimer = timers.Create(SeekSpinnerDelay, repeating: false);
+        seekSpinnerTimer.Tick += (_, _) => ShowBufferingSpinnerIfActive();
         orientation = new OrientationController(this);
 
         var item = services.Get<IMediaItemRepository>().Find(session.MediaId);
@@ -109,14 +143,24 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         root.AddView(content, new FrameLayout.LayoutParams(-1, -1));
         video = new VideoSurfaceLayout(this, engine);
         content.AddView(video);
-        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel);
+        subtitleOverlay = new SubtitleOverlay(this, isTablet);
+        video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
+        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
+            OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump);
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
+        persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
+        video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
+        {
+            LeftMargin = Dp(34), RightMargin = Dp(34), BottomMargin = Dp(12)
+        });
         topShade = Shade(top: true);
         video.AddView(topShade, new FrameLayout.LayoutParams(-1, Dp(96), GravityFlags.Top));
         bottomShade = Shade(top: false);
         video.AddView(bottomShade, new FrameLayout.LayoutParams(-1, Dp(170), GravityFlags.Bottom));
         buffering = new Ui.Controls.Spinner(this) { Visibility = ViewStates.Gone };
         video.AddView(buffering, new FrameLayout.LayoutParams(Dp(Dimens.SpinnerSize), Dp(Dimens.SpinnerSize), GravityFlags.Center));
+        openingView = new OpeningView(this, timers);
+        video.AddView(openingView, new FrameLayout.LayoutParams(-1, -1));
 
         top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         top.SetGravity(GravityFlags.CenterVertical);
@@ -154,7 +198,16 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             LeftMargin = Dp(20), RightMargin = Dp(20), BottomMargin = Dp(12)
         });
+        landscapeStatus = new SubtitleStatusView(this, pill: true, RetrySubtitles);
+        video.AddView(landscapeStatus, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal)
+        {
+            BottomMargin = Dp(142)
+        });
         portraitControls = new PortraitControls(this, this, model, title, episode);
+        portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
+        portraitList = new PortraitSubtitleList(this, model, TryJump) { Visibility = ViewStates.Gone };
+        portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
+        portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
         playerToast = GestureText(TextRole.ButtonSmall, Dimens.PillRadius);
         root.AddView(playerToast, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.CenterHorizontal)
@@ -169,18 +222,86 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             LeftMargin = Dp(16), RightMargin = Dp(16), TopMargin = Dp(8)
         });
 
-        back = new BackCallback(() => _ = CloseAsync());
+        back = new BackCallback(() =>
+        {
+            if (menu is { IsShowing: true } popup)
+            {
+                popup.Dismiss();
+                return;
+            }
+            _ = CloseAsync();
+        });
         OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
         engine.VideoSizeChanged += video.SetVideoSize;
         engine.Failed += ShowError;
+        engine.LoopSeeking += NoteUserSeek;
         model.PropertyChanged += ModelChanged;
+        if (model.Subtitles is { } subs)
+            subs.PropertyChanged += SubtitlesChanged;
         playbackSubscription = engine.State.Subscribe(this);
 
         SetContentView(root);
         ApplyOrientation(Resources!.Configuration!.Orientation);
         root.Post(orientation.FollowDevice);
         if (engine.ErrorMessage is { } failure)
+        {
+            ApplyOpening(false);
             ShowError(failure);
+        }
+        else if (!host.Opening.IsCompletedSuccessfully)
+        {
+            ApplyOpening(true);
+            _ = ObserveOpeningAsync(host.Opening);
+        }
+        else
+        {
+            ApplyOpening(false);
+        }
+    }
+
+    private void ApplyOpening(bool value)
+    {
+        opening = value;
+        gestures.Enabled = !value;
+        fullscreen.Enabled = !value;
+        fullscreen.Alpha = value ? 0.35f : 1f;
+        landscapeControls.SetOpening(value);
+        portraitControls.SetOpening(value);
+        if (value)
+        {
+            UpdateBufferingSpinner(false);
+            openingView.Show();
+            hideTimer.Stop();
+            SetControlsVisible(true);
+        }
+        else
+        {
+            openingView.Hide();
+        }
+        UpdateSubtitleOverlay(animate: false);
+        UpdatePortraitList();
+        UpdateSubtitleStatus();
+    }
+
+    private async Task ObserveOpeningAsync(Task openTask)
+    {
+        try
+        {
+            await openTask;
+            if (closing || IsDestroyed || model is null)
+                return;
+            ApplyOpening(false);
+            Render();
+            ShowControls();
+        }
+        catch (PlaybackOpenException error)
+        {
+            if (closing || IsDestroyed)
+                return;
+            openingView.Hide();
+            ShowError(error.Message);
+        }
+        catch (System.OperationCanceledException) { }
     }
 
     protected override void OnStart()
@@ -188,7 +309,15 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         base.OnStart();
         if (model is not null)
         {
+            subtitleSettings = settingsStore.Current.Subtitle;
+            playbackSettings = settingsStore.Current.Playback;
+            if (startedOnce)
+                host.SubtitleRetry?.RetryNow();
+            startedOnce = true;
             pausePolicy.Start();
+            Render();
+            UpdateSubtitleOverlay(animate: false);
+            UpdatePortraitList();
             ShowControls();
         }
     }
@@ -209,6 +338,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is not null)
         {
             hideTimer.Stop();
+            UpdateBufferingSpinner(false);
             gestures.Cancel();
             brightness.Hide();
             volume.Hide();
@@ -242,6 +372,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
         root.RequestApplyInsets();
         Render();
+        UpdateSubtitleOverlay(animate: false);
+        UpdatePortraitList();
+        if (!landscape)
+            portraitList.FollowCurrent(animate: false);
         ShowControls();
     }
 
@@ -265,12 +399,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     public void ShowControls()
     {
         SetControlsVisible(true);
-        if (menu is null)
+        if (!opening && menu is null)
             hideTimer.Start();
     }
 
     private void ToggleControls()
     {
+        if (opening)
+            return;
         if (controlsVisible)
         {
             hideTimer.Stop();
@@ -289,6 +425,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         ShowOverlay(topShade, visible);
         ShowOverlay(bottomShade, visible && landscape);
         ShowOverlay(landscapeControls, visible && landscape);
+        UpdateSubtitleOverlay(animate: true);
+        UpdateSubtitleStatus();
     }
 
     private static void ShowOverlay(View view, bool visible)
@@ -306,9 +444,56 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
     }
 
+    public bool TryJump()
+    {
+        if (engine.CanSeek)
+        {
+            NoteUserSeek();
+            return true;
+        }
+        model?.ShowToastMessage("这个视频没有索引，不能跳转");
+        return false;
+    }
+
+    private void NoteUserSeek()
+    {
+        seekGraceUntilTick = System.Environment.TickCount64 + (long)SeekSpinnerDelay.TotalMilliseconds;
+        if (isBuffering && buffering.Visibility != ViewStates.Visible)
+        {
+            bufferingTimer.Stop();
+            seekSpinnerTimer.Stop();
+            seekSpinnerTimer.Start();
+        }
+    }
+
+    public void OnCueJumped()
+    {
+        ShowControls();
+        if (!landscape)
+            portraitList.FollowCurrent(animate: true);
+    }
+
+    private void OnDoubleTapSide(bool right)
+    {
+        if (opening || model is null)
+            return;
+        if (!TryJump())
+            return;
+        if (playbackSettings.DoubleTapSides == DoubleTapSides.Cue && model.HasCues)
+        {
+            model.Handle(new InputCommand(right ? InputAction.NextCue : InputAction.PreviousCue));
+            OnCueJumped();
+        }
+        else
+        {
+            model.Handle(new InputCommand(right ? InputAction.SeekForward : InputAction.SeekBack, Amount: 10));
+            ShowControls();
+        }
+    }
+
     public void TogglePlay()
     {
-        if (model is not { ConnectionPhase: ReconnectPhase.Connected } current)
+        if (opening || model is not { ConnectionPhase: ReconnectPhase.Connected } current)
             return;
 
         if (engine.CurrentState.IsEnded)
@@ -346,10 +531,105 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void ShowAudioMenu(View anchor, bool above)
     {
-        var current = model!;
-        var tracks = current.AudioTracks.ToArray();
-        ShowMenu(anchor, above, tracks.Select(track => track.Label).ToArray(),
-            Array.FindIndex(tracks, track => track.IsSelected), index => current.SelectAudioTrack(tracks[index].Id));
+        if (menu is not null || model is null)
+            return;
+        hideTimer.Stop();
+        var trackMenu = new TrackMenu(this, model, opening, landscape, isTablet, () =>
+        {
+            menu = null;
+            if (!closing)
+                ShowControls();
+        });
+        menu = trackMenu.Show(root, anchor, above);
+    }
+
+    private void RetrySubtitles()
+    {
+        if (host.SubtitleRetry is { } retry)
+            retry.RetryNow();
+        else
+            model?.Subtitles?.Retry();
+    }
+
+    private void SubtitlesChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.LoadProgress)
+            or nameof(PlayerSubtitles.FailureReason))
+            UpdateSubtitleStatus();
+        if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
+            or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
+            or nameof(PlayerSubtitles.IsLooping))
+        {
+            Render();
+            UpdateSubtitleOverlay(animate: false);
+        }
+        if (args.PropertyName is nameof(PlayerSubtitles.ListItems) or nameof(PlayerSubtitles.CurrentListIndex)
+            or nameof(PlayerSubtitles.Status))
+            UpdatePortraitList();
+    }
+
+    private void UpdatePortraitList()
+    {
+        if (model is null)
+            return;
+        var subs = model.Subtitles;
+        var visible = !landscape && !opening && subs is { Status: SubtitleLoadStatus.Ready, ListItems.Count: > 0 };
+        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible);
+    }
+
+    private void UpdateSubtitleOverlay(bool animate)
+    {
+        if (model is null)
+            return;
+        var subs = model.Subtitles;
+        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening);
+        var showPersistentStrip = landscape && !opening && !controlsVisible &&
+            subtitleSettings.ShowCueStrip &&
+            subtitleSettings.CueStripPlacement == CueStripPlacement.Always &&
+            subs?.HasCues == true;
+        persistentCueStrip.Visibility = showPersistentStrip ? ViewStates.Visible : ViewStates.Gone;
+        persistentCueStrip.Refresh(showPersistentStrip && !model.IsPaused);
+
+        if (landscape)
+        {
+            var offsetPx = Dp(SubtitleSizes.BottomOffset(isTablet, subtitleSettings.BottomOffset));
+            var controlsBottom = landscapeControls.Height > 0 ? landscapeControls.Height + Dp(24) : Dp(142);
+            var target = controlsVisible
+                ? controlsBottom
+                : showPersistentStrip
+                    ? Math.Max(offsetPx, Dp(48))
+                    : offsetPx;
+            subtitleOverlay.MoveToBottomMargin(target, animate);
+        }
+        else
+        {
+            subtitleOverlay.MoveToBottomMargin(Dp(8), animate: false);
+        }
+    }
+
+    private void UpdateSubtitleStatus()
+    {
+        if (model is null)
+            return;
+        if (landscape)
+        {
+            portraitStatus.Visibility = ViewStates.Gone;
+            landscapeStatus.Update(model.Subtitles, isServerMedia, opening, controlsVisible);
+            if (landscapeStatus.LayoutParameters is FrameLayout.LayoutParams lp)
+            {
+                var targetBottom = controlsVisible ? Dp(142) : Dp(isTablet ? 48 : 22);
+                if (lp.BottomMargin != targetBottom)
+                {
+                    lp.BottomMargin = targetBottom;
+                    landscapeStatus.LayoutParameters = lp;
+                }
+            }
+        }
+        else
+        {
+            landscapeStatus.Visibility = ViewStates.Gone;
+            portraitStatus.Update(model.Subtitles, isServerMedia, opening, controlsVisible);
+        }
     }
 
     private void ShowMenu(View anchor, bool above, IReadOnlyList<string> labels, int selected, Action<int> activate)
@@ -359,7 +639,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         var choices = new Menu(this);
         choices.SetItems(labels, selected);
-        var scroll = new ScrollView(this) { FillViewport = true };
+        var scroll = new ScrollView(this) { FillViewport = true, VerticalScrollBarEnabled = false };
         scroll.AddView(choices);
         var width = Math.Min(root.Width, Dp(230));
         var height = Math.Min(root.Height / 2, Dp(12 + 48 * labels.Count));
@@ -394,7 +674,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private void ModelChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(PlayerViewModel.ConnectionPhase))
+        {
+            var phase = model!.ConnectionPhase;
+            if (phase == ReconnectPhase.Connected && lastConnectionPhase != ReconnectPhase.Connected)
+                host.SubtitleRetry?.RetryNow();
+            lastConnectionPhase = phase;
             RenderConnection();
+        }
         else if (args.PropertyName == nameof(PlayerViewModel.Notice))
             RenderNotice();
         else if (args.PropertyName == nameof(PlayerViewModel.Toast))
@@ -408,8 +694,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     private void Render()
     {
-        landscapeControls.Update(model!);
-        portraitControls.Update(model!);
+        landscapeControls.Update(model!, subtitleSettings);
+        portraitControls.Update(model!, subtitleSettings);
     }
 
     private TextView GestureText(TextRole role, float radius)
@@ -457,6 +743,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
 
         var current = model!;
+        if (current.ConnectionPhase != ReconnectPhase.Connected)
+            UpdateBufferingSpinner(false);
         if (current.ConnectionPhase == ReconnectPhase.Reconnecting)
         {
             var card = new LinearLayout(this) { Orientation = Orientation.Vertical };
@@ -487,16 +775,40 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     void IObserver<PlaybackState>.OnNext(PlaybackState state)
     {
         pausePolicy.Update(state);
-        buffering.Visibility = state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected
-            ? ViewStates.Visible : ViewStates.Gone;
+        UpdateBufferingSpinner(!opening && state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected);
+    }
+
+    private void UpdateBufferingSpinner(bool active)
+    {
+        isBuffering = active;
+        if (!active)
+        {
+            bufferingTimer.Stop();
+            seekSpinnerTimer.Stop();
+            buffering.Visibility = ViewStates.Gone;
+        }
+        else if (buffering.Visibility != ViewStates.Visible && !bufferingTimer.IsRunning && !seekSpinnerTimer.IsRunning)
+        {
+            if (System.Environment.TickCount64 < seekGraceUntilTick)
+                seekSpinnerTimer.Start();
+            else
+                bufferingTimer.Start();
+        }
+    }
+
+    private void ShowBufferingSpinnerIfActive()
+    {
+        if (!closing && !opening && isBuffering && model?.ConnectionPhase == ReconnectPhase.Connected)
+            buffering.Visibility = ViewStates.Visible;
     }
     void IObserver<PlaybackState>.OnError(Exception error) { }
     void IObserver<PlaybackState>.OnCompleted() { }
 
     private void ShowError(string message)
     {
-        if (closing)
+        if (closing || errorShown)
             return;
+        errorShown = true;
 
         var dialog = new Ui.Controls.Dialog(this);
         dialog.SetContent(message, string.Empty);
@@ -539,11 +851,17 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             gestures.Release();
             brightness.Release();
             volume.Release();
+            openingView.Release();
+            if (model.Subtitles is { } subs)
+                subs.PropertyChanged -= SubtitlesChanged;
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
+            engine.LoopSeeking -= NoteUserSeek;
             engine.VideoSizeChanged -= video.SetVideoSize;
             menu?.Dismiss();
             hideTimer.Dispose();
+            bufferingTimer.Dispose();
+            seekSpinnerTimer.Dispose();
             orientation.Disable();
             orientation.Dispose();
             video.Release();

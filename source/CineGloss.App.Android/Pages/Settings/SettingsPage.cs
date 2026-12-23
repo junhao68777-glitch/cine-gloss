@@ -79,6 +79,8 @@ internal sealed class SettingsPage : FrameLayout
                 title.SetPadding(Dimens.Dp(context, Dimens.Space8), 0, 0, 0);
             left.AddView(title);
             var groups = new SettingsGroup(context, Dimens.Space16);
+            AddGroup(groups, "play", "播放", "双击、滑动手势、播到多少算看完", Resource.Drawable.ic_film);
+            AddGroup(groups, "sub", "字幕", "字号、竖屏字幕、句子条", Resource.Drawable.ic_cc);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
             AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
@@ -95,8 +97,14 @@ internal sealed class SettingsPage : FrameLayout
         if (!tablet && group is null)
             return;
 
-        var active = group ?? "media";
-        var titleText = active == "media" ? "媒体库" : "关于";
+        var active = group ?? "play";
+        var titleText = active switch
+        {
+            "play" => "播放",
+            "sub" => "字幕",
+            "media" => "媒体库",
+            _ => "关于"
+        };
         var right = NewColumn(Dimens.PhonePageMargin);
         var headerInset = tablet ? 0 : Dimens.Dp(context, Dimens.Space12);
         right.SetPadding(right.PaddingLeft - headerInset, right.PaddingTop, right.PaddingRight, right.PaddingBottom);
@@ -119,9 +127,13 @@ internal sealed class SettingsPage : FrameLayout
             TopMargin = tablet ? Dimens.Dp(context, Dimens.Space4) : 0,
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
-        right.AddView(active == "media"
-            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect)
-            : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory),
+        right.AddView(active switch
+            {
+                "play" => new PlaybackSettingsSection(context, services.Get<ISettingsStore>()),
+                "sub" => new SubtitleSettingsSection(context, services.Get<ISettingsStore>()),
+                "media" => new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect),
+                _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
+            },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
         columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));
     }
@@ -134,7 +146,7 @@ internal sealed class SettingsPage : FrameLayout
         row.SetMinimumHeight(Dimens.Dp(context, Dimens.Space64));
         var vertical = Dimens.Dp(context, Dimens.Space8);
         row.SetPadding(Dimens.Dp(context, Dimens.Space14), vertical, Dimens.Dp(context, Dimens.Space12), vertical);
-        row.Selected = tablet && key == (group ?? "media");
+        row.Selected = tablet && key == (group ?? "play");
         if (row.Selected)
             row.SetBackgroundColor(Palette.FillSecondary);
         var imageBox = new FrameLayout(context) { Background = ControlHelpers.Shape(context, Palette.FillSecondary, Dimens.Space10) };

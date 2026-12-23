@@ -39,6 +39,8 @@ internal sealed class PlaybackIconButton : FrameLayout
         image.SetColorFilter(tint);
         ContentDescription = label;
     }
+
+    public void SetTint(Color color) => image.SetColorFilter(color);
 }
 
 internal sealed class PlaybackProgress : LinearLayout
@@ -48,8 +50,9 @@ internal sealed class PlaybackProgress : LinearLayout
     private readonly TextView remaining;
     private readonly SeekBar seek;
     private bool dragging;
+    private bool opening;
 
-    public PlaybackProgress(Context context, PlayerViewModel model, Action interacted) : base(context)
+    public PlaybackProgress(Context context, PlayerViewModel model, Action interacted, Func<bool>? tryJump = null) : base(context)
     {
         Orientation = Orientation.Horizontal;
         SetGravity(GravityFlags.CenterVertical);
@@ -65,14 +68,22 @@ internal sealed class PlaybackProgress : LinearLayout
         seek.StartTrackingTouch += (_, _) => { dragging = true; interacted(); };
         seek.StopTrackingTouch += (_, _) =>
         {
-            model.SeekTo(model.Duration * (seek.Progress / (double)Maximum));
+            if (tryJump is not null && !tryJump())
+                seek.Progress = CurrentProgress(model);
+            else
+                model.SeekTo(model.Duration * (seek.Progress / (double)Maximum));
             dragging = false;
             interacted();
         };
         seek.ProgressChanged += (_, args) =>
         {
             if (args.FromUser && !dragging)
-                model.SeekTo(model.Duration * (args.Progress / (double)Maximum));
+            {
+                if (tryJump is not null && !tryJump())
+                    seek.Progress = CurrentProgress(model);
+                else
+                    model.SeekTo(model.Duration * (args.Progress / (double)Maximum));
+            }
         };
         var gap = Dimens.Dp(context, 2);
         AddView(time);
@@ -80,14 +91,36 @@ internal sealed class PlaybackProgress : LinearLayout
         AddView(remaining);
     }
 
+    public void SetOpening(bool value)
+    {
+        opening = value;
+        if (opening)
+        {
+            time.Text = "--:--";
+            remaining.Text = "--:--";
+            seek.Enabled = false;
+            seek.Progress = 0;
+            seek.Thumb?.SetAlpha(0);
+        }
+        else
+        {
+            seek.Thumb?.SetAlpha(255);
+        }
+    }
+
     public void Update(PlayerViewModel model)
     {
+        if (opening)
+            return;
         time.Text = model.PositionText;
         remaining.Text = model.RemainingText;
         seek.Enabled = model.Duration > TimeSpan.Zero;
         if (!dragging)
-            seek.Progress = seek.Enabled
-                ? (int)Math.Clamp(model.Position / model.Duration * Maximum, 0, Maximum)
-                : 0;
+            seek.Progress = CurrentProgress(model);
     }
+
+    private static int CurrentProgress(PlayerViewModel model) =>
+        model.Duration > TimeSpan.Zero
+            ? (int)Math.Clamp(model.Position / model.Duration * Maximum, 0, Maximum)
+            : 0;
 }

@@ -324,8 +324,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
                 .Select(track =>
                 {
                     var selected = track.Id == lastAudioId;
-                    var label = AudioTrackLabel.Format(track);
-                    return new AudioTrackItem(track.Id, selected && passthrough ? $"{label} · 直通" : label, selected);
+                    var name = AudioTrackLabel.Name(track);
+                    var detail = AudioTrackLabel.Detail(track);
+                    var label = detail.Length == 0 ? name : $"{name} · {detail}";
+                    if (selected && passthrough)
+                    {
+                        detail = detail.Length == 0 ? "直通" : $"{detail} · 直通";
+                        label = $"{label} · 直通";
+                    }
+                    return new AudioTrackItem(track.Id, label, selected) { Name = name, Detail = detail };
                 }).ToArray();
         }
         subtitles?.OnPlaybackState(state);

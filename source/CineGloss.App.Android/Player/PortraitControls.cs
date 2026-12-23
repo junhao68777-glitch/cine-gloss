@@ -3,16 +3,27 @@ using Android.Views;
 using Android.Widget;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player;
+using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Player;
 
 internal sealed class PortraitControls : LinearLayout
 {
     private readonly PlaybackProgress progress;
+    private readonly CueStripView cueStrip;
+    private readonly SegmentedControl mode;
+    private readonly CueButtons cueButtons;
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
+    private readonly LinearLayout options;
+    private readonly LinearLayout bar;
+    private bool opening;
+
+    public FrameLayout SubtitleArea { get; }
 
     public PortraitControls(Context context, PlayerActivity activity, PlayerViewModel model, string title, string? episode) : base(context)
     {
@@ -20,12 +31,22 @@ internal sealed class PortraitControls : LinearLayout
         SetBackgroundColor(Palette.Background);
         var under = new LinearLayout(context) { Orientation = Orientation.Vertical };
         under.SetPadding(Dimens.Dp(context, 16), Dimens.Dp(context, 2), Dimens.Dp(context, 16), Dimens.Dp(context, 8));
-        progress = new PlaybackProgress(context, model, activity.ShowControls);
+        progress = new PlaybackProgress(context, model, activity.ShowControls, activity.TryJump);
         under.AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
-        under.AddView(new Space(context), new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
+        cueStrip = new CueStripView(context, model, activity.TryJump, activity.ShowControls);
+        under.AddView(cueStrip, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 
-        var options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        options.SetGravity(GravityFlags.Right);
+        options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        options.SetGravity(GravityFlags.CenterVertical);
+        mode = new SegmentedControl(context);
+        mode.SetOptions(["原文", "双语", "译文"], 0);
+        mode.SelectionChanged += (_, index) =>
+        {
+            if (!opening)
+                model.SetSubtitleMode((SubtitleDisplayMode)index);
+        };
+        options.AddView(mode, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        options.AddView(new View(context), new LayoutParams(0, 0, 1f));
         audio = new PlaybackIconButton(context, 48, 22);
         audio.SetIcon(Resource.Drawable.ic_cc, "音轨");
         audio.Click += (_, _) => activity.ShowAudioMenu(audio, above: false);
@@ -39,20 +60,28 @@ internal sealed class PortraitControls : LinearLayout
         AddView(under);
         AddDivider(context);
 
-        var headings = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        headings.SetPadding(Dimens.Dp(context, 16), Dimens.Dp(context, 14), Dimens.Dp(context, 16), 0);
-        headings.AddView(ControlHelpers.Text(context, title, TextRole.SectionTitle));
-        if (episode is not null)
-            headings.AddView(ControlHelpers.Text(context, episode, TextRole.Caption));
-        AddView(headings, new LayoutParams(LayoutParams.MatchParent, 0, 1));
+        SubtitleArea = new FrameLayout(context);
+        AddView(SubtitleArea, new LayoutParams(LayoutParams.MatchParent, 0, 1));
 
         AddDivider(context);
-        var bar = new FrameLayout(context);
+        bar = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        bar.SetGravity(GravityFlags.CenterVertical);
         bar.SetBackgroundColor(Palette.RaisedBackground);
         bar.SetPadding(Dimens.Dp(context, 14), Dimens.Dp(context, 8), Dimens.Dp(context, 14), Dimens.Dp(context, 18));
+
+        cueButtons = new CueButtons(context, model, 26, activity.TryJump, activity.OnCueJumped);
         play = new PlaybackIconButton(context, 56, 28, filled: true);
         play.Click += (_, _) => activity.TogglePlay();
-        bar.AddView(play, new FrameLayout.LayoutParams(Dimens.Dp(context, 56), Dimens.Dp(context, 56), GravityFlags.Center));
+
+        bar.AddView(cueButtons.Loop);
+        bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
+        bar.AddView(cueButtons.Previous);
+        bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
+        bar.AddView(play, new LayoutParams(Dimens.Dp(context, 56), Dimens.Dp(context, 56)));
+        bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
+        bar.AddView(cueButtons.Next);
+        bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
+        bar.AddView(new Space(context), new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48)));
         AddView(bar, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
     }
 
@@ -63,11 +92,34 @@ internal sealed class PortraitControls : LinearLayout
         AddView(divider, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 1)));
     }
 
-    public void Update(PlayerViewModel model)
+    public void SetOpening(bool value)
+    {
+        opening = value;
+        progress.SetOpening(value);
+        cueStrip.Enabled = !value;
+        options.Alpha = value ? 0.35f : 1f;
+        bar.Alpha = value ? 0.35f : 1f;
+        play.Enabled = !value;
+        speed.Enabled = !value;
+        audio.Enabled = !value;
+        mode.SetEnabledState(!value);
+        cueButtons.SetOpening(value);
+    }
+
+    public void Update(PlayerViewModel model, SubtitleSettings settings)
     {
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
-        audio.Enabled = model.AudioTracks.Count > 0;
+        audio.Enabled = !opening && (model.AudioTracks.Count > 0 || model.Subtitles is not null);
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
+        cueButtons.Update(model, opening);
+
+        var subs = model.Subtitles;
+        var displayOnly = subs?.IsDisplayOnly == true;
+        mode.SetSelectedIndex(displayOnly ? 0 : (int)(subs?.EffectiveMode ?? SubtitleDisplayMode.Original));
+        mode.SetEnabledState(!opening && subs is { Status: Presentation.Player.Subtitles.SubtitleLoadStatus.Ready } && !displayOnly);
+
+        cueStrip.Visibility = settings.ShowCueStrip ? ViewStates.Visible : ViewStates.Gone;
+        cueStrip.Refresh(!opening && !model.IsPaused);
     }
 }

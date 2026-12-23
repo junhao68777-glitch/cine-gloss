@@ -15,6 +15,8 @@ public enum OriginalModeTranslation { Blur, OnDemand }
 
 public enum CueStripPlacement { WithControls, Always }
 
+public enum DoubleTapSides { Cue, Seek }
+
 public sealed record AppearanceSettings
 {
     public bool ReduceMotion { get; init; }
@@ -73,6 +75,8 @@ public sealed record LookupSettings
 public sealed record PlaybackSettings
 {
     public int WatchedThresholdPercent { get; init; } = 3;
+    public DoubleTapSides DoubleTapSides { get; init; } = DoubleTapSides.Cue;
+    public bool SwipeAdjustsLevels { get; init; } = true;
     public string AudioDevice { get; init; } = "auto";
     public bool AudioPassthrough { get; init; }
 
@@ -89,6 +93,7 @@ public sealed record SubtitleSettings
     public SubtitleTextSize OriginalSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleTextSize TranslationSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleBottomOffset BottomOffset { get; init; } = SubtitleBottomOffset.Standard;
+    public bool ShowOnPortraitVideo { get; init; }
     public bool ShowTranslationOnManualPause { get; init; }
     public OriginalModeTranslation OriginalModeTranslation { get; init; } = OriginalModeTranslation.Blur;
     public bool ShowCueStrip { get; init; } = true;

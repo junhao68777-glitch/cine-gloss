@@ -144,7 +144,9 @@ public sealed class MainActivity : Activity
             if (audioIndex < 0 && int.TryParse(intent.GetStringExtra("cg_audio"), out var picked))
                 audioIndex = picked;
             await MainApplication.Services.OpenSelfTestPlaybackAsync(this, mediaTitle,
-                intent.GetStringExtra("cg_episode"), audioIndex >= 0 ? audioIndex : null);
+                intent.GetStringExtra("cg_episode"), audioIndex >= 0 ? audioIndex : null,
+                bypassSubtitleCache: string.Equals(intent.GetStringExtra("cg_subcache"), "off", StringComparison.OrdinalIgnoreCase),
+                playerScript: intent.GetStringExtra("cg_player"));
             return;
         }
 

@@ -251,6 +251,56 @@ public sealed class PlayerSubtitlesTests
         Assert.Null(subs.LoadProgress);
     }
 
+    [Fact]
+    public async Task Retry_reloads_after_failure()
+    {
+        var source = new FakeSubtitleSource
+        {
+            Tracks = [new("mkv:4", "eng", "Full", false, SubtitleFormat.Srt) { ContainerTrackNumber = 4, ExtractorVersion = "mkv-1" }],
+            ListError = new IOException("drop")
+        };
+        source.Cues["mkv:4"] = SampleCues;
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Failed);
+        Assert.Equal(SubtitleFailureReason.Read, subs.FailureReason);
+
+        source.ListError = null;
+        Assert.True(subs.Retry());
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
+        Assert.Equal(SubtitleFailureReason.None, subs.FailureReason);
+        Assert.False(subs.Retry());
+    }
+
+    [Fact]
+    public async Task Invalid_content_is_not_a_read_failure()
+    {
+        var source = new FakeSubtitleSource { ListError = new InvalidDataException("corrupt") };
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Failed);
+        Assert.Equal(SubtitleFailureReason.Content, subs.FailureReason);
+    }
+
+    [Fact]
+    public async Task Clock_stops_while_buffering()
+    {
+        var now = TimeSpan.Zero;
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), new FakeSubtitleSource(), new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, new MemorySubtitleChoices(), new MemorySettings(), new ManualTimerFactory(), () => now);
+
+        subs.OnPlaybackState(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, IsBuffering = true, Position = TimeSpan.FromSeconds(5), Speed = 1 });
+        now = TimeSpan.FromMilliseconds(800);
+        Assert.Equal(TimeSpan.FromSeconds(5), subs.Position);
+    }
+
     private sealed class StubVideoSource : IVideoSource
     {
         public string PlaybackUri => "v.mkv";
