@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：两端共用的入口：Windows 和安卓各有哪些里程碑，以及每个任务的开发流程。各里程碑的任务、验收、需求覆盖和风险见 [roadmap-windows.md](roadmap-windows.md)、[roadmap-android.md](roadmap-android.md)；不写需求理由（见 [requirements.md](../requirements/requirements.md)）、界面（见 [product-design/](../product-design/product-design.md)）和技术方案（见 [architecture/](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-18（同步 Windows 与安卓的 CI 作业）。
+更新：2026-12-23（合并改为 squash，并区分自动合并和检查后合并）。
 
 ## 1. 里程碑
 
@@ -43,7 +43,8 @@
 - 一个改代码的任务是能单独验收的最小交付，在分支上单独提交一次。一份计划（或一组相关任务）对应一个分支和一个 PR：全部任务做完、统一检查后再开 PR，不按任务分别开 PR、等 CI。分支从最新的 `main` 拉出，命名用里程碑编号加简短英文名：Windows `m<N>/…`，例如 `m2/mkv-reader`；安卓 `a<N>/…`，例如 `a1/pause-rules`。
 - 提交信息用英文，带类型前缀：`feat:`、`fix:`、`test:`、`docs:`、`ci:`、`chore:`。
 - PR 描述写：做了什么、对应的需求 ID、实际验证了什么、哪些未验证。开 PR 前开发者先自审 diff。
-- 验收满足、CI 绿灯后，开发者自行合并（保留各任务的提交，用 merge 或 rebase，不 squash 成一个）；用户可以随时在 GitHub 上审阅，发现问题另开任务修复。
+- 验收满足、PR 最新提交的 CI 绿灯后，开发者自行 squash 合并，`main` 上一份计划一个提交；各任务的提交在 PR 页面查看。用户可以随时在 GitHub 上审阅，发现问题另开任务修复。
+- 用户检查默认不阻塞合并，未做的项记入 [status.md](../status.md)。不通过就要返工的项（例如核心手感、真机播放）在计划里标为“合并前必查”：先开草稿 PR，用户确认通过后再由开发者合并。
 - 只改文档的提交（计划、验收登记、记录、status、里程碑收尾）不开分支和 PR，开发者自审 diff 后直接提交并推送到 `main`；CI 对这类提交本来就跳过。计划状态补 SHA、勾选复选框这类登记，并进下一个提交，不单独提交。
 - 文档随代码在同一个 PR 里改：实现了哪一节，就删掉那一节开头的“目标规则，尚未实现”；方案需要调整时，直接改写 architecture 对应小节。
 
