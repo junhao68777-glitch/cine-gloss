@@ -78,6 +78,23 @@ jobs:
         shell: pwsh
       - name: Get Media3 FFmpeg audio extension
         run: pwsh ./scripts/Get-Deps.ps1 -Purpose android
+      - uses: actions/cache@v6
+        with:
+          path: |
+            tmp/deps/ecdict
+            tmp/deps/britfone
+            tmp/deps/cmudict
+          key: deps-data-android-${{ hashFiles('scripts/deps.lock.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: tmp/deps/dict
+          key: dict-android-${{ hashFiles('scripts/deps.lock.json', 'scripts/Build-Dict.ps1', 'scripts/android/New-DictAsset.ps1', 'source/CineGloss.DictBuilder/**/*.cs', 'source/CineGloss.DictBuilder/**/*.csproj', 'source/CineGloss.Core/Lexicon/**/*.cs', 'source/CineGloss.Core/Subtitles/CueText.cs') }}
+      - name: Build dictionary
+        run: ./scripts/Build-Dict.ps1
+        shell: pwsh
+      - name: Pack dictionary asset for Android
+        run: ./scripts/android/New-DictAsset.ps1
+        shell: pwsh
       - name: Restore release key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

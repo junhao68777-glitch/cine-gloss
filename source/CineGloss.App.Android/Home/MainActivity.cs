@@ -137,6 +137,8 @@ public sealed class MainActivity : Activity
         }
         if (intent?.GetStringExtra("cg_check") == "privacy")
             await Task.Run(() => SelfTestDiagnostics.CheckPrivacy(MainApplication.Services), token);
+        if (string.Equals(intent?.GetStringExtra("cg_dict"), "slow", StringComparison.OrdinalIgnoreCase))
+            MainApplication.Services.Get<Lexicon.AndroidLexicon>().RestartSlow();
 
         if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
         {

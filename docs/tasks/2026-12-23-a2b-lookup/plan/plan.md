@@ -199,7 +199,7 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 已完成，待填提交 SHA。新增 `MediaTrackOrder`，`Media3Tracks.Read` 按音频轨 `Format.Id` 末尾数字稳定排序。`CineGloss.slnx` 构建 0 警告，`Core.Tests` 492/492 通过；安卓双构建 0 警告，正式包 `14868765` 字节。未上机验证《疯狂的麦克斯》（T08）。
+**结果：** `f6c1da5`。新增 `MediaTrackOrder`，`Media3Tracks.Read` 按音频轨 `Format.Id` 末尾数字稳定排序。`CineGloss.slnx` 构建 0 警告，`Core.Tests` 492/492 通过；安卓双构建 0 警告，正式包 `14868765` 字节。未上机验证《疯狂的麦克斯》（T08）。
 
 ### 实施步骤
 
@@ -295,22 +295,22 @@ internal sealed class AndroidLexicon
 
 **失败与回滚：** 修复后重跑本任务检查。CI 上生成词典失败时，在 T08 开 PR 后修复。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。新增 `PackedLexiconInstaller`、`New-DictAsset.ps1`、`AndroidLexicon`（含 `cg_dict=slow` 自检），更新 csproj、DI、启动入口与 CI 缓存。`Infrastructure.Tests` 335 通过/0 失败（`PackedLexiconInstallerTests` 5/5），`New-DictAsset.ps1` 两次运行命中 `cached`；安卓双构建 0 警告，正式包 `35964966` 字节（较 T01 增 `21096201` 字节，`assets/dict/dict.bin` 原样存储）。未上机验证首次解压与慢速中断恢复（T08）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：数据用几 KB 的随机字节在测试里压缩，目录用临时目录。
+- [x] **步骤 1：写测试**：数据用几 KB 的随机字节在测试里压缩，目录用临时目录。
   - `Installs_then_skips`：第一次 `Installed`，文件内容一致；第二次 `AlreadyInstalled`，且没有调用 `openCompressed`。
   - `Recovers_from_interrupted_install`：目录里先放半截的 `.part`，结果是 `Installed`，目录里只剩最终文件。
   - `New_content_replaces_old_file`：先放 `dict-00000000.db`，安装后它不存在。
   - `Corrupt_data_leaves_nothing`：`Sha256` 对不上时返回 `Corrupt`，目录为空；压缩流截断时同样如此。
   - `Not_enough_space_does_not_write`：可用空间比需要少 1 字节时返回 `NotEnoughSpace`，目录为空。
-- [ ] **步骤 2：实现安装器**：顺序为检查最终文件 → 删除其他 `dict-*.db` 和 `*.part` → 检查空间 → 边解压边算哈希写入 `.part` → 核对长度和 SHA-256 → 落盘（`Flush(true)`）→ 改名。写入中的 `IOException` 向外抛，由调用方当作失败；任何失败和取消都删除 `.part`。解压出的字节超过 `Bytes` 时立即按 `Corrupt` 处理。
-- [ ] **步骤 3：生成资源的脚本**：`New-DictAsset.ps1 [-DepsDir]` 读 `<DepsDir>/dict/dict.db`，用 `GZipStream` 的 `SmallestSize` 写到 `<DepsDir>/dict/android/dict.bin`，另写 `dict.info`（一行：长度、空格、小写 SHA-256）。`dict.info` 与当前 `dict.db` 一致且 `dict.bin` 存在时输出 `dict-asset: cached`。先写临时文件再改名。能在 Windows 和 Ubuntu 的 PowerShell 7 上运行。
-- [ ] **步骤 4：工程和 CI**：两个文件作为 `AndroidAsset`，放在 `Assets\dict\`；`.bin` 加进 `AndroidStoreUncompressedFileExtensions`；缺文件时仿照现有的 `CheckAndroidInterFont` 报错，提示先运行 `Build-Dict.ps1` 和 `New-DictAsset.ps1`。CI 的 `android` 任务在构建前加数据缓存（路径同 `build-test`，键前缀 `deps-data-android-`）、词典缓存（路径 `tmp/deps/dict`，键前缀 `dict-android-`，哈希输入在 `build-test` 的基础上加 `scripts/android/New-DictAsset.ps1`），再依次运行两个脚本。
-- [ ] **步骤 5：接入应用**：`AndroidLexicon` 注册为单例，`MainApplication.OnCreate` 建好服务后调用 `Start()`。它在后台线程安装到 `<数据目录>/Lexicon/`，用 `SqliteLexiconStore.TryOpen` 打开并预热，再回到主线程发布结果。可用空间用 `StatFs`。失败文案见 B“词典没就绪时点词”。写日志 `lexicon.install result= ms= bytes=`。
-- [ ] **步骤 6：自检参数**：`cg_dict=slow` 时关闭并删除已装的词典，重新安装，并放慢读取，使全程约 10 秒；开始时写日志 `lexicon.install started=slow`。
-- [ ] **步骤 7：检查并提交**：运行 `CineGloss.Infrastructure.Tests`（命令同 T01，换项目名）和安卓两种构建。比较正式包与 T01“结果”行里的大小，增加不超过 25 MB；用 `aapt2 dump` 或解压列表确认包内是 `assets/dict/dict.bin`，没有被改名或解压。
+- [x] **步骤 2：实现安装器**：顺序为检查最终文件 → 删除其他 `dict-*.db` 和 `*.part` → 检查空间 → 边解压边算哈希写入 `.part` → 核对长度和 SHA-256 → 落盘（`Flush(true)`）→ 改名。写入中的 `IOException` 向外抛，由调用方当作失败；任何失败和取消都删除 `.part`。解压出的字节超过 `Bytes` 时立即按 `Corrupt` 处理。
+- [x] **步骤 3：生成资源的脚本**：`New-DictAsset.ps1 [-DepsDir]` 读 `<DepsDir>/dict/dict.db`，用 `GZipStream` 的 `SmallestSize` 写到 `<DepsDir>/dict/android/dict.bin`，另写 `dict.info`（一行：长度、空格、小写 SHA-256）。`dict.info` 与当前 `dict.db` 一致且 `dict.bin` 存在时输出 `dict-asset: cached`。先写临时文件再改名。能在 Windows 和 Ubuntu 的 PowerShell 7 上运行。
+- [x] **步骤 4：工程和 CI**：两个文件作为 `AndroidAsset`，放在 `Assets\dict\`；`.bin` 加进 `AndroidStoreUncompressedFileExtensions`；缺文件时仿照现有的 `CheckAndroidInterFont` 报错，提示先运行 `Build-Dict.ps1` 和 `New-DictAsset.ps1`。CI 的 `android` 任务在构建前加数据缓存（路径同 `build-test`，键前缀 `deps-data-android-`）、词典缓存（路径 `tmp/deps/dict`，键前缀 `dict-android-`，哈希输入在 `build-test` 的基础上加 `scripts/android/New-DictAsset.ps1`），再依次运行两个脚本。
+- [x] **步骤 5：接入应用**：`AndroidLexicon` 注册为单例，`MainApplication.OnCreate` 建好服务后调用 `Start()`。它在后台线程安装到 `<数据目录>/Lexicon/`，用 `SqliteLexiconStore.TryOpen` 打开并预热，再回到主线程发布结果。可用空间用 `StatFs`。失败文案见 B“词典没就绪时点词”。写日志 `lexicon.install result= ms= bytes=`。
+- [x] **步骤 6：自检参数**：`cg_dict=slow` 时关闭并删除已装的词典，重新安装，并放慢读取，使全程约 10 秒；开始时写日志 `lexicon.install started=slow`。
+- [x] **步骤 7：检查并提交**：运行 `CineGloss.Infrastructure.Tests`（命令同 T01，换项目名）和安卓两种构建。比较正式包与 T01“结果”行里的大小，增加不超过 25 MB；用 `aapt2 dump` 或解压列表确认包内是 `assets/dict/dict.bin`，没有被改名或解压。
 
 ## T03：共享查词补充
 
