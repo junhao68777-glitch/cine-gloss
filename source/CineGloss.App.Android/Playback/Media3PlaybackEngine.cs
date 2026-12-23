@@ -4,10 +4,7 @@ using Android.Views;
 using AndroidX.Media3.Common;
 using AndroidX.Media3.DataSource;
 using AndroidX.Media3.ExoPlayer;
-using AndroidX.Media3.ExoPlayer.Analytics;
 using AndroidX.Media3.ExoPlayer.Source;
-using AndroidX.Media3.ExoPlayer.TrackSelection;
-using AndroidX.Media3.ExoPlayer.Upstream;
 using CineGloss.Core.Abstractions;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Core.Playback;
@@ -24,7 +21,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     private readonly IUiDispatcher dispatcher;
     private readonly IAppLog log;
     private readonly DefaultHttpDataSource.Factory httpFactory = new();
-    private readonly DynamicBackBufferLoadControl loadControl;
     private readonly IExoPlayer player;
     private readonly Listener listener;
     private readonly PlaybackStats stats;
@@ -43,7 +39,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     private bool remote;
     private bool playbackBlocked = true;
     private bool disposed;
-    private long currentFileSize;
     private TimeSpan timeOrigin;
     private TimeSpan? loopStart;
     private TimeSpan? loopEnd;
@@ -62,9 +57,8 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         using var mediaSource = new DefaultMediaSourceFactory(dataSource);
         using var loadControlBuilder = new DefaultLoadControl.Builder();
         loadControlBuilder.SetBufferDurationsMs(30_000, 50_000, 500, 2_000);
-        loadControlBuilder.SetBackBuffer(DynamicBackBufferLoadControl.DefaultBackBufferMs, true);
-        loadControl = new DynamicBackBufferLoadControl(loadControlBuilder.Build()
-            ?? throw new InvalidOperationException("Could not create LoadControl."));
+        loadControlBuilder.SetBackBuffer(10_000, true);
+        using var loadControl = loadControlBuilder.Build();
         using var builder = new ExoPlayerBuilder(context, renderers);
         builder.SetMediaSourceFactory(mediaSource);
         builder.SetLoadControl(loadControl);
@@ -145,8 +139,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             loaded = seekable = started = streamFailed = choseAudio = false;
             ErrorMessage = null;
             remote = source is ServerVideoSource;
-            currentFileSize = source.Identity.Size > 0 ? source.Identity.Size : 0;
-            loadControl.SetBackBufferMs(DynamicBackBufferLoadControl.DefaultBackBufferMs);
             VideoSize = (0, 0, 1);
             httpFactory.SetDefaultRequestProperties(source.HttpHeaders.ToDictionary(pair => pair.Key, pair => pair.Value));
             using var item = MediaItem.FromUri(source.PlaybackUri);
@@ -268,8 +260,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             return;
 
         var phase = player.PlaybackState;
-        if (player.Duration > 0)
-            loadControl.UpdateForMedia(currentFileSize, TimeSpan.FromMilliseconds(player.Duration));
         if (phase == Ready && !loaded)
         {
             loaded = true;
@@ -469,7 +459,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
                     player.Release();
                     listener.Dispose();
                     stats.Dispose();
-                    loadControl.Dispose();
                     httpFactory.Dispose();
                     state.Complete();
                 }
@@ -484,51 +473,6 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     }
 
     private static long ToMillisecondsCeil(TimeSpan value) => (long)Math.Max(0, Math.Ceiling(value.TotalMilliseconds));
-
-    private sealed class DynamicBackBufferLoadControl(ILoadControl inner) : Java.Lang.Object, ILoadControl
-    {
-        public const int DefaultBackBufferMs = 10_000;
-        private const int MaxBackBufferMs = 30_000;
-        private const double MaxBackBufferBytes = 48.0 * 1024 * 1024;
-        private long backBufferDurationUs = DefaultBackBufferMs * 1000L;
-
-        public void SetBackBufferMs(int ms) =>
-            Volatile.Write(ref backBufferDurationUs, Math.Clamp(ms, 0, MaxBackBufferMs) * 1000L);
-
-        public void UpdateForMedia(long fileSizeBytes, TimeSpan duration) =>
-            SetBackBufferMs(ComputeBackBufferMs(fileSizeBytes, duration));
-
-        private static int ComputeBackBufferMs(long fileSizeBytes, TimeSpan duration)
-        {
-            if (fileSizeBytes <= 0 || duration <= TimeSpan.Zero)
-                return DefaultBackBufferMs;
-            var avgBytesPerSecond = fileSizeBytes / duration.TotalSeconds;
-            if (avgBytesPerSecond <= 0)
-                return DefaultBackBufferMs;
-            var seconds = Math.Min(MaxBackBufferMs / 1000.0, MaxBackBufferBytes / avgBytesPerSecond);
-            return (int)Math.Clamp(Math.Round(seconds * 1000.0), 0, MaxBackBufferMs);
-        }
-
-        public IAllocator GetAllocator(PlayerId? playerId) => inner.GetAllocator(playerId)!;
-        public long GetBackBufferDurationUs(PlayerId? playerId) => Volatile.Read(ref backBufferDurationUs);
-        public bool RetainBackBufferFromKeyframe(PlayerId? playerId) => true;
-        public void OnPrepared(PlayerId? playerId) => inner.OnPrepared(playerId);
-        public void OnStopped(PlayerId? playerId) => inner.OnStopped(playerId);
-        public void OnReleased(PlayerId? playerId) => inner.OnReleased(playerId);
-        public void OnTracksSelected(LoadControlParameters? parameters, TrackGroupArray? trackGroups, IExoTrackSelection[]? trackSelections) =>
-            inner.OnTracksSelected(parameters, trackGroups, trackSelections);
-        public bool ShouldContinueLoading(LoadControlParameters? parameters) => inner.ShouldContinueLoading(parameters);
-        public bool ShouldContinuePreloading(PlayerId? playerId, Timeline? timeline, MediaSourceMediaPeriodId? mediaPeriodId, long bufferedDurationUs) =>
-            inner.ShouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs);
-        public bool ShouldStartPlayback(LoadControlParameters? parameters) => inner.ShouldStartPlayback(parameters);
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing && inner is IDisposable disposable)
-                disposable.Dispose();
-            base.Dispose(disposing);
-        }
-    }
 
     private sealed class LoopTarget(Media3PlaybackEngine engine, long generation) : Java.Lang.Object, PlayerMessage.ITarget
     {

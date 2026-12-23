@@ -31,11 +31,11 @@
 | 切到桌面再回来 | `playback.pause reason=background position_ms=48446`，保持暂停 | `playback.pause reason=background position_ms=26549`，保持暂停 |
 | 设置项（播放 / 字幕） | 两组设置文案与顺序与原型一致；`原文字号` 切换“特大”立即生效并已恢复默认“中” | 平板双栏设置截图与原型一致 |
 
-## 方案 A 优化与回归（字幕预取 + 动态回退缓冲 + 转圈防抖）
+## 方案 A 优化与回归（字幕预取 + 固定 10 s 回退缓冲 + 转圈防抖）
 
 - **改动要点**：
   - 新增 `IRangePrefetch` 接口，`MatroskaSubtitleReader.ReadViaCues` 经该接口按每批 64 块、4 KB 对齐小块、8 路并发预取（不再直接强转 `HttpRangeStream`）；`HttpRangeStream.Read`/`ReadAsync` 在预取模式下命中即返回（允许短读），未命中按 4 KB 补取并缓存；`ListTracksAsync` 与 `ReadOriginAsync` 改用 64 KB 块打开流。
-  - `Media3PlaybackEngine` 使用 `DynamicBackBufferLoadControl` 包装 `DefaultLoadControl`（不调大默认 ~144 MB 总缓冲上限），参数 `min=30 s`、`max=50 s`、`bufferForPlayback=500 ms`、`bufferForPlaybackAfterRebuffer=2000 ms`，回退缓冲按关键帧保留且时长为 `min(30 s, 48 MB ÷ 平均码率)`（拿不到文件大小或时长时用 `10 s`）。
+  - `Media3PlaybackEngine` 直接使用 `DefaultLoadControl`（不调大默认 ~144 MB 总缓冲上限），参数 `min=30 s`、`max=50 s`、`bufferForPlayback=500 ms`、`bufferForPlaybackAfterRebuffer=2000 ms`，按关键帧保留固定 **10 s** 回退缓冲（`SetBackBuffer(10_000, true)`；Media3 1.11.1 的 `ExoPlayerImplInternal` 只在构造时读取一次 `getBackBufferDurationUs`，不支持运行时动态修改，已删除无效的 `DynamicBackBufferLoadControl`）。
   - `PlayerActivity` 对意外缓冲延迟 **400 ms**、对用户跳转与单句循环跳回句首（`LoopSeeking`）延迟 **600 ms** 并重置计时。
 - **自动化测试与字节数验证**：
   - `CineGloss.Infrastructure.Tests` 全量：**338 项，330 通过、0 失败、8 跳过**（含新增 `Cues_over_http_range_stream_uses_small_reads_and_matches_direct_read` 与更新后的 `Prefetch_small_blocks_deduplicates_short_reads_and_misses_use_small_block`）。
@@ -43,13 +43,14 @@
   - 安卓 `selftest` 和 `official` 双包均 **0 警告 0 错误** 构建。
 - **真机实测结果**：
   - **S07E04（7.4 GB 4K DV，`cg_subcache=off`）**：K70 **`7,816 ms`**（原 `104,383 ms`，提速 13.4×），Pad 5 **`9,239 ms`**，均 `tracks=34 candidates=6 read=6 failed=0 method=cues`。
-  - **S07E04 `cg_player=nav`**（K70）：`PlayerScript` 等字幕读完（7.8 s）后开始执行跳转与循环；9 次跳句误差 **0～+30 ms**，9 次循环 `late_ms` **2～9 ms**，`playback.stats` 为 `rebuffers=16 rebuffer_ms=4703 dropped=0 underruns=0 bandwidth_kbps=105735`（对比此前固定 30 s 回退缓冲版 `rebuffers=18 rebuffer_ms=6039`）。
+  - **S07E04 `cg_player=nav`**（K70，固定 10 s 回退缓冲回归）：热缓存 `subtitle.loaded ms=473`；9 次跳句误差 **0～+30 ms**，11 次循环 `late_ms` **0～14 ms**，`playback.stats` 为 `rebuffers=19 rebuffer_ms=5775 dropped=0 underruns=0 bandwidth_kbps=130051`。（注：`f624ed3` 中 `rebuffers=16 rebuffer_ms=4703` 那次实测因 `ExoPlayerImplInternal` 只读构造时值，实际也一直是 **10 s** 回退缓冲。）
+  - **《疯狂的麦克斯：狂暴之路》REMUX（45.79 GB，50.7 Mbps，4K HEVC HDR10 PQ）**：通过硬链接 `D:\CineGloss-test\Mad Max Fury Road (2015)\` + 目录联接 `a1-movies\Mad Max Fury Road (2015)` 接入（电影库 `SaveLocalMetadata=false`、`MetadataSavers` 为空、`SaveSubtitlesWithMedia=false`，目录内仅保留 mkv 硬链接，测后保留供 A2b 复用）。
+    - **K70**：首帧 **457 ms**，`c2.qti.hevc.decoder` + `c2.dolby.eac3.decoder.ac3`（6 声道）；字幕冷读 **`5,578 ms`**（`tracks=3 candidates=1 read=1 failed=0 method=cues`）。2 分钟连续播放 4 次 30 s 采样全部 **`rebuffers=0 rebuffer_ms=0 dropped=0 underruns=0`**，无转圈、无重连。`cg_player=nav` 热缓存 `432 ms`，9 次跳句误差 **+2～+119 ms**，19 次循环 `late_ms` **0～10 ms**，`rebuffers=24 rebuffer_ms=4775 dropped=0 underruns=0 bandwidth_kbps=96378`。
+    - **Pad 5**：首帧 **558 ms**，`OMX.qcom.video.decoder.hevc` + `OMX.dolby.ac3.decoder`（6 声道）；字幕冷读 **`7,497 ms`**（`method=cues`）。2 分钟连续播放 4 次 30 s 采样全部 **`rebuffers=0 rebuffer_ms=0 dropped=0 underruns=0`**，无转圈、无重连。`cg_player=nav` 热缓存 `656 ms`，9 次跳句误差 **+2～+63 ms**，17 次循环 `late_ms` **0～15 ms**，`rebuffers=23 rebuffer_ms=4596 dropped=0 underruns=0 bandwidth_kbps=78114`。
+    - 观察：该片含俄语 AC-3 5.1（默认）、英语 TrueHD 7.1（Original）、英语 AC-3 5.1；本次两台设备均走 AC-3 6 声道硬解，TrueHD 7.1 未单独强切验证。
   - **`Withindex`（1.8 GB，`cg_subcache=off`）**：K70 **`2,028 ms`**（原直连重读 `18,666 ms` / 限速冷读 `38,963 ms`），`method=cues failed=0`。
   - **字幕中断复测**（K70，`Withindex`，代理 `boundedRangeKbps=250`）：开播 2.2 s 读取途中打断报 `HttpIOException`，恢复代理后不退出播放页自动重读成功（`subtitle.loaded ms=3261 failed=0 method=cues`）。
   - **`Loopcue` 回归**（`cg_player=nav`）：Pad 5 跳句误差 +2～+89 ms，循环 `late_ms` 0～8 ms（首次紧跟 `JumpToCue` 触发一次 `-3000` 属脚本同帧 `SetLoop`+`Seek` 时序，后续全部正常）。
-- **未验证项（如实记录）**：
-  - **《疯狂的麦克斯：狂暴之路》REMUX 实片 2 分钟连续播放 + 跳句**：文件 `D:\迅雷云盘\Mad.Max.Fury.Road.2015...mkv` 存在，但未放在 `Mad Max Fury Road (2015)` 目录中，未加入 Jellyfin 测试库（按约束不移动用户文件也不复制进项目），本次未测。
-  - **字幕读取进行中的同时并发 `cg_player=nav`**：现有 `PlayerScript.RunNavAsync` 会等待 `subs.Status != Loading` 后才开始跳句，因此未能自动在读取途中触发并发跳转；读取期间正常播放本身 0 丢帧、0 underrun。
 
 ## 界面对照
 
