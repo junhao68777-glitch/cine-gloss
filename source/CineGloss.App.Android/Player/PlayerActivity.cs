@@ -12,6 +12,7 @@ using Android.Views;
 using Android.Widget;
 using Android.Window;
 using CineGloss.App.Android.Home;
+using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
@@ -22,6 +23,7 @@ using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
@@ -79,7 +81,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private CueStripView persistentCueStrip = null!;
     private SubtitleStatusView landscapeStatus = null!;
     private SubtitleStatusView portraitStatus = null!;
-    private PortraitSubtitleList portraitList = null!;
+    private SubtitleList portraitList = null!;
+    private WordTapResolver wordTapResolver = null!;
     private ISettingsStore settingsStore = null!;
     private SubtitleSettings subtitleSettings = new();
     private PlaybackSettings playbackSettings = new();
@@ -89,6 +92,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private bool isTablet;
     private bool startedOnce;
     private ReconnectPhase lastConnectionPhase = ReconnectPhase.Connected;
+#if CINEGLOSS_SELFTEST
+    internal static PlayerActivity? CurrentInstance { get; private set; }
+#endif
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -103,6 +109,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         model = current;
         engine = playback;
+#if CINEGLOSS_SELFTEST
+        CurrentInstance = this;
+#endif
         startPlayback = savedInstanceState is null;
         var log = services.Get<IAppLog>();
         log.Write("player.activity_created", string.Empty);
@@ -145,8 +154,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         content.AddView(video);
         subtitleOverlay = new SubtitleOverlay(this, isTablet);
         video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
+        wordTapResolver = new WordTapResolver(VisibleWordViews, Dp(12));
         gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
-            OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump);
+            OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump,
+            (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
+            word => OpenWord(word));
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
         video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
@@ -205,7 +217,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode);
         portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
-        portraitList = new PortraitSubtitleList(this, model, TryJump) { Visibility = ViewStates.Gone };
+        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, word => OpenWord(word)) { Visibility = ViewStates.Gone };
         portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
         portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -238,6 +250,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         model.PropertyChanged += ModelChanged;
         if (model.Subtitles is { } subs)
             subs.PropertyChanged += SubtitlesChanged;
+        if (model.Lookup is { } lookup)
+        {
+            lookup.PropertyChanged += LookupChanged;
+            lookup.MarksChanged += LookupMarksChanged;
+        }
         playbackSubscription = engine.State.Subscribe(this);
 
         SetContentView(root);
@@ -358,6 +375,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         menu?.Dismiss();
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
+        if (model is not null)
+            model.LookupIncludesReferenceCue = !landscape;
         video.Landscape = landscape;
         video.LayoutParameters = new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1 : 0);
         portraitControls.Visibility = landscape ? ViewStates.Gone : ViewStates.Visible;
@@ -582,7 +601,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is null)
             return;
         var subs = model.Subtitles;
-        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening);
+        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening, model.Lookup);
         var showPersistentStrip = landscape && !opening && !controlsVisible &&
             subtitleSettings.ShowCueStrip &&
             subtitleSettings.CueStripPlacement == CueStripPlacement.Always &&
@@ -841,9 +860,62 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         finally { Finish(); }
     }
 
+    private IEnumerable<WordTextView> VisibleWordViews()
+    {
+        foreach (var view in subtitleOverlay.WordViews)
+            yield return view;
+        if (!landscape && portraitList.CurrentWordView is { } listWordView)
+            yield return listWordView;
+    }
+
+    internal bool OpenWord(WordRef word)
+    {
+        if (opening || model?.Lookup is not { } lookup)
+            return false;
+        if (lookup.Availability != LexiconAvailability.Ready)
+        {
+            model.ShowToastMessage(string.IsNullOrEmpty(lookup.UnavailableText)
+                ? (lookup.Availability == LexiconAvailability.Preparing ? AndroidLexicon.PreparingText : AndroidLexicon.FailedText)
+                : lookup.UnavailableText);
+            return true;
+        }
+        return lookup.OpenAt(word);
+    }
+
+#if CINEGLOSS_SELFTEST
+    internal CursorBox? GetWordBoxForSelfTest(WordRef word) =>
+        wordTapResolver.BoxOf(new WordSpan(word.CueIndex, word.WordIndex, word.WordIndex));
+
+    internal void HideControlsForSelfTest()
+    {
+        hideTimer.Stop();
+        SetControlsVisible(false);
+    }
+
+    internal bool IsLandscapeForSelfTest => landscape;
+#endif
+
+    private void LookupChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(PlayerLookup.Card))
+            RefreshWordDecorations();
+    }
+
+    private void LookupMarksChanged(object? sender, EventArgs args) => RefreshWordDecorations();
+
+    private void RefreshWordDecorations()
+    {
+        subtitleOverlay.RefreshDecorations(model?.Lookup);
+        portraitList.RefreshDecorations();
+    }
+
     protected override void OnDestroy()
     {
         closing = true;
+#if CINEGLOSS_SELFTEST
+        if (ReferenceEquals(CurrentInstance, this))
+            CurrentInstance = null;
+#endif
         if (model is not null)
         {
             playbackSubscription?.Dispose();
@@ -852,6 +924,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             brightness.Release();
             volume.Release();
             openingView.Release();
+            if (model.Lookup is { } lookup)
+            {
+                lookup.PropertyChanged -= LookupChanged;
+                lookup.MarksChanged -= LookupMarksChanged;
+            }
             if (model.Subtitles is { } subs)
                 subs.PropertyChanged -= SubtitlesChanged;
             model.PropertyChanged -= ModelChanged;

@@ -27,6 +27,9 @@ public static class Palette
     public static readonly Color DangerText = Color.ParseColor("#FF8A8A");
     public static readonly Color DangerSurface = Color.Argb(41, 255, 107, 107);
     public static readonly Color Translation = Color.ParseColor("#FFE9A8");
+    public static readonly Color Kaoyan = Color.ParseColor("#FF9F43");
+    public static readonly Color Cet6 = Color.ParseColor("#4FB3FF");
+    public static readonly Color WordHighlight = Color.Argb(61, 255, 255, 255);
     public static readonly Color White = Color.White;
     public static readonly Color Black = Color.Black;
     public static readonly Color SkeletonBase = Color.ParseColor("#1C1C22");

@@ -348,7 +348,7 @@ public bool LookupIncludesReferenceCue { get; set; }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 已完成，待填提交 SHA。新增 `WordHitAreas.FindNearest`、`PlayerLookup` 词典稍后就绪（`LexiconAvailability`/`SetLexicon`/`UnavailableText`）与参考句支持（`OnReferenceLineChanged`，换轨同时清两边旧句）、`PlayerViewModel.LookupIncludesReferenceCue`。`CineGloss.slnx` 构建 0 警告，`Core.Tests` 501/501、`Presentation.Tests` 521/521 全部通过。
+**结果：** `469138e`。新增 `WordHitAreas.FindNearest`、`PlayerLookup` 词典稍后就绪（`LexiconAvailability`/`SetLexicon`/`UnavailableText`）与参考句支持（`OnReferenceLineChanged`，换轨同时清两边旧句）、`PlayerViewModel.LookupIncludesReferenceCue`。`CineGloss.slnx` 构建 0 警告，`Core.Tests` 501/501、`Presentation.Tests` 521/521 全部通过。
 
 ### 实施步骤
 
@@ -420,16 +420,16 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。接入 `AndroidLexicon`→`PlayerHost`/`PlayerLookup`，`WordTextView`（高亮底、考研/六级下划线、可选描边）、`WordTapResolver`、`GestureLayer` 点词优先（忽略区内仅认点词）、`SubtitleList` 当前句整行点词、`cg_player=lookup` 自检脚本。额外改动 `Ui/Theme/Dimens.cs` 新增 `DpF` 以支持 2.5 dp 线宽。安卓双构建 0 警告。未上机验证点词命中（T08）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：接上查词**：`PlayerHost` 用 `AndroidLexicon` 构造 `PlayerLookup`（正在准备时 `lexiconPending: true`）并传给 `PlayerViewModel`；`AndroidLexicon.Changed` 时对当前影片调用 `SetLexicon`；关闭影片时退订。
-- [ ] **步骤 2：文字控件**：单词的字符范围按片段依次累加，和界面上拼出的整句一致；后面附加的“未翻译，显示原文”不属于任何单词。位置由 `Layout` 的行和字符位置算出，算上 `TranslationY`。绘制顺序：高亮底（白 24%，圆角 7，向外扩 4）→ 下划线（考研 `#FF9F43`、六级 `#4FB3FF`，粗 2.5，在基线下方 6）→ 原有的描边和文字；列表里不描边。单词跨行时每行各画一段。高亮取 `Card?.Span`，短语和连字符词整段高亮。
-- [ ] **步骤 3：点词**：`WordTapResolver` 汇总当前可见的 `WordTextView`。`GestureLayer` 按下时先查单词，再判断忽略区；忽略区里没点中单词时仍返回 `false`。抬手满足 B 节条件时先 `Cancel()` 分类器再开词。竖屏列表当前行整行接收触摸，命中单词就开词，`RecyclerView` 开始滚动时取消；其他行照旧跳句。`OpenWord` 在词典没就绪时给出 B 节的提示并算作已处理。
-- [ ] **步骤 4：刷新**：`Card`、`MarksChanged`、字幕和设置变化时更新高亮和下划线，不重建字幕控件。`LookupIncludesReferenceCue` 在竖屏为真，横屏为假。
-- [ ] **步骤 5：自检脚本**：`cg_player=lookup` 在字幕就绪后暂停，隐藏控制栏，从第一句开始取 20 个词典收录的单词，跨多句。水平位置在单词宽度的 10%、50%、90% 之间轮换，竖直取行中线，句子的第一行另外轮换到文字上方 10 dp。用 `DispatchTouchEvent` 发送按下和抬起，等卡片出现后核对 `Card.Span` 包含目标单词，再关闭。每次写日志 `lookup.tap index= hit=`，结束写 `lookup.taps hit= total=`。竖屏时前 10 个点列表当前句，后 10 个先跳到两句之间再点。
-- [ ] **步骤 6：检查并提交**：安卓两种构建都是 0 警告。
+- [x] **步骤 1：接上查词**：`PlayerHost` 用 `AndroidLexicon` 构造 `PlayerLookup`（正在准备时 `lexiconPending: true`）并传给 `PlayerViewModel`；`AndroidLexicon.Changed` 时对当前影片调用 `SetLexicon`；关闭影片时退订。
+- [x] **步骤 2：文字控件**：单词的字符范围按片段依次累加，和界面上拼出的整句一致；后面附加的“未翻译，显示原文”不属于任何单词。位置由 `Layout` 的行和字符位置算出，算上 `TranslationY`。绘制顺序：高亮底（白 24%，圆角 7，向外扩 4）→ 下划线（考研 `#FF9F43`、六级 `#4FB3FF`，粗 2.5，在基线下方 6）→ 原有的描边和文字；列表里不描边。单词跨行时每行各画一段。高亮取 `Card?.Span`，短语和连字符词整段高亮。
+- [x] **步骤 3：点词**：`WordTapResolver` 汇总当前可见的 `WordTextView`。`GestureLayer` 按下时先查单词，再判断忽略区；忽略区里没点中单词时仍返回 `false`。抬手满足 B 节条件时先 `Cancel()` 分类器再开词。竖屏列表当前行整行接收触摸，命中单词就开词，`RecyclerView` 开始滚动时取消；其他行照旧跳句。`OpenWord` 在词典没就绪时给出 B 节的提示并算作已处理。
+- [x] **步骤 4：刷新**：`Card`、`MarksChanged`、字幕和设置变化时更新高亮和下划线，不重建字幕控件。`LookupIncludesReferenceCue` 在竖屏为真，横屏为假。
+- [x] **步骤 5：自检脚本**：`cg_player=lookup` 在字幕就绪后暂停，隐藏控制栏，从第一句开始取 20 个词典收录的单词，跨多句。水平位置在单词宽度的 10%、50%、90% 之间轮换，竖直取行中线，句子的第一行另外轮换到文字上方 10 dp。用 `DispatchTouchEvent` 发送按下和抬起，等卡片出现后核对 `Card.Span` 包含目标单词，再关闭。每次写日志 `lookup.tap index= hit=`，结束写 `lookup.taps hit= total=`。竖屏时前 10 个点列表当前句，后 10 个先跳到两句之间再点。
+- [x] **步骤 6：检查并提交**：安卓两种构建都是 0 警告。
 
 ## T05：释义卡和查词设置
 

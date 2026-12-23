@@ -72,7 +72,8 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IPlaybackReporter>(),
                 services.GetRequiredService<ISubtitleSourceFactory>(),
                 services.GetRequiredService<SubtitleLoader>(),
-                services.GetRequiredService<ISubtitleChoiceRepository>()))
+                services.GetRequiredService<ISubtitleChoiceRepository>(),
+                services.GetRequiredService<AndroidLexicon>()))
 #if CINEGLOSS_SELFTEST
             .AddSingleton(services => new SelfTest.BypassSubtitleCache(
                 new SqliteSubtitleTrackCache(services.GetRequiredService<SqliteDatabase>())))
@@ -257,6 +258,12 @@ internal sealed class AppServices : IDisposable
             var cts = new CancellationTokenSource();
             playerScriptCts = cts;
             _ = SelfTest.PlayerScript.RunNavAsync(Get<PlayerHost>(), Get<IUiDispatcher>(), log, cts.Token);
+        }
+        else if (playerScript == "lookup")
+        {
+            var cts = new CancellationTokenSource();
+            playerScriptCts = cts;
+            _ = SelfTest.PlayerScript.RunLookupAsync(Get<PlayerHost>(), Get<IUiDispatcher>(), log, cts.Token);
         }
     }
 #endif
