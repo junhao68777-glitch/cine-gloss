@@ -35,7 +35,7 @@
 ## 开始前用户要做的事
 
 1. 本计划和 A2 的设计文档已合并到 `main`。执行者开始时检查 `origin/main` 里有本文件和 `docs/product-design/product-design-android-player.md`，没有就按第 3 类停下。
-2. 保留 `E:\watch\tmp\worktrees\android-a1a` 和 `E:\watch\tmp\worktrees\media-server`：测试服务器的数据和程序在里面。
+2. 保留 `E:\watch\tmp\worktrees\android-a1a` 和 `E:\watch\tmp\worktrees\media-server`：测试服务器的数据和程序在里面。不要对它们运行 `git worktree remove`：`media-server` 里有指向 `D:\迅雷云盘` 的文件夹链接，这条命令会顺着链接删掉片源。
 3. 防火墙规则“CineGloss test servers 8096”还在。没有它就不启动 Emby，Emby 的检查记为未验证。
 4. 两台设备用 USB 接到电脑，亮屏、解锁、插电。E 盘至少留 6 GB。
 5. T08 的用户检查时段在场，约 40 分钟。登录已失效时由用户在设备上重新登录，执行者不接触密码。
@@ -102,12 +102,13 @@
 - ExoPlayer 只在主线程访问。认证信息只放请求头，不放 URL。
 - 日志不写令牌、请求头、完整地址、服务器地址、设备序列号、IP 和字幕内容。
 - 允许写入：执行目录内的 `source/CineGloss.App.Android/`、`source/CineGloss.Core/`、`source/CineGloss.Infrastructure/`、`source/CineGloss.Presentation/`（后三个只限 T01 列出的文件）、`source/tests/` 对应测试、`scripts/android/`、`docs/`、执行目录的 `tmp/`。仓库外：`E:\tools\cinegloss-android\temp\`；`E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\` 下新建的样片文件夹；`E:\watch\tmp\worktrees\android-a1a\tmp\a1a-servers\` 里服务器的运行数据。
-- 禁止：改动原目录和其他 worktree 里的文件（上面列出的仓库外位置除外）；修改 `D:\迅雷云盘` 里的任何文件；读取签名目录里的文件内容、`*.dpapi` 和任何口令文件；删除已有样片和文件夹链接。
+- 禁止：改动原目录和其他 worktree 里的文件（上面列出的仓库外位置，以及用清理脚本移除已合并的 worktree 除外）；修改 `D:\迅雷云盘` 里的任何文件；读取签名目录里的文件内容、`*.dpapi` 和任何口令文件；删除已有样片和文件夹链接。
 - 执行目录的不入库输入：
   - 依赖：`$env:CINEGLOSS_DEPS_DIR='E:\watch\tmp\deps'`，运行 `./scripts/Get-Deps.ps1 -Purpose runtime,devtool,android`。
   - 安卓工具链：`$env:CINEGLOSS_ANDROID_TOOLCHAIN='E:\tools\cinegloss-android'`，再点源运行 `. ./scripts/android/Use-AndroidToolchain.ps1`。它会改 `DOTNET_ROOT`、`PATH` 和 NuGet 目录，所以 Windows 的构建和测试放在另一个没有加载它的 PowerShell 进程里运行。
   - Windows 测试样片：`./scripts/New-TestSamples.ps1 -OutDir tmp/samples`。
   - 原型参考图：`./scripts/android/Export-PrototypeShots.ps1`，输出到 `tmp/android-ref/`。
+- 清理脚本：`$HOME\.agents\skills\portable-solution-planning\scripts\clean-merged-worktrees.ps1`（需要 PowerShell 7）。它先删除文件夹链接本身再移除目录，并保留未合并、有改动、已锁定或未完成计划提到的目录。清理 worktree 只用它，不直接运行 `git worktree remove`。
 - 外部操作：见“执行授权”节；未列入的 push、发布、部署等均未授权。
 - 验证强度：个人项目，单人使用；两台设备保留现有数据和登录，只覆盖安装，不清数据、不卸载。验证只使用各任务列出的命令与判据；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机、播放、截图集中在 T08；观感和手感写进用户检查清单。
 - 每项设备检查有时间上限（写在步骤里），超时按失败处理，失败项只重跑一次。勾选复选框一次只改一处。推荐执行者推理强度 `high`。
@@ -116,7 +117,7 @@
 
 用户要求“按计划执行”即授权本节全部操作，执行中不再逐步确认。
 
-- 固定操作：按“执行交接约定”建立执行目录和任务分支、`git fetch`、提交到任务分支、交付前变基到最新默认分支。
+- 固定操作：按“执行交接约定”建立执行目录和任务分支、`git fetch`、提交到任务分支、交付前变基到最新默认分支；用清理脚本移除已合并的 worktree 及其分支；交付时删除 T08 步骤 9 列出的构建产物，并用 `git worktree lock` 锁定 `android-a1a` 和 `media-server`。
 - 允许的操作：
   - 在全局约束列出的位置读写、复制和删除本计划产生的文件；NuGet 还原；`Get-Deps.ps1`。
   - T02～T07 可修改 `source/CineGloss.App.Android/` 下完成对应任务所必需的接线。原清单外的改动补进对应任务的 Files，并在“结果”里用一句话说明原因。
@@ -531,7 +532,17 @@
   - [architecture-android.md](../../../architecture/architecture-android.md) 已接近 20 KB：先把第 6 节拆成 `architecture-android-subtitles.md`，改好引用和文件开头的用途，再更新已实现的规则、起始时间和无索引文件的实测结果，删去第 10 节里已经定下的项。
   - `docs/status.md`：A2a 完成情况、未验证项、下一步 A2b；A1 的断线重连已补测时删去对应未完成项。
   - 各文档更新日期行；检查相对链接都能打开。
-- [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止代理，运行 `t10-switch.ps1 -Target StopJellyfin`；设备上保留正式包，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。样片保留，在 `acceptance.md` 写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a2a` 删除；`android-a1a` 和 `media-server` 两个目录 A2b 还要用。
+- [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止代理，运行 `t10-switch.ps1 -Target StopJellyfin`；设备上保留正式包，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。样片保留，在 `acceptance.md` 写明位置。然后收尾：
+  - 锁定 A2b 还要用的两个目录，已锁定的跳过。本计划标为已完成后，清理脚本不再因为它而保留这两个目录，所以必须加锁：
+
+    ```powershell
+    git -C E:\watch worktree lock --reason "A2b 还要用测试服务器" E:\watch\tmp\worktrees\android-a1a
+    git -C E:\watch worktree lock --reason "A2b 还要用测试服务器和样片" E:\watch\tmp\worktrees\media-server
+    ```
+
+    预期：`git -C E:\watch worktree list --porcelain` 里这两项都有 `locked`。
+  - PR 转为正式后，删除执行目录里可重新生成的构建产物：`source/` 下各项目的 `bin/`、`obj/`，以及 `tmp/a2a-release/`。PR 还是草稿时先保留，用户检查可能要返工。
+  - 告诉用户执行目录，并说明合并后回复“已合并”就会清理它；`android-a1a` 和 `media-server` 已锁定，留给 A2b。
 
 ## 执行交接约定
 
@@ -544,12 +555,20 @@
 - 中断恢复：中断后以复选框和“结果”行为断点（在执行目录的计划里看，目录可用 `git worktree list` 按任务分支找到），先只读核对现场实际状态（执行目录、设备上装的包、哪台服务器和代理在运行、`adb reverse` 指向哪里），已完成的跳过，从第一个未勾选步骤继续。
 - 汇报依据：说某项“已完成”“正在运行”“已恢复”必须有本轮实际工具结果；没有依据时写“未知”。
 - 目录与版本：全部任务在独立执行目录的一个任务分支上实施，原目录不切换分支、不暂存、不提交。每完成一个任务提交一次；全部完成后开一个 PR。
-  - 开始执行：`git fetch`，从 `origin/main` 在执行目录建 worktree 和分支 `a2a/subtitles`，填基线短 SHA；核对“开始前用户要做的事”第 1、2 项；准备不入库输入。
+  - 清理旧目录：`git fetch` 后，在没有加载安卓工具链的 PowerShell 里先运行第一条命令预览，确认 `android-a1a` 和 `media-server` 都列在“保留”里，再运行第二条执行。把输出的“清理”和“保留”两部分告诉用户，然后继续。被保留的不手动补删。预览没有保留这两个目录、脚本不可用或报错时，跳过清理，说明原因后继续。
+
+    ```powershell
+    pwsh -NoProfile -File "$HOME\.agents\skills\portable-solution-planning\scripts\clean-merged-worktrees.ps1" -Repo E:\watch -Base main -Within tmp
+    pwsh -NoProfile -File "$HOME\.agents\skills\portable-solution-planning\scripts\clean-merged-worktrees.ps1" -Repo E:\watch -Base main -Within tmp -Apply
+    ```
+
+  - 开始执行：从 `origin/main` 在执行目录建 worktree 和分支 `a2a/subtitles`，填基线短 SHA；核对“开始前用户要做的事”第 1、2 项；准备不入库输入。
   - 只显式暂存本任务改动的路径，不用 `git add -A` 或 `git add .`。
   - 提交前在同一条命令里核对当前分支等于 `a2a/subtitles`、`HEAD` 等于上一次提交的短 SHA（首个任务为基线）；一致时不输出，不一致就不提交，按第 3 类停下。
   - 公共文件（`docs/status.md`、规格文档的更新日期行）只在 T08 变基之后改一次。
   - 提交信息用英文，写明任务编号，不加 `Co-Authored-By` 或 “Generated with” 之类的行。先提交，再把短 SHA 填进该任务“结果”行；这次计划更新随下一个任务提交。“计划状态”的最终 SHA 写最后一个任务的提交，之后把计划记录单独提交一次。
   - 已推送后再次变基时，只对本任务分支用 `git push --force-with-lease`。
+  - 合并后清理：用户说已合并后，`git fetch`，在 `E:\watch` 运行同一脚本并加 `-Only E:\watch\tmp\worktrees\android-a2a`。脚本自行核对合并状态，拒绝时把原因告诉用户，不强行删除。
 - 并行现场预案：
 
   | 现场 | 处理 |
