@@ -73,6 +73,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private CueStripView persistentCueStrip = null!;
     private SubtitleStatusView landscapeStatus = null!;
     private SubtitleStatusView portraitStatus = null!;
+    private PortraitSubtitleList portraitList = null!;
     private ISettingsStore settingsStore = null!;
     private SubtitleSettings subtitleSettings = new();
     private bool opening;
@@ -191,6 +192,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode);
         portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
+        portraitList = new PortraitSubtitleList(this, model, TryJump) { Visibility = ViewStates.Gone };
+        portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
         portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
         playerToast = GestureText(TextRole.ButtonSmall, Dimens.PillRadius);
@@ -262,6 +265,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             openingView.Hide();
         }
         UpdateSubtitleOverlay(animate: false);
+        UpdatePortraitList();
         UpdateSubtitleStatus();
     }
 
@@ -298,6 +302,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             pausePolicy.Start();
             Render();
             UpdateSubtitleOverlay(animate: false);
+            UpdatePortraitList();
             ShowControls();
         }
     }
@@ -352,6 +357,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         root.RequestApplyInsets();
         Render();
         UpdateSubtitleOverlay(animate: false);
+        UpdatePortraitList();
+        if (!landscape)
+            portraitList.FollowCurrent(animate: false);
         ShowControls();
     }
 
@@ -499,6 +507,18 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             Render();
             UpdateSubtitleOverlay(animate: false);
         }
+        if (args.PropertyName is nameof(PlayerSubtitles.ListItems) or nameof(PlayerSubtitles.CurrentListIndex)
+            or nameof(PlayerSubtitles.Status))
+            UpdatePortraitList();
+    }
+
+    private void UpdatePortraitList()
+    {
+        if (model is null)
+            return;
+        var subs = model.Subtitles;
+        var visible = !landscape && !opening && subs is { Status: SubtitleLoadStatus.Ready, ListItems.Count: > 0 };
+        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible);
     }
 
     private void UpdateSubtitleOverlay(bool animate)
