@@ -19,7 +19,8 @@ internal sealed class LandscapeControls : LinearLayout
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
-    private readonly FrameLayout row;
+    private readonly PlaybackIconButton listButton;
+    private readonly ControlBarRow row;
     private bool opening;
 
     public LandscapeControls(Context context, PlayerActivity activity, PlayerViewModel model) : base(context)
@@ -35,7 +36,6 @@ internal sealed class LandscapeControls : LinearLayout
         cueStrip = new CueStripView(context, model, activity.TryJump, activity.ShowControls);
         AddView(cueStrip, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 
-        row = new FrameLayout(context);
         var options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         options.SetGravity(GravityFlags.CenterVertical);
         mode = new SegmentedControl(context);
@@ -75,10 +75,19 @@ internal sealed class LandscapeControls : LinearLayout
         var right = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         right.SetGravity(GravityFlags.CenterVertical);
         right.AddView(cueButtons.Loop);
+        listButton = new PlaybackIconButton(context, 48, 22);
+        listButton.SetIcon(Resource.Drawable.ic_list, "字幕列表");
+        listButton.Click += (_, _) =>
+        {
+            if (!opening)
+                model.ToggleSidePanel();
+        };
+        right.AddView(listButton, new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48))
+        {
+            LeftMargin = Dimens.Dp(context, 4)
+        });
 
-        row.AddView(options, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Left | GravityFlags.CenterVertical));
-        row.AddView(center, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Center));
-        row.AddView(right, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Right | GravityFlags.CenterVertical));
+        row = new ControlBarRow(context, options, center, right, Dimens.Dp(context, 6));
         AddView(row, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 48)));
     }
 
@@ -91,8 +100,26 @@ internal sealed class LandscapeControls : LinearLayout
         play.Enabled = !value;
         speed.Enabled = !value;
         audio.Enabled = !value;
+        listButton.Enabled = !value;
         mode.SetEnabledState(!value);
         cueButtons.SetOpening(value);
+    }
+
+    public void SetPanelOpen(bool open, bool tablet)
+    {
+        listButton.Selected = open;
+        listButton.Background = open ? ControlHelpers.Shape(Context!, Palette.FillSelected, Dimens.PillRadius) : null;
+        if (tablet)
+        {
+            mode.Visibility = ViewStates.Visible;
+            listButton.Visibility = ViewStates.Visible;
+        }
+        else
+        {
+            mode.Visibility = open ? ViewStates.Gone : ViewStates.Visible;
+            listButton.Visibility = open ? ViewStates.Gone : ViewStates.Visible;
+        }
+        row.RequestLayout();
     }
 
     public void Update(PlayerViewModel model, SubtitleSettings settings)
@@ -100,6 +127,7 @@ internal sealed class LandscapeControls : LinearLayout
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
         audio.Enabled = !opening && (model.AudioTracks.Count > 0 || model.Subtitles is not null);
+        listButton.Enabled = !opening;
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
         cueButtons.Update(model, opening);
 
@@ -110,5 +138,63 @@ internal sealed class LandscapeControls : LinearLayout
 
         cueStrip.Visibility = settings.ShowCueStrip ? ViewStates.Visible : ViewStates.Gone;
         cueStrip.Refresh(!opening && !model.IsPaused);
+    }
+
+    private sealed class ControlBarRow : ViewGroup
+    {
+        private readonly View left;
+        private readonly View center;
+        private readonly View right;
+        private readonly int gap;
+
+        public ControlBarRow(Context context, View left, View center, View right, int gapPx) : base(context)
+        {
+            this.left = left;
+            this.center = center;
+            this.right = right;
+            gap = gapPx;
+            AddView(left);
+            AddView(center);
+            AddView(right);
+        }
+
+        protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
+        {
+            var width = MeasureSpec.GetSize(widthMeasureSpec);
+            var height = MeasureSpec.GetSize(heightMeasureSpec);
+            var hSpec = MeasureSpec.MakeMeasureSpec(height, MeasureSpecMode.AtMost);
+            var wSpec = MeasureSpec.MakeMeasureSpec(width, MeasureSpecMode.AtMost);
+            left.Measure(wSpec, hSpec);
+            center.Measure(wSpec, hSpec);
+            right.Measure(wSpec, hSpec);
+            SetMeasuredDimension(width, Math.Max(height, Math.Max(left.MeasuredHeight, Math.Max(center.MeasuredHeight, right.MeasuredHeight))));
+        }
+
+        protected override void OnLayout(bool changed, int l, int t, int r, int b)
+        {
+            var width = r - l;
+            var height = b - t;
+
+            var lw = left.MeasuredWidth;
+            var lh = left.MeasuredHeight;
+            var lt = (height - lh) / 2;
+            left.Layout(0, lt, lw, lt + lh);
+
+            var rw = right.MeasuredWidth;
+            var rh = right.MeasuredHeight;
+            var rt = (height - rh) / 2;
+            var rLeft = width - rw;
+            right.Layout(rLeft, rt, width, rt + rh);
+
+            var cw = center.MeasuredWidth;
+            var ch = center.MeasuredHeight;
+            var ct = (height - ch) / 2;
+            var cLeft = (width - cw) / 2;
+            if (cLeft < lw + gap)
+                cLeft = lw + gap;
+            if (cLeft + cw > rLeft - gap)
+                cLeft = Math.Max(lw + gap, rLeft - gap - cw);
+            center.Layout(cLeft, ct, cLeft + cw, ct + ch);
+        }
     }
 }

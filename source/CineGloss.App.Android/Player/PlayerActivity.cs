@@ -82,6 +82,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitleStatusView landscapeStatus = null!;
     private SubtitleStatusView portraitStatus = null!;
     private SubtitleList portraitList = null!;
+    private SubtitlePanel subtitlePanel = null!;
     private WordTapResolver wordTapResolver = null!;
     private LookupCardHost lookupCardHost = null!;
     private ISettingsStore settingsStore = null!;
@@ -230,11 +231,19 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         notice = new Banner(this) { Visibility = ViewStates.Gone };
         notice.Action.Click += (_, _) => _ = GoToLibrarySettingsAsync();
+        subtitlePanel = new SubtitlePanel(
+            this, model, isTablet, TryJump, RetrySubtitles,
+            () => { if (model is { IsSidePanelOpen: true }) model.ToggleSidePanel(); });
+        var panelMargin = Dp(10);
+        root.AddView(subtitlePanel, new FrameLayout.LayoutParams(subtitlePanel.PanelWidthPx, -1, GravityFlags.Right)
+        {
+            TopMargin = panelMargin, BottomMargin = panelMargin, RightMargin = panelMargin
+        });
         lookupCardHost = new LookupCardHost(
             this,
             span => wordTapResolver.BoxOf(span),
             GetSubtitleTopInWindow,
-            () => 0,
+            () => landscape && model?.IsSidePanelOpen == true ? Dp(isTablet ? 400 : 360) : 0,
             (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
             (word, time) => OpenWord(word, time),
             () => model?.Lookup?.CloseCard(),
@@ -392,6 +401,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
         if (model is not null)
             model.LookupIncludesReferenceCue = !landscape;
+        if (!landscape && model is { IsSidePanelOpen: true })
+            model.ToggleSidePanel();
         video.Landscape = landscape;
         video.LayoutParameters = new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1 : 0);
         portraitControls.Visibility = landscape ? ViewStates.Gone : ViewStates.Visible;
@@ -441,6 +452,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         if (opening)
             return;
+        if (!isTablet && landscape && model is { IsSidePanelOpen: true })
+        {
+            model.ToggleSidePanel();
+            return;
+        }
         if (controlsVisible)
         {
             hideTimer.Stop();
@@ -505,6 +521,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         ShowControls();
         if (!landscape)
             portraitList.FollowCurrent(animate: true);
+        else if (model?.IsSidePanelOpen == true)
+            subtitlePanel.FollowCurrent(animate: true);
     }
 
     private void OnDoubleTapSide(bool right)
@@ -609,6 +627,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         var subs = model.Subtitles;
         var visible = !landscape && !opening && subs is { Status: SubtitleLoadStatus.Ready, ListItems.Count: > 0 };
         portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible);
+        if (landscape && model.IsSidePanelOpen)
+            subtitlePanel.Update(subs, isServerMedia, opening);
     }
 
     private void UpdateSubtitleOverlay(bool animate)
@@ -658,6 +678,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                     landscapeStatus.LayoutParameters = lp;
                 }
             }
+            if (model.IsSidePanelOpen)
+                subtitlePanel.Update(model.Subtitles, isServerMedia, opening);
         }
         else
         {
@@ -717,6 +739,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
         else if (args.PropertyName == nameof(PlayerViewModel.Notice))
             RenderNotice();
+        else if (args.PropertyName == nameof(PlayerViewModel.IsSidePanelOpen))
+        {
+            ApplySidePanel();
+        }
         else if (args.PropertyName == nameof(PlayerViewModel.Toast))
         {
             playerToast.Text = model?.Toast;
@@ -724,6 +750,20 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
         else
             Render();
+    }
+
+    private void ApplySidePanel()
+    {
+        var open = landscape && model?.IsSidePanelOpen == true;
+        content.SetPadding(0, 0, open ? Dp(isTablet ? 400 : 360) : 0, 0);
+        landscapeControls.SetPanelOpen(open, isTablet);
+        subtitlePanel.SetOpen(open, animate: true);
+        if (open)
+        {
+            hideTimer.Stop();
+            SetControlsVisible(false);
+            subtitlePanel.Update(model?.Subtitles, isServerMedia, opening);
+        }
     }
 
     private void Render()

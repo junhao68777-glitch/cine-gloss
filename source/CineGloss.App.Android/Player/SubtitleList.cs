@@ -24,6 +24,7 @@ internal sealed class SubtitleList : FrameLayout
     private readonly LinearLayoutManager layoutManager;
     private readonly CueAdapter adapter;
     private readonly PillButton backToCurrent;
+    private readonly bool panelMode;
     private IReadOnlyList<SubtitleListItem> items = [];
     private int currentIndex = -1;
     private SubtitleTextSize textSize = SubtitleTextSize.Medium;
@@ -36,8 +37,10 @@ internal sealed class SubtitleList : FrameLayout
         PlayerViewModel model,
         Func<bool> tryJump,
         Func<PlayerLookup?>? getLookup = null,
-        Action<WordRef, long>? onWordTap = null) : base(context)
+        Action<WordRef, long>? onWordTap = null,
+        bool panelMode = false) : base(context)
     {
+        this.panelMode = panelMode;
         layoutManager = new LinearLayoutManager(context);
         recycler = new RecyclerView(context)
         {
@@ -60,7 +63,8 @@ internal sealed class SubtitleList : FrameLayout
             },
             getLookup,
             onWordTap,
-            this);
+            this,
+            panelMode);
         recycler.SetAdapter(adapter);
         AddView(recycler, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
@@ -81,7 +85,7 @@ internal sealed class SubtitleList : FrameLayout
     }
 
     public WordTextView? CurrentWordView =>
-        currentIndex >= 0 && recycler.FindViewHolderForAdapterPosition(currentIndex) is RowHolder holder &&
+        !panelMode && currentIndex >= 0 && recycler.FindViewHolderForAdapterPosition(currentIndex) is RowHolder holder &&
         holder.Original.Visibility == ViewStates.Visible && holder.Original.CueIndex is not null
             ? holder.Original
             : null;
@@ -156,6 +160,8 @@ internal sealed class SubtitleList : FrameLayout
 
     public void RefreshDecorations()
     {
+        if (panelMode)
+            return;
         if (currentIndex < 0 || recycler.FindViewHolderForAdapterPosition(currentIndex) is not RowHolder holder)
             return;
         if (currentIndex >= items.Count)
@@ -238,7 +244,8 @@ internal sealed class SubtitleList : FrameLayout
         Action<int> jumpToCue,
         Func<PlayerLookup?>? getLookup,
         Action<WordRef, long>? onWordTap,
-        SubtitleList owner) : RecyclerView.Adapter
+        SubtitleList owner,
+        bool panelMode) : RecyclerView.Adapter
     {
         private static readonly Color DimTranslation = Color.Argb(168, 255, 233, 168);
         private static readonly PlayerGestureOptions GestureOptions = new(0, 0);
@@ -314,9 +321,11 @@ internal sealed class SubtitleList : FrameLayout
             var row = (RowHolder)holder;
             var item = items[position];
             var isCurrent = position == currentIndex;
-            var (origSp, transSp) = isCurrent
-                ? SubtitleSizes.ListCurrent(textSize)
-                : SubtitleSizes.ListOther(textSize);
+            var (origSp, transSp) = panelMode
+                ? (15f, 14f)
+                : isCurrent
+                    ? SubtitleSizes.ListCurrent(textSize)
+                    : SubtitleSizes.ListOther(textSize);
 
             row.Time.Text = item.StartText;
 
@@ -325,7 +334,7 @@ internal sealed class SubtitleList : FrameLayout
                 row.Root.Background = ControlHelpers.Shape(context, Palette.AccentSoft, 14);
                 row.Root.Clickable = false;
                 row.Root.SetOnClickListener(null);
-                row.Root.SetOnTouchListener(onWordTap is not null
+                row.Root.SetOnTouchListener(!panelMode && onWordTap is not null
                     ? new WordTouchListener(owner, row.Original, onWordTap, Dp(12), context.Resources?.DisplayMetrics?.Density ?? 1)
                     : null);
             }
@@ -349,7 +358,7 @@ internal sealed class SubtitleList : FrameLayout
                 TextStyles.ApplyFont(row.Original, origSp, isCurrent ? 600 : 400);
                 row.Original.SetTextColor(isCurrent ? Palette.White : Palette.SecondaryText);
                 row.Original.SetLineSpacing(0, isCurrent ? 1.35f : 1.25f);
-                if (isCurrent && line.Words is { Count: > 0 })
+                if (!panelMode && isCurrent && line.Words is { Count: > 0 })
                 {
                     row.Original.SetLine(line);
                     var lookup = getLookup?.Invoke();

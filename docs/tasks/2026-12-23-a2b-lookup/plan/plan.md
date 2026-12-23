@@ -451,7 +451,7 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 已完成，待填提交 SHA。新增 `LookupCardView`（UX-DIC-04 顺序）、`LookupCardHost`（横屏锚字幕顶边上方 10 dp、竖屏底部 sheet + 拖至 1/4 或快划关闭 + 外部点击换词/关）、`LookupSettingsSection`（查词组 3 开关）；`android.html` 支持 `#shot&word=` 并导出 6 张参考图。额外改动 `Ui/Theme/Palette.cs` 补卡片色值。安卓双构建 0 警告。未上机验证观感与手感（T08）。
+**结果：** `ff4a4d7`。新增 `LookupCardView`（UX-DIC-04 顺序）、`LookupCardHost`（横屏锚字幕顶边上方 10 dp、竖屏底部 sheet + 拖至 1/4 或快划关闭 + 外部点击换词/关）、`LookupSettingsSection`（查词组 3 开关）；`android.html` 支持 `#shot&word=` 并导出 6 张参考图。额外改动 `Ui/Theme/Palette.cs` 补卡片色值。安卓双构建 0 警告。未上机验证观感与手感（T08）。
 
 ### 实施步骤
 
@@ -483,15 +483,15 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。新增 `SubtitlePanel`（手机 342/平板 380 dp、固定 15/14、无词标记/点词、滑入 200 ms）、`ControlBarRow`（左中右防重叠布局）、`LandscapeControls.SetPanelOpen` 和画面让位接线。安卓双构建 0 警告。未上机验证面板开合与尺寸测量（T08）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：面板**：离右、上、下边各 10，宽手机 342、平板 380，圆角 20，背景 `Palette.PanelBackground` 加细边框。标题栏是“字幕”（17，粗体）和关闭按钮，A3 之前没有标签页。内容是面板样式的 `SubtitleList`：固定 15/14，当前句只有淡强调色底、不能点词，点其他句跳转，跟随滚动和“回到当前句”同竖屏列表。没有字幕、读取中和失败时显示 `SubtitleStatusView(pill: false)`。
-- [ ] **步骤 2：画面让位**：面板打开时给 `content` 加右内边距，手机 360、平板 400；字幕、控制栏和手势区随画面一起变窄。不重新打开媒体，不重建 `SurfaceView`。
-- [ ] **步骤 3：控制栏**：右侧加字幕列表按钮（`ic_list`，无障碍名称“字幕列表”），面板打开时为选中状态。手机打开面板后隐藏显示模式和列表按钮；平板都保留。中间一组默认居中，会和左组重叠时右移到间隔 6 dp。
-- [ ] **步骤 4：打开和关闭**：照 B“面板”。监听 `IsSidePanelOpen`，所有入口都走 ViewModel。打开中的影片（`opening`）按钮不可用。
-- [ ] **步骤 5：检查并提交**：安卓两种构建都是 0 警告。
+- [x] **步骤 1：面板**：离右、上、下边各 10，宽手机 342、平板 380，圆角 20，背景 `Palette.PanelBackground` 加细边框。标题栏是“字幕”（17，粗体）和关闭按钮，A3 之前没有标签页。内容是面板样式的 `SubtitleList`：固定 15/14，当前句只有淡强调色底、不能点词，点其他句跳转，跟随滚动和“回到当前句”同竖屏列表。没有字幕、读取中和失败时显示 `SubtitleStatusView(pill: false)`。
+- [x] **步骤 2：画面让位**：面板打开时给 `content` 加右内边距，手机 360、平板 400；字幕、控制栏和手势区随画面一起变窄。不重新打开媒体，不重建 `SurfaceView`。
+- [x] **步骤 3：控制栏**：右侧加字幕列表按钮（`ic_list`，无障碍名称“字幕列表”），面板打开时为选中状态。手机打开面板后隐藏显示模式和列表按钮；平板都保留。中间一组默认居中，会和左组重叠时右移到间隔 6 dp。
+- [x] **步骤 4：打开和关闭**：照 B“面板”。监听 `IsSidePanelOpen`，所有入口都走 ViewModel。打开中的影片（`opening`）按钮不可用。
+- [x] **步骤 5：检查并提交**：安卓两种构建都是 0 警告。
 
 ## T07：ASS 原样模式的结论
 
@@ -535,7 +535,7 @@ internal bool OpenWord(WordRef word);
   | 两种都不通过，或依赖装不上、桥接编译不过 | 还原，不提交代码，记下每种方式在哪一项失败，跳过步骤 6 |
 
 - [ ] **步骤 6（仅通过时）：正式接入**：选中内封 ASS 轨时，字幕菜单最下面加“ASS 字幕样式”和分段按钮“学习 / 原样”，调用 `ToggleOriginalAssStyle`，选择由现有的 `SubtitleChoice` 保存。去掉选择方式的自检参数。`THIRD-PARTY-NOTICES.md` 登记 libass-android 和它带的原生库（libass、FreeType、FriBidi、HarfBuzz、Fontconfig 等，以 AAR 实际内容和上游构建脚本为准）；其中有不允许随包分发的许可证时按不通过处理。安装包增加不超过 5 MB。
-- [x] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
+- [ ] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
 
 ## T08：集成检查与文档登记
 
