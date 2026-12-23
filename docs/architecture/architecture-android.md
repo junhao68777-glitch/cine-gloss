@@ -46,7 +46,7 @@ App.Android → Infrastructure → Core
 
 - 与 App.Windows 平级，两个宿主互不引用。
 - 安卓专用代码只放在 App.Android；共享项目不引用任何安卓 API，也不为安卓加条件编译。确实要扩展共享接口时，加平台无关的成员，并跑 Windows 的相关测试。
-- `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、服务器仓储及客户端、主线程调度和计时器。`MainActivity` 用 `PageHost` 和共享的 `NavigationStack` 切换浏览页，配置变化时保留 Activity。服务器令牌由 `ISecretStore` 的 Android Keystore 实现加密保存，服务器连接地址保存在应用私有 SQLite 数据库。播放页、`IPlaybackEngine` 的 Media3 适配和播放手势是目标规则，尚未实现。
+- `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、服务器仓储及客户端、主线程调度和计时器。`MainActivity` 用 `PageHost` 和共享的 `NavigationStack` 切换浏览页，配置变化时保留 Activity。服务器令牌由 `ISecretStore` 的 Android Keystore 实现加密保存，服务器连接地址保存在应用私有 SQLite 数据库。`PlayerActivity` 显示播放页，`Media3PlaybackEngine` 实现 `IPlaybackEngine`，`PlayerHost` 持有播放会话。
 - 数据放应用私有目录，内部结构沿用 [architecture.md](architecture.md) 第 4 节；每台设备各翻各的，不同步翻译缓存。
 - `SyncCoordinator` 在应用启动、回到前台且距上次同步完成超过 10 分钟、用户下拉刷新时调用 `ILibraryService.SyncServers`。同步已在运行时跳过触发，后台不安排新一轮同步。“上次同步完成”的时间只存在内存里，有可同步的服务器时冷启动会同步一次。A1 的媒体库来自服务器，本机文件夹扫描在 A4 接入。
 
@@ -68,7 +68,9 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 
 采用 Media3 1.11.1 和自编译的 FFmpeg 音频扩展。使用 `EXTENSION_RENDERER_MODE_ON`，让系统解码器优先。A1 接入正式播放项目。
 
-目标规则，尚未实现：扩展的 AAR 由 CI 工作流 `android-ffmpeg.yml` 编译，发到本仓库一个单独的预发布版本（标签 `deps-media3-ffmpeg-<Media3 版本>-r<n>`，不以 `v` 开头，不触发发布流程；Windows 的更新检查只看正式版，不受影响），附 `revisions.txt` 和许可文本。`scripts/deps.lock.json` 记下载地址和 SHA-256，用途为 `android`，安卓构建前由 `Get-Deps.ps1 -Purpose android` 取到 `$(DepsDir)`；工程用 `<AndroidLibrary Bind="false">` 引用，文件缺失时构建报错。AAR 不入库。重新编译时递增 `r<n>`。
+扩展的 AAR 由 CI 工作流 `android-ffmpeg.yml` 编译，发到本仓库一个单独的预发布版本（标签 `deps-media3-ffmpeg-<Media3 版本>-r<n>`，不以 `v` 开头，不触发发布流程；Windows 的更新检查只看正式版，不受影响），附 `revisions.txt` 和许可文本。`scripts/deps.lock.json` 记下载地址和 SHA-256，用途为 `android`，安卓构建前由 `Get-Deps.ps1 -Purpose android` 取到 `$(DepsDir)`；工程用 `<AndroidLibrary Bind="false">` 引用，文件缺失时构建报错。AAR 不入库。重新编译时递增 `r<n>`。
+
+A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a6ad0783cf7178fe0b86e5b0daf44695d14c12d2fb25d41c8950aa4aa5095499`。两种 APK 中所有原生库的 ELF LOAD 段对齐均至少为 `0x4000`，两个 APK 均通过 16 KB `zipalign` 校验。
 
 | 音轨 | 红米 K70 | 小米平板 5 |
 | --- | --- | --- |
@@ -86,13 +88,11 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 - ExoPlayer 只能在创建它的线程上访问，统一用主线程；其他线程的调用经 `IUiDispatcher` 转过去。
 - 服务器影片用 `DefaultHttpDataSource`，认证信息取 `IVideoSource.HttpHeaders` 放进请求头，不放进 URL。
 - 释放播放器前先移除监听器。试做中没有移除，重新打开视频时回调到已释放的对象而闪退。
-- 默认音轨：先选第一条英语音轨（语言标记 `en` 或 `eng`），没有英语时选标了“默认”的第一条，再没有就选第一条。规则放在 Core，只做计算并写测试。Media3 默认按系统语言挑音轨，中文系统上会选中国语配音，所以打开后用这条规则算出音轨，再用 `TrackSelectionOverride` 显式选中；用户手动换轨后不再自动改。目标规则，尚未实现。
+- 默认音轨：先选第一条英语音轨（语言标记 `en` 或 `eng`），没有英语时选标了“默认”的第一条，再没有就选第一条。规则放在 Core，只做计算并写测试。Media3 默认按系统语言挑音轨，中文系统上会选中国语配音，所以打开后用这条规则算出音轨，再用 `TrackSelectionOverride` 显式选中；用户手动换轨后不再自动改。
 
 ## 5. 播放页
 
-目标规则，尚未实现。
-
-- **全屏**：播放页使用无标题栏主题，隐藏系统栏。Android 15 起内容默认延伸到系统栏下面，试做应用保留了标题栏，K70 横屏时画面顶部和置顶字幕被它盖住。
+- **全屏**：播放页使用无标题栏主题，横屏隐藏系统栏，竖屏保留系统栏。Android 15 起内容默认延伸到系统栏下面，试做应用保留了标题栏，K70 横屏时画面顶部和置顶字幕被它盖住。
 - **画面比例**：`SurfaceView` 的大小由视频宽高比和容器算出，居中留黑边。直接铺满时，Media3 和 libmpv `embed` 会把画面拉伸到屏幕比例。
 - **播放器不跟着页面销毁**：播放器由比 Activity 活得久的对象持有；播放页自行处理方向和屏幕尺寸变化，不让系统重建页面。试做中日志显示 K70 解锁时页面重建、视频重新打开，解锁后的短闪很可能由此而来，按本条实现后复测。
 - **画面交接**：`Surface` 销毁的回调返回前，播放器必须已经放开它；重新创建后再接上，位置不变。若用 libmpv，顺序是 `vo=null`、`force-window=no`、`wid=0`，最后删除 JNI 全局引用。
@@ -100,12 +100,12 @@ libmpv 在安卓上的两种输出不能同时做到 HDR 和 ASS 样式。Media3
 
 ## 6. 字幕与查词
 
-目标规则，尚未实现。
+字幕绘制、点词、译文显示和 ASS 原样模式在 A2 接入。
 
 - 学习模式的字幕由叠在 `SurfaceView` 上方的原生 `TextView` 绘制，数据来自共享的字幕读取器，不用播放内核的字幕输出。英文在上，译文在下。
 - 点词：用 `Layout` 的行和字符位置换算出点中的字符，再对应到 `CueText.Segment` 的单词段；释义卡内容来自 `ILexicon`。
 - 模糊译文用 `RenderEffect`，点按后显示，换句后恢复。
-- 手势和点词的判定规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势分类（方向锁定、边缘让给系统、双击分区、拖动距离换算成时间、亮度和音量）只做坐标和时间的计算，放在 Presentation 并写单元测试，坐标一律用 dp；App.Android 只把 `MotionEvent` 换算成 dp 交给它，再把结果转成播放命令、窗口亮度和系统音量。
+- 播放手势已接入，交互规则见 [product-design-android.md](../product-design/product-design-android.md) 第 4、5 节。手势分类（方向锁定、边缘让给系统、双击分区、拖动距离换算成时间、亮度和音量）只做坐标和时间的计算，放在 Presentation 并写单元测试，坐标一律用 dp；App.Android 只把 `MotionEvent` 换算成 dp 交给它，再把结果转成播放命令、窗口亮度和系统音量。
 - ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异。libass-android 未能接入，结果不能说明 libass 本身不行：手机上的退出来自试做的桥接代码把全局 JNI 引用当作局部引用释放；平板上 OpenGL 方式不显示字幕，原因未查明；`OVERLAY_CANVAS` 方式没有测。A2 先修好桥接，用两种方式重测样片；仍不满足时，再由用户在接受 Media3 的渲染差异和取消安卓原样模式之间选。
 - HDR 输出：明亮 4K HEVC 片段在两台设备上都输出 `BT2020_ITU_PQ`，约 25 秒采样各掉 0 帧。明暗和颜色还需与系统播放器目测对照。
 

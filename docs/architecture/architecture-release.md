@@ -23,6 +23,7 @@ GitHub Actions 工作流：
 - libmpv：官方 v0.42.0 `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`，只取 `libmpv-2.dll` 和压缩包内的许可文件 `LICENSE.LGPL`，不带 libbluray 的 JAR。
 - 词典数据：ECDICT 提交 `39cfb9672c0906b63569e0453c2e6abfb9ab182a` 的 `ecdict.csv`、Britfone 3.0.1、CMUdict 固定提交；由 `scripts/Build-Dict.ps1` 调用 DictBuilder 生成，CI 按输入哈希缓存（见 [architecture-lexicon.md](architecture-lexicon.md) 7.5）。
 - FFmpeg 和 MKVToolNix 的便携包只用于生成测试样片，本机和 CI 都按锁定文件下载，不随应用分发。
+- 安卓的 Media3 FFmpeg 音频扩展由本仓库的单独预发布版本提供。本机和 CI 按 `scripts/deps.lock.json` 的地址和 SHA-256 下载并校验。
 
 ## 3. 发布流程
 

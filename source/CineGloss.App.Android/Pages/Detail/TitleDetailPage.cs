@@ -15,23 +15,19 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
 {
     private readonly TitleDetailViewModel model;
     private readonly BitmapLoader images;
-    private readonly IMediaAvailability availability;
     private readonly Action<string, bool> play;
-    private readonly Action<string> showMessage;
     private readonly LinearLayout content;
     private CancellationTokenSource? imageRequests;
     private int width;
     private int safeTop;
     private bool tablet;
 
-    public TitleDetailPage(Context context, TitleDetailViewModel model, BitmapLoader images, IMediaAvailability availability,
-        Action<string, bool> play, Action<string> showMessage) : base(context)
+    public TitleDetailPage(Context context, TitleDetailViewModel model, BitmapLoader images,
+        Action<string, bool> play) : base(context)
     {
         this.model = model;
         this.images = images;
-        this.availability = availability;
         this.play = play;
-        this.showMessage = showMessage;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         FillViewport = true;
         VerticalScrollBarEnabled = false;
@@ -226,13 +222,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
 
     private void AttachEpisodeAction(View row, WideCardItem episode)
     {
-        row.Click += (_, _) =>
-        {
-            if (episode.IsOffline)
-                showMessage($"服务器“{availability.Check(episode.Path).ServerName}”现在连不上");
-            else
-                play(episode.Path, false);
-        };
+        row.Click += (_, _) => play(episode.Path, false);
     }
 
     private void AddSources(LinearLayout body)

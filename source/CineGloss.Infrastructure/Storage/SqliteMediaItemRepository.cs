@@ -15,7 +15,7 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
         SELECT m.id, m.path, m.size, m.last_write_utc, m.title,
                m.kind, m.identified_title, m.year, m.season, m.episode, m.series_key, m.identify_version,
                t.id, t.kind, t.tmdb_id, COALESCE(t.display_title, t.title), t.original_title, t.overview, t.characters,
-               m.server_id, m.server_item_id
+               m.server_id, m.server_item_id, m.frame_file
         FROM media_item m
         LEFT JOIN library_title t ON t.id = m.title_id
         """;
@@ -93,7 +93,8 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4))
             {
                 Binding = binding,
-                ServerId = reader.IsDBNull(19) ? null : reader.GetInt64(19)
+                ServerId = reader.IsDBNull(19) ? null : reader.GetInt64(19),
+                FrameFile = reader.IsDBNull(21) ? null : reader.GetString(21)
             };
 
             if (!reader.IsDBNull(20) || (!reader.IsDBNull(11) && reader.GetInt32(11) >= FileNameIdentifier.Version))

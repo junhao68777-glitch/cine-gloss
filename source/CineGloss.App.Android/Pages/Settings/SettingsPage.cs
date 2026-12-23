@@ -4,6 +4,7 @@ using Android.Widget;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Settings;
@@ -97,6 +98,8 @@ internal sealed class SettingsPage : FrameLayout
         var active = group ?? "media";
         var titleText = active == "media" ? "媒体库" : "关于";
         var right = NewColumn(Dimens.PhonePageMargin);
+        var headerInset = tablet ? 0 : Dimens.Dp(context, Dimens.Space12);
+        right.SetPadding(right.PaddingLeft - headerInset, right.PaddingTop, right.PaddingRight, right.PaddingBottom);
         var header = new LinearLayout(context);
         header.SetGravity(GravityFlags.CenterVertical);
         if (!tablet)
@@ -107,7 +110,6 @@ internal sealed class SettingsPage : FrameLayout
             var touch = Dimens.Dp(context, Dimens.IconButtonSize);
             header.AddView(back, new LinearLayout.LayoutParams(touch, touch)
             {
-                LeftMargin = -Dimens.Dp(context, Dimens.Space12),
                 RightMargin = Dimens.Dp(context, Dimens.Space4)
             });
         }
@@ -118,8 +120,9 @@ internal sealed class SettingsPage : FrameLayout
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
         right.AddView(active == "media"
-            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), connect, ShowDisconnect)
-            : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory));
+            ? new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect)
+            : new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory),
+            new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
         columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));
     }
 

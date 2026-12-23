@@ -10,6 +10,7 @@ namespace CineGloss.App.Android.Ui.Controls;
 
 public sealed class Dialog : FrameLayout
 {
+    private readonly LinearLayout card;
     private readonly TextView title;
     private readonly TextView message;
     private readonly LinearLayout actions;
@@ -20,7 +21,7 @@ public sealed class Dialog : FrameLayout
         Clickable = true;
         Focusable = true;
 
-        var card = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        card = new LinearLayout(context) { Orientation = Orientation.Vertical };
         card.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
             Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space16));
         card.SetBackground(ControlHelpers.Shape(context, Palette.Frosted, Dimens.LargeRadius));
@@ -49,7 +50,27 @@ public sealed class Dialog : FrameLayout
     {
         title.Text = titleText;
         message.Text = messageText;
-        ContentDescription = $"{titleText}，{messageText}";
+        title.Visibility = string.IsNullOrEmpty(titleText) ? ViewStates.Gone : ViewStates.Visible;
+        message.Visibility = string.IsNullOrEmpty(messageText) ? ViewStates.Gone : ViewStates.Visible;
+        if (message.LayoutParameters is LinearLayout.LayoutParams parameters)
+        {
+            parameters.TopMargin = string.IsNullOrEmpty(titleText) ? 0 : Dimens.Dp(Context!, Dimens.Space12);
+            message.LayoutParameters = parameters;
+        }
+        ContentDescription = string.Join("，", new[] { titleText, messageText }.Where(text => text.Length > 0));
+    }
+
+    public CheckBox AddCheckBox(string label)
+    {
+        var item = new CheckBox(Context!) { Text = label };
+        TextStyles.Apply(item, TextRole.Body);
+        item.ButtonTintList = new global::Android.Content.Res.ColorStateList(
+            [[global::Android.Resource.Attribute.StateChecked], []], [Palette.Accent, Palette.SecondaryText]);
+        card.AddView(item, card.IndexOfChild(actions), new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(Context!, Dimens.Space12)
+        });
+        return item;
     }
 
     public void AddAction(PillButton button)

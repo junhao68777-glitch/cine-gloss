@@ -201,7 +201,12 @@ internal sealed class PageHost : FrameLayout
 
     private void OpenDetail(long id) => Navigate(new PageRequest(PageKey.Detail, id));
     private void Connect() => OpenConnection(new ServerConnectRequest());
-    private void Play(string path, bool fromStart) => toast.Show("播放在下一步接入");
+    private async void Play(string path, bool fromStart)
+    {
+        if (Context is global::Android.App.Activity activity)
+            await services.OpenPlaybackAsync(activity, path, fromStart, toast.Show,
+                () => Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
+    }
 
     private void ReconnectExpiredServer()
     {
@@ -218,11 +223,11 @@ internal sealed class PageHost : FrameLayout
         var context = Context!;
         ReplacePage(request.Page switch
         {
-            PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images, services.Get<IMediaAvailability>(),
-                servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play, toast.Show),
+            PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images,
+                servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
-            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play, toast.Show),
-            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, services.Get<IMediaAvailability>(), Play, toast.Show),
+            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
+            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
             _ => new EmptyState(context)
         });

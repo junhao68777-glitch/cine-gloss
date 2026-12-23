@@ -30,6 +30,9 @@ bash "$module/src/main/jni/build_ffmpeg.sh" "$module/src/main" \
 grep -Fx '#define FFMPEG_LICENSE "LGPL version 2.1 or later"' "$ffmpeg/config.h"
 
 printf '\nandroid.ndkVersion = "%s"\n' "$ndk_version" >> "$module/build.gradle.kts"
+printf 'android.defaultConfig.ndk.abiFilters.add("arm64-v8a")\n' >> "$module/build.gradle.kts"
+printf '\ntarget_link_options(ffmpegJNI PRIVATE "-Wl,-z,max-page-size=16384")\n' \
+    >> "$module/src/main/jni/CMakeLists.txt"
 (
     cd "$media"
     ./gradlew --no-daemon -PexternalBuildDir="$work/build" :lib-decoder-ffmpeg:assembleRelease
@@ -49,10 +52,31 @@ cp -- "$ffmpeg/COPYING.LGPLv2.1" "$output/"
 cp -- "$ffmpeg/config.h" "$output/ffmpeg-config.h"
 (
     cd "$output"
+    entries=$(unzip -Z1 "$artifact")
+    jni_abis=$(awk -F / '$1 == "jni" && $2 != "" {print $2}' <<< "$entries" | sort -u)
+    if [[ "$jni_abis" != arm64-v8a ]]; then
+        printf 'Expected only arm64-v8a under jni/, found: %s\n' "$jni_abis" >&2
+        exit 1
+    fi
     unzip -p "$artifact" jni/arm64-v8a/libffmpegJNI.so > "$work/libffmpegJNI.so"
     test -s "$work/libffmpegJNI.so"
     readelf -h "$work/libffmpegJNI.so" > "$work/ffmpeg-elf.txt"
     grep -E 'Machine:.*AArch64' "$work/ffmpeg-elf.txt"
+    "$sdk/ndk/$ndk_version/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
+        -lW "$work/libffmpegJNI.so" > "$work/ffmpeg-segments.txt"
+    awk '
+        $1 == "LOAD" {
+            print
+            loads++
+            if ($NF != "0x4000") misaligned++
+        }
+        END {
+            if (!loads || misaligned) exit 1
+        }
+    ' "$work/ffmpeg-segments.txt" || {
+        printf 'Expected every LOAD segment to have alignment 0x4000\n' >&2
+        exit 1
+    }
     nm -D --defined-only "$work/libffmpegJNI.so" > "$work/ffmpeg-symbols.txt"
     grep -E ' T JNI_OnLoad$' "$work/ffmpeg-symbols.txt"
     printf 'media3=%s\nffmpeg=%s\nndk=%s\n' "$media_commit" "$ffmpeg_commit" "$ndk_version" > revisions.txt

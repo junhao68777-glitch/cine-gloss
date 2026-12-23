@@ -1,3 +1,5 @@
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -90,6 +92,25 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
         Assert.Equal(202, found.Binding.TmdbId);
         Assert.Equal("示例剧集", found.Binding.Title);
         Assert.Equal(["Jon"], found.Binding.Characters);
+    }
+
+    [Fact]
+    public void Find_reads_saved_server_frame_file()
+    {
+        var database = new SqliteDatabase(Path.Combine(directory, "frames.db"));
+        var items = new SqliteMediaItemRepository(database);
+        var servers = new SqliteMediaServerRepository(database);
+        var now = DateTimeOffset.UnixEpoch;
+        var server = servers.Upsert(new(new(ServerKind.Jellyfin, "http://localhost:8096", "server", "NAS", "12.4"),
+            "u", "User", "fake"), now);
+        var movie = new ServerItem("movie", ServerItemType.Movie, "Film") { Images = new(null, "frame-v1", null) };
+        var applied = servers.ApplySync(server.Id, new([new(movie, MediaKind.Movie)], [new(movie, null, "lib")]), now);
+        var mediaId = Assert.Single(applied.FramesToFetch).MediaId;
+
+        Assert.Null(items.Find(mediaId)?.FrameFile);
+        servers.SaveMediaFrame(mediaId, "srv-server-movie-frame-v1.jpg");
+
+        Assert.Equal("srv-server-movie-frame-v1.jpg", items.Find(mediaId)?.FrameFile);
     }
 
     private SqliteMediaItemRepository CreateRepository() => new(new SqliteDatabase(Path.Combine(directory, "test.db")));

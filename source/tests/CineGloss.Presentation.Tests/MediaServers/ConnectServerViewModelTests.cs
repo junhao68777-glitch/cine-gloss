@@ -78,6 +78,17 @@ public sealed class ConnectServerViewModelTests
     }
 
     [Fact]
+    public async Task Locked_out_shows_lockout_text()
+    {
+        var model = Create();
+        data.LoginError = MediaServerError.LockedOut;
+        await LoginAsync(model);
+        Assert.Equal(ConnectStep.Login, model.Step);
+        Assert.Equal("这个账户暂时被服务器锁定了，通常是密码输错次数太多。等几分钟再试，或请服务器管理员解除锁定。", model.PasswordError);
+        Assert.Null(data.Info);
+    }
+
+    [Fact]
     public async Task Login_saves_token_and_lists_libraries_all_selected()
     {
         var model = Create();
@@ -227,6 +238,7 @@ public sealed class ConnectServerViewModelTests
         public void SetState(long serverRowId, ServerState state, DateTimeOffset utc) => throw new NotSupportedException();
         public ServerSyncApplied ApplySync(long serverRowId, ServerSyncBatch batch, DateTimeOffset utc) => throw new NotSupportedException();
         public void SaveTitleImages(long titleId, string? posterFile, string? backdropFile, string? logoFile, string tagsSignature) => throw new NotSupportedException();
+        public void SaveMediaFrame(string mediaId, string frameFile) => throw new NotSupportedException();
         public string? GetTitleImageSignature(long titleId) => throw new NotSupportedException();
         public void ApplyRemoteProgress(string mediaId, WatchRecord record) => throw new NotSupportedException();
         public DateTimeOffset? GetPushedUtc(string mediaId) => throw new NotSupportedException();

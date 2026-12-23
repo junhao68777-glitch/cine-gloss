@@ -135,7 +135,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - 版权：Copyright 2014-2021 Adobe，保留字体名 'Source'
 - 许可证：SIL Open Font License 1.1，全文见 `licenses/fonts/NotoSansSC-OFL.txt`
 
-## 6. MIT 许可证全文
+## 6. 安卓版
+
+- Media3 1.11.1、Media3 FFmpeg 解码模块和其他 AndroidX 程序库采用 Apache License 2.0。许可证见 [AndroidX Media3 源码](https://github.com/androidx/media/blob/8c6678b657ede1e7883fc164ef73ed483c7796c3/LICENSE)。
+- Media3 FFmpeg 解码模块中的 FFmpeg 固定在提交 [573f2b81ebd97da81def2ba762e81b0328547004](https://github.com/FFmpeg/FFmpeg/tree/573f2b81ebd97da81def2ba762e81b0328547004)，启用 DTS 和 TrueHD 解码，采用 LGPL 2.1 或更高版本。构建配置、许可全文和对应源码见 [安卓音频扩展预发布版本](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/deps-media3-ffmpeg-1.11.1-r1)。
+
+## 7. MIT 许可证全文
 
 本文标为 MIT 的组件都按下面的条款授权，适用的版权声明见各组件条目。
 

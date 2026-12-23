@@ -40,6 +40,7 @@ public sealed class MainActivity : Activity
         host.BackStateChanged += BackStateChanged;
         SetContentView(host);
         UpdateBackCallback();
+        OpenMediaSettings(Intent);
 #if CINEGLOSS_SELFTEST
         _ = AppSelfTest.RunAsync(MainApplication.Services);
         _ = RunSelfTestCommandAsync(Intent);
@@ -55,6 +56,7 @@ public sealed class MainActivity : Activity
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
+        OpenMediaSettings(intent);
 #if CINEGLOSS_SELFTEST
         _ = RunSelfTestCommandAsync(intent);
 #endif
@@ -80,6 +82,12 @@ public sealed class MainActivity : Activity
         host.Release();
         back.Dispose();
         base.OnDestroy();
+    }
+
+    private void OpenMediaSettings(Intent? intent)
+    {
+        if (intent?.GetBooleanExtra("open_media_settings", false) == true)
+            host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true });
     }
 
     private bool IsTablet => (Resources?.Configuration?.SmallestScreenWidthDp ?? 0) >= Ui.Theme.Dimens.TabletBreakpoint;
@@ -129,6 +137,16 @@ public sealed class MainActivity : Activity
         }
         if (intent?.GetStringExtra("cg_check") == "privacy")
             await Task.Run(() => SelfTestDiagnostics.CheckPrivacy(MainApplication.Services), token);
+
+        if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
+        {
+            var audioIndex = intent.GetIntExtra("cg_audio", -1);
+            if (audioIndex < 0 && int.TryParse(intent.GetStringExtra("cg_audio"), out var picked))
+                audioIndex = picked;
+            await MainApplication.Services.OpenSelfTestPlaybackAsync(this, mediaTitle,
+                intent.GetStringExtra("cg_episode"), audioIndex >= 0 ? audioIndex : null);
+            return;
+        }
 
         switch (intent?.GetStringExtra("cg_page"))
         {

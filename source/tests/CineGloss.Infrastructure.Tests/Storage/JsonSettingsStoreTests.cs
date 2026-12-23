@@ -87,7 +87,9 @@ public sealed class JsonSettingsStoreTests : IDisposable
     public void Old_file_without_audio_fields_reads_defaults()
     {
         File.WriteAllText(SettingsFile, """{"playback":{"watchedThresholdPercent":5}}""");
-        var settings = new JsonSettingsStore(SettingsFile).Current.Playback;
+        var appSettings = new JsonSettingsStore(SettingsFile).Current;
+        Assert.True(appSettings.MediaServer.AskBeforeMeteredPlayback);
+        var settings = appSettings.Playback;
         Assert.Equal("auto", settings.AudioDevice);
         Assert.False(settings.AudioPassthrough);
         Assert.Equal(5, settings.WatchedThresholdPercent);

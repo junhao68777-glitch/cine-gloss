@@ -13,12 +13,14 @@
 
 - 每个选中的媒体库分页读取（每页 500 条）：电影库读 `Movie`，剧集库读 `Series` 和 `Episode`，都带 `Recursive=true`。`Fields` 取 `ProviderIds,Overview,Genres,DateCreated,MediaSources,Taglines,People`，带用户数据。全量读取，不做增量：一次同步就能得到删除和移动，几千个条目也只是十来个请求。
 - 每个条目写入时比对：新的插入，变了的更新，这一轮没读到的标记缺失。只取第一个媒体源（多版本的条目以后再说）。
-- 技术信息（分辨率、动态范围、音轨格式和声道、英文字幕轨数、时长）直接从 `MediaStreams` 算出，写进 `media_item` 的技术信息列，规则同 [architecture-library.md](architecture-library.md) 第 4 节；服务器条目不做本地探测和截帧。
+- 技术信息（分辨率、动态范围、音轨格式和声道、英文字幕轨数、时长）直接从 `MediaStreams` 算出，写进 `media_item` 的技术信息列，规则同 [architecture-library.md](architecture-library.md) 第 4 节；服务器条目使用接口提供的技术信息。
 
 ### 1.3 资料与图片
 
 - `source = server` 的作品：片名、原名、简介、评分、类型、年份、时长、标语、演员（前 10 位）取自条目；剧集的集名、集简介写进 `library_episode_name`。
 - 图片：`Primary` 作海报、`Backdrop` 作背景、`Logo` 作片名 Logo，按条目的 `ImageTags` 下载，`maxWidth` 分别为 342、1280、800，缓存为 `Cache\posters\srv-<服务器 Id>-<条目 ID>-<poster|backdrop|logo>-<tag>.jpg`。标签变了才重新下载，离线时继续用缓存的图片。下载队列沿用 TMDB 图片的做法（最多 4 个同时进行，先写临时文件再改名）。
+
+- 服务器影片的截帧：剧集用分集的 `Primary`，电影优先用 `Thumb`，其次取第一张 `Backdrop`。下载宽度上限为 480，文件名为 `Cache\frames\srv-<服务器 Id>-<条目 ID>-frame-<tag>.jpg`，各段沿用 `ServerImageCache.SafeSegment`。文件名写进 `media_item.frame_file`。与作品图片共用每台服务器最多 4 个并发下载、先写临时文件再改名的流程。预期文件名与已保存的文件名不同时重新下载，离线时继续用缓存。无可用图片时保持空值，浏览页显示占位。
 
 ### 1.4 读入进度
 

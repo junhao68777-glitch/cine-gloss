@@ -99,7 +99,7 @@ internal sealed class AppServices : IDisposable
                     new ServerStatus(server.Id, server.ServerId, server.Name, server.Kind, server.State)));
                 return states;
             })
-            .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, services.GetRequiredService<IMediaServerRepository>()))
+            .AddSingleton(services => new ServerImageCache(paths.PostersDirectory, paths.FramesDirectory, services.GetRequiredService<IMediaServerRepository>()))
             .AddSingleton<ServerPlaybackReporter>()
             .AddSingleton<IPendingProgressReplayer>(services => services.GetRequiredService<ServerPlaybackReporter>())
             .AddSingleton<IPlaybackReporter>(services => services.GetRequiredService<ServerPlaybackReporter>())
@@ -246,12 +246,13 @@ internal sealed class AppServices : IDisposable
                 var queue = services.GetRequiredService<TranslationQueue>();
                 var images = services.GetRequiredService<LibraryImages>();
                 var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
+                var items = services.GetRequiredService<IMediaItemRepository>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(),
                     services.GetRequiredService<IMediaAvailability>(),
                     TimeZoneInfo.Local,
                     id => TranslationText.VideoStatus(queue.StatusOf(id, choices.Find(id)?.TrackId)),
-                    id => images.Frame($"{id}.jpg"),
+                    id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     services.GetRequiredService<MediaServerStates>(),
                     services.GetRequiredService<IClock>());
             })

@@ -65,6 +65,35 @@ public sealed class MediaServerClientTests
     }
 
     [Fact]
+    public async Task Login_403_is_locked_out()
+    {
+        using var http = new MediaServerHttp(new Handler(_ => new(HttpStatusCode.Forbidden)));
+        var client = Client(ServerKind.Emby, http);
+        var ct = TestContext.Current.CancellationToken;
+        Assert.Equal(MediaServerError.LockedOut, (await Assert.ThrowsAsync<MediaServerException>(
+            () => client.LoginAsync(new(ServerKind.Emby, Address, "id", "NAS", "4.10"), "Reader", "wrong", ct))).Error);
+        Assert.Equal(MediaServerError.Failed, (await Assert.ThrowsAsync<MediaServerException>(
+            () => client.GetLibrariesAsync(Connection(ServerKind.Emby), ct))).Error);
+    }
+
+    [Fact]
+    public async Task Maps_thumb_tag()
+    {
+        using var http = new MediaServerHttp(new Handler(_ => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""
+                {"Items":[{"Id":"movie","Type":"Movie","ImageTags":{"Primary":"poster","Thumb":"thumb"},
+                "BackdropImageTags":["first","second"]}],"TotalRecordCount":1}
+                """, Encoding.UTF8, "application/json")
+        }));
+        var page = await Client(ServerKind.Jellyfin, http).GetItemsAsync(Connection(ServerKind.Jellyfin),
+            new("lib", ServerItemType.Movie, 0, 500), TestContext.Current.CancellationToken);
+        var tags = Assert.Single(page.Items).Images;
+        Assert.Equal("thumb", tags.Thumb);
+        Assert.Equal("first", tags.Backdrop);
+    }
+
+    [Fact]
     public async Task Unauthorized_distinguishes_login_from_authenticated_requests()
     {
         using var http = new MediaServerHttp(new Handler(_ => new(HttpStatusCode.Unauthorized)));

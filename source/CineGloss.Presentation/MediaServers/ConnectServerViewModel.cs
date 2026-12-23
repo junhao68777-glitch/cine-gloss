@@ -146,6 +146,7 @@ public sealed partial class ConnectServerViewModel(IServerProbe probe, IMediaSer
         MediaServerError.NotMediaServer => "这个地址上不是 Jellyfin 或 Emby 服务器。",
         MediaServerError.TooOld => "服务器版本过旧，需要 Jellyfin 10.9 或 Emby 4.8 以上。",
         MediaServerError.BadCredentials or MediaServerError.Unauthorized => "用户名或密码错误。",
+        MediaServerError.LockedOut => "这个账户暂时被服务器锁定了，通常是密码输错次数太多。等几分钟再试，或请服务器管理员解除锁定。",
         _ => $"连不上这个地址。检查地址和端口，以及{texts.ThisDevice}和服务器是否在同一个网络。"
     };
 }

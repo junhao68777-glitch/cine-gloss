@@ -166,9 +166,13 @@ public abstract class MediaBrowserClient(MediaServerHttp http, MediaBrowserClien
             if (response.IsSuccessStatusCode)
                 return response;
             response.Dispose();
-            throw new MediaServerException(status == (int)HttpStatusCode.Unauthorized
-                ? operation == "login" ? MediaServerError.BadCredentials : MediaServerError.Unauthorized
-                : MediaServerError.Failed);
+            throw new MediaServerException(response.StatusCode switch
+            {
+                HttpStatusCode.Forbidden when operation == "login" => MediaServerError.LockedOut,
+                HttpStatusCode.Unauthorized when operation == "login" => MediaServerError.BadCredentials,
+                HttpStatusCode.Unauthorized => MediaServerError.Unauthorized,
+                _ => MediaServerError.Failed
+            });
         }
         catch (HttpRequestException)
         {
@@ -214,7 +218,10 @@ public abstract class MediaBrowserClient(MediaServerHttp http, MediaBrowserClien
             EpisodeNumber = item.IndexNumber,
             DateCreated = item.DateCreated,
             Cast = (item.People ?? []).Where(p => p.Type == "Actor").Select(p => p.Name).OfType<string>().Take(10).ToArray(),
-            Images = new(Tag(item.ImageTags, "Primary"), item.BackdropImageTags?.FirstOrDefault(), Tag(item.ImageTags, "Logo")),
+            Images = new(Tag(item.ImageTags, "Primary"), item.BackdropImageTags?.FirstOrDefault(), Tag(item.ImageTags, "Logo"))
+            {
+                Thumb = Tag(item.ImageTags, "Thumb")
+            },
             MediaSource = item.MediaSources?.FirstOrDefault() is { } source ? MapSource(item.Id, source) : null,
             UserData = MapUserData(item.UserData)
         };

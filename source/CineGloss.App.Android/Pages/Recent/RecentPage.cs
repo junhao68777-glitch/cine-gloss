@@ -15,19 +15,16 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
     private readonly RecentViewModel model;
     private readonly BitmapLoader images;
     private readonly Action<string, bool> play;
-    private readonly Action<string> showMessage;
     private readonly LinearLayout content;
     private CancellationTokenSource? imageRequests;
     private bool tablet;
     private int topInset;
 
-    public RecentPage(Context context, RecentViewModel model, BitmapLoader images, Action<string, bool> play,
-        Action<string> showMessage) : base(context)
+    public RecentPage(Context context, RecentViewModel model, BitmapLoader images, Action<string, bool> play) : base(context)
     {
         this.model = model;
         this.images = images;
         this.play = play;
-        this.showMessage = showMessage;
         FillViewport = true;
         VerticalScrollBarEnabled = false;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
@@ -98,13 +95,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
                 row.SetMetaSuffix("服务器离线");
         }
         Bind(null);
-        row.Click += (_, _) =>
-        {
-            if (item.IsOffline)
-                showMessage($"服务器“{item.ServerName}”现在连不上");
-            else if (!item.IsSourceMissing)
-                play(item.Path, false);
-        };
+        row.Click += (_, _) => play(item.Path, false);
         content.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         var width = Dimens.Dp(context, thumbnail);
         _ = images.BindAsync(item.ImagePath, width, (int)MathF.Round(width / Dimens.WideCardRatio), Bind, imageRequests!.Token);

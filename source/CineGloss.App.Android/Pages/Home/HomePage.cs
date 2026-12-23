@@ -17,13 +17,11 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
 {
     private readonly HomeViewModel model;
     private readonly BitmapLoader images;
-    private readonly IMediaAvailability availability;
     private readonly MediaServerStates servers;
     private readonly SyncCoordinator sync;
     private readonly Action connect;
     private readonly Action<long> detail;
     private readonly Action<string, bool> play;
-    private readonly Action<string> showMessage;
     private readonly ScrollView scroll;
     private readonly LinearLayout column;
     private readonly ITimer heroTimer;
@@ -39,19 +37,17 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private int viewportWidth;
     private int safeTop;
 
-    public HomePage(Context context, HomeViewModel model, BitmapLoader images, IMediaAvailability availability,
+    public HomePage(Context context, HomeViewModel model, BitmapLoader images,
         MediaServerStates servers, SyncCoordinator sync, ITimerFactory timers, Action connect, Action<long> detail,
-        Action<string, bool> play, Action<string> showMessage) : base(context)
+        Action<string, bool> play) : base(context)
     {
         this.model = model;
         this.images = images;
-        this.availability = availability;
         this.servers = servers;
         this.sync = sync;
         this.connect = connect;
         this.detail = detail;
         this.play = play;
-        this.showMessage = showMessage;
         heroTimer = timers.Create(TimeSpan.FromSeconds(9), repeating: true);
         heroTimer.Tick += (_, _) =>
         {
@@ -345,12 +341,5 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         return row;
     }
 
-    private void Play(string path)
-    {
-        var state = availability.Check(path);
-        if (state.Kind is AvailabilityKind.ServerOffline or AvailabilityKind.ServerExpired)
-            showMessage($"服务器“{state.ServerName}”现在连不上");
-        else if (state.Kind == AvailabilityKind.Available)
-            play(path, false);
-    }
+    private void Play(string path) => play(path, false);
 }

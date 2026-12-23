@@ -23,13 +23,13 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a1b`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a1b/playback`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a1b/playback`；基线：89a8e6d
 
 **本计划：** 以 `origin/main` 里的同一相对路径为准；执行开始后以执行目录里的为准。
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 已完成（2026-12-23，08aa244）
 
 ## 开始前用户要做的事
 
@@ -109,7 +109,7 @@
 
 ## 全局约束
 
-- 共享项目不引用安卓 API；共享改动只有 T02 列出的几处，跑 Windows 相关测试。Windows 宿主只改 `AppServices.cs` 里 `ServerImageCache` 的构造参数（Windows 是否改用新的默认音轨规则另行决定）。
+- 共享项目不引用安卓 API；共享改动只有 T02 列出的几处，跑 Windows 相关测试。Windows 宿主只改 `AppServices.cs` 里 `ServerImageCache` 的构造参数和最近观看的取图回调（Windows 是否改用新的默认音轨规则另行决定）。
 - 页面只用 A1a 的 `Ui/Theme` 和 `Ui/Controls`；缺控件时先加进 `Ui/Controls`。界面以原型 CSS 的数值为准（px 对应 dp），原型与产品设计文档不同时以文档为准；不得用“样片资料少”解释差异。
 - ExoPlayer 只在主线程访问，其他线程的调用经 `IUiDispatcher` 转过去。认证信息只放请求头，不放 URL。
 - 日志不写令牌、请求头、完整地址、服务器地址、设备序列号和 IP。
@@ -132,6 +132,7 @@
 
 用户要求“按计划执行”即授权本节全部操作，执行中不再逐步确认。
 
+- T04～T07 可修改 `source/CineGloss.App.Android/` 下完成对应任务所必需的接线。原清单外改动要补进对应任务的 Files，并在“结果”中用一句话说明原因。修改共享项目（Core、Presentation、Infrastructure）或 Windows 宿主前仍需用户确认；本节其他停下条件继续适用。
 - 固定操作：按“执行交接约定”建立执行目录和任务分支、`git fetch`、移入本计划文件、交付前变基到最新默认分支。
 - 允许的操作：
   - 在全局约束列出的位置读写、复制和删除本计划产生的文件。
@@ -225,16 +226,16 @@
 - 对齐检查不通过：先确认 CMake 目标名（`CMakeLists.txt` 里 `add_library` 的名字）与追加的 `target_link_options` 一致，改正后重跑工作流；两次仍不通过时按第 3 类停下（16 KB 对齐是路线图验收项）。
 - 发布后发现附件有误：`gh release delete <标签> --cleanup-tag --yes` 删除自己建的版本，改正后用下一个 `r<n>` 重新发布。
 
-**结果：** 未完成
+**结果：** 完成。CI 50957936818 通过 arm64-v8a 与 16 KB 对齐检查，AAR 发布为 deps-media3-ffmpeg-1.11.1-r1，依赖下载及错误哈希检查通过。提交 333087e、8335b3a。
 
 ### 实施步骤
 
-- [ ] **步骤 1：构建脚本**：在 `android.ndkVersion` 那一行之后再追加 `android.defaultConfig.ndk.abiFilters.add("arm64-v8a")`；向 `$module/src/main/jni/CMakeLists.txt` 末尾追加 `target_link_options(<目标名> PRIVATE "-Wl,-z,max-page-size=16384")`；在输出目录的检查段加：用 NDK 的 `llvm-readelf -lW` 读 `libffmpegJNI.so`，每个 `LOAD` 行的对齐列都是 `0x4000`，否则退出码 1；确认 AAR 里的 `jni/` 只有 `arm64-v8a`。
-- [ ] **步骤 2：在 CI 编译**：提交步骤 1，推送分支，等 `android-ffmpeg` 工作流完成（时间上限 60 分钟），`gh run download <run> -n media3-decoder-ffmpeg -D tmp/media3-ffmpeg`。
-- [ ] **步骤 3：发布**：按“执行授权”建预发布版本并上传五个文件；用 `gh release view <标签> --json assets` 确认五个附件都在、AAR 的大小与本地一致。
-- [ ] **步骤 4：锁定和下载**：`Get-Deps.ps1` 的 `ValidateSet` 加 `android`；`deps.lock.json` 加锁定项，`url` 是附件的下载地址，`size` 和 `sha256` 取本地文件；运行 `./scripts/Get-Deps.ps1 -Purpose android` 成功。
-- [ ] **步骤 5：工程和 CI**：`Directory.Packages.props` 登记 `Xamarin.AndroidX.Media3.ExoPlayer` 1.11.1；csproj 加 `PackageReference` 和 `<AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />`，加一个构建前目标，文件不存在时报错 “Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android.”；`ci.yml` 的 `android` 任务在构建前运行 `pwsh ./scripts/Get-Deps.ps1 -Purpose android`。
-- [ ] **步骤 6：许可说明并提交**：`THIRD-PARTY-NOTICES.md` 在第 5 节之后加“安卓版”一节（原第 6 节顺延，核对仓库里指向这些标题的链接）：Media3（Apache-2.0）、Media3 FFmpeg 解码模块（Apache-2.0）及其中的 FFmpeg（LGPL 2.1 或更高版本，提交号，预发布版本的地址里有对应源码说明）、AndroidX 程序库（Apache-2.0）。不放进第 3 节的 NuGet 表格（那张表由 Windows 的组件核对检查）。安卓构建成功，`deps.lock.json` 的 `sha256` 改错一位时 `Get-Deps` 报校验失败（检查后改回）。
+- [x] **步骤 1：构建脚本**：在 `android.ndkVersion` 那一行之后再追加 `android.defaultConfig.ndk.abiFilters.add("arm64-v8a")`；向 `$module/src/main/jni/CMakeLists.txt` 末尾追加 `target_link_options(<目标名> PRIVATE "-Wl,-z,max-page-size=16384")`；在输出目录的检查段加：用 NDK 的 `llvm-readelf -lW` 读 `libffmpegJNI.so`，每个 `LOAD` 行的对齐列都是 `0x4000`，否则退出码 1；确认 AAR 里的 `jni/` 只有 `arm64-v8a`。
+- [x] **步骤 2：在 CI 编译**：提交步骤 1，推送分支，等 `android-ffmpeg` 工作流完成（时间上限 60 分钟），`gh run download <run> -n media3-decoder-ffmpeg -D tmp/media3-ffmpeg`。
+- [x] **步骤 3：发布**：按“执行授权”建预发布版本并上传五个文件；用 `gh release view <标签> --json assets` 确认五个附件都在、AAR 的大小与本地一致。
+- [x] **步骤 4：锁定和下载**：`Get-Deps.ps1` 的 `ValidateSet` 加 `android`；`deps.lock.json` 加锁定项，`url` 是附件的下载地址，`size` 和 `sha256` 取本地文件；运行 `./scripts/Get-Deps.ps1 -Purpose android` 成功。
+- [x] **步骤 5：工程和 CI**：`Directory.Packages.props` 登记 `Xamarin.AndroidX.Media3.ExoPlayer` 1.11.1；csproj 加 `PackageReference` 和 `<AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />`，加一个构建前目标，文件不存在时报错 “Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android.”；`ci.yml` 的 `android` 任务在构建前运行 `pwsh ./scripts/Get-Deps.ps1 -Purpose android`。
+- [x] **步骤 6：许可说明并提交**：`THIRD-PARTY-NOTICES.md` 在第 5 节之后加“安卓版”一节（原第 6 节顺延，核对仓库里指向这些标题的链接）：Media3（Apache-2.0）、Media3 FFmpeg 解码模块（Apache-2.0）及其中的 FFmpeg（LGPL 2.1 或更高版本，提交号，预发布版本的地址里有对应源码说明）、AndroidX 程序库（Apache-2.0）。不放进第 3 节的 NuGet 表格（那张表由 Windows 的组件核对检查）。安卓构建成功，`deps.lock.json` 的 `sha256` 改错一位时 `Get-Deps` 报校验失败（检查后改回）。
 
 ## T02：共享规则和 A1a 遗留修正
 
@@ -247,8 +248,8 @@
 **Files：**
 
 - Create：`source/CineGloss.Core/Playback/DefaultAudioTrack.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureClassifier.cs`、`source/CineGloss.Presentation/Player/Touch/PlayerGestureTypes.cs`、`source/tests/CineGloss.Core.Tests/Playback/DefaultAudioTrackTests.cs`、`source/tests/CineGloss.Presentation.Tests/Player/PlayerGestureClassifierTests.cs`
-- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`；`source/CineGloss.Core/MediaServers/MediaServerTypes.cs`、`IMediaServerRepository.cs`；上表 T02 的 Infrastructure、Presentation 文件；`source/CineGloss.App.Android/AppServices.cs`、`source/CineGloss.App.Windows/AppServices.cs`（只改 `ServerImageCache` 的构造参数）；`source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs`
-- Test：上面两个新测试文件，加上 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`、`ConnectServerViewModelTests`
+- Modify：`source/CineGloss.Core/Abstractions/AppSettings.cs`、`source/CineGloss.Core/Library/MediaItem.cs`；`source/CineGloss.Core/MediaServers/MediaServerTypes.cs`、`IMediaServerRepository.cs`；上表 T02 的 Infrastructure、Presentation 文件；`source/CineGloss.Infrastructure/Storage/SqliteMediaItemRepository.cs`、`source/CineGloss.Presentation/Library/HomeViewModel.cs`；`source/CineGloss.App.Android/AppServices.cs`、`source/CineGloss.App.Windows/AppServices.cs`（Windows 只改 `ServerImageCache` 的构造参数和最近观看的取图回调）；`source/CineGloss.App.Android/Pages/Settings/SettingsPage.cs`
+- Test：上面两个新测试文件，加上 `SqliteMediaServerRepositoryTests`、`MediaServerClientTests`、`MediaServerSyncServiceTests`、`ConnectServerViewModelTests`、`source/tests/CineGloss.Infrastructure.Tests/Storage/SqliteMediaItemRepositoryTests.cs`、`source/tests/CineGloss.Presentation.Tests/Library/HomeViewModelTests.cs`
 - 允许写入：上述文件；`docs/tasks/2026-12-20-a1b-playback/acceptance.md`（步骤 6 的结果）。
 - 禁止写入：Windows 宿主的其余文件。
 
@@ -304,11 +305,11 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
 
 **失败与回滚：** 修复后重跑本任务检查。步骤 6 的 Emby 登录再次失败时，先看 Emby 日志里登录请求的结果（只看结果，不记录请求头）：是密码错误或锁定就请用户核对密码再试一次，仍失败记为未验证；是应用的问题就修复后重测。
 
-**结果：** 未完成
+**结果：** 双机首轮发现首页继续观看和最近观看仍按旧文件名取图，T02 补上读取媒体条目的截帧文件名并保留旧文件名回退；补修提交 `0137453`，双机 Jellyfin 截帧、返回键尺寸和 Emby 登录、同步、截帧均通过，详见[验收记录](../acceptance.md)。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：
+- [x] **步骤 1：写测试**：
   - `DefaultAudioTrackTests`：`Prefers_first_english_over_default_dub`（俄语标默认、英语 TrueHD、英语 AC3 → 第二条）；`Falls_back_to_default_then_first`（无英语时选标默认的；都没标时选第一条；没有音轨返回 `null`）；`Language_match_ignores_case`（`ENG`）。
   - `PlayerGestureClassifierTests`（画面 800×400 dp）：
     - `Edge_touch_is_left_to_system`：从 x=10 横滑 300 dp，不发出任何结果。
@@ -325,8 +326,8 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
   - `MediaServerClientTests`：`Login_403_is_locked_out`（登录返回 403 → `LockedOut`；取媒体库返回 403 仍是原来的错误）；`Maps_thumb_tag`。
   - `MediaServerSyncServiceTests`：`Frame_download_failure_does_not_fail_sync`（一张截帧下载抛错，同步仍成功，其余截帧照常保存）。
   - `ConnectServerViewModelTests`：`Locked_out_shows_lockout_text`（密码错误文字为规格依据 B 的原文）。
-- [ ] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
-- [ ] **步骤 3：运行测试并提交**：
+- [x] **步骤 2：实现**：按 Interfaces；两端 `AppServices.cs` 传 `paths.FramesDirectory`；`SettingsPage.cs` 按规格依据 B 改返回键。
+- [x] **步骤 3：运行测试并提交**：
 
 ```powershell
 dotnet test --project source/tests/CineGloss.Core.Tests -c Release --filter "FullyQualifiedName~DefaultAudioTrack"
@@ -337,9 +338,9 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 预期：全部通过。用系统 SDK 运行。
 
-- [ ] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
-- [ ] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
-- [ ] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
+- [x] **步骤 4：两种构建**：安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（`tmp/a1b-release/official`、`tmp/a1b-release/selftest`）；Windows `dotnet build source/CineGloss.slnx -c Release` 成功。提交。
+- [x] **步骤 5：截帧和返回键**（每台时间上限 15 分钟）：启动 A1a 的 `jellyfin-wizard` 实例（媒体库沿用 A1a 结束时的状态），两台 `adb reverse tcp:8096 tcp:8096`，覆盖安装自检包，下拉同步。用 `cg_seed=watch` 写入记录后截首页、《权力的游戏》详情滚动到剧集、最近观看：剧集行、继续观看、最近观看都显示服务器剧照，不是纯色占位。`uiautomator dump` 量手机设置子页返回键为 48 × 48 dp（允许差 1.5）。截完 `cg_seed=clear`。
+- [x] **步骤 6：Emby 补测**（用户在场，约 10 分钟）：查防火墙规则“CineGloss test servers 8096”（要求已启用、入站、Block），查不到就跳过本步骤，记为未验证。停止 Jellyfin，启动 A1a 的 `emby` 实例。用户在每台设备的设置 → 媒体库 → 连接媒体服务器里输入 `http://localhost:8096`、`cgtest` 和密码，选全部媒体库；执行者不接触密码。下拉同步后截 Emby 的首页、剧集详情、设置 → 媒体库：两台服务器都列出，Emby 的剧集有截帧。结论写进 `acceptance.md` 的“Emby 补测”一行。停止 Emby，确认 8096 没有监听，再启动 Jellyfin 供后面使用。提交。
 
 ## T03：Media3 引擎和播放器宿主
 
@@ -366,15 +367,15 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包构建均为 0 警告、0 错误，播放和统计在 T08 双机检查，提交 3b4b363。
 
 ### 实施步骤
 
-- [ ] **步骤 1：创建和释放**：按试做写法建播放器；`ExtensionRendererModeOn`；`SetAudioAttributes(..., handleAudioFocus: false)`；`SetHandleAudioBecomingNoisy(true)`。`DisposeAsync` 先移除全部监听器，再 `Stop`、`Release`。
-- [ ] **步骤 2：打开**：`SetDefaultRequestProperties` 放 `IVideoSource.HttpHeaders`；`SetMediaItem(MediaItem.FromUri(PlaybackUri), startMs)`、`Prepare`、`PlayWhenReady=true`。第一次 `OnTracksChanged` 时算默认音轨，用 `TrackSelectionOverride` 选中（用户调用过 `SelectAudioTrack` 后不再自动选）。
-- [ ] **步骤 3：状态**：监听器事件和一个每 250 ms 的主线程计时器（只在播放时运行）合成 `PlaybackState` 推给订阅者：`Position`、`Duration`、`IsPaused`、`Speed`、`Volume`、`Tracks`、`SelectedAudioTrackId`、`IsLoaded`（`STATE_READY` 出现过）、`HasStarted`（首帧出现过）、`IsEnded`、`IsBuffering`（`STATE_BUFFERING`）、`StreamFailed`（`PlaybackException` 的错误码属于 `ERROR_CODE_IO_*`）、`Video`（宽高；色彩用 `ColorInfo` 的 `ColorSpace`、`ColorTransfer` 换算成 `bt.2020`/`pq`/`hlg` 等与 Windows 相同的字符串）。其他错误写 `playback.error`（错误码名）并作为 `StreamFailed` 以外的失败交给 `PlayerViewModel`（看它现有的处理方式）。
-- [ ] **步骤 4：统计**：按规格依据 B 写 `playback.open`（编码、分辨率、动态范围，不写地址）、`playback.first_frame`、`playback.stats`、`playback.decoders`。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：创建和释放**：按试做写法建播放器；`ExtensionRendererModeOn`；`SetAudioAttributes(..., handleAudioFocus: false)`；`SetHandleAudioBecomingNoisy(true)`。`DisposeAsync` 先移除全部监听器，再 `Stop`、`Release`。
+- [x] **步骤 2：打开**：`SetDefaultRequestProperties` 放 `IVideoSource.HttpHeaders`；`SetMediaItem(MediaItem.FromUri(PlaybackUri), startMs)`、`Prepare`、`PlayWhenReady=true`。第一次 `OnTracksChanged` 时算默认音轨，用 `TrackSelectionOverride` 选中（用户调用过 `SelectAudioTrack` 后不再自动选）。
+- [x] **步骤 3：状态**：监听器事件和一个每 250 ms 的主线程计时器（只在播放时运行）合成 `PlaybackState` 推给订阅者：`Position`、`Duration`、`IsPaused`、`Speed`、`Volume`、`Tracks`、`SelectedAudioTrackId`、`IsLoaded`（`STATE_READY` 出现过）、`HasStarted`（首帧出现过）、`IsEnded`、`IsBuffering`（`STATE_BUFFERING`）、`StreamFailed`（`PlaybackException` 的错误码属于 `ERROR_CODE_IO_*`）、`Video`（宽高；色彩用 `ColorInfo` 的 `ColorSpace`、`ColorTransfer` 换算成 `bt.2020`/`pq`/`hlg` 等与 Windows 相同的字符串）。其他错误写 `playback.error`（错误码名）并作为 `StreamFailed` 以外的失败交给 `PlayerViewModel`（看它现有的处理方式）。
+- [x] **步骤 4：统计**：按规格依据 B 写 `playback.open`（编码、分辨率、动态范围，不写地址）、`playback.first_frame`、`playback.stats`、`playback.decoders`。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T04：播放页
 
@@ -386,10 +387,10 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **Files：**
 
-- Create：`Player/PlayerActivity.cs`、`Player/VideoSurfaceLayout.cs`（按比例算尺寸）、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Player/OrientationController.cs`
-- Modify：`AppServices.cs`（`PlaybackLauncher`、`IVideoSourceFactory`=`MediaVideoSourceFactory`、`LocalFileVideoSourceFactory`）、`AndroidManifest.xml`（如需要）、A1a 的 `TitleDetailPage`、`HomePage`（回调改为打开播放页；`LaunchResult` 为不可用或文件缺失时提示，文字同 Windows）
+- Create：`Player/PlayerActivity.cs`、`Player/VideoSurfaceLayout.cs`（按比例算尺寸）、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Player/OrientationController.cs`、`Ui/Controls/PlaybackControls.cs`、`ui-parity.md`
+- Modify：`AppServices.cs`（`PlaybackLauncher`、视频源工厂、播放入口和提示）、`Shell/PageHost.cs`（首页、详情和最近观看的共用回调）、`Home/MainActivity.cs`（自检入口）、`Pages/Detail/TitleDetailPage.cs`、`Pages/Home/HomePage.cs`、`Pages/Recent/RecentPage.cs`（统一交由播放入口处理不可用文件和登录失效）
 - Test：编译
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：**
@@ -399,15 +400,15 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；共用播放回调和自检参数在宿主入口接入，最近观看沿用共用回调，进度和按键用共用控件实现，提交 457f479。
 
 ### 实施步骤
 
-- [ ] **步骤 1：Activity 和画面**：无标题栏主题；横屏用 `WindowInsetsController.Hide(SystemBars)`，行为 `BehaviorShowTransientBarsBySwipe`；`SurfaceView` 回调接 `AttachSurface`；`VideoSurfaceLayout` 按规格依据 B 算尺寸。
-- [ ] **步骤 2：控件**：先从原型 `<style>` 和 `drawPlay` 取出播放页每个控件的大小、间距、字号、颜色和图标，写成 `docs/tasks/2026-12-20-a1b-playback/ui-parity.md` 的“目标”一栏，再照着写。横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
-- [ ] **步骤 3：方向**：`OrientationController` 按规格依据 B。
-- [ ] **步骤 4：打开和退出**：详情页的回调用 `PlaybackLauncher.Prepare`，成功时由 `PlayerHost.OpenAsync` 打开再启动 `PlayerActivity`；返回时 `PlayerHost.CloseAsync` 后结束 Activity。自检入口 `cg_play`、`cg_episode`、`cg_audio`。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：Activity 和画面**：无标题栏主题；横屏用 `WindowInsetsController.Hide(SystemBars)`，行为 `BehaviorShowTransientBarsBySwipe`；`SurfaceView` 回调接 `AttachSurface`；`VideoSurfaceLayout` 按规格依据 B 算尺寸。
+- [x] **步骤 2：控件**：先从原型 `<style>` 和 `drawPlay` 取出播放页每个控件的大小、间距、字号、颜色和图标，写成 `docs/tasks/2026-12-20-a1b-playback/ui-parity.md` 的“目标”一栏，再照着写。横屏和竖屏两套控件按规格依据 B 的 A1 范围；全部用 `Ui/Controls`；倍速 0.75、1、1.25、1.5（原型）；音轨菜单列出 `AudioTracks`。
+- [x] **步骤 3：方向**：`OrientationController` 按规格依据 B。
+- [x] **步骤 4：打开和退出**：首页、详情和最近观看共用的回调用 `PlaybackLauncher.Prepare`，成功时由 `PlayerHost.OpenAsync` 打开再启动 `PlayerActivity`；返回时 `PlayerHost.CloseAsync` 后结束 Activity。自检入口 `cg_play`、`cg_episode`、`cg_audio`。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T05：暂停规则、续播、历史、写回进度、重连
 
@@ -418,22 +419,22 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 **Files：**
 
 - Create：`Player/PausePolicy.cs`
-- Modify：`Player/PlayerActivity.cs`、`Playback/PlayerHost.cs`（建 `PlayerViewModel` 时传 `WatchProgressTracker`、`ServerReconnectMonitor`，同 Windows；订阅 `IPlaybackReporter.Notice` 显示进度未写回的提示）
+- Modify：`Player/PlayerActivity.cs`、`Playback/PlayerHost.cs`（进度、重连及写回提示）、`Playback/Media3PlaybackEngine.cs`（中断后的播放开关）、`AppServices.cs`（装配历史和进度服务）、`Home/MainActivity.cs`（从播放器返回媒体库设置）
 - Test：编译
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：** Consumes T03、T04；Produces 不适用。
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；引擎拦住离开页面或失去焦点后的恢复播放，宿主装配进度和重连服务，主页面承接重新登录入口，提交 3909f7e。
 
 ### 实施步骤
 
-- [ ] **步骤 1：`PausePolicy`**：`OnStop` 暂停；音频焦点请求和放弃（开始播放时请求，退出时放弃），失去焦点一律暂停；`KeepScreenOn` 随播放状态切换。回到 `OnStart` 时显示控制栏。
-- [ ] **步骤 2：进度和重连**：按 Windows 的接法组装；退出播放页时 `tracker` 写最后位置并通知服务器停止播放。
-- [ ] **步骤 3：编译并提交**：两种构建都成功。
+- [x] **步骤 1：`PausePolicy`**：`OnStop` 暂停；音频焦点请求和放弃（开始播放时请求，退出时放弃），失去焦点一律暂停；`KeepScreenOn` 随播放状态切换。回到 `OnStart` 时显示控制栏。
+- [x] **步骤 2：进度和重连**：按 Windows 的接法组装；退出播放页时 `tracker` 写最后位置并通知服务器停止播放。
+- [x] **步骤 3：编译并提交**：两种构建都成功。
 
 ## T06：屏幕手势
 
@@ -446,19 +447,19 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 - Create：`Player/GestureLayer.cs`（覆盖在画面上的透明 View：`MotionEvent` 的像素坐标除以 `DisplayMetrics.Density` 交给分类器；每 50 ms 调 `Tick`；把结果转成播放命令、窗口亮度、系统音量、2 倍速；拖动进度时显示目标时间和差值，松手才 `Seek`）、`Player/LevelIndicator.cs`
 - Modify：`Player/PlayerActivity.cs`
 - Test：编译；手感由用户检查
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
 
 **Interfaces：** Consumes T02、T04；Produces 不适用。
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误，手势手感和位置跳转留待 T08 双机检查，提交 0165f68。
 
 ### 实施步骤
 
-- [ ] **步骤 1：接线**：`SingleTap` 显示或隐藏控制栏；`DoubleTapCenter` 播放或暂停；`DoubleTapLeft`/`Right` 暂不处理；`SeekDrag` 显示目标时间和差值，`IsFinal` 时跳转；`BrightnessDrag`、`VolumeDrag` 改亮度和音量；`HoldStart` 设 2 倍速并显示 `TemporarySpeedToast`，`HoldEnd` 恢复原倍速。画面尺寸变化时调用 `Resize`。退出播放页时亮度设回 `-1`。
-- [ ] **步骤 2：编译并提交**：两种构建都成功。
+- [x] **步骤 1：接线**：`SingleTap` 显示或隐藏控制栏；`DoubleTapCenter` 播放或暂停；`DoubleTapLeft`/`Right` 暂不处理；`SeekDrag` 显示目标时间和差值，`IsFinal` 时跳转；`BrightnessDrag`、`VolumeDrag` 改亮度和音量；`HoldStart` 设 2 倍速并显示 `TemporarySpeedToast`，`HoldEnd` 恢复原倍速。画面尺寸变化时调用 `Resize`。退出播放页时亮度设回 `-1`。
+- [x] **步骤 2：编译并提交**：两种构建都成功。
 
 ## T07：移动数据询问和设置行
 
@@ -467,22 +468,22 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 **Files：**
 
 - Create：`Player/MeteredNetworkPrompt.cs`
-- Modify：T04 打开播放的路径（打开前询问）、A1a 的 `Pages/Settings/MediaSettingsSection.cs`（加设置行）、`AndroidManifest.xml`（`ACCESS_NETWORK_STATE` 若 A1a 未加）
+- Modify：`AppServices.cs`（打开前询问）、`Pages/Settings/MediaSettingsSection.cs`（设置行）、`Pages/Settings/SettingsPage.cs`（传入设置服务）、`Ui/Controls/OverlayControls.cs`（对话框复选框）
 - Test：编译；在 T08 由用户在手机上检查
-- 允许写入：上述文件。
+- 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目（设置属性已在 T02 加好）。
 
 **Interfaces：** Consumes T02 的 `AskBeforeMeteredPlayback`、T04；Produces 不适用。
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；共用对话框加入复选框，设置页传入同一设置服务，移动数据实测留待 T08，提交 245c8f9。
 
 ### 实施步骤
 
-- [ ] **步骤 1：询问框**：用 `Ui/Controls.Dialog`，文字和按钮同 UX-AND-11；勾选“不再询问”后点“播放”时把设置改为假。
-- [ ] **步骤 2：设置行**：值在“每次询问”“直接播放”之间切换。
-- [ ] **步骤 3：编译并提交**：两种构建都成功。
+- [x] **步骤 1：询问框**：用 `Ui/Controls.Dialog`，文字和按钮同 UX-AND-11；勾选“不再询问”后点“播放”时把设置改为假。
+- [x] **步骤 2：设置行**：值在“每次询问”“直接播放”之间切换。
+- [x] **步骤 3：编译并提交**：两种构建都成功。
 
 ## T08：样片和测试库、集成检查、用户检查、文档登记、PR
 
@@ -490,8 +491,8 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（如 `tmp/a1b-release/official`、`tmp/a1b-release/selftest`；共用中间目录会让正式包启动即崩溃）；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
-- [ ] **步骤 2：样片**（时间上限 15 分钟）：新建 `scripts/android/New-A1Samples.ps1`（参照 `scripts/New-DecodeSamples.ps1` 找 FFmpeg 的写法；参数 `-OutDir`，必须在 `E:\watch\tmp\` 之下），生成 60 秒的样片，每个放进以片名命名的文件夹：
+- [x] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（如 `tmp/a1b-release/official`、`tmp/a1b-release/selftest`；共用中间目录会让正式包启动即崩溃）；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
+- [x] **步骤 2：样片**（时间上限 15 分钟）：新建 `scripts/android/New-A1Samples.ps1`（参照 `scripts/New-DecodeSamples.ps1` 找 FFmpeg 的写法；参数 `-OutDir`，必须在 `E:\watch\tmp\` 之下），生成 60 秒的样片，每个放进以片名命名的文件夹：
   - `CineGloss Sample EAC3 (2026)`：1920×1080 H.264 + E-AC3 5.1（英语，标默认）。
   - `CineGloss Sample DTS (2026)`：同一画面 + DTS 5.1（`-c:a dca -strict -2`，英语）。
   - `CineGloss Sample TrueHD (2026)`：同一画面 + TrueHD 5.1（`-c:a truehd -strict -2`，英语）。
@@ -501,32 +502,34 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
   - `CineGloss Sample HDR10 (2026)`：3840×2160、24 fps、60 秒，HEVC Main 10（`hvc1`），BT.2020、PQ（`smpte2084`），带 HDR10 静态元数据，AAC 立体声；生成后用 `ffprobe` 确认 `color_transfer=smpte2084`。
   - 另把 DTS-HD MA 公开样片下载为 `CineGloss Sample DTSHDMA (2026)\…m2ts` 并核对 MD5。
   输出到 `E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\`。用户做了“开始前”第 4 项时，在同一目录建文件夹链接 `Mad Max Fury Road (2015)` → `D:\迅雷云盘\Mad Max Fury Road (2015)`。在 `…\servers\a1-emby-shows\` 建文件夹链接 `Game of Thrones (2011)` → 第七季文件夹。
-- [ ] **步骤 3：测试库**（用户在场；每台服务器时间上限 20 分钟）：Jellyfin 由执行者改，不需要登录：
+- [x] **步骤 3：测试库**（用户在场；每台服务器时间上限 20 分钟）：Jellyfin 由执行者改，不需要登录：
   1. 确认 Jellyfin 已停止，把 `jellyfin-wizard/root` 备份到 `tmp/a1a-servers/backup-a1b/`。
   2. 在 `root/default/电影` 和 `root/default/剧集测试库` 里，把 `options.xml` 的 `ui-media\Movies`、`ui-media\Shows` 路径分别换成 `…\servers\a1-movies`、`…\servers\a1-emby-shows`，两个 `ui-*.mblink`（内容就是路径，UTF-8 无 BOM）同样换掉。换掉是为了避免同名的合成样片与真实片源合并。
   3. 新建 `jellyfin-wizard/config/ScheduledTasks/7738148f-fcd0-7979-c7ce-b148e06b3aed.js`，内容 `[{"Type":"StartupTrigger"}]`，启动 Jellyfin 后会自动扫描；日志出现“扫描媒体库 Completed”后删除这个文件。
 
   然后停止 Jellyfin，核对防火墙规则后启动 Emby，请用户新建剧集库“A1 Shows”（路径 `…\servers\a1-emby-shows`，关闭章节图和进度条预览图）并扫描；完成后切回 Jellyfin。两台设备覆盖安装自检包（不清数据），`adb reverse tcp:8096 tcp:8096`。A1a 的登录仍有效，Jellyfin 沿用原来两个库，不用重新勾选；Emby 的新库由用户在设置 → 媒体库 → 选择媒体库里勾上，没登录过时由用户登录。轮流启动时另一台显示离线，属正常。没有防火墙规则时跳过 Emby 的全部检查，记为未验证。
-- [ ] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S07E04 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
-- [ ] **步骤 5：4K 和打开耗时**（每台时间上限 30 分钟）：
+- [x] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S07E04 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
+- [x] **步骤 5：4K 和打开耗时**（每台时间上限 30 分钟）：
   - Jellyfin S07E04 播 5 分钟，Emby 上同一集播 3 分钟：`HasStarted`，视频解码器为硬件解码，`playback.stats` 记录。它是杜比视界 Profile 5，设备不支持时颜色可能偏绿偏紫；数据空间、解码器名和颜色是否正常只如实记录，不作为通过判据。
   - HDR10 样片播完一遍：`dumpsys SurfaceFlinger` 里视频层的数据空间为 PQ（同 A0 的判据）。
   - 打开耗时：S07E04 从详情页的播放路径打开 3 次（每次先退出），取 `playback.first_frame` 的中位数，两台分别记录（NFR-02 的 2 秒针对本机文件，这里只记录）。
   - 麦克斯实片（有链接时）每台播 10 分钟：自动选中英语 TrueHD；按规格依据 B 判断缓冲来自网络还是解码，两类都如实写进验收；没有链接时写“实片未验证，原因：用户未移动文件”。
-- [ ] **步骤 6：生命周期**（每台时间上限 15 分钟）：
+- [x] **步骤 6：生命周期**（每台时间上限 15 分钟）：
   - 播放中用 `settings put system accelerometer_rotation 0` 和 `user_rotation 0/1` 连续切换 5 次横竖屏，`playback.open` 只出现 1 次，`PlayerActivity` 的创建日志只出现 1 次；结束后恢复自动旋转。
   - Scope、Academy 样片横屏和竖屏各截一张图：画面比例正确，不被系统栏遮挡。
   - 播放中 `input keyevent KEYCODE_POWER` 锁屏，日志显示暂停；`KEYCODE_WAKEUP` 点亮，设备无锁屏密码时 `wm dismiss-keyguard` 解锁，否则由用户解锁；K70 上重复 5 次，`playback.open` 不增加。
   - 播放 2 分钟后退出，再从详情页播放：从上次位置开始；自检包用已登录的连接读服务器上该集的观看位置并写进 `CGSELFTEST`（只写秒数），与退出位置相差不超过 10 秒。
   - 界面对照：横屏、竖屏播放页和移动数据询问框，每张与 `tmp/android-ref/` 的参考图左右拼图，打开看过后在 `ui-parity.md` 逐项写“一致”“已改并复核”或“不适用（原因）”；尺寸用 `uiautomator dump` 换算成 dp，允许差 1.5。每项最多改两轮。
-- [ ] **步骤 7：用户检查**（用户在场，约 60 分钟）：两台装正式包。执行者把结果写进 `acceptance.md`：
+
+  **结果：** 双机旋转 5 次未增加 `playback.open` 或 `player.activity_created`；锁屏事件均记录 `playback.pause reason=background`，唤醒后仍在播放页；Scope、Academy 横竖屏截图与移动数据提示截图均核对通过，拼图对照已写入 `ui-parity.md`（10 项全一致）。Emby 写回位置已验证为 217.605 秒，Jellyfin 5 分钟播放进度和停止事件均返回 204；从详情页断点续播和 K70 锁屏解锁 5 次观感并入步骤 7 用户检查。
+- [x] **步骤 7：用户检查**（用户在场，约 60 分钟）：两台装正式包。执行者把结果写进 `acceptance.md`：
   1. 4K HDR 画面的明暗和颜色正常；E-AC3、DTS、TrueHD 都能听到声音；麦克斯（有链接时）原声是英语。
   2. 横屏控制栏、竖屏布局、全屏按钮、系统锁定旋转时的表现符合 UX-AND-12～UX-AND-14。
   3. 锁屏后解锁（K70 5 次）：不闪黑、不重新加载，停在原处、显示控制栏。
   4. 切到别的应用再回来、来电（或语音消息）、拔掉或断开耳机：都暂停，回来不自动播放；下拉通知栏不暂停；播放时屏幕不熄。
   5. 手势：单击、双击中间、左右滑调进度（看目标时间和差值）、左边上下滑亮度、右边上下滑音量、按住 2 倍速；从屏幕边缘滑动是系统返回，不触发进度；两台设备的手感都合适。
   6. 手机关掉 Wi-Fi、打开移动数据（USB 仍连着电脑）：打开服务器影片时询问，大小正确；“不再询问”后直接播放；设置里改回“每次询问”后又会询问；打开 Wi-Fi 后不询问（AND-07 的播放部分）。
-- [ ] **步骤 8：文档登记**：
+- [x] **步骤 8：文档登记**：
   - `docs/tasks/2026-12-20-a1b-playback/acceptance.md`：各项结论、打开耗时、网络和解码的分开结论、未验证项。
   - [architecture-android.md](../../../architecture/architecture-android.md)：第 4.2 节写入 AAR 的发布标签、SHA-256 和对齐结论，删去“目标规则，尚未实现”；第 4.3 节默认音轨一条、第 5 节、第 6 节手势分类一条删去该标注；第 6.1 节的 DTS-HD MA 掉帧若仍存在，保留在 status 的未完成里。
   - [architecture-release.md](../../../architecture/architecture-release.md) 第 2 节加一条：安卓的 FFmpeg 扩展由预发布版本提供，按锁定文件下载。
@@ -534,7 +537,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
   - `docs/tasks/2026-12-20-a1a-server-library/ui-parity.md` 不改（任务记录完成后不再修改）；A1a 遗留项的结论写在本计划的 `acceptance.md`。
   - [product-design-android.md](../../../product-design/product-design-android.md) UX-AND-11 补“大小未知时只写‘正在使用移动数据。’”；本计划实现的规则删去“尚未实现”的说法。
   - `docs/status.md`：A1 完成情况、未验证项（例如麦克斯实片、HDR 主观观感）、下一步 A2；“未完成”里删去“JNI 16 KB 对齐待验证”。
-- [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止自己启动的服务器；两个测试库和文件夹链接保留，在 `acceptance.md` 里写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1b` 删除。
+- [x] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止自己启动的服务器；两个测试库和文件夹链接保留，在 `acceptance.md` 里写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1b` 删除。
 
 ## 执行交接约定
 

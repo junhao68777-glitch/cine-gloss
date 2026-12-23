@@ -67,6 +67,26 @@ public sealed class HomeViewModelTests
     }
 
     [Fact]
+    public void Continue_and_hero_use_saved_frame_or_media_id()
+    {
+        var repo = new FakeLibraryRepository();
+        repo.Roots.Add(new LibraryRoot(1, @"D:\Media", 2, T0));
+        var store = new FakeMediaHistory();
+        store.Add(new MediaItem("remote", "server:test", 100, T0, "Remote") { FrameFile = "srv-test-frame-v1.jpg" },
+            new WatchRecord("remote", T0.AddMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(90), false));
+        store.Add(new MediaItem("local", @"D:\Media\Local.mkv", 100, T0, "Local"),
+            new WatchRecord("local", T0, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(90), false));
+        var vm = new HomeViewModel(repo, store, store, new LibraryImages(@"E:\p", @"E:\f", _ => true),
+            _ => Untranslated, new TestMediaAvailability(_ => true), TimeZoneInfo.Utc);
+
+        vm.Reload();
+
+        string[] expected = [@"E:\f\srv-test-frame-v1.jpg", @"E:\f\local.jpg"];
+        Assert.Equal(expected, vm.ContinueWatching.Select(card => card.ImagePath));
+        Assert.Equal(expected, vm.Hero.Select(hero => hero.ImagePath));
+    }
+
+    [Fact]
     public void Hero_falls_back_to_recently_added_titles()
     {
         var repo = new FakeLibraryRepository();

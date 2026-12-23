@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
+using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Core.Playback;
 using Microsoft.Data.Sqlite;
 
@@ -103,7 +104,7 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
         using var transaction = connection.BeginTransaction(deferred: false);
         using var lookup = Command(connection, transaction, "SELECT server_id FROM media_server WHERE id = $id", ("$id", serverRowId));
         if (lookup.ExecuteScalar() is not string serverId)
-            return new(0, 0, 0, [], []);
+            return new(0, 0, 0, [], [], []);
 
         var titles = new Dictionary<string, (long Id, bool IsServer, ServerItem Item)>(StringComparer.Ordinal);
         var images = new Dictionary<long, ServerTitleImages>();
@@ -119,13 +120,23 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
             "SELECT id FROM media_item WHERE server_id = $id AND is_missing = 0", ("$id", serverRowId));
         var unseen = ReadRows(existing, r => r.GetString(0)).ToHashSet(StringComparer.Ordinal);
         var progress = new List<RemoteProgress>();
+        var frames = new List<ServerFrameImage>();
         var added = 0;
         var updated = 0;
         foreach (var entry in batch.Media)
         {
             if (!titles.TryGetValue(entry.SeriesItemId ?? entry.Item.Id, out var title))
                 continue;
-            var (mediaId, wasAdded, wasUpdated) = SaveMedia(connection, transaction, serverRowId, serverId, entry, title.Id, title.Item, utc);
+            var (mediaId, wasAdded, wasUpdated, frameFile) = SaveMedia(connection, transaction, serverRowId, serverId, entry, title.Id, title.Item, utc);
+            var frame = FrameFor(mediaId, entry.Item);
+            if (frame is not null && frameFile != ServerImageNames.Frame(serverId, frame.ItemId, frame.Tag))
+                frames.Add(frame);
+            if (frame is null && frameFile is not null)
+            {
+                using var clear = Command(connection, transaction, "UPDATE media_item SET frame_file = NULL WHERE id = $id",
+                    ("$id", mediaId));
+                clear.ExecuteNonQuery();
+            }
             unseen.Remove(mediaId);
             added += wasAdded ? 1 : 0;
             updated += wasUpdated ? 1 : 0;
@@ -146,13 +157,17 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
             ("$utc", utc.ToUnixTimeMilliseconds()), ("$id", serverRowId));
         lastSync.ExecuteNonQuery();
         transaction.Commit();
-        return new(added, updated, unseen.Count, images.Values.ToArray(), progress);
+        return new(added, updated, unseen.Count, images.Values.ToArray(), progress, frames);
     }
 
     public void SaveTitleImages(long titleId, string? posterFile, string? backdropFile, string? logoFile, string tagsSignature) => Execute("""
         UPDATE library_title SET poster_file = $poster, backdrop_file = $backdrop, logo_file = $logo, image_signature = $tags
         WHERE id = $id AND source = 'server';
         """, ("$id", titleId), ("$poster", posterFile), ("$backdrop", backdropFile), ("$logo", logoFile), ("$tags", tagsSignature));
+
+    public void SaveMediaFrame(string mediaId, string frameFile) => Execute("""
+        UPDATE media_item SET frame_file = $file WHERE id = $id AND server_id IS NOT NULL;
+        """, ("$file", frameFile), ("$id", mediaId));
 
     public string? GetTitleImageSignature(long titleId) => Scalar("SELECT image_signature FROM library_title WHERE id = $id", ("$id", titleId)) as string;
 
@@ -202,7 +217,16 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
             NullableString(r, 4), r.GetInt64(5), DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(6)))).SingleOrDefault();
     }
 
-    internal static string ImageSignature(ServerImageTags tags) => JsonSerializer.Serialize(tags, JsonOptions);
+    internal static string ImageSignature(ServerImageTags tags) =>
+        JsonSerializer.Serialize(new { tags.Primary, tags.Backdrop, tags.Logo }, JsonOptions);
+
+    private static ServerFrameImage? FrameFor(string mediaId, ServerItem item) => item.Type switch
+    {
+        ServerItemType.Episode when item.Images.Primary is { Length: > 0 } still => new(mediaId, item.Id, "Primary", still),
+        ServerItemType.Movie when item.Images.Thumb is { Length: > 0 } thumb => new(mediaId, item.Id, "Thumb", thumb),
+        ServerItemType.Movie when item.Images.Backdrop is { Length: > 0 } backdrop => new(mediaId, item.Id, "Backdrop", backdrop),
+        _ => null
+    };
 
     private static (long Id, bool IsServer, string? TagSignature) SaveTitle(SqliteConnection connection,
         SqliteTransaction transaction, string serverId, ServerTitleWrite title, DateTimeOffset utc)
@@ -242,13 +266,22 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
         return reader.Read() ? (existingId.Value, true, NullableString(reader, 0)) : (existingId.Value, false, null);
     }
 
-    private static (string Id, bool Added, bool Updated) SaveMedia(SqliteConnection connection, SqliteTransaction transaction,
+    private static (string Id, bool Added, bool Updated, string? FrameFile) SaveMedia(SqliteConnection connection, SqliteTransaction transaction,
         long serverRowId, string serverId, ServerMediaWrite entry, long titleId, ServerItem title, DateTimeOffset utc)
     {
         var item = entry.Item;
         var path = ServerItemPath.Format(serverId, item.Id);
-        using var lookup = Command(connection, transaction, "SELECT id FROM media_item WHERE path = $path", ("$path", path));
-        var existingId = lookup.ExecuteScalar() as string;
+        using var lookup = Command(connection, transaction, "SELECT id, frame_file FROM media_item WHERE path = $path", ("$path", path));
+        string? existingId = null;
+        string? frameFile = null;
+        using (var reader = lookup.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                existingId = reader.GetString(0);
+                frameFile = NullableString(reader, 1);
+            }
+        }
         var id = existingId ?? Guid.NewGuid().ToString("N");
         var kind = item.Type == ServerItemType.Episode ? MediaKind.Tv : MediaKind.Movie;
         var name = kind == MediaKind.Tv ? item.SeriesName ?? title.Name : item.Name;
@@ -279,7 +312,7 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
             ("$titleId", titleId), ("$server", serverRowId), ("$item", item.Id), ("$source", source?.Id ?? item.Id),
             ("$container", source?.Container), ("$library", entry.LibraryId), ("$probe", probe));
         var changed = command.ExecuteNonQuery() != 0;
-        return (id, existingId is null, existingId is not null && changed);
+        return (id, existingId is null, existingId is not null && changed, frameFile);
     }
 
     private static void SaveEpisode(SqliteConnection connection, SqliteTransaction transaction, long titleId, int season, int episode, ServerItem item)
