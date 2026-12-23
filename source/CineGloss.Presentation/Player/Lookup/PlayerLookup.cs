@@ -11,11 +11,13 @@ using ITimer = CineGloss.Presentation.Threading.ITimer;
 
 namespace CineGloss.Presentation.Player.Lookup;
 
+public enum LexiconAvailability { Ready, Preparing, Missing }
+
 public sealed partial class PlayerLookup : ObservableObject, IDisposable
 {
     private const int MaxCachedLines = 16;
 
-    private readonly ILexicon? lexicon;
+    private ILexicon? lexicon;
     private readonly ISettingsStore settings;
     private readonly IPlaybackEngine engine;
     private readonly Func<int, CueResult?>? resultFor;
@@ -26,6 +28,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     private readonly Queue<int> cacheOrder = [];
 
     private IReadOnlyList<SubtitleLine> currentLines = [];
+    private SubtitleLine? referenceLine;
     private string? currentTrackId;
     private (int CueIndex, int UnitIndex)? currentCardTarget;
     private (int CueIndex, int UnitIndex)? pendingTarget;
@@ -49,9 +52,13 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         IPlaybackEngine engine,
         ITimerFactory timers,
         Func<int, CueResult?>? resultFor = null,
-        Func<IReadOnlyList<GlossaryEntry>>? currentGlossary = null)
+        Func<IReadOnlyList<GlossaryEntry>>? currentGlossary = null,
+        bool lexiconPending = false)
     {
         this.lexicon = lexicon;
+        Availability = lexicon is not null
+            ? LexiconAvailability.Ready
+            : lexiconPending ? LexiconAvailability.Preparing : LexiconAvailability.Missing;
         this.settings = settings;
         this.engine = engine;
         this.resultFor = resultFor;
@@ -68,10 +75,32 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
         closeTimer.Tick += OnCloseTick;
     }
 
+    public LexiconAvailability Availability { get; private set; }
+    public string? UnavailableText { get; private set; }
     public bool IsAvailable => lexicon is not null;
     public bool IsPausedByLookup { get; private set; }
     public long CardOpeningTimestamp { get; private set; }
     public event EventHandler? MarksChanged;
+
+    public void SetLexicon(ILexicon? value, string? unavailableText = null)
+    {
+        if (disposed)
+            return;
+        lexicon = value;
+        UnavailableText = value is null ? unavailableText : null;
+        Availability = value is not null ? LexiconAvailability.Ready : LexiconAvailability.Missing;
+        cache.Clear();
+        cacheOrder.Clear();
+        if (value is null)
+        {
+            openTimer.Stop();
+            pendingTarget = null;
+            SetHovered(null);
+            overCard = false;
+            CloseCard();
+        }
+        MarksChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public LineLookup? ForLine(SubtitleLine line)
     {
@@ -186,34 +215,54 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     public void OnLinesChanged(IReadOnlyList<SubtitleLine> lines, string? trackId = null)
     {
+        var changed = ApplyTrackId(trackId);
         currentLines = lines;
-        if (!string.Equals(currentTrackId, trackId, StringComparison.Ordinal))
-        {
-            currentTrackId = trackId;
-            cache.Clear();
-            cacheOrder.Clear();
-            openTimer.Stop();
-            pendingTarget = null;
-            SetHovered(null);
-            overCard = false;
-            CloseCard();
-            return;
-        }
+        if (!changed)
+            CloseCardIfLineGone();
+    }
 
-        if (Card is not null && currentCardTarget is { } ct)
+    public void OnReferenceLineChanged(SubtitleLine? line, string? trackId = null)
+    {
+        var changed = ApplyTrackId(trackId);
+        referenceLine = line;
+        if (!changed)
+            CloseCardIfLineGone();
+    }
+
+    private bool ApplyTrackId(string? trackId)
+    {
+        if (string.Equals(currentTrackId, trackId, StringComparison.Ordinal))
+            return false;
+
+        currentTrackId = trackId;
+        currentLines = [];
+        referenceLine = null;
+        cache.Clear();
+        cacheOrder.Clear();
+        openTimer.Stop();
+        pendingTarget = null;
+        SetHovered(null);
+        overCard = false;
+        CloseCard();
+        return true;
+    }
+
+    private void CloseCardIfLineGone()
+    {
+        if (Card is not null && currentCardTarget is { } ct && FindLine(ct.CueIndex) is null)
+            CloseCard();
+    }
+
+    private SubtitleLine? FindLine(int cueIndex)
+    {
+        foreach (var line in currentLines)
         {
-            var stillPresent = false;
-            foreach (var line in lines)
-            {
-                if (line.CueIndex == ct.CueIndex && line.Words is not null)
-                {
-                    stillPresent = true;
-                    break;
-                }
-            }
-            if (!stillPresent)
-                CloseCard();
+            if (line.CueIndex == cueIndex && line.Words is not null)
+                return line;
         }
+        if (referenceLine is { } refLine && refLine.CueIndex == cueIndex && refLine.Words is not null)
+            return refLine;
+        return null;
     }
 
     public void OnPausedChanged(bool paused) => isPaused = paused;
@@ -224,15 +273,11 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
     {
         if (disposed || Card is null || currentCardTarget is not { } t)
             return;
-        foreach (var line in currentLines)
+        if (FindLine(t.CueIndex) is { } line)
         {
-            if (line.CueIndex == t.CueIndex && line.Words is not null)
-            {
-                var lineLookup = ForLine(line);
-                if (lineLookup is not null && t.UnitIndex < lineLookup.Analysis.Units.Count)
-                    Card = BuildCard(line, lineLookup.Analysis, t.UnitIndex);
-                return;
-            }
+            var lineLookup = ForLine(line);
+            if (lineLookup is not null && t.UnitIndex < lineLookup.Analysis.Units.Count)
+                Card = BuildCard(line, lineLookup.Analysis, t.UnitIndex);
         }
     }
 
@@ -277,32 +322,21 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     private WordSpan? SpanOf((int CueIndex, int UnitIndex) t)
     {
-        foreach (var line in currentLines)
-        {
-            if (line.CueIndex != t.CueIndex || line.Words is null)
-                continue;
-            if (ForLine(line)?.Analysis.Units is { } units && t.UnitIndex < units.Count)
-                return new WordSpan(t.CueIndex, units[t.UnitIndex].FirstWord, units[t.UnitIndex].LastWord);
+        if (FindLine(t.CueIndex) is not { } line)
             return null;
-        }
+        if (ForLine(line)?.Analysis.Units is { } units && t.UnitIndex < units.Count)
+            return new WordSpan(t.CueIndex, units[t.UnitIndex].FirstWord, units[t.UnitIndex].LastWord);
         return null;
     }
 
     private (int CueIndex, int UnitIndex)? ResolveTarget(WordRef? word)
     {
-        if (word is not { } wr)
+        if (word is not { } wr || FindLine(wr.CueIndex) is not { } line)
             return null;
 
-        foreach (var line in currentLines)
-        {
-            if (line.CueIndex == wr.CueIndex && line.Words is not null)
-            {
-                var lookup = ForLine(line);
-                if (lookup?.Analysis.UnitIndexOfWord(wr.WordIndex) is { } unitIndex)
-                    return (wr.CueIndex, unitIndex);
-                return null;
-            }
-        }
+        var lookup = ForLine(line);
+        if (lookup?.Analysis.UnitIndexOfWord(wr.WordIndex) is { } unitIndex)
+            return (wr.CueIndex, unitIndex);
         return null;
     }
 
@@ -318,16 +352,7 @@ public sealed partial class PlayerLookup : ObservableObject, IDisposable
 
     private void OpenCard((int CueIndex, int UnitIndex) t, long startedAt)
     {
-        SubtitleLine? line = null;
-        foreach (var candidate in currentLines)
-        {
-            if (candidate.CueIndex == t.CueIndex && candidate.Words is not null)
-            {
-                line = candidate;
-                break;
-            }
-        }
-        if (line is null)
+        if (FindLine(t.CueIndex) is not { } line)
             return;
 
         var lineLookup = ForLine(line);

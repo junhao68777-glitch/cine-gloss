@@ -295,7 +295,7 @@ internal sealed class AndroidLexicon
 
 **失败与回滚：** 修复后重跑本任务检查。CI 上生成词典失败时，在 T08 开 PR 后修复。
 
-**结果：** 已完成，待填提交 SHA。新增 `PackedLexiconInstaller`、`New-DictAsset.ps1`、`AndroidLexicon`（含 `cg_dict=slow` 自检），更新 csproj、DI、启动入口与 CI 缓存。`Infrastructure.Tests` 335 通过/0 失败（`PackedLexiconInstallerTests` 5/5），`New-DictAsset.ps1` 两次运行命中 `cached`；安卓双构建 0 警告，正式包 `35964966` 字节（较 T01 增 `21096201` 字节，`assets/dict/dict.bin` 原样存储）。未上机验证首次解压与慢速中断恢复（T08）。
+**结果：** `8ff7618`。新增 `PackedLexiconInstaller`、`New-DictAsset.ps1`、`AndroidLexicon`（含 `cg_dict=slow` 自检），更新 csproj、DI、启动入口与 CI 缓存。`Infrastructure.Tests` 335 通过/0 失败（`PackedLexiconInstallerTests` 5/5），`New-DictAsset.ps1` 两次运行命中 `cached`；安卓双构建 0 警告，正式包 `35964966` 字节（较 T01 增 `21096201` 字节，`assets/dict/dict.bin` 原样存储）。未上机验证首次解压与慢速中断恢复（T08）。
 
 ### 实施步骤
 
@@ -348,11 +348,11 @@ public bool LookupIncludesReferenceCue { get; set; }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。新增 `WordHitAreas.FindNearest`、`PlayerLookup` 词典稍后就绪（`LexiconAvailability`/`SetLexicon`/`UnavailableText`）与参考句支持（`OnReferenceLineChanged`，换轨同时清两边旧句）、`PlayerViewModel.LookupIncludesReferenceCue`。`CineGloss.slnx` 构建 0 警告，`Core.Tests` 501/501、`Presentation.Tests` 521/521 全部通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：最近单词的测试和实现**：
+- [x] **步骤 1：最近单词的测试和实现**：
 
 ```csharp
 private static readonly CursorBox[] TwoLines = [new(0, 0, 40, 20), new(60, 0, 100, 20), new(0, 30, 50, 50)];
@@ -372,17 +372,17 @@ public void Touch_takes_nearest_word_on_nearest_line(double x, double y, int? ex
 
   按 `Build` 同样的规则分行；先取上下距离最小且不超过 `tolerance` 的行，再在行内按间隙中点取单词，行首行尾外放宽 `tolerance`。空列表返回 `null`。
 
-- [ ] **步骤 2：参考句和稍后就绪的测试**：
+- [x] **步骤 2：参考句和稍后就绪的测试**：
   - `Reference_line_answers_between_cues`：`OnReferenceLineChanged(Line0)`、`OnLinesChanged([])` 后，`OpenAt(new WordRef(0, 1))` 为真；再来一次 `OnLinesChanged([])`，卡片还在；`OnReferenceLineChanged(Line1)` 后卡片关闭。
   - `Reference_line_change_keeps_card_of_visible_cue`：`CurrentLines` 仍有该句时，参考句先变，卡片不关。
   - `Reference_line_on_new_track_drops_cached_analysis`：同一个序号 0，先用 `trackId "a"` 的 `Line0` 查过，再传 `trackId "b"`、文字为 `"The throne"` 的句子，`OpenAt(new WordRef(0, 1))` 的 `Headword` 是 `throne`。
   - `Lexicon_arriving_later_enables_lookup`：`lexiconPending: true` 时 `Availability` 为 `Preparing`、`OpenAt` 返回假；`SetLexicon` 后触发 `MarksChanged`，`OpenAt` 返回真。
   - ViewModel：`Preparing_dictionary_shows_no_toast`；`Reference_cue_reaches_lookup_only_when_enabled`（打开开关后，两句之间能对上一句开卡；默认时不能）。
-- [ ] **步骤 3：实现**：
+- [x] **步骤 3：实现**：
   - `PlayerLookup` 找句子统一走一个私有方法：先 `currentLines`，再参考句。判断卡片所属句子是否还在时同样如此。换轨的清理由 `OnLinesChanged` 和 `OnReferenceLineChanged` 共用。
   - `PlayerViewModel` 在 `CurrentListIndex`、`ListItems`、`IsOriginalAssStyle` 变化和开关改变时，把 `ListItems[CurrentListIndex].Line` 交给 `OnReferenceLineChanged`；开关关闭、只显示的中文轨、原样样式或没有当前句时传 `null`。
   - 词典提示只在 `Missing` 时出现，文案用 `UnavailableText`，为空时仍是“没有找到词典文件，查词不可用”。
-- [ ] **步骤 4：检查并提交**：构建 `CineGloss.slnx`，运行 `CineGloss.Core.Tests` 和 `CineGloss.Presentation.Tests`，全部通过。
+- [x] **步骤 4：检查并提交**：构建 `CineGloss.slnx`，运行 `CineGloss.Core.Tests` 和 `CineGloss.Presentation.Tests`，全部通过。
 
 ## T04：单词绘制和点中
 
