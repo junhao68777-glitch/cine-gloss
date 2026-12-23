@@ -12,12 +12,14 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
     IWatchHistoryRepository history, ISettingsStore settings, IClock clock, IPlaybackReporter reporter)
 {
     private EventHandler<ServerNotice>? noticeHandler;
+    private CancellationTokenSource? openCts;
 
     public PlayerViewModel? Current { get; private set; }
     public Media3PlaybackEngine? Engine { get; private set; }
     public PlayerSession? Session { get; private set; }
+    public Task Opening { get; private set; } = Task.CompletedTask;
 
-    public Task OpenAsync(PlayerSession session) => OnMainThreadAsync(async () =>
+    public Task BeginAsync(PlayerSession session) => OnMainThreadAsync(async () =>
     {
         await CloseCurrentAsync();
         var engine = new Media3PlaybackEngine(context, dispatcher, timers, log);
@@ -43,9 +45,13 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
                 };
                 reporter.Notice += noticeHandler;
             }
+            var cts = new CancellationTokenSource();
+            openCts = cts;
             Session = session;
             Current = viewModel;
-            await viewModel.OpenAsync(CancellationToken.None);
+            var openTask = RunOpenAsync(viewModel, cts);
+            Opening = openTask;
+            _ = openTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
         catch
         {
@@ -55,10 +61,29 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         }
     });
 
+    private async Task RunOpenAsync(PlayerViewModel viewModel, CancellationTokenSource cts)
+    {
+        try
+        {
+            await viewModel.OpenAsync(cts.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(openCts, cts))
+                openCts = null;
+            cts.Dispose();
+        }
+    }
+
     public Task CloseAsync() => OnMainThreadAsync(CloseCurrentAsync);
 
     private async Task CloseCurrentAsync()
     {
+        if (openCts is { } cts)
+        {
+            openCts = null;
+            cts.Cancel();
+        }
         var viewModel = Current;
         var engine = Engine;
         if (noticeHandler is not null)
@@ -69,6 +94,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         Current = null;
         Engine = null;
         Session = null;
+        Opening = Task.CompletedTask;
         try
         {
             if (viewModel is not null)

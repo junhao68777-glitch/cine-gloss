@@ -13,6 +13,8 @@ internal sealed class LandscapeControls : LinearLayout
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
+    private readonly FrameLayout row;
+    private bool opening;
 
     public LandscapeControls(Context context, PlayerActivity activity, PlayerViewModel model) : base(context)
     {
@@ -26,7 +28,7 @@ internal sealed class LandscapeControls : LinearLayout
         AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
         AddView(new Space(context), new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 
-        var row = new FrameLayout(context);
+        row = new FrameLayout(context);
         var options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         audio = new PlaybackIconButton(context, 48, 22);
         audio.SetIcon(Resource.Drawable.ic_cc, "音轨");
@@ -44,11 +46,21 @@ internal sealed class LandscapeControls : LinearLayout
         AddView(row, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 48)));
     }
 
+    public void SetOpening(bool value)
+    {
+        opening = value;
+        progress.SetOpening(value);
+        row.Alpha = value ? 0.35f : 1f;
+        play.Enabled = !value;
+        speed.Enabled = !value;
+        audio.Enabled = !value;
+    }
+
     public void Update(PlayerViewModel model)
     {
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
-        audio.Enabled = model.AudioTracks.Count > 0;
+        audio.Enabled = !opening && model.AudioTracks.Count > 0;
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
     }
 }

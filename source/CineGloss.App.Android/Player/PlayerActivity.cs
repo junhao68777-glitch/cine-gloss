@@ -67,6 +67,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private LevelIndicator volume = null!;
     private TextView seekPreview = null!;
     private TextView playerToast = null!;
+    private OpeningView openingView = null!;
+    private bool opening;
+    private bool errorShown;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -117,6 +120,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         video.AddView(bottomShade, new FrameLayout.LayoutParams(-1, Dp(170), GravityFlags.Bottom));
         buffering = new Ui.Controls.Spinner(this) { Visibility = ViewStates.Gone };
         video.AddView(buffering, new FrameLayout.LayoutParams(Dp(Dimens.SpinnerSize), Dp(Dimens.SpinnerSize), GravityFlags.Center));
+        openingView = new OpeningView(this, timers);
+        video.AddView(openingView, new FrameLayout.LayoutParams(-1, -1));
 
         top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         top.SetGravity(GravityFlags.CenterVertical);
@@ -180,7 +185,61 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         ApplyOrientation(Resources!.Configuration!.Orientation);
         root.Post(orientation.FollowDevice);
         if (engine.ErrorMessage is { } failure)
+        {
+            ApplyOpening(false);
             ShowError(failure);
+        }
+        else if (!host.Opening.IsCompletedSuccessfully)
+        {
+            ApplyOpening(true);
+            _ = ObserveOpeningAsync(host.Opening);
+        }
+        else
+        {
+            ApplyOpening(false);
+        }
+    }
+
+    private void ApplyOpening(bool value)
+    {
+        opening = value;
+        gestures.Enabled = !value;
+        fullscreen.Enabled = !value;
+        fullscreen.Alpha = value ? 0.35f : 1f;
+        landscapeControls.SetOpening(value);
+        portraitControls.SetOpening(value);
+        if (value)
+        {
+            buffering.Visibility = ViewStates.Gone;
+            openingView.Show();
+            hideTimer.Stop();
+            SetControlsVisible(true);
+        }
+        else
+        {
+            openingView.Hide();
+        }
+    }
+
+    private async Task ObserveOpeningAsync(Task openTask)
+    {
+        try
+        {
+            await openTask;
+            if (closing || IsDestroyed || model is null)
+                return;
+            ApplyOpening(false);
+            Render();
+            ShowControls();
+        }
+        catch (PlaybackOpenException error)
+        {
+            if (closing || IsDestroyed)
+                return;
+            openingView.Hide();
+            ShowError(error.Message);
+        }
+        catch (System.OperationCanceledException) { }
     }
 
     protected override void OnStart()
@@ -265,12 +324,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     public void ShowControls()
     {
         SetControlsVisible(true);
-        if (menu is null)
+        if (!opening && menu is null)
             hideTimer.Start();
     }
 
     private void ToggleControls()
     {
+        if (opening)
+            return;
         if (controlsVisible)
         {
             hideTimer.Stop();
@@ -308,7 +369,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void TogglePlay()
     {
-        if (model is not { ConnectionPhase: ReconnectPhase.Connected } current)
+        if (opening || model is not { ConnectionPhase: ReconnectPhase.Connected } current)
             return;
 
         if (engine.CurrentState.IsEnded)
@@ -487,7 +548,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     void IObserver<PlaybackState>.OnNext(PlaybackState state)
     {
         pausePolicy.Update(state);
-        buffering.Visibility = state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected
+        buffering.Visibility = !opening && state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected
             ? ViewStates.Visible : ViewStates.Gone;
     }
     void IObserver<PlaybackState>.OnError(Exception error) { }
@@ -495,8 +556,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     private void ShowError(string message)
     {
-        if (closing)
+        if (closing || errorShown)
             return;
+        errorShown = true;
 
         var dialog = new Ui.Controls.Dialog(this);
         dialog.SetContent(message, string.Empty);
@@ -539,6 +601,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             gestures.Release();
             brightness.Release();
             volume.Release();
+            openingView.Release();
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
             engine.VideoSizeChanged -= video.SetVideoSize;

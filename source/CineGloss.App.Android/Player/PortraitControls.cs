@@ -13,6 +13,9 @@ internal sealed class PortraitControls : LinearLayout
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
+    private readonly LinearLayout options;
+    private readonly FrameLayout bar;
+    private bool opening;
 
     public PortraitControls(Context context, PlayerActivity activity, PlayerViewModel model, string title, string? episode) : base(context)
     {
@@ -24,7 +27,7 @@ internal sealed class PortraitControls : LinearLayout
         under.AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
         under.AddView(new Space(context), new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 
-        var options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        options = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         options.SetGravity(GravityFlags.Right);
         audio = new PlaybackIconButton(context, 48, 22);
         audio.SetIcon(Resource.Drawable.ic_cc, "音轨");
@@ -47,7 +50,7 @@ internal sealed class PortraitControls : LinearLayout
         AddView(headings, new LayoutParams(LayoutParams.MatchParent, 0, 1));
 
         AddDivider(context);
-        var bar = new FrameLayout(context);
+        bar = new FrameLayout(context);
         bar.SetBackgroundColor(Palette.RaisedBackground);
         bar.SetPadding(Dimens.Dp(context, 14), Dimens.Dp(context, 8), Dimens.Dp(context, 14), Dimens.Dp(context, 18));
         play = new PlaybackIconButton(context, 56, 28, filled: true);
@@ -63,11 +66,22 @@ internal sealed class PortraitControls : LinearLayout
         AddView(divider, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 1)));
     }
 
+    public void SetOpening(bool value)
+    {
+        opening = value;
+        progress.SetOpening(value);
+        options.Alpha = value ? 0.35f : 1f;
+        bar.Alpha = value ? 0.35f : 1f;
+        play.Enabled = !value;
+        speed.Enabled = !value;
+        audio.Enabled = !value;
+    }
+
     public void Update(PlayerViewModel model)
     {
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
-        audio.Enabled = model.AudioTracks.Count > 0;
+        audio.Enabled = !opening && model.AudioTracks.Count > 0;
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
     }
 }

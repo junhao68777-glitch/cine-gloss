@@ -154,15 +154,15 @@ internal sealed class AppServices : IDisposable
                 if (activity.IsFinishing || activity.IsDestroyed)
                     return;
 
-                await host.OpenAsync(ready.Session);
+                await host.BeginAsync(ready.Session);
                 if (activity.IsFinishing || activity.IsDestroyed)
                 {
                     await host.CloseAsync();
                     return;
                 }
 
-                if (audioIndex is { } index && index >= 0 && host.Current is { } model && index < model.AudioTracks.Count)
-                    model.SelectAudioTrack(model.AudioTracks[index].Id);
+                if (audioIndex is { } index && index >= 0 && host.Current is { } model)
+                    _ = SelectAudioAfterOpenAsync(host, model, index);
 
                 using var intent = new Intent(activity, typeof(PlayerActivity));
                 intent.PutExtra("media_path", path);
@@ -246,6 +246,23 @@ internal sealed class AppServices : IDisposable
     }
 
     public void Dispose() => provider.Dispose();
+
+    private async Task SelectAudioAfterOpenAsync(PlayerHost host, Presentation.Player.PlayerViewModel model, int index)
+    {
+        try
+        {
+            await host.Opening;
+        }
+        catch
+        {
+            return;
+        }
+        Get<IUiDispatcher>().Post(() =>
+        {
+            if (host.Current == model && index < model.AudioTracks.Count)
+                model.SelectAudioTrack(model.AudioTracks[index].Id);
+        });
+    }
 
     private static MediaBrowserClientOptions CreateClientOptions(ISettingsStore settings)
     {

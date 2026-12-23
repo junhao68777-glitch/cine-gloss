@@ -48,6 +48,7 @@ internal sealed class PlaybackProgress : LinearLayout
     private readonly TextView remaining;
     private readonly SeekBar seek;
     private bool dragging;
+    private bool opening;
 
     public PlaybackProgress(Context context, PlayerViewModel model, Action interacted) : base(context)
     {
@@ -80,8 +81,27 @@ internal sealed class PlaybackProgress : LinearLayout
         AddView(remaining);
     }
 
+    public void SetOpening(bool value)
+    {
+        opening = value;
+        if (opening)
+        {
+            time.Text = "--:--";
+            remaining.Text = "--:--";
+            seek.Enabled = false;
+            seek.Progress = 0;
+            seek.Thumb?.SetAlpha(0);
+        }
+        else
+        {
+            seek.Thumb?.SetAlpha(255);
+        }
+    }
+
     public void Update(PlayerViewModel model)
     {
+        if (opening)
+            return;
         time.Text = model.PositionText;
         remaining.Text = model.RemainingText;
         seek.Enabled = model.Duration > TimeSpan.Zero;

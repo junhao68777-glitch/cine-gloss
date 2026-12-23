@@ -290,7 +290,7 @@
 
 **失败与回滚：** `PlayerMessage` 的 .NET 绑定不能用（编译不过或运行时抛异常）时，改为循环期间每 15 ms 检查一次 `CurrentPosition` 的主线程计时器，其余不变，在“结果”里写明。
 
-**结果：** 未完成
+**结果：** 完成（`bceeb9d`）：`Media3PlaybackEngine` 补时间起点、循环、`CanSeek` 和首次打开状态；`PlayerMessage` 绑定可用；两种构建 0 警告 0 错误。
 
 ### 实施步骤
 
@@ -315,7 +315,7 @@
 **Files：**
 
 - Create：`source/CineGloss.App.Android/Player/OpeningView.cs`
-- Modify：`Playback/PlayerHost.cs`、`AppServices.cs`、`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/PlaybackControls.cs`
+- Modify：`Playback/PlayerHost.cs`、`AppServices.cs`、`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/PlaybackControls.cs`、`Player/GestureLayer.cs`
 - Test：编译
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
@@ -331,10 +331,10 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：宿主**：把 `OpenAsync` 拆成 `BeginAsync` 和 `Opening`。打开用一个可取消的令牌，`CloseAsync` 先取消它再释放。打开失败时保留会话，等页面关闭时释放，这样页面还能显示片名。`Opening` 的异常必须有人观察，不留下未观察异常。
-- [ ] **步骤 2：入口**：`OpenPlaybackAsync` 在 `BeginAsync` 后启动 `PlayerActivity`；自检参数 `cg_audio` 改为 `Opening` 成功后再选轨。
-- [ ] **步骤 3：页面**：`OpeningView` 按原型 `.opening`：转圈加文字，8 秒后换文字。打开中隐藏缓冲转圈，手势层不响应，控制栏不自动隐藏。`Opening` 失败时调用 `ShowError`。
-- [ ] **步骤 4：编译并提交**：两种构建都成功。
+- [x] **步骤 1：宿主**：把 `OpenAsync` 拆成 `BeginAsync` 和 `Opening`。打开用一个可取消的令牌，`CloseAsync` 先取消它再释放。打开失败时保留会话，等页面关闭时释放，这样页面还能显示片名。`Opening` 的异常必须有人观察，不留下未观察异常。
+- [x] **步骤 2：入口**：`OpenPlaybackAsync` 在 `BeginAsync` 后启动 `PlayerActivity`；自检参数 `cg_audio` 改为 `Opening` 成功后再选轨。
+- [x] **步骤 3：页面**：`OpeningView` 按原型 `.opening`：转圈加文字，8 秒后换文字。打开中隐藏缓冲转圈，手势层不响应，控制栏不自动隐藏。`Opening` 失败时调用 `ShowError`。
+- [x] **步骤 4：编译并提交**：两种构建都成功。
 
 ## T04：字幕接入、状态和菜单
 

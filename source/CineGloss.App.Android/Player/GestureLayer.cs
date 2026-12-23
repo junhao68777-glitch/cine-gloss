@@ -57,7 +57,7 @@ internal sealed class GestureLayer : View
 
     public override bool OnTouchEvent(MotionEvent? motion)
     {
-        if (motion is null)
+        if (motion is null || !Enabled)
             return false;
         var time = motion.EventTime;
         if (motion.ActionMasked == MotionEventActions.Down)
