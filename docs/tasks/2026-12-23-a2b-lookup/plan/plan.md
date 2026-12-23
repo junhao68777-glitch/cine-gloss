@@ -483,7 +483,7 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 已完成，待填提交 SHA。新增 `SubtitlePanel`（手机 342/平板 380 dp、固定 15/14、无词标记/点词、滑入 200 ms）、`ControlBarRow`（左中右防重叠布局）、`LandscapeControls.SetPanelOpen` 和画面让位接线。安卓双构建 0 警告。未上机验证面板开合与尺寸测量（T08）。
+**结果：** `35a8c2d`。新增 `SubtitlePanel`（手机 342/平板 380 dp、固定 15/14、无词标记/点词、滑入 200 ms）、`ControlBarRow`（左中右防重叠布局）、`LandscapeControls.SetPanelOpen` 和画面让位接线。安卓双构建 0 警告。未上机验证面板开合与尺寸测量（T08）。
 
 ### 实施步骤
 
@@ -514,19 +514,19 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 按步骤 5 的判定表。还原时只处理本任务改过的文件：已跟踪的用 `git restore` 逐个指定路径，新建的逐个删除；再跑一次安卓两种构建。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。**结论：OpenGL 模式两台设备全部通过**（未再试 Canvas）。新增 `AssBridge.java`、`AssPlayback.cs`，改用 `SetVideoSurfaceHolder`、暂停跳句重画 3 次、`TrackMenu` 内封 ASS 样式分段按钮；登记 `THIRD-PARTY-NOTICES.md`。9 个时间点中心误差 X≤0.31%、Y≤1.46%（Georgia 0.04%/0.07%），淡入淡出 35.25s(`167.3`) vs 37.5s(`319.3`)；切换/横竖切/重进各 5 次无崩溃；S07E04 1 分钟 `dropped=0 rebuffers=0`、首帧 592 ms（平板）/718 ms（K70）；安卓双构建 0 警告，正式包 `38554119` 字节（较 T02 增 `2589153` 字节 ≤5 MB）。偏差：因 .NET Android CPM 验证 bug，`CineGloss.App.Android.csproj` 关闭了 CPM 并显式指定包版本；样片未嵌入字体 `Arial` 回退字形空格偏窄（内封 Georgia 正常）；S07E04 为 DV（平板 `dataspace=UNKNOWN (0)`、K70 `0x10ca0000`），HDR10 PQ 待 T08 核对或记未变。
 
 ### 实施步骤
 
-- [ ] **步骤 1：样片**：从 `E:\watch\tmp\worktrees\android-a0-probe\tmp\a0-media\` 复制 `ass-probe.ass`、`ass-probe.mkv` 和 9 张 `ass-reference-*.png` 到共用目录。用 `mkvmerge` 把字幕轨语言标成英语（保留字体附件），输出为 `Assprobe Sample (2026).mkv`，放进电影库并触发扫描。样片每 5 秒一句，依次是：默认、置顶、固定位置、黄色、斜体、旋转 15°、Georgia、淡入淡出。
-- [ ] **步骤 2：桥接**：按规格依据 A 列出的调用在 Java 里组装，保留引擎现有的 `LoadControl`、认证头和 FFmpeg 音频渲染器。C# 用构建生成的绑定调用；绑定不可用而改用 `JNIEnv` 时，不释放 `FindClass` 的结果，构造出的对象按局部引用转移。`SubtitleView` 由引擎持有，播放页把它放在画面上方、和视频同样大小，页面销毁时取下。
-- [ ] **步骤 3：引擎**：画面改用 `SetVideoSurfaceHolder`，保留“销毁回调返回前已放开画面”的规则。字幕轨也填 `SourceId`。`SetEngineSubtitle` 显示时启用并选中该轨，隐藏时停用字幕类型。暂停时跳转、切换原样、画面尺寸变化后调用 `redraw`。
-- [ ] **步骤 4：上机判定**：自检参数 `cg_ass=gl` 或 `canvas` 选择方式，字幕就绪后切到原样。两台设备横屏各做：
+- [x] **步骤 1：样片**：从 `E:\watch\tmp\worktrees\android-a0-probe\tmp\a0-media\` 复制 `ass-probe.ass`、`ass-probe.mkv` 和 9 张 `ass-reference-*.png` 到共用目录。用 `mkvmerge` 把字幕轨语言标成英语（保留字体附件），输出为 `Assprobe Sample (2026).mkv`，放进电影库并触发扫描。样片每 5 秒一句，依次是：默认、置顶、固定位置、黄色、斜体、旋转 15°、Georgia、淡入淡出。
+- [x] **步骤 2：桥接**：按规格依据 A 列出的调用在 Java 里组装，保留引擎现有的 `LoadControl`、认证头和 FFmpeg 音频渲染器。C# 用构建生成的绑定调用；绑定不可用而改用 `JNIEnv` 时，不释放 `FindClass` 的结果，构造出的对象按局部引用转移。`SubtitleView` 由引擎持有，播放页把它放在画面上方、和视频同样大小，页面销毁时取下。
+- [x] **步骤 3：引擎**：画面改用 `SetVideoSurfaceHolder`，保留“销毁回调返回前已放开画面”的规则。字幕轨也填 `SourceId`。`SetEngineSubtitle` 显示时启用并选中该轨，隐藏时停用字幕类型。暂停时跳转、切换原样、画面尺寸变化后调用 `redraw`。
+- [x] **步骤 4：上机判定**：自检参数 `cg_ass=gl` 或 `canvas` 选择方式，字幕就绪后切到原样。两台设备横屏各做：
   1. 从 2.0 秒播放到 2.5 秒暂停截图；其余 8 个位置（7.5、12.5、17.5、22.5、27.5、32.5、35.25、37.5 秒）在暂停状态下直接跳转，等 1 秒截图。和参考图左右拼接对照。
   2. 位置：字幕外框中心与参考图相差不超过画面高度的 3%。样式：黄色、斜体、旋转、衬线字体都看得出；35.25 秒比 37.5 秒明显更透明。
   3. 原样和学习来回切 5 次、横竖切换 5 次、退出重进 5 次，没有崩溃，没有残留字幕。
   4. 播放 S07E04 1 分钟：`dropped=0`，视频层仍是 PQ，首帧时间不比改动前慢 1 秒以上。
-- [ ] **步骤 5：按表处理**：每种方式最多 3 轮“修改、构建、上机”。
+- [x] **步骤 5：按表处理**：每种方式最多 3 轮“修改、构建、上机”。
 
   | 结果 | 处理 |
   | --- | --- |
@@ -534,8 +534,8 @@ internal bool OpenWord(WordRef word);
   | OpenGL 有一台不通过，Canvas 两台都通过 | 采用 Canvas，做步骤 6 |
   | 两种都不通过，或依赖装不上、桥接编译不过 | 还原，不提交代码，记下每种方式在哪一项失败，跳过步骤 6 |
 
-- [ ] **步骤 6（仅通过时）：正式接入**：选中内封 ASS 轨时，字幕菜单最下面加“ASS 字幕样式”和分段按钮“学习 / 原样”，调用 `ToggleOriginalAssStyle`，选择由现有的 `SubtitleChoice` 保存。去掉选择方式的自检参数。`THIRD-PARTY-NOTICES.md` 登记 libass-android 和它带的原生库（libass、FreeType、FriBidi、HarfBuzz、Fontconfig 等，以 AAR 实际内容和上游构建脚本为准）；其中有不允许随包分发的许可证时按不通过处理。安装包增加不超过 5 MB。
-- [ ] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
+- [x] **步骤 6（仅通过时）：正式接入**：选中内封 ASS 轨时，字幕菜单最下面加“ASS 字幕样式”和分段按钮“学习 / 原样”，调用 `ToggleOriginalAssStyle`，选择由现有的 `SubtitleChoice` 保存。去掉选择方式的自检参数。`THIRD-PARTY-NOTICES.md` 登记 libass-android 和它带的原生库（libass、FreeType、FriBidi、HarfBuzz、Fontconfig 等，以 AAR 实际内容和上游构建脚本为准）；其中有不允许随包分发的许可证时按不通过处理。安装包增加不超过 5 MB。
+- [x] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
 
 ## T08：集成检查与文档登记
 

@@ -42,7 +42,9 @@ internal static class Media3Tracks
                     (format.SelectionFlags & C.SelectionFlagDefault) != 0,
                     (format.SelectionFlags & C.SelectionFlagForced) != 0, false, group.IsTrackSelected(trackIndex))
                 {
-                    SourceId = kind == MediaTrackKind.Audio ? MediaTrackOrder.ParseSourceId(format.Id) : null
+                    SourceId = kind is MediaTrackKind.Audio or MediaTrackKind.Subtitle
+                        ? MediaTrackOrder.ParseSourceId(format.Id)
+                        : null
                 });
             }
         }
@@ -67,6 +69,37 @@ internal static class Media3Tracks
             player.TrackSelectionParameters = builder.Build();
         }
         return true;
+    }
+
+    public static bool SelectSubtitle(IExoPlayer player, string? id, bool visible)
+    {
+        if (player.TrackSelectionParameters?.BuildUpon() is not { } builder)
+            return false;
+
+        using (builder)
+        {
+            if (!visible || string.IsNullOrEmpty(id))
+            {
+                builder.SetTrackTypeDisabled(C.TrackTypeText, true);
+                player.TrackSelectionParameters = builder.Build();
+                return true;
+            }
+
+            var separator = id.IndexOf(':');
+            if (separator < 0 ||
+                !int.TryParse(id.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out var groupIndex) ||
+                !int.TryParse(id.AsSpan(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var trackIndex) ||
+                GroupAt(player.CurrentTracks, groupIndex) is not { } group ||
+                group.Type != C.TrackTypeText || trackIndex >= group.Length ||
+                group.MediaTrackGroup is not { } trackGroup)
+                return false;
+
+            using var selection = new TrackSelectionOverride(trackGroup, trackIndex);
+            builder.SetTrackTypeDisabled(C.TrackTypeText, false);
+            builder.SetOverrideForType(selection);
+            player.TrackSelectionParameters = builder.Build();
+            return true;
+        }
     }
 
     private static Tracks.Group? GroupAt(Tracks? tracks, int index)

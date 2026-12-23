@@ -139,6 +139,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 - Media3 1.11.1、Media3 FFmpeg 解码模块和其他 AndroidX 程序库采用 Apache License 2.0。许可证见 [AndroidX Media3 源码](https://github.com/androidx/media/blob/8c6678b657ede1e7883fc164ef73ed483c7796c3/LICENSE)。
 - Media3 FFmpeg 解码模块中的 FFmpeg 固定在提交 [573f2b81ebd97da81def2ba762e81b0328547004](https://github.com/FFmpeg/FFmpeg/tree/573f2b81ebd97da81def2ba762e81b0328547004)，启用 DTS 和 TrueHD 解码，采用 LGPL 2.1 或更高版本。构建配置、许可全文和对应源码见 [安卓音频扩展预发布版本](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/deps-media3-ffmpeg-1.11.1-r1)。
+- libass-android（`io.github.peerless2012:ass-media`、`io.github.peerless2012:ass-kt` 0.6.0-rc01）：<https://github.com/peerless2012/libass-android>，采用 MIT 许可证（全文见第 7 节）。其随附的原生库 `libass.so`（动态链接形式）包含以下组件：
+  - libass：ISC 许可证
+  - FreeType：FreeType License（FTL）
+  - FriBidi：LGPL 2.1 或更高版本
+  - HarfBuzz：MIT 许可证
+  - Fontconfig：MIT / X11 式许可证
+  - Expat：MIT 许可证
+  - Android NDK `libc++_shared.so`：Apache-2.0（含 LLVM 例外）
 
 ## 7. MIT 许可证全文
 

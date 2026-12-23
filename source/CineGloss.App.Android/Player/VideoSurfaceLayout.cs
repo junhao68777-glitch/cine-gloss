@@ -9,6 +9,7 @@ namespace CineGloss.App.Android.Player;
 internal sealed class VideoSurfaceLayout : FrameLayout
 {
     private readonly SurfaceView surface;
+    private readonly View? assView;
     private readonly SurfaceCallback callback;
     private double aspect = 16d / 9;
 
@@ -17,6 +18,10 @@ internal sealed class VideoSurfaceLayout : FrameLayout
         SetBackgroundColor(Palette.Black);
         surface = new SurfaceView(context);
         AddView(surface, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
+        assView = engine.AssSubtitleView;
+        if (assView.Parent is ViewGroup parent)
+            parent.RemoveView(assView);
+        AddView(assView, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
         callback = new SurfaceCallback(engine);
         surface.Holder!.AddCallback(callback);
         var (width, height, pixelRatio) = engine.VideoSize;
@@ -42,6 +47,8 @@ internal sealed class VideoSurfaceLayout : FrameLayout
         callback.Detach();
         surface.Holder?.RemoveCallback(callback);
         callback.Dispose();
+        if (assView is not null && assView.Parent == this)
+            RemoveView(assView);
     }
 
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
@@ -53,8 +60,10 @@ internal sealed class VideoSurfaceLayout : FrameLayout
 
         var videoWidth = Math.Min(width, (int)Math.Round(height * aspect));
         var videoHeight = Math.Min(height, (int)Math.Round(width / aspect));
-        surface.Measure(MeasureSpec.MakeMeasureSpec(videoWidth, MeasureSpecMode.Exactly),
-            MeasureSpec.MakeMeasureSpec(videoHeight, MeasureSpecMode.Exactly));
+        var vwSpec = MeasureSpec.MakeMeasureSpec(videoWidth, MeasureSpecMode.Exactly);
+        var vhSpec = MeasureSpec.MakeMeasureSpec(videoHeight, MeasureSpecMode.Exactly);
+        surface.Measure(vwSpec, vhSpec);
+        assView?.Measure(vwSpec, vhSpec);
     }
 
     private sealed class SurfaceCallback(Media3PlaybackEngine engine) : Java.Lang.Object, ISurfaceHolderCallback
@@ -63,7 +72,7 @@ internal sealed class VideoSurfaceLayout : FrameLayout
 
         public void SurfaceCreated(ISurfaceHolder holder)
         {
-            engine.AttachSurface(holder.Surface);
+            engine.AttachSurfaceHolder(holder);
             attached = true;
         }
 
@@ -74,7 +83,7 @@ internal sealed class VideoSurfaceLayout : FrameLayout
         {
             if (!attached)
                 return;
-            engine.AttachSurface(null);
+            engine.AttachSurfaceHolder(null);
             attached = false;
         }
     }

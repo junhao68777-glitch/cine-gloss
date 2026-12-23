@@ -5,6 +5,7 @@ using AndroidX.Media3.Common;
 using AndroidX.Media3.DataSource;
 using AndroidX.Media3.ExoPlayer;
 using AndroidX.Media3.ExoPlayer.Source;
+using CineGloss.App.Android.Playback.Ass;
 using CineGloss.Core.Abstractions;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Core.Playback;
@@ -21,12 +22,14 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     private readonly IUiDispatcher dispatcher;
     private readonly IAppLog log;
     private readonly DefaultHttpDataSource.Factory httpFactory = new();
+    private readonly AssPlayback ass;
     private readonly IExoPlayer player;
     private readonly Listener listener;
     private readonly PlaybackStats stats;
     private readonly ITimer positionTimer;
     private readonly StateFeed state;
     private IReadOnlyList<MediaTrack> tracks = [];
+    private string? selectedSubtitleTrackId;
     private TaskCompletionSource? pendingOpen;
     private string? manualAudioTrack;
     private bool choseAudio;
@@ -54,15 +57,12 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         using var renderers = new DefaultRenderersFactory(context);
         renderers.SetExtensionRendererMode(DefaultRenderersFactory.ExtensionRendererModeOn);
         using var dataSource = new DefaultDataSource.Factory(context, httpFactory);
-        using var mediaSource = new DefaultMediaSourceFactory(dataSource);
         using var loadControlBuilder = new DefaultLoadControl.Builder();
         loadControlBuilder.SetBufferDurationsMs(30_000, 50_000, 500, 2_000);
         loadControlBuilder.SetBackBuffer(10_000, true);
-        using var loadControl = loadControlBuilder.Build();
-        using var builder = new ExoPlayerBuilder(context, renderers);
-        builder.SetMediaSourceFactory(mediaSource);
-        builder.SetLoadControl(loadControl);
-        player = builder.Build() ?? throw new InvalidOperationException("Could not create ExoPlayer.");
+        using var loadControl = loadControlBuilder.Build() ?? throw new InvalidOperationException("Could not create LoadControl.");
+        ass = AssPlayback.Create(context, AssRenderMode.OpenGl, dataSource, renderers, loadControl);
+        player = ass.Player;
 
         using var audioBuilder = new AudioAttributes.Builder();
         audioBuilder.SetUsage(C.UsageMedia);
@@ -90,6 +90,7 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     public PlaybackState CurrentState => state.Current;
     public bool CanSeek => loaded && seekable;
     public (int Width, int Height, float PixelRatio) VideoSize { get; private set; } = (0, 0, 1);
+    public View AssSubtitleView => ass.SubtitleView;
     public string? ErrorMessage { get; private set; }
     public event Action<int, int, float>? VideoSizeChanged;
     public event Action<string>? Failed;
@@ -196,7 +197,10 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
     {
         if (loaded && !seekable)
             return;
-        p.SeekTo(ToMillisecondsCeil(position + timeOrigin));
+        var targetMs = ToMillisecondsCeil(position + timeOrigin);
+        p.SeekTo(targetMs);
+        if (!p.IsPlaying)
+            ass.Redraw(targetMs * 1000L);
     });
     public void SetSpeed(double speed) => Run(p => p.SetPlaybackSpeed((float)speed));
     public void SetVolume(double volume) => Run(p => p.Volume = (float)(Math.Clamp(volume, 0, 100) / 100));
@@ -207,15 +211,20 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
             manualAudioTrack = id;
     });
 
-    public void AttachSurface(Surface? surface) => Run(p =>
+    public void AttachSurfaceHolder(ISurfaceHolder? holder) => Run(p =>
     {
-        if (surface is null)
-            p.ClearVideoSurface();
+        if (holder is null)
+            p.ClearVideoSurfaceHolder(null);
         else
-            p.SetVideoSurface(surface);
+            p.SetVideoSurfaceHolder(holder);
     });
 
-    public void SetEngineSubtitle(string? trackId, bool visible) { }
+    public void SetEngineSubtitle(string? trackId, bool visible) => Run(p =>
+    {
+        selectedSubtitleTrackId = visible ? trackId : null;
+        Media3Tracks.SelectSubtitle(p, trackId, visible);
+        ass.Redraw(Math.Max(0, p.CurrentPosition) * 1000L);
+    });
     public void AddSubtitleFile(string path) { }
     public void SetLoop(TimeSpan? start, TimeSpan? end) => Run(p =>
     {
@@ -299,6 +308,8 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
         }
 
         PublishState(isEnded: phase == Ended);
+        if (phase == Ready && !player.IsPlaying && selectedSubtitleTrackId is not null)
+            ass.Redraw(Math.Max(0, player.CurrentPosition) * 1000L);
 
         if (loaded && pendingOpen is { } completion)
         {
@@ -405,6 +416,8 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
 
         VideoSize = (size.Width, size.Height, size.PixelWidthHeightRatio);
         VideoSizeChanged?.Invoke(VideoSize.Width, VideoSize.Height, VideoSize.PixelRatio);
+        if (selectedSubtitleTrackId is not null)
+            ass.Redraw(Math.Max(0, player.CurrentPosition) * 1000L);
     }
 
     private void OnFirstFrame()
@@ -454,8 +467,9 @@ internal sealed class Media3PlaybackEngine : IPlaybackEngine
                     player.RemoveAnalyticsListener(stats);
                     positionTimer.Dispose();
                     stats.End();
-                    player.ClearVideoSurface();
+                    player.ClearVideoSurfaceHolder(null);
                     player.Stop();
+                    ass.Dispose();
                     player.Release();
                     listener.Dispose();
                     stats.Dispose();
