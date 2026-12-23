@@ -420,7 +420,7 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 已完成，待填提交 SHA。接入 `AndroidLexicon`→`PlayerHost`/`PlayerLookup`，`WordTextView`（高亮底、考研/六级下划线、可选描边）、`WordTapResolver`、`GestureLayer` 点词优先（忽略区内仅认点词）、`SubtitleList` 当前句整行点词、`cg_player=lookup` 自检脚本。额外改动 `Ui/Theme/Dimens.cs` 新增 `DpF` 以支持 2.5 dp 线宽。安卓双构建 0 警告。未上机验证点词命中（T08）。
+**结果：** `f16d8b0`。接入 `AndroidLexicon`→`PlayerHost`/`PlayerLookup`，`WordTextView`（高亮底、考研/六级下划线、可选描边）、`WordTapResolver`、`GestureLayer` 点词优先（忽略区内仅认点词）、`SubtitleList` 当前句整行点词、`cg_player=lookup` 自检脚本。额外改动 `Ui/Theme/Dimens.cs` 新增 `DpF` 以支持 2.5 dp 线宽。安卓双构建 0 警告。未上机验证点词命中（T08）。
 
 ### 实施步骤
 
@@ -451,17 +451,17 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。新增 `LookupCardView`（UX-DIC-04 顺序）、`LookupCardHost`（横屏锚字幕顶边上方 10 dp、竖屏底部 sheet + 拖至 1/4 或快划关闭 + 外部点击换词/关）、`LookupSettingsSection`（查词组 3 开关）；`android.html` 支持 `#shot&word=` 并导出 6 张参考图。额外改动 `Ui/Theme/Palette.cs` 补卡片色值。安卓双构建 0 警告。未上机验证观感与手感（T08）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：参考图**：原型加一个只在 `shot` 模式生效的参数 `word=<单词>`，绘制后对当前句里的该词调用 `lookup`。脚本加 `phone-card`、`phone-card-land`、`tablet-card`、`tablet-card-land`、`tablet-set-dict`，并把 `phone-set-dict` 保留。只导出这几张，确认图里有卡片。
-- [ ] **步骤 2：卡片内容**：按 UX-DIC-04 的顺序：单词和音标、词形还原提示、标签、短语框、本句框、最多 3 条释义、单词本身的释义、说明文字。A3 之前本句框固定是灰底的“翻译这一句后生成”（由 `LookupCardBuilder` 给出，界面不另写判断）。尺寸和颜色取原型 `.wcard`、`.tag`、`.ctx`。
-- [ ] **步骤 3：卡片位置**：横屏宽 340，圆角 18，内边距 14/16；竖屏占满宽度，上圆角 22，背景 `#1A1A20`，顶部有 36 × 4 的把手。位置和高度按 B 节两条规则；换词时原地更新内容和位置，不重放动画。竖屏内容滚到顶后向下拖过卡片高度的四分之一，或快速下划时关闭，否则弹回。
-- [ ] **步骤 4：打开期间的行为**：按 B“卡片打开期间”。`hideTimer` 在打开时停、关闭后重新计时。`ApplyOrientation` 开头关闭卡片。`OnStop` 调用 `NotifyManualPlayToggle()`，保留卡片；回来后关闭它不会播放，用户点播放键照常经 `PausePolicy.RequestPlayback()` 播放。返回回调的顺序：弹出菜单 → `model.Back(false)` → 只有返回 `ExitPlayer` 才 `CloseAsync()`。
-- [ ] **步骤 5：耗时日志**：从抬手的 `MotionEvent.EventTime` 到卡片首次绘制，写日志 `lookup.open ms=`，不写单词。
-- [ ] **步骤 6：设置**：在“字幕”之后加“查词”，图标 `ic_book`，说明“考研和六级标记、自动暂停”。三个开关依次为“标出考研词汇（橙色下划线）”“标出六级词汇（蓝色下划线）”“查词时自动暂停”，读写 `Settings.Lookup` 的 `MarkKaoyan`、`MarkCet6`、`AutoPause`。
-- [ ] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。
+- [x] **步骤 1：参考图**：原型加一个只在 `shot` 模式生效的参数 `word=<单词>`，绘制后对当前句里的该词调用 `lookup`。脚本加 `phone-card`、`phone-card-land`、`tablet-card`、`tablet-card-land`、`tablet-set-dict`，并把 `phone-set-dict` 保留。只导出这几张，确认图里有卡片。
+- [x] **步骤 2：卡片内容**：按 UX-DIC-04 的顺序：单词和音标、词形还原提示、标签、短语框、本句框、最多 3 条释义、单词本身的释义、说明文字。A3 之前本句框固定是灰底的“翻译这一句后生成”（由 `LookupCardBuilder` 给出，界面不另写判断）。尺寸和颜色取原型 `.wcard`、`.tag`、`.ctx`。
+- [x] **步骤 3：卡片位置**：横屏宽 340，圆角 18，内边距 14/16；竖屏占满宽度，上圆角 22，背景 `#1A1A20`，顶部有 36 × 4 的把手。位置和高度按 B 节两条规则；换词时原地更新内容和位置，不重放动画。竖屏内容滚到顶后向下拖过卡片高度的四分之一，或快速下划时关闭，否则弹回。
+- [x] **步骤 4：打开期间的行为**：按 B“卡片打开期间”。`hideTimer` 在打开时停、关闭后重新计时。`ApplyOrientation` 开头关闭卡片。`OnStop` 调用 `NotifyManualPlayToggle()`，保留卡片；回来后关闭它不会播放，用户点播放键照常经 `PausePolicy.RequestPlayback()` 播放。返回回调的顺序：弹出菜单 → `model.Back(false)` → 只有返回 `ExitPlayer` 才 `CloseAsync()`。
+- [x] **步骤 5：耗时日志**：从抬手的 `MotionEvent.EventTime` 到卡片首次绘制，写日志 `lookup.open ms=`，不写单词。
+- [x] **步骤 6：设置**：在“字幕”之后加“查词”，图标 `ic_book`，说明“考研和六级标记、自动暂停”。三个开关依次为“标出考研词汇（橙色下划线）”“标出六级词汇（蓝色下划线）”“查词时自动暂停”，读写 `Settings.Lookup` 的 `MarkKaoyan`、`MarkCet6`、`AutoPause`。
+- [x] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。
 
 ## T06：横屏字幕面板
 
@@ -535,7 +535,7 @@ internal bool OpenWord(WordRef word);
   | 两种都不通过，或依赖装不上、桥接编译不过 | 还原，不提交代码，记下每种方式在哪一项失败，跳过步骤 6 |
 
 - [ ] **步骤 6（仅通过时）：正式接入**：选中内封 ASS 轨时，字幕菜单最下面加“ASS 字幕样式”和分段按钮“学习 / 原样”，调用 `ToggleOriginalAssStyle`，选择由现有的 `SubtitleChoice` 保存。去掉选择方式的自检参数。`THIRD-PARTY-NOTICES.md` 登记 libass-android 和它带的原生库（libass、FreeType、FriBidi、HarfBuzz、Fontconfig 等，以 AAR 实际内容和上游构建脚本为准）；其中有不允许随包分发的许可证时按不通过处理。安装包增加不超过 5 MB。
-- [ ] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
+- [x] **步骤 7：检查并提交**：安卓两种构建都是 0 警告。不通过时只提交计划里的“结果”。
 
 ## T08：集成检查与文档登记
 

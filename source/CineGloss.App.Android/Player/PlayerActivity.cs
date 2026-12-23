@@ -83,6 +83,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitleStatusView portraitStatus = null!;
     private SubtitleList portraitList = null!;
     private WordTapResolver wordTapResolver = null!;
+    private LookupCardHost lookupCardHost = null!;
     private ISettingsStore settingsStore = null!;
     private SubtitleSettings subtitleSettings = new();
     private PlaybackSettings playbackSettings = new();
@@ -158,7 +159,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
             OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump,
             (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
-            word => OpenWord(word));
+            (word, time) => OpenWord(word, time));
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
         video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
@@ -217,7 +218,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode);
         portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
-        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, word => OpenWord(word)) { Visibility = ViewStates.Gone };
+        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time)) { Visibility = ViewStates.Gone };
         portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
         portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -229,6 +230,17 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         notice = new Banner(this) { Visibility = ViewStates.Gone };
         notice.Action.Click += (_, _) => _ = GoToLibrarySettingsAsync();
+        lookupCardHost = new LookupCardHost(
+            this,
+            span => wordTapResolver.BoxOf(span),
+            GetSubtitleTopInWindow,
+            () => 0,
+            (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
+            (word, time) => OpenWord(word, time),
+            () => model?.Lookup?.CloseCard(),
+            sheetHeight => portraitList.EnsureCurrentVisibleAbove(sheetHeight),
+            log);
+        root.AddView(lookupCardHost, new FrameLayout.LayoutParams(-1, -1));
         root.AddView(notice, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Top)
         {
             LeftMargin = Dp(16), RightMargin = Dp(16), TopMargin = Dp(8)
@@ -241,7 +253,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 popup.Dismiss();
                 return;
             }
-            _ = CloseAsync();
+            if (model?.Back(false) == PlayerViewAction.ExitPlayer)
+                _ = CloseAsync();
         });
         OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
         engine.VideoSizeChanged += video.SetVideoSize;
@@ -354,6 +367,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         if (model is not null)
         {
+            model.Lookup?.NotifyManualPlayToggle();
             hideTimer.Stop();
             UpdateBufferingSpinner(false);
             gestures.Cancel();
@@ -374,6 +388,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private void ApplyOrientation(global::Android.Content.Res.Orientation value)
     {
         menu?.Dismiss();
+        model?.Lookup?.CloseCard();
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
         if (model is not null)
             model.LookupIncludesReferenceCue = !landscape;
@@ -418,7 +433,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     public void ShowControls()
     {
         SetControlsVisible(true);
-        if (!opening && menu is null)
+        if (!opening && menu is null && !lookupCardHost.IsOpen)
             hideTimer.Start();
     }
 
@@ -868,7 +883,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             yield return listWordView;
     }
 
-    internal bool OpenWord(WordRef word)
+    internal bool OpenWord(WordRef word) => OpenWord(word, 0);
+
+    internal bool OpenWord(WordRef word, long eventTimeMs)
     {
         if (opening || model?.Lookup is not { } lookup)
             return false;
@@ -879,7 +896,18 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 : lookup.UnavailableText);
             return true;
         }
+        if (eventTimeMs > 0)
+            lookupCardHost.RecordTapTime(eventTimeMs);
         return lookup.OpenAt(word);
+    }
+
+    private int? GetSubtitleTopInWindow()
+    {
+        if (subtitleOverlay.Visibility != ViewStates.Visible || subtitleOverlay.Height <= 0)
+            return null;
+        var loc = new int[2];
+        subtitleOverlay.GetLocationInWindow(loc);
+        return loc[1];
     }
 
 #if CINEGLOSS_SELFTEST
@@ -898,7 +926,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private void LookupChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(PlayerLookup.Card))
+        {
+            var card = model?.Lookup?.Card;
+            if (card is not null)
+            {
+                hideTimer.Stop();
+                lookupCardHost.Show(card, landscape);
+            }
+            else
+            {
+                lookupCardHost.Hide();
+                if (!opening && menu is null && controlsVisible)
+                    hideTimer.Start();
+            }
             RefreshWordDecorations();
+        }
     }
 
     private void LookupMarksChanged(object? sender, EventArgs args) => RefreshWordDecorations();

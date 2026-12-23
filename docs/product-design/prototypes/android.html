@@ -445,7 +445,7 @@ reef:['reef','riːf','','n. 礁；礁石','船容易触礁的地方'],beam:['bea
 const S={scene:'play',dev:'phone',land:false,dbl:'sent',tap:'cur',onvid:false,
  t:742,play:true,mode:'en',rev:-1,ctl:true,ctlT:0,card:null,resume:false,panel:null,menu:null,loop:false,speed:1,tr:'done',pct:100,lock:false,bright:.8,vol:.5,follow:true,first:'empty',tab:'home',
  sub:'ok',open:'no',ai:true,opt:null,
- font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0};
+ font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:''};
 const O={size:['原文字号','中',['小','中','大','特大']],zsize:['译文字号','中',['小','中','大','特大']],off:['字幕离底部的距离','标准',['标准','较高','更高']],
  dbl:['双击画面左右两侧','上一句 / 下一句',['上一句 / 下一句','后退 / 前进 10 秒']],seen:['播到多少算看完','最后 3%',['最后 3%','最后 5%','最后 10%']],zhm:['原文模式下的译文','模糊遮挡',['模糊遮挡','按需显示']],strip:['句子条位置','跟随控制栏',['跟随控制栏','常驻']]};
 const SW={slide:true,onvid:false,strip:true,ky:true,cet:true,pause:true};
@@ -978,6 +978,7 @@ document.addEventListener('click',e=>{
 location.hash.slice(1).split('&').forEach(p=>{const [k,v]=p.split('=');if(v!==undefined&&k in S)S[k]=v==='true'?true:v==='false'?false:decodeURIComponent(v)});
 if(SHOT)document.body.classList.add('shot');
 addEventListener('resize',fit);wake();render();
+if(SHOT&&S.word){const w=$$('.w').find(e=>e.dataset.w.toLowerCase()===S.word.toLowerCase());if(w)lookup(w)}
 </script>
 </body>
 </html>

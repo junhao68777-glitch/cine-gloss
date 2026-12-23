@@ -28,6 +28,7 @@ internal sealed class SubtitleList : FrameLayout
     private int currentIndex = -1;
     private SubtitleTextSize textSize = SubtitleTextSize.Medium;
     private bool following = true;
+    private bool sheetPinned;
     private WordTapPending? pendingTap;
 
     public SubtitleList(
@@ -35,7 +36,7 @@ internal sealed class SubtitleList : FrameLayout
         PlayerViewModel model,
         Func<bool> tryJump,
         Func<PlayerLookup?>? getLookup = null,
-        Action<WordRef>? onWordTap = null) : base(context)
+        Action<WordRef, long>? onWordTap = null) : base(context)
     {
         layoutManager = new LinearLayoutManager(context);
         recycler = new RecyclerView(context)
@@ -84,6 +85,42 @@ internal sealed class SubtitleList : FrameLayout
         holder.Original.Visibility == ViewStates.Visible && holder.Original.CueIndex is not null
             ? holder.Original
             : null;
+
+    public int CurrentRowHeightPx =>
+        currentIndex >= 0 && recycler.FindViewHolderForAdapterPosition(currentIndex) is RowHolder holder
+            ? holder.Root.Height
+            : 0;
+
+    public void EnsureCurrentVisibleAbove(int sheetHeightPx)
+    {
+        if (sheetHeightPx <= 0)
+        {
+            RestoreScrollOffset();
+            return;
+        }
+        if (currentIndex < 0 || recycler.FindViewHolderForAdapterPosition(currentIndex) is not RowHolder holder)
+            return;
+        var listLoc = new int[2];
+        recycler.GetLocationInWindow(listLoc);
+        var visibleBottom = listLoc[1] + Height - sheetHeightPx;
+        var rowLoc = new int[2];
+        holder.Root.GetLocationInWindow(rowLoc);
+        var rowBottom = rowLoc[1] + holder.Root.Height;
+        if (rowBottom > visibleBottom)
+        {
+            sheetPinned = true;
+            layoutManager.ScrollToPositionWithOffset(currentIndex, Dp(8));
+        }
+    }
+
+    public void RestoreScrollOffset()
+    {
+        if (!sheetPinned)
+            return;
+        sheetPinned = false;
+        if (following && currentIndex >= 0 && currentIndex < items.Count)
+            ScrollToCurrent(animate: true);
+    }
 
     public void Update(IReadOnlyList<SubtitleListItem> nextItems, int? nextCurrent, SubtitleTextSize nextSize, bool visible)
     {
@@ -200,7 +237,7 @@ internal sealed class SubtitleList : FrameLayout
         Context context,
         Action<int> jumpToCue,
         Func<PlayerLookup?>? getLookup,
-        Action<WordRef>? onWordTap,
+        Action<WordRef, long>? onWordTap,
         SubtitleList owner) : RecyclerView.Adapter
     {
         private static readonly Color DimTranslation = Color.Argb(168, 255, 233, 168);
@@ -372,7 +409,7 @@ internal sealed class SubtitleList : FrameLayout
         private sealed class WordTouchListener(
             SubtitleList owner,
             WordTextView wordView,
-            Action<WordRef> onWordTap,
+            Action<WordRef, long> onWordTap,
             float tolerancePx,
             float density) : Java.Lang.Object, IOnTouchListener
         {
@@ -417,7 +454,7 @@ internal sealed class SubtitleList : FrameLayout
                             var dx = (winX - tap.WindowX) / density;
                             var dy = (winY - tap.WindowY) / density;
                             if (dx * dx + dy * dy <= GestureOptions.DirectionLockDp * GestureOptions.DirectionLockDp)
-                                onWordTap(tap.Word);
+                                onWordTap(tap.Word, e.EventTime);
                         }
                         owner.pendingTap = null;
                         return true;

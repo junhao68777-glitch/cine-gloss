@@ -26,7 +26,7 @@ internal sealed class GestureLayer : View
     private readonly Func<bool>? swipeLevelsEnabled;
     private readonly Func<bool>? tryJump;
     private readonly Func<float, float, WordRef?>? wordAt;
-    private readonly Action<WordRef>? onWordTap;
+    private readonly Action<WordRef, long>? onWordTap;
     private readonly PlayerGestureOptions options = new(0, 0);
     private readonly PlayerGestureClassifier classifier;
     private int pointer = -1;
@@ -46,7 +46,7 @@ internal sealed class GestureLayer : View
     public GestureLayer(Activity activity, PlayerViewModel model, ITimerFactory timers, Action toggleControls,
         Action togglePlay, Action<TimeSpan?, TimeSpan> showSeek, Action<bool, double, bool> showLevel,
         Action<bool>? doubleTapSide = null, Func<bool>? swipeLevelsEnabled = null, Func<bool>? tryJump = null,
-        Func<float, float, WordRef?>? wordAt = null, Action<WordRef>? onWordTap = null) : base(activity)
+        Func<float, float, WordRef?>? wordAt = null, Action<WordRef, long>? onWordTap = null) : base(activity)
     {
         this.activity = activity;
         this.model = model;
@@ -144,7 +144,7 @@ internal sealed class GestureLayer : View
                 if (downWord is { } word && !wordMovedTooFar && time - downTime < options.HoldMs)
                 {
                     Cancel();
-                    onWordTap?.Invoke(word);
+                    onWordTap?.Invoke(word, time);
                 }
                 else if (wordOnly)
                 {
