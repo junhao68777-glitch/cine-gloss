@@ -60,7 +60,7 @@ internal sealed class LandscapeControls : LinearLayout
     {
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
-        audio.Enabled = !opening && model.AudioTracks.Count > 0;
+        audio.Enabled = !opening && (model.AudioTracks.Count > 0 || model.Subtitles is not null);
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
     }
 }

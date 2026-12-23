@@ -327,7 +327,7 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`2a9962b`）：点播放立即进入播放页，打开中显示 `OpeningView` 且 8 秒换文；`GestureLayer.cs` 补 `!Enabled` 判断以屏蔽打开中手势；双包 0 警告 0 错误。
 
 ### 实施步骤
 
@@ -363,12 +363,12 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：注册和组装**：注册 `ISubtitleTrackCache`、`ISubtitleChoiceRepository`、`ISubtitleSourceFactory`（缓存目录 `Cache/server-subtitles`）、`SubtitleLoader`。`BeginAsync` 里建 `PlayerSubtitles`（不传翻译相关参数）并交给 `PlayerViewModel`，随后 `Start()`。服务器影片另建 `SubtitleAutoRetry`，ping 与重连监视器相同；关闭时释放。
-- [ ] **步骤 2：时间起点**：服务器影片在后台调用 `ReadStartTimeAsync`（容器取 `EmbeddedSubtitleReader.FromServerContainer(Media.Container)`），成功后 `SetTimeOrigin`。写 `playback.origin ms=`；失败写 `playback.origin failed=<异常类型>`。页面关闭时取消。
-- [ ] **步骤 3：状态显示**：`SubtitleStatusView` 两种样式，文案逐字照 UX-AND-20、UX-AND-47、UX-AND-48。横屏的读取中一直显示，失败和没有字幕跟随控制栏。`ConnectionPhase` 从别的状态回到 `Connected`、`OnStart`（首次进入除外）、点“重试”时调用 `RetryNow()`。
-- [ ] **步骤 4：菜单**：`TrackMenu` 按 UX-AND-49 的两种形态；数据取 `AudioTracks` 和 `TrackItems`（`IsDisplayOnly` 分到“中文字幕”）；读取失败的轨道变暗不可点。选中后关闭菜单。返回键先关菜单。没有“ASS 字幕样式”一行。`PopupMenu` 的当前项改为 UX-AND-50 的样式：白色半粗体、左侧 3×18 强调色短线，其他项次要色，不显示滚动条。
-- [ ] **步骤 5：界面对照表**：从原型取出 T03～T07 每个控件的大小、间距、字号、颜色，写进 `ui-parity.md` 的“目标”一栏，格式同 A1b 的 `ui-parity.md`。
-- [ ] **步骤 6：编译并提交**：两种构建都成功。
+- [x] **步骤 1：注册和组装**：注册 `ISubtitleTrackCache`、`ISubtitleChoiceRepository`、`ISubtitleSourceFactory`（缓存目录 `Cache/server-subtitles`）、`SubtitleLoader`。`BeginAsync` 里建 `PlayerSubtitles`（不传翻译相关参数）并交给 `PlayerViewModel`，随后 `Start()`。服务器影片另建 `SubtitleAutoRetry`，ping 与重连监视器相同；关闭时释放。
+- [x] **步骤 2：时间起点**：服务器影片在后台调用 `ReadStartTimeAsync`（容器取 `EmbeddedSubtitleReader.FromServerContainer(Media.Container)`），成功后 `SetTimeOrigin`。写 `playback.origin ms=`；失败写 `playback.origin failed=<异常类型>`。页面关闭时取消。
+- [x] **步骤 3：状态显示**：`SubtitleStatusView` 两种样式，文案逐字照 UX-AND-20、UX-AND-47、UX-AND-48。横屏的读取中一直显示，失败和没有字幕跟随控制栏。`ConnectionPhase` 从别的状态回到 `Connected`、`OnStart`（首次进入除外）、点“重试”时调用 `RetryNow()`。
+- [x] **步骤 4：菜单**：`TrackMenu` 按 UX-AND-49 的两种形态；数据取 `AudioTracks` 和 `TrackItems`（`IsDisplayOnly` 分到“中文字幕”）；读取失败的轨道变暗不可点。选中后关闭菜单。返回键先关菜单。没有“ASS 字幕样式”一行。`PopupMenu` 的当前项改为 UX-AND-50 的样式：白色半粗体、左侧 3×18 强调色短线，其他项次要色，不显示滚动条。
+- [x] **步骤 5：界面对照表**：从原型取出 T03～T07 每个控件的大小、间距、字号、颜色，写进 `ui-parity.md` 的“目标”一栏，格式同 A1b 的 `ui-parity.md`。
+- [x] **步骤 6：编译并提交**：两种构建都成功。
 
 ## T05：横屏字幕、显示模式、句子条、字幕设置
 

@@ -17,6 +17,8 @@ internal sealed class PortraitControls : LinearLayout
     private readonly FrameLayout bar;
     private bool opening;
 
+    public FrameLayout SubtitleArea { get; }
+
     public PortraitControls(Context context, PlayerActivity activity, PlayerViewModel model, string title, string? episode) : base(context)
     {
         Orientation = Orientation.Vertical;
@@ -42,12 +44,8 @@ internal sealed class PortraitControls : LinearLayout
         AddView(under);
         AddDivider(context);
 
-        var headings = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        headings.SetPadding(Dimens.Dp(context, 16), Dimens.Dp(context, 14), Dimens.Dp(context, 16), 0);
-        headings.AddView(ControlHelpers.Text(context, title, TextRole.SectionTitle));
-        if (episode is not null)
-            headings.AddView(ControlHelpers.Text(context, episode, TextRole.Caption));
-        AddView(headings, new LayoutParams(LayoutParams.MatchParent, 0, 1));
+        SubtitleArea = new FrameLayout(context);
+        AddView(SubtitleArea, new LayoutParams(LayoutParams.MatchParent, 0, 1));
 
         AddDivider(context);
         bar = new FrameLayout(context);
@@ -81,7 +79,7 @@ internal sealed class PortraitControls : LinearLayout
     {
         progress.Update(model);
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
-        audio.Enabled = !opening && model.AudioTracks.Count > 0;
+        audio.Enabled = !opening && (model.AudioTracks.Count > 0 || model.Subtitles is not null);
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
     }
 }

@@ -22,6 +22,7 @@ using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
@@ -68,8 +69,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private TextView seekPreview = null!;
     private TextView playerToast = null!;
     private OpeningView openingView = null!;
+    private SubtitleStatusView landscapeStatus = null!;
+    private SubtitleStatusView portraitStatus = null!;
     private bool opening;
     private bool errorShown;
+    private bool isServerMedia;
+    private bool isTablet;
+    private bool startedOnce;
+    private ReconnectPhase lastConnectionPhase = ReconnectPhase.Connected;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -89,7 +96,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         log.Write("player.activity_created", string.Empty);
         pausePolicy = new PausePolicy(this, engine, log);
         if (session.Source is ServerVideoSource remote)
+        {
+            isServerMedia = true;
             serverName = services.Get<IMediaServerRepository>().Find(remote.Media.ServerRowId)?.Name ?? serverName;
+        }
+        var smallestWidth = Resources?.Configuration?.SmallestScreenWidthDp ?? 0;
+        isTablet = smallestWidth >= Dimens.TabletBreakpoint;
         var timers = services.Get<ITimerFactory>();
         hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
@@ -159,7 +171,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             LeftMargin = Dp(20), RightMargin = Dp(20), BottomMargin = Dp(12)
         });
+        landscapeStatus = new SubtitleStatusView(this, pill: true, RetrySubtitles);
+        video.AddView(landscapeStatus, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal)
+        {
+            BottomMargin = Dp(142)
+        });
         portraitControls = new PortraitControls(this, this, model, title, episode);
+        portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
+        portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
         playerToast = GestureText(TextRole.ButtonSmall, Dimens.PillRadius);
         root.AddView(playerToast, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.CenterHorizontal)
@@ -174,11 +193,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             LeftMargin = Dp(16), RightMargin = Dp(16), TopMargin = Dp(8)
         });
 
-        back = new BackCallback(() => _ = CloseAsync());
+        back = new BackCallback(() =>
+        {
+            if (menu is { IsShowing: true } popup)
+            {
+                popup.Dismiss();
+                return;
+            }
+            _ = CloseAsync();
+        });
         OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
         engine.VideoSizeChanged += video.SetVideoSize;
         engine.Failed += ShowError;
         model.PropertyChanged += ModelChanged;
+        if (model.Subtitles is { } subs)
+            subs.PropertyChanged += SubtitlesChanged;
         playbackSubscription = engine.State.Subscribe(this);
 
         SetContentView(root);
@@ -219,6 +248,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             openingView.Hide();
         }
+        UpdateSubtitleStatus();
     }
 
     private async Task ObserveOpeningAsync(Task openTask)
@@ -247,6 +277,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         base.OnStart();
         if (model is not null)
         {
+            if (startedOnce)
+                host.SubtitleRetry?.RetryNow();
+            startedOnce = true;
             pausePolicy.Start();
             ShowControls();
         }
@@ -350,6 +383,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         ShowOverlay(topShade, visible);
         ShowOverlay(bottomShade, visible && landscape);
         ShowOverlay(landscapeControls, visible && landscape);
+        UpdateSubtitleStatus();
     }
 
     private static void ShowOverlay(View view, bool visible)
@@ -407,10 +441,56 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void ShowAudioMenu(View anchor, bool above)
     {
-        var current = model!;
-        var tracks = current.AudioTracks.ToArray();
-        ShowMenu(anchor, above, tracks.Select(track => track.Label).ToArray(),
-            Array.FindIndex(tracks, track => track.IsSelected), index => current.SelectAudioTrack(tracks[index].Id));
+        if (menu is not null || model is null)
+            return;
+        hideTimer.Stop();
+        var trackMenu = new TrackMenu(this, model, opening, landscape, isTablet, () =>
+        {
+            menu = null;
+            if (!closing)
+                ShowControls();
+        });
+        menu = trackMenu.Show(root, anchor, above);
+    }
+
+    private void RetrySubtitles()
+    {
+        if (host.SubtitleRetry is { } retry)
+            retry.RetryNow();
+        else
+            model?.Subtitles?.Retry();
+    }
+
+    private void SubtitlesChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.LoadProgress)
+            or nameof(PlayerSubtitles.FailureReason))
+            UpdateSubtitleStatus();
+    }
+
+    private void UpdateSubtitleStatus()
+    {
+        if (model is null)
+            return;
+        if (landscape)
+        {
+            portraitStatus.Visibility = ViewStates.Gone;
+            landscapeStatus.Update(model.Subtitles, isServerMedia, opening, controlsVisible);
+            if (landscapeStatus.LayoutParameters is FrameLayout.LayoutParams lp)
+            {
+                var targetBottom = controlsVisible ? Dp(142) : Dp(isTablet ? 48 : 22);
+                if (lp.BottomMargin != targetBottom)
+                {
+                    lp.BottomMargin = targetBottom;
+                    landscapeStatus.LayoutParameters = lp;
+                }
+            }
+        }
+        else
+        {
+            landscapeStatus.Visibility = ViewStates.Gone;
+            portraitStatus.Update(model.Subtitles, isServerMedia, opening, controlsVisible);
+        }
     }
 
     private void ShowMenu(View anchor, bool above, IReadOnlyList<string> labels, int selected, Action<int> activate)
@@ -420,7 +500,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         var choices = new Menu(this);
         choices.SetItems(labels, selected);
-        var scroll = new ScrollView(this) { FillViewport = true };
+        var scroll = new ScrollView(this) { FillViewport = true, VerticalScrollBarEnabled = false };
         scroll.AddView(choices);
         var width = Math.Min(root.Width, Dp(230));
         var height = Math.Min(root.Height / 2, Dp(12 + 48 * labels.Count));
@@ -455,7 +535,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private void ModelChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(PlayerViewModel.ConnectionPhase))
+        {
+            var phase = model!.ConnectionPhase;
+            if (phase == ReconnectPhase.Connected && lastConnectionPhase != ReconnectPhase.Connected)
+                host.SubtitleRetry?.RetryNow();
+            lastConnectionPhase = phase;
             RenderConnection();
+        }
         else if (args.PropertyName == nameof(PlayerViewModel.Notice))
             RenderNotice();
         else if (args.PropertyName == nameof(PlayerViewModel.Toast))
@@ -602,6 +688,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             brightness.Release();
             volume.Release();
             openingView.Release();
+            if (model.Subtitles is { } subs)
+                subs.PropertyChanged -= SubtitlesChanged;
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
             engine.VideoSizeChanged -= video.SetVideoSize;

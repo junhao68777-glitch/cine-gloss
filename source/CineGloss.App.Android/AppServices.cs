@@ -10,6 +10,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Cache;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Library;
@@ -17,6 +18,7 @@ using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
 using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Storage;
+using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Infrastructure.Threading;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Library;
@@ -58,7 +60,15 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(),
                 services.GetRequiredService<IAppLog>(), services.GetRequiredService<IWatchHistoryRepository>(),
                 services.GetRequiredService<ISettingsStore>(), services.GetRequiredService<IClock>(),
-                services.GetRequiredService<IPlaybackReporter>()))
+                services.GetRequiredService<IPlaybackReporter>(),
+                services.GetRequiredService<ISubtitleSourceFactory>(),
+                services.GetRequiredService<SubtitleLoader>(),
+                services.GetRequiredService<ISubtitleChoiceRepository>()))
+            .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
+            .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
+            .AddSingleton<ISubtitleSourceFactory>(_ =>
+                new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
+            .AddSingleton<SubtitleLoader>()
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
             .AddSingleton<ISecretStore>(services =>
