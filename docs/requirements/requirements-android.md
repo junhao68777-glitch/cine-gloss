@@ -1,7 +1,7 @@
 # 需求：安卓版
 
 用途：安卓版（[requirements.md](requirements.md) 场景 S3）的版本范围、与 Windows 版需求的对应关系、安卓专有需求和验收标准（AND-xx）。强度、术语、ID 约定见主文档第 0 节；界面交互见 [product-design-android.md](../product-design/product-design-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-16，v1.0（定首发范围、竖屏播放、锁屏和切走暂停）。
+更新：2026-12-23，v1.1（定 ASS 原样模式的取舍）。
 
 本文全部为目标规则，尚未实现。“必须”表示安卓首发版不满足就不能发布。
 
@@ -37,7 +37,7 @@
 | PLY-03、PLY-08 直通 | 手机和平板不做，留给电视版 |
 | PLY-04 | 相同。DTS、DTS-HD、TrueHD 音轨也要能出声；做不到的格式在音轨菜单里写明“这台设备不支持” |
 | SUB-01 | 相同。直接打开的单个文件见 AND-06 |
-| SUB-04 | 相同。ASS 原样模式的还原程度以试验结果为准 |
+| SUB-04 | 相同。ASS 原样模式再试一次，达不到验收标准时首发不做，ASS 轨按学习模式显示和查词 |
 | TRN-02 | 密钥加密保存在本机，不进系统备份 |
 | TRN-19 | 离开播放页后继续翻译，锁屏和切到别的应用后也继续，见 AND-05 |
 | INP-01～INP-03、INP-05 | 键盘、手柄、自定义按键不做，由 AND-01 代替 |
