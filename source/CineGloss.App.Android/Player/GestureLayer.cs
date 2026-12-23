@@ -21,6 +21,9 @@ internal sealed class GestureLayer : View
     private readonly Action togglePlay;
     private readonly Action<TimeSpan?, TimeSpan> showSeek;
     private readonly Action<bool, double, bool> showLevel;
+    private readonly Action<bool>? doubleTapSide;
+    private readonly Func<bool>? swipeLevelsEnabled;
+    private readonly Func<bool>? tryJump;
     private readonly PlayerGestureOptions options = new(0, 0);
     private readonly PlayerGestureClassifier classifier;
     private int pointer = -1;
@@ -32,7 +35,8 @@ internal sealed class GestureLayer : View
     private TimeSpan? seekOrigin;
 
     public GestureLayer(Activity activity, PlayerViewModel model, ITimerFactory timers, Action toggleControls,
-        Action togglePlay, Action<TimeSpan?, TimeSpan> showSeek, Action<bool, double, bool> showLevel) : base(activity)
+        Action togglePlay, Action<TimeSpan?, TimeSpan> showSeek, Action<bool, double, bool> showLevel,
+        Action<bool>? doubleTapSide = null, Func<bool>? swipeLevelsEnabled = null, Func<bool>? tryJump = null) : base(activity)
     {
         this.activity = activity;
         this.model = model;
@@ -40,6 +44,9 @@ internal sealed class GestureLayer : View
         this.togglePlay = togglePlay;
         this.showSeek = showSeek;
         this.showLevel = showLevel;
+        this.doubleTapSide = doubleTapSide;
+        this.swipeLevelsEnabled = swipeLevelsEnabled;
+        this.tryJump = tryJump;
         classifier = new PlayerGestureClassifier(options);
         audio = (AudioManager)activity.GetSystemService(Context.AudioService)!;
         timer = timers.Create(TimeSpan.FromMilliseconds(50), repeating: true);
@@ -124,15 +131,25 @@ internal sealed class GestureLayer : View
                 case PlayerGestureKind.DoubleTapCenter:
                     togglePlay();
                     break;
+                case PlayerGestureKind.DoubleTapLeft:
+                    doubleTapSide?.Invoke(false);
+                    break;
+                case PlayerGestureKind.DoubleTapRight:
+                    doubleTapSide?.Invoke(true);
+                    break;
                 case PlayerGestureKind.SeekDrag:
                     Seek(gesture);
                     break;
                 case PlayerGestureKind.BrightnessDrag:
+                    if (swipeLevelsEnabled?.Invoke() == false)
+                        break;
                     var brightness = Math.Clamp(brightnessAtDown + gesture.LevelDelta, 0, 1);
                     SetBrightness((float)brightness);
                     showLevel(true, brightness, gesture.IsFinal);
                     break;
                 case PlayerGestureKind.VolumeDrag:
+                    if (swipeLevelsEnabled?.Invoke() == false)
+                        break;
                     if (maxVolume > 0)
                     {
                         var volume = (int)Math.Round(Math.Clamp(volumeAtDown + gesture.LevelDelta * maxVolume, 0, maxVolume));
@@ -155,6 +172,12 @@ internal sealed class GestureLayer : View
     {
         if (model.Duration <= TimeSpan.Zero)
             return;
+        if (tryJump is not null && !tryJump())
+        {
+            showSeek(null, TimeSpan.Zero);
+            seekOrigin = null;
+            return;
+        }
 
         seekOrigin ??= model.Position;
         var target = TimeSpan.FromTicks(Math.Clamp((seekOrigin.Value + gesture.SeekOffset).Ticks, 0, model.Duration.Ticks));

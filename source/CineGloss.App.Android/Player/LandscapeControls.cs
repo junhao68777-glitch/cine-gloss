@@ -15,6 +15,7 @@ internal sealed class LandscapeControls : LinearLayout
     private readonly PlaybackProgress progress;
     private readonly CueStripView cueStrip;
     private readonly SegmentedControl mode;
+    private readonly CueButtons cueButtons;
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
@@ -29,7 +30,7 @@ internal sealed class LandscapeControls : LinearLayout
         Background = background;
         SetPadding(Dimens.Dp(context, 14), Dimens.Dp(context, 4), Dimens.Dp(context, 14), Dimens.Dp(context, 8));
 
-        progress = new PlaybackProgress(context, model, activity.ShowControls);
+        progress = new PlaybackProgress(context, model, activity.ShowControls, activity.TryJump);
         AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
         cueStrip = new CueStripView(context, model, activity.TryJump, activity.ShowControls);
         AddView(cueStrip, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
@@ -57,10 +58,27 @@ internal sealed class LandscapeControls : LinearLayout
         {
             LeftMargin = Dimens.Dp(context, 6)
         });
+
+        cueButtons = new CueButtons(context, model, 24, activity.TryJump, activity.OnCueJumped);
+        var center = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        center.SetGravity(GravityFlags.CenterVertical);
+        center.AddView(cueButtons.Previous);
         play = new PlaybackIconButton(context, 48, 32, filled: true);
         play.Click += (_, _) => activity.TogglePlay();
-        row.AddView(options, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Left));
-        row.AddView(play, new FrameLayout.LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48), GravityFlags.Center));
+        center.AddView(play, new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48))
+        {
+            LeftMargin = Dimens.Dp(context, 6),
+            RightMargin = Dimens.Dp(context, 6)
+        });
+        center.AddView(cueButtons.Next);
+
+        var right = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        right.SetGravity(GravityFlags.CenterVertical);
+        right.AddView(cueButtons.Loop);
+
+        row.AddView(options, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Left | GravityFlags.CenterVertical));
+        row.AddView(center, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Center));
+        row.AddView(right, new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.MatchParent, GravityFlags.Right | GravityFlags.CenterVertical));
         AddView(row, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 48)));
     }
 
@@ -74,6 +92,7 @@ internal sealed class LandscapeControls : LinearLayout
         speed.Enabled = !value;
         audio.Enabled = !value;
         mode.SetEnabledState(!value);
+        cueButtons.SetOpening(value);
     }
 
     public void Update(PlayerViewModel model, SubtitleSettings settings)
@@ -82,6 +101,7 @@ internal sealed class LandscapeControls : LinearLayout
         speed.Label = PlayerActivity.SpeedLabel(model.Speed);
         audio.Enabled = !opening && (model.AudioTracks.Count > 0 || model.Subtitles is not null);
         play.SetIcon(model.IsPaused ? Resource.Drawable.ic_play : Resource.Drawable.ic_pause, model.IsPaused ? "播放" : "暂停");
+        cueButtons.Update(model, opening);
 
         var subs = model.Subtitles;
         var displayOnly = subs?.IsDisplayOnly == true;

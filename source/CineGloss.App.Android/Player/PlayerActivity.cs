@@ -76,6 +76,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private PortraitSubtitleList portraitList = null!;
     private ISettingsStore settingsStore = null!;
     private SubtitleSettings subtitleSettings = new();
+    private PlaybackSettings playbackSettings = new();
     private bool opening;
     private bool errorShown;
     private bool isServerMedia;
@@ -109,6 +110,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         isTablet = smallestWidth >= Dimens.TabletBreakpoint;
         settingsStore = services.Get<ISettingsStore>();
         subtitleSettings = settingsStore.Current.Subtitle;
+        playbackSettings = settingsStore.Current.Playback;
         var timers = services.Get<ITimerFactory>();
         hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
@@ -133,7 +135,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         content.AddView(video);
         subtitleOverlay = new SubtitleOverlay(this, isTablet);
         video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
-        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel);
+        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
+            OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump);
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
         video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
@@ -296,6 +299,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is not null)
         {
             subtitleSettings = settingsStore.Current.Subtitle;
+            playbackSettings = settingsStore.Current.Playback;
             if (startedOnce)
                 host.SubtitleRetry?.RetryNow();
             startedOnce = true;
@@ -436,6 +440,31 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         return false;
     }
 
+    public void OnCueJumped()
+    {
+        ShowControls();
+        if (!landscape)
+            portraitList.FollowCurrent(animate: true);
+    }
+
+    private void OnDoubleTapSide(bool right)
+    {
+        if (opening || model is null)
+            return;
+        if (!TryJump())
+            return;
+        if (playbackSettings.DoubleTapSides == DoubleTapSides.Cue && model.HasCues)
+        {
+            model.Handle(new InputCommand(right ? InputAction.NextCue : InputAction.PreviousCue));
+            OnCueJumped();
+        }
+        else
+        {
+            model.Handle(new InputCommand(right ? InputAction.SeekForward : InputAction.SeekBack, Amount: 10));
+            ShowControls();
+        }
+    }
+
     public void TogglePlay()
     {
         if (opening || model is not { ConnectionPhase: ReconnectPhase.Connected } current)
@@ -502,7 +531,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             or nameof(PlayerSubtitles.FailureReason))
             UpdateSubtitleStatus();
         if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
-            or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline))
+            or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
+            or nameof(PlayerSubtitles.IsLooping))
         {
             Render();
             UpdateSubtitleOverlay(animate: false);

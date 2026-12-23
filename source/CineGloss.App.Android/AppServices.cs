@@ -35,6 +35,9 @@ internal sealed class AppServices : IDisposable
 {
     private readonly ServiceProvider provider;
     private bool openingPlayback;
+#if CINEGLOSS_SELFTEST
+    private CancellationTokenSource? playerScriptCts;
+#endif
 
     public AppServices(string dataRoot)
     {
@@ -64,7 +67,13 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISubtitleSourceFactory>(),
                 services.GetRequiredService<SubtitleLoader>(),
                 services.GetRequiredService<ISubtitleChoiceRepository>()))
+#if CINEGLOSS_SELFTEST
+            .AddSingleton(services => new SelfTest.BypassSubtitleCache(
+                new SqliteSubtitleTrackCache(services.GetRequiredService<SqliteDatabase>())))
+            .AddSingleton<ISubtitleTrackCache>(services => services.GetRequiredService<SelfTest.BypassSubtitleCache>())
+#else
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
+#endif
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
             .AddSingleton<ISubtitleSourceFactory>(_ =>
                 new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
@@ -202,7 +211,8 @@ internal sealed class AppServices : IDisposable
     }
 
 #if CINEGLOSS_SELFTEST
-    public Task OpenSelfTestPlaybackAsync(Activity activity, string title, string? episode, int? audioIndex)
+    public async Task OpenSelfTestPlaybackAsync(Activity activity, string title, string? episode, int? audioIndex,
+        bool bypassSubtitleCache = false, string? playerScript = null)
     {
         var log = Get<IAppLog>();
         var library = Get<ILibraryRepository>();
@@ -216,7 +226,7 @@ internal sealed class AppServices : IDisposable
             if (parts.Length != 2 || !int.TryParse(parts[0], out var season) || !int.TryParse(parts[1], out var number))
             {
                 log.Write("playback.selftest", "result=invalid_episode");
-                return Task.CompletedTask;
+                return;
             }
             files = files.Where(file => file.Season == season && file.Episode == number);
         }
@@ -225,11 +235,23 @@ internal sealed class AppServices : IDisposable
         if (file is null)
         {
             log.Write("playback.selftest", "result=no_available_match");
-            return Task.CompletedTask;
+            return;
         }
 
-        return OpenPlaybackAsync(activity, file.Path, fromStart: true,
+        playerScriptCts?.Cancel();
+        playerScriptCts?.Dispose();
+        playerScriptCts = null;
+        Get<SelfTest.BypassSubtitleCache>().Bypass = bypassSubtitleCache;
+
+        await OpenPlaybackAsync(activity, file.Path, fromStart: true,
             _ => log.Write("playback.selftest", "result=open_failed"), audioIndex: audioIndex);
+
+        if (playerScript == "nav")
+        {
+            var cts = new CancellationTokenSource();
+            playerScriptCts = cts;
+            _ = SelfTest.PlayerScript.RunNavAsync(Get<PlayerHost>(), Get<IUiDispatcher>(), log, cts.Token);
+        }
     }
 #endif
 
