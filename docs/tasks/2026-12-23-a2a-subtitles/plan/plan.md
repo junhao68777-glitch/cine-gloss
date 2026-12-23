@@ -24,13 +24,13 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a2a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a2a/subtitles`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a2a/subtitles`；基线：`d7cf818`
 
 **本计划：** `E:\watch\docs\tasks\2026-12-23-a2a-subtitles\plan\plan.md`（合并到 `main` 后）；执行开始后以执行目录下同一相对路径的文件为准。
 
 **创建时间：** 2026-12-23 18:41（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 开始前用户要做的事
 
@@ -209,7 +209,7 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**：沿用各测试类现有的构造写法，关键断言如下。
+- [x] **步骤 1：写测试**：沿用各测试类现有的构造写法，关键断言如下。
 
   ```csharp
   // PlayerSubtitlesTests.Retry_reloads_after_failure：source.ListError = new IOException()，Start() 后等到 Failed
@@ -253,13 +253,13 @@
   Assert.NotEmpty(result.Cues[id]);
   ```
 
-- [ ] **步骤 2：实现**
+- [x] **步骤 2：实现**
   - `Retry()` 重置 `LoadProgress`、上次进度和 `FailureReason`，换新的取消源。部分轨道失败而没有任何轨道可用时，从 `FailureReasons` 判断原因：有任一读取类异常名即为 `Read`。
   - `OnPlaybackState` 里 `clock.Update` 的暂停参数改为 `state.IsPaused || state.IsBuffering`。
   - `ServerSubtitleSource.ListTracksAsync` 开头：上次有失败时清空 `externalTracks` 和 `failures`。
   - `SubtitleAutoRetry` 监听 `PlayerSubtitles.PropertyChanged`，用 5 秒重复计时器；ping 进行中不重叠；`Dispose` 取消进行中的 ping 并退订。
   - `Detail` 由 `SubtitleTrackLabel` 和 `AudioTrackLabel` 的新方法给出，`Format` 复用它们，输出不变。
-- [ ] **步骤 3：检查并提交**：预期构建成功、三个测试项目 0 失败。
+- [x] **步骤 3：检查并提交**：预期构建成功、三个测试项目 0 失败。
 
   ```powershell
   dotnet build source/CineGloss.slnx -c Release

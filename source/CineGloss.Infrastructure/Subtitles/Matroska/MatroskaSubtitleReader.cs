@@ -47,6 +47,9 @@ public sealed class MatroskaSubtitleReader
 
     public IReadOnlyList<SubtitleTrack> Tracks { get; }
 
+    public TimeSpan StartTime =>
+        TimeSpan.FromTicks((long)((Int128)_firstClusterTimestamp * _timestampScale / 100));
+
     public static MatroskaSubtitleReader Open(Stream stream)
     {
         var reader = new EbmlReader(stream);

@@ -32,9 +32,9 @@ public static class SubtitleTrackLabel
         _ => format.ToString()
     };
 
-    public static string Format(SubtitleTrack track, int? cueCount, bool isAuto, bool failed)
+    public static string Detail(SubtitleTrack track, int? cueCount, bool isAuto, bool failed)
     {
-        var parts = new List<string>(6) { Name(track), FormatName(track.Format) };
+        var parts = new List<string>(5) { FormatName(track.Format) };
         if (track.IsServerFile)
             parts.Add($"外挂 · 服务器上的 .{FormatName(track.Format).ToLowerInvariant()}");
         else if (track.IsExternal)
@@ -50,4 +50,7 @@ public static class SubtitleTrackLabel
 
         return string.Join(" · ", parts);
     }
+
+    public static string Format(SubtitleTrack track, int? cueCount, bool isAuto, bool failed) =>
+        $"{Name(track)} · {Detail(track, cueCount, isAuto, failed)}";
 }

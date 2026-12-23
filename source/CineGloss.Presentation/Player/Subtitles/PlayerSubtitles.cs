@@ -45,6 +45,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private int? lastRevealedCue;
 
     [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
+    [ObservableProperty] public partial SubtitleFailureReason FailureReason { get; private set; }
     [ObservableProperty] public partial double? LoadProgress { get; private set; }
     [ObservableProperty] public partial SubtitleLoadResult? Result { get; private set; }
     [ObservableProperty] public partial LoadedSubtitleTrack? SelectedTrack { get; private set; }
@@ -185,6 +186,29 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (started || disposed)
             return;
         started = true;
+        BeginLoad();
+    }
+
+    public bool Retry()
+    {
+        if (disposed || Status != SubtitleLoadStatus.Failed)
+            return false;
+        started = true;
+        Status = SubtitleLoadStatus.Loading;
+        BeginLoad();
+        return true;
+    }
+
+    private void BeginLoad()
+    {
+        if (loadCts is { } previous)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
+        LoadProgress = null;
+        lastProgressPercent = -1;
+        FailureReason = SubtitleFailureReason.None;
         UpdateStatusText();
         var cts = new CancellationTokenSource();
         loadCts = cts;
@@ -261,7 +285,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (disposed)
             return;
         lastState = state;
-        clock.Update(state.Position, state.Speed, state.IsPaused);
+        clock.Update(state.Position, state.Speed, state.IsPaused || state.IsBuffering);
         if (state.IsLoaded)
             SyncEngine();
 
@@ -400,9 +424,25 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         IsOriginalAssStyle = restoreOriginalAss;
         SetSelectedTrack(chosen);
         var failed = result.Tracks.Any(track => IsSelectableTrack(track) && result.Failed.Contains(track.Id));
-        Status = chosen is not null
-            ? SubtitleLoadStatus.Ready
-            : (failed ? SubtitleLoadStatus.Failed : SubtitleLoadStatus.NoCandidates);
+        if (chosen is not null)
+        {
+            FailureReason = SubtitleFailureReason.None;
+            Status = SubtitleLoadStatus.Ready;
+        }
+        else if (failed)
+        {
+            FailureReason = result.Tracks
+                .Where(track => IsSelectableTrack(track) && result.FailureReasons.ContainsKey(track.Id))
+                .Any(track => SubtitleFailureClassifier.FromTypeName(result.FailureReasons[track.Id]) == SubtitleFailureReason.Read)
+                ? SubtitleFailureReason.Read
+                : SubtitleFailureReason.Content;
+            Status = SubtitleLoadStatus.Failed;
+        }
+        else
+        {
+            FailureReason = SubtitleFailureReason.None;
+            Status = SubtitleLoadStatus.NoCandidates;
+        }
 
         UpdateStatusText();
         RebuildTrackItems();
@@ -416,6 +456,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         if (disposed)
             return;
         LoadProgress = null;
+        FailureReason = SubtitleFailureClassifier.FromException(ex);
         Status = SubtitleLoadStatus.Failed;
         TrackItems = [];
         reference?.SetSource(null, null);
@@ -558,11 +599,18 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             var isSelected = string.Equals(track.Id, SelectedTrack?.Track.Id, StringComparison.Ordinal);
             var isEnabled = isLoaded && track.Format != SubtitleFormat.Graphic;
             var isAss = track.Format is SubtitleFormat.Ass or SubtitleFormat.Ssa;
+            var name = SubtitleTrackLabel.Name(track);
+            var detail = SubtitleTrackLabel.Detail(track, loaded?.Cues.Count, isAuto: false, isFailed);
             var label = SubtitleTrackLabel.Format(track, loaded?.Cues.Count, isAuto, isFailed);
             var (badge, kind) = !isDisplayOnly && isEnabled && loaded is not null && translations is not null
                 ? TrackStatusText.Badge(translations.StatusFor(track.Id, loaded.SourceHash))
                 : (null, TrackBadgeKind.None);
-            var item = new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss, badge, kind, isDisplayOnly);
+            var item = new SubtitleTrackItem(track.Id, label, isSelected, isEnabled, isAss, badge, kind, isDisplayOnly)
+            {
+                Name = name,
+                Detail = detail,
+                IsAuto = isAuto
+            };
             (isDisplayOnly ? displayOnlyItems : items).Add(item);
         }
         items.AddRange(displayOnlyItems);

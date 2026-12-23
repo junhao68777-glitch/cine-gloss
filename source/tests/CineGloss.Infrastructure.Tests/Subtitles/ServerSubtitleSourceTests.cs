@@ -66,6 +66,28 @@ public sealed class ServerSubtitleSourceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task List_retries_failed_external_download()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = Path.Combine(TestPaths.SamplesDir, "external", "clip.srt");
+        var bytes = await File.ReadAllBytesAsync(file, ct);
+        var handler = new FakeHandler([], bytes, fail: true);
+        using var http = new MediaServerHttp(handler);
+        var source = new ServerSubtitleSource(CreateVideo(http, "unknown", 0), directory);
+
+        var firstTracks = await source.ListTracksAsync(ct);
+        var id = Assert.Single(firstTracks).Id;
+        var firstRead = await source.ReadCuesAsync([id], null, ct);
+        Assert.True(firstRead.Failures.ContainsKey(id));
+
+        handler.Fail = false;
+        await source.ListTracksAsync(ct);
+        var result = await source.ReadCuesAsync([id], null, ct);
+        Assert.Empty(result.Failures);
+        Assert.NotEmpty(result.Cues[id]);
+    }
+
     private static ServerVideoSource CreateVideo(MediaServerHttp http, string container, long size)
     {
         var client = new JellyfinClient(http, new("device", "1", () => "id"), new Log());
@@ -78,6 +100,8 @@ public sealed class ServerSubtitleSourceTests : IDisposable
 
     private sealed class FakeHandler(byte[] video, byte[]? srt, bool fail) : HttpMessageHandler
     {
+        public bool Fail { get; set; } = fail;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (request.Headers.Range is { } header)
@@ -90,7 +114,7 @@ public sealed class ServerSubtitleSourceTests : IDisposable
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = bytes });
             }
             if (request.RequestUri!.AbsolutePath.Contains("/Subtitles/", StringComparison.Ordinal))
-                return Task.FromResult(new HttpResponseMessage(fail ? HttpStatusCode.NotFound : HttpStatusCode.OK) { Content = new ByteArrayContent(srt!) });
+                return Task.FromResult(new HttpResponseMessage(Fail ? HttpStatusCode.NotFound : HttpStatusCode.OK) { Content = new ByteArrayContent(srt!) });
             const string empty = """{"Id":"episode","Type":"Episode","Name":"Sample"}""";
             const string external = """{"Id":"episode","Type":"Episode","Name":"Sample","MediaSources":[{"Id":"source","MediaStreams":[{"Index":2,"Type":"Subtitle","IsExternal":true,"Language":"eng","Codec":"srt","Path":"/sample/clip.srt"}]}]}""";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

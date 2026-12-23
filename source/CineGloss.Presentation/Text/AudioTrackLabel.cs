@@ -4,18 +4,26 @@ namespace CineGloss.Presentation.Text;
 
 public static class AudioTrackLabel
 {
-    public static string Format(MediaTrack track)
+    public static string Name(MediaTrack track) =>
+        !string.IsNullOrWhiteSpace(track.Title) ? track.Title
+        : !string.IsNullOrWhiteSpace(track.Language) ? track.Language : $"音轨 {track.Id}";
+
+    public static string Detail(MediaTrack track)
     {
-        var title = !string.IsNullOrWhiteSpace(track.Title) ? track.Title
-            : !string.IsNullOrWhiteSpace(track.Language) ? track.Language : $"音轨 {track.Id}";
         var channels = track.ChannelCount switch
         {
             1 => "1.0", 2 => "2.0", 6 => "5.1", 8 => "7.1",
             > 0 => $"{track.ChannelCount} 声道", _ => null,
         };
-        var detail = string.Join(' ', new[] { FormatCodec(track.Codec, track.CodecProfile), channels }
+        return string.Join(' ', new[] { FormatCodec(track.Codec, track.CodecProfile), channels }
             .Where(value => !string.IsNullOrEmpty(value)));
-        return detail.Length == 0 ? title : $"{title} · {detail}";
+    }
+
+    public static string Format(MediaTrack track)
+    {
+        var name = Name(track);
+        var detail = Detail(track);
+        return detail.Length == 0 ? name : $"{name} · {detail}";
     }
 
     internal static string? FormatCodec(string? codec, string? profile = null) => codec?.ToLowerInvariant() switch

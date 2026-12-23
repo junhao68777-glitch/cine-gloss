@@ -15,6 +15,11 @@ public sealed class ServerSubtitleSource(ServerVideoSource video, string cacheDi
 
     public async ValueTask<IReadOnlyList<SubtitleTrack>> ListTracksAsync(CancellationToken ct)
     {
+        if (failures.Count > 0)
+        {
+            externalTracks = null;
+            failures.Clear();
+        }
         var external = await GetExternalTracksAsync(ct).ConfigureAwait(false);
         var embedded = video.Media.Size > 0
             ? await Task.Run(async () => await EmbeddedSubtitleReader.ListAsync(video.OpenReadAsync, Container, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
@@ -38,7 +43,7 @@ public sealed class ServerSubtitleSource(ServerVideoSource video, string cacheDi
                 continue;
             }
             try { cues[id] = await ExternalSubtitleFile.ReadAsync(external[id], ct).ConfigureAwait(false); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { errors[id] = exception.GetType().Name; }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested) { errors[id] = exception.GetType().Name; }
         }
         progress?.Report(1);
         return new(cues, errors, result.Method);
@@ -73,7 +78,7 @@ public sealed class ServerSubtitleSource(ServerVideoSource video, string cacheDi
                 IsExternal = true, IsServerFile = true, ExternalPath = path, ExtractorVersion = format + "-2"
             };
             try { await DownloadAsync(path, stream.Index, format, ct).ConfigureAwait(false); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { failures[id] = exception.GetType().Name; }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested) { failures[id] = exception.GetType().Name; }
         }
         return externalTracks = tracks;
     }

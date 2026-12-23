@@ -217,6 +217,25 @@ public sealed class MatroskaSubtitleReaderTests
         Assert.Throws<InvalidDataException>(() => MatroskaSubtitleReader.Open(ms));
     }
 
+    [Fact]
+    public void Start_time_is_first_cluster_time()
+    {
+        var track = SimpleUtf8Track(1);
+        var cluster = EbmlTestWriter.Concat(
+            EbmlTestWriter.UIntElement(0xE7, 12000),
+            EbmlTestWriter.Element(0xA0, EbmlTestWriter.Concat(
+                EbmlTestWriter.Element(0xA1, EbmlTestWriter.BlockPayload(1, 0, 0, Encoding.UTF8.GetBytes("Offset"))),
+                EbmlTestWriter.UIntElement(0x9B, 1000))));
+        var bytes = EbmlTestWriter.BuildFile(track, [(cluster, false)], timestampScale: 1_000_000);
+
+        using var ms = new MemoryStream(bytes);
+        var reader = MatroskaSubtitleReader.Open(ms);
+        var start = reader.StartTime;
+        var cues = reader.Read(["mkv:1"], MatroskaReadMode.ScanOnly, null, TestToken).Cues["mkv:1"];
+        Assert.Equal(TimeSpan.FromSeconds(12), start);
+        Assert.Equal(TimeSpan.Zero, cues[0].Start);
+    }
+
     private static byte[] SimpleUtf8Track(int trackNumber) => EbmlTestWriter.Element(0xAE, EbmlTestWriter.Concat(
         EbmlTestWriter.UIntElement(0xD7, (ulong)trackNumber),
         EbmlTestWriter.UIntElement(0x83, 17),

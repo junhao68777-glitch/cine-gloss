@@ -9,7 +9,11 @@ public sealed record LoadedSubtitleTrack(SubtitleTrack Track, IReadOnlyList<Cue>
 public sealed record SubtitleLoadResult(
     IReadOnlyList<SubtitleTrack> Tracks,
     IReadOnlyDictionary<string, LoadedSubtitleTrack> Loaded,
-    IReadOnlyCollection<string> Failed);
+    IReadOnlyCollection<string> Failed)
+{
+    public IReadOnlyDictionary<string, string> FailureReasons { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+}
 
 public sealed class SubtitleLoader(ISubtitleTrackCache cache, IAppLog log)
 {
@@ -33,6 +37,7 @@ public sealed class SubtitleLoader(ISubtitleTrackCache cache, IAppLog log)
 
         var loaded = new Dictionary<string, LoadedSubtitleTrack>(StringComparer.Ordinal);
         var failed = new List<string>();
+        var failureReasons = new Dictionary<string, string>(StringComparer.Ordinal);
         var toRead = new List<SubtitleTrack>();
         var identityMs = identity.LastWriteTimeUtc.ToUnixTimeMilliseconds();
         var cachedCount = 0;
@@ -77,6 +82,7 @@ public sealed class SubtitleLoader(ISubtitleTrackCache cache, IAppLog log)
             foreach (var (id, reason) in readResult.Failures)
             {
                 failed.Add(id);
+                failureReasons[id] = reason;
                 var index = trackIndexById.TryGetValue(id, out var idx) ? idx : -1;
                 log.Write("subtitle.failed", FormattableString.Invariant($"track={index} reason={reason}"));
             }
@@ -86,6 +92,6 @@ public sealed class SubtitleLoader(ISubtitleTrackCache cache, IAppLog log)
         log.Write("subtitle.loaded", FormattableString.Invariant(
             $"ms={sw.ElapsedMilliseconds} tracks={tracks.Count} candidates={candidates.Length} cached={cachedCount} read={readCount} failed={failed.Count} method={method}"));
 
-        return new SubtitleLoadResult(tracks, loaded, failed);
+        return new SubtitleLoadResult(tracks, loaded, failed) { FailureReasons = failureReasons };
     }
 }
