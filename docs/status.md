@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-23（安卓 A2a 看字幕完成，用户检查通过，PR #87 已转为正式待合并）。
+更新：2026-12-23（安卓 A2b 查词代码与设备自动检查完成，待用户必查项确认后合并 PR）。
 
 ## 阶段
 
@@ -11,7 +11,7 @@
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-visual.md](product-design/product-design-visual.md)、[product-design-settings.md](product-design/product-design-settings.md)、[product-design-player.md](product-design/product-design-player.md)、[product-design-player-translation.md](product-design/product-design-player-translation.md)、[product-design-player-translation-trace.md](product-design/product-design-player-translation-trace.md)、[product-design-keys.md](product-design/product-design-keys.md)、[product-design-sources.md](product-design/product-design-sources.md)、[product-design-android.md](product-design/product-design-android.md)、[product-design-android-player.md](product-design/product-design-android-player.md)、[prototypes/](product-design/prototypes/)。整体换肤（参考 Infuse）、翻译请求记录和自定义键位已定稿，外观原型为 [restyle.html](product-design/prototypes/restyle.html) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放、输入、媒体库、查词、翻译、发布、安卓）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | [路线图](roadmap/roadmap.md)（M0～M7，见 [roadmap-windows.md](roadmap/roadmap-windows.md)）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。M3（查词）[完成](tasks/2026-11-28-m3-lookup/acceptance.md)，用户检查 U01～U03 通过。M4（翻译）[完成](tasks/2026-11-28-m4-translation/acceptance.md)，用户检查 U01～U03 通过。M5（手柄）[完成](tasks/2026-11-29-m5-gamepad/acceptance.md)，用户检查 U01～U05 通过。M6（媒体库）[完成](tasks/2026-11-29-m6-library/acceptance.md)，用户检查 U01～U05 通过。M7（发布）[完成](tasks/2026-11-29-m7-release/acceptance.md)，[v1.0.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0)。新安装程序（选择安装位置，NFR-08）[完成](tasks/2026-11-29-installer/record.md)，[v1.1.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.1.0)。字幕与查词打磨（控制栏唤出、换行合并、指向范围与不吸附、查词跟手、模糊遮挡译文、句子条）[完成](tasks/2026-11-30-subtitle-lookup-polish/acceptance.md)，用户检查 U01～U05 通过；翻译面板小改（标签页改名为“字幕”“翻译”、后台任务进度条不再跳动、面板里选模型和思考强度）与整体换肤（配色和 Inter、思源黑体随包，播放页和右侧面板、“翻译”页，浏览页，设置页和图标动效，补全 TMDB 资料）均已完成并合并，[v1.2.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.2.0)。翻译请求记录与“请求与回复”页（TRN-22）[完成](tasks/2026-12-01-translation-trace/acceptance.md)并合并，同步包含多说话人换行校验优化、暂停不唤出控制栏与手柄键位调整，[v1.3.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.3.0)。 |
-| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md)（字幕专题见 [architecture-android-subtitles.md](architecture/architecture-android-subtitles.md)）。A1（连接服务器、媒体库浏览与播放）全部完成并合并（PR #84、#85）。A2a（看字幕：立即打开、字幕读取/预取/重读/状态/菜单、横屏叠层、竖屏列表、句子条、跳句循环、防抖、播放和字幕设置）已完成并通过用户检查（[PR #87](https://github.com/junhao68777-glitch/cine-gloss/pull/87) 已转为正式待合并），见 [A2a 验收](tasks/2026-12-23-a2a-subtitles/acceptance.md)。 |
+| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md)（字幕专题见 [architecture-android-subtitles.md](architecture/architecture-android-subtitles.md)）。A1（连接服务器、媒体库浏览与播放）全部完成并合并（PR #84、#85）。A2a（看字幕）已合并（[PR #87](https://github.com/junhao68777-glitch/cine-gloss/pull/87)），见 [A2a 验收](tasks/2026-12-23-a2a-subtitles/acceptance.md)。A2b（查词：词典随包与后台安装、离线查词、横屏面板、音轨文件顺序、libass-android OpenGL ASS 原样模式）代码、全量测试与双设备检查已完成，待用户必查项确认，见 [A2b 验收](tasks/2026-12-23-a2b-lookup/acceptance.md)。 |
 
 ## 未完成
 
@@ -28,7 +28,7 @@
 - 中文字幕轨的手柄选择、中文字幕字号行距和位置的观感、其他中文命名剧集的识别留待用户检查。见[中文影视验收](tasks/2026-12-13-chinese-media/acceptance.md#用户检查)。
 - 媒体服务器的异机发现和进度同步、手柄操作、离线提示观感、大库同步耗时和 HDR 输出留待用户检查。见 [SRC-01 验收](tasks/2026-12-13-media-server/acceptance.md#用户检查)。
 - Windows 打开文件时用 libmpv 的默认音轨（标了“默认”的那条）。《疯狂的麦克斯：狂暴之路》REMUX 标为默认的是俄语配音，英语 TrueHD 原声没有标默认，所以会选中配音。安卓 A1b 按“先选英语音轨”实现共享规则后，再决定 Windows 是否改用同一规则。
-- 安卓：平板 default 包压测的无调用栈 SIGSEGV 待查。DTS-HD MA 原始 `.m2ts` 样片报 `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`。《疯狂的麦克斯：狂暴之路》REMUX 实片双机 2 分钟播放与跳句已通过（AC-3 6 声道硬解），TrueHD 7.1 未单独强切验证。两台 HDR10 视频层 PQ 已通过技术检查，A1b 正式包用户主观观感与音轨听感通过（A0 的 HDR 对比差异仍未判定）。A2a 遗留未验证：锁屏再点亮（K70 启用锁屏密码）、`Offsetmp`（MP4 `mov_text` 12 s 偏移）、Emby 上机字幕检查。ASS 原样模式：libass 因试做桥接代码有误未能接入，A2b 修好后再测一次，仍不行则首发不做原样模式（用户已确认）。
+- 安卓：平板 default 包压测的无调用栈 SIGSEGV 待查。DTS-HD MA 原始 `.m2ts` 样片报 `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`。《疯狂的麦克斯：狂暴之路》REMUX 已验证自动选中 TrueHD 7.1（8 声道）且平板 2 分钟播放 `rebuffers=0 dropped=0 underruns=0`（`range=pq`），K70 音画同步与听感待用户合并后检查。A2a 遗留的 `Offsetmp`（MP4 `mov_text` 12 s 偏移）和 Emby S07E04 字幕冷读与点词已在 K70 验证通过。ASS 原样模式已定案采用 `libass-android` OpenGL 模式（未嵌入字体 `Arial` 的回退空格偏窄，内封字体正常）。A2b 合并前必查（K70 手指横竖屏点词与释义卡手感）和合并后检查（K70 锁屏解锁保留卡片且不播放、《疯狂的麦克斯》听感与面板缩放观感）待用户完成，见 [A2b 验收](tasks/2026-12-23-a2b-lookup/acceptance.md)。
 
 ## 进行中任务
 
@@ -40,4 +40,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步为合并 PR #87，随后编写并执行 A2b（查词）计划。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步为完成 A2b 用户必查项并合并 PR，随后编写并执行 A3（翻译与译文学习）计划。

@@ -32,7 +32,7 @@
 
 **创建时间：** 2026-12-23 22:20（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 待用户必查项确认（代码与自动检查已完成，PR 已开）
 
 ## 开始前用户要做的事
 
@@ -514,7 +514,7 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 按步骤 5 的判定表。还原时只处理本任务改过的文件：已跟踪的用 `git restore` 逐个指定路径，新建的逐个删除；再跑一次安卓两种构建。
 
-**结果：** 已完成，待填提交 SHA。**结论：OpenGL 模式两台设备全部通过**（未再试 Canvas）。新增 `AssBridge.java`、`AssPlayback.cs`，改用 `SetVideoSurfaceHolder`、暂停跳句重画 3 次、`TrackMenu` 内封 ASS 样式分段按钮；登记 `THIRD-PARTY-NOTICES.md`。9 个时间点中心误差 X≤0.31%、Y≤1.46%（Georgia 0.04%/0.07%），淡入淡出 35.25s(`167.3`) vs 37.5s(`319.3`)；切换/横竖切/重进各 5 次无崩溃；S07E04 1 分钟 `dropped=0 rebuffers=0`、首帧 592 ms（平板）/718 ms（K70）；安卓双构建 0 警告，正式包 `38554119` 字节（较 T02 增 `2589153` 字节 ≤5 MB）。偏差：因 .NET Android CPM 验证 bug，`CineGloss.App.Android.csproj` 关闭了 CPM 并显式指定包版本；样片未嵌入字体 `Arial` 回退字形空格偏窄（内封 Georgia 正常）；S07E04 为 DV（平板 `dataspace=UNKNOWN (0)`、K70 `0x10ca0000`），HDR10 PQ 待 T08 核对或记未变。
+**结果：** `3e5ae6a`。**结论：OpenGL 模式两台设备全部通过**（未再试 Canvas）。新增 `AssBridge.java`、`AssPlayback.cs`，改用 `SetVideoSurfaceHolder`、暂停跳句重画 3 次、`TrackMenu` 内封 ASS 样式分段按钮；登记 `THIRD-PARTY-NOTICES.md`。9 个时间点中心误差 X≤0.31%、Y≤1.46%（Georgia 0.04%/0.07%），淡入淡出 35.25s(`167.3`) vs 37.5s(`319.3`)；切换/横竖切/重进各 5 次无崩溃；S07E04 1 分钟 `dropped=0 rebuffers=0`、首帧 592 ms（平板）/718 ms（K70）；安卓双构建 0 警告，正式包 `38554119` 字节（较 T02 增 `2589153` 字节 ≤5 MB）。偏差：因 .NET Android CPM 验证 bug，`CineGloss.App.Android.csproj` 关闭了 CPM 并显式指定包版本；样片未嵌入字体 `Arial` 回退字形空格偏窄（内封 Georgia 正常）；S07E04 为 DV（平板 `dataspace=UNKNOWN (0)`、K70 `0x10ca0000`），HDR10 PQ 待 T08 核对或记未变。
 
 ### 实施步骤
 
@@ -548,16 +548,16 @@ internal bool OpenWord(WordRef word);
 
 **失败与回滚：** 失败时回到对应任务修复，只重跑失败的项。测试服务器起不来时，按规格依据 A 换用脚本再试一次；仍不行，相关项记为未验证并继续。
 
-**结果：** 未完成
+**结果：** 已完成，待填提交 SHA。全量构建 0 警告、1471 通过/0 失败；词典解压/重启/中断恢复、横屏/竖屏查词（`lookup.open ms` 0～18 ms）、面板 5 次开关、`Offsetmp`、《疯狂的麦克斯》TrueHD 7.1 2 分钟与 Emby S07E04 均通过；`acceptance.md`、`ui-parity.md` 与规格/架构/状态文档已更新。未验证：步骤 6 用户检查（必查 1、2 与合并后 3、4）及部分人工 `input` 细节，详见 `acceptance.md`。
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基和全量检查**：`git fetch` 后变基到 `origin/main`，冲突按并行现场预案处理。`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建 0 警告。两台设备装自检包，启动 Jellyfin，`adb reverse tcp:8096 tcp:8096`。
-- [ ] **步骤 2：词典**（两台）：
+- [x] **步骤 1：变基和全量检查**：`git fetch` 后变基到 `origin/main`，冲突按并行现场预案处理。`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建 0 警告。两台设备装自检包，启动 Jellyfin，`adb reverse tcp:8096 tcp:8096`。
+- [x] **步骤 2：词典**（两台）：
   - 断网首次启动：先 `adb reverse --remove tcp:8096`，让应用连不上服务器，再启动。日志 `lexicon.install result=installed`，记录 `ms`；重启后为 `already_installed`。解压期间首页能正常操作。完成后恢复 `adb reverse`。
   - `cg_dict=slow` 启动，看到 `started=slow` 后 3 秒内 `am force-stop`；正常启动后重新安装成功，能查词。
   - `cg_dict=slow` 期间打开影片点单词，提示“词典正在准备”；装好后不退出播放页就能查。
-- [ ] **步骤 3：查词**（两台，横屏和竖屏各一轮，影片用 S07E04）：
+- [x] **步骤 3：查词**（两台，横屏和竖屏各一轮，影片用 S07E04）：
   - `cg_player=lookup`：`lookup.taps hit=20 total=20`。横屏时控制栏隐藏、字幕离底部的距离为“标准”。
   - `lookup.open ms` 全部不超过 100（NFR-03）。
   - 截图核对：横屏两行字幕时卡片不盖住任何一行；竖屏卡片打开时当前句完整可见（AND-02）；考研和六级下划线颜色正确。
@@ -565,11 +565,11 @@ internal bool OpenWord(WordRef word);
   - 播放中点词后按桌面键再回来：卡片还在，关闭后不播放（`playback.pause reason=background` 之后没有恢复）；再点播放键能播放。
   - 三个查词设置各切一次，回到播放页生效，重启后保留；测完恢复默认。
   - 卡片打开时切换横竖屏，卡片关闭；返回手势依次关闭卡片、面板、播放页。
-- [ ] **步骤 4：面板**（两台）：
+- [x] **步骤 4：面板**（两台）：
   - 播放中开关 5 次：没有新的 `playback.open`，`dropped` 和 `rebuffers` 不增加，画面在左侧且比例正确。
   - 用 `uiautomator dump` 量控制栏，各按钮的范围互不重叠，都在控制栏内。
   - 面板打开时点画面上的单词能查词，卡片不超出画面区域；点其他句跳转；手机点画面空白处关闭面板，平板点空白处切换控制栏。
-- [ ] **步骤 5：A2a 留下的检查和回归**：
+- [x] **步骤 5：A2a 留下的检查和回归**：
   - 《疯狂的麦克斯》：不带 `cg_audio` 打开，自动选中 TrueHD 7.1，菜单顺序为俄语、TrueHD、AC-3；播放 2 分钟 `rebuffers=0 underruns=0`。`underruns` 不为 0 时记录数值并写进“未完成”，不改选轨规则。
   - `Offsetmp`：第一句在开头出现；用 `cg_player=nav`，每次 `position_ms` 与 `target_ms` 相差 0～300 ms；在第 5 句暂停截图，字幕与该句文字一致。对不上时写进“未完成”，不在本计划修。
   - Emby（只用 K70）：切到 Emby，S07E04 能读出字幕并点词，完成后切回 Jellyfin。
@@ -581,7 +581,7 @@ internal bool OpenWord(WordRef word);
   2. **合并前必查**：卡片的打开、换词、点空白关闭、竖屏向下划走顺手，卡片内容看得清。
   3. 合并后检查：K70 打开卡片后锁屏，自己输入密码解锁，卡片还在，关闭后不播放。
   4. 合并后检查：《疯狂的麦克斯》自动选中的英语音轨对白清楚、音画同步；打开面板时画面缩放自然。
-- [ ] **步骤 7：文档登记**（各文档更新日期行，相对链接都能打开，非计划文档不超过 20 KB）：
+- [x] **步骤 7：文档登记**（各文档更新日期行，相对链接都能打开，非计划文档不超过 20 KB）：
   - `acceptance.md`：各项结论、数字、未验证项和共用目录的位置。
   - [product-design-android-player.md](../../../product-design/product-design-android-player.md)：第 1 节的实现说明和第 3 节开头的“尚未实现”只留 A3 的部分（UX-AND-34、UX-AND-35）；UX-AND-33 按 B 节补上横屏以整块字幕为准、竖屏给当前句留位置；UX-AND-13 补上中间一组放不下时右移。
   - [product-design-android.md](../../../product-design/product-design-android.md) 第 3 节：“查词”组已实现。
@@ -589,7 +589,7 @@ internal bool OpenWord(WordRef word);
   - T07 不通过时：[requirements-android.md](../../../requirements/requirements-android.md) 的 SUB-04 改为首发不做原样模式，UX-AND-49 删去“ASS 字幕样式”一行的描述。通过时删去 UX-AND-49 对应的条件说明。
   - [architecture-testing.md](../../../architecture/architecture-testing.md)：App.Android 一行补上自动点词。
   - [status.md](../../../status.md)：PR #87 已合并；A2a 留下的未验证项按步骤 5、6 的结果删改；A2b 完成情况和验收链接；用户还没做的“合并后检查”写进“未完成”；下一步是 A3。A2a 任务目录里的文件不改。
-- [ ] **步骤 8：交付**：停止 Jellyfin；设备上保留正式包，恢复自动旋转，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证，不署名 AI。
+- [x] **步骤 8：交付**：停止 Jellyfin；设备上保留正式包，恢复自动旋转，`adb reverse` 恢复为 `tcp:8096 tcp:8096`。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证，不署名 AI。
 - **步骤 9：合并与清理**（不设复选框：它发生在最后一次提交之后，是否完成以 PR 状态为准）：步骤 6 的两个必查项通过后，按“执行交接约定”的“合并”和“合并后清理”处理，然后把结果和还没做的“合并后检查”一起告诉用户。用户暂时没检查时，保留执行目录和构建产物，供返工使用。
 
 ## 执行交接约定

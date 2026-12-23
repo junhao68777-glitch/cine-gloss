@@ -1,7 +1,7 @@
 # 架构：测试策略
 
 用途：各项目的自动测试、测试夹具和真机检查范围。模块边界见[架构总览](architecture.md)。
-更新：2026-12-18（从架构总览移出测试策略，补安卓自检）。
+更新：2026-12-23（App.Android 补上自动点词自检）。
 
 | 项目 | 做法 |
 | --- | --- |
@@ -11,6 +11,6 @@
 | DictBuilder | 测音标转换与重音位置、英式拼写转美式、读取、合并和写库。全量词典的覆盖率和耗时用显式测试。 |
 | Installer | 用假磁盘、假 Velopack 安装器和临时目录测位置规则、内嵌数据读取、暂存与恢复数据、移动旧数据。真实安装、重装、卸载由 `scripts/Test-InstallerScenarios.ps1` 验证。 |
 | App.Windows | 用里程碑验收清单在真机检查播放、HDR 和手柄。验收清单放在 `docs/tasks/<日期>-m<N>-<名称>/acceptance.md`，见[路线图](../roadmap/roadmap.md)。 |
-| App.Android | 独立构建任务生成 APK。真机自检验证主线程调度、计时、设置、SQLite、日志和运行时挂起模式。播放和字幕的设备检查见[安卓架构](architecture-android.md)第 9 节。 |
+| App.Android | 独立构建任务生成 APK。真机自检验证主线程调度、计时、设置、SQLite、日志、运行时挂起模式、自动跳转/循环与自动点词（`cg_player=nav`、`cg_player=lookup`）。播放和字幕的设备检查见[安卓架构](architecture-android.md)第 9 节。 |
 
 自动测试使用夹具和替身，运行时无需 API Key（NFR-04）。
