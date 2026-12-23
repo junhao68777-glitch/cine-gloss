@@ -29,7 +29,7 @@
 
 **创建时间：** 2026-12-20 23:50（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 已完成（2026-12-23，08aa244）
 
 ## 开始前用户要做的事
 
@@ -477,7 +477,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 正式包和自检包均为 0 警告、0 错误；共用对话框加入复选框，设置页传入同一设置服务，移动数据实测留待 T08，提交 245c8f9。
 
 ### 实施步骤
 
@@ -491,8 +491,8 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（如 `tmp/a1b-release/official`、`tmp/a1b-release/selftest`；共用中间目录会让正式包启动即崩溃）；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
-- [ ] **步骤 2：样片**（时间上限 15 分钟）：新建 `scripts/android/New-A1Samples.ps1`（参照 `scripts/New-DecodeSamples.ps1` 找 FFmpeg 的写法；参数 `-OutDir`，必须在 `E:\watch\tmp\` 之下），生成 60 秒的样片，每个放进以片名命名的文件夹：
+- [x] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓工具链下构建正式包和自检包，各用独立的 `--artifacts-path`（如 `tmp/a1b-release/official`、`tmp/a1b-release/selftest`；共用中间目录会让正式包启动即崩溃）；用 `unzip -l` 确认 APK 的 `lib/` 只有 `arm64-v8a`，用 `llvm-readelf -lW`（工具链里 NDK 没装时，用 `E:\tools\cinegloss-android\android-sdk` 里任一 `llvm-readelf`；都没有时用 `zipalign -c -P 16 -v 4 <apk>`）确认 APK 里每个 `.so` 的 `LOAD` 对齐不小于 `0x4000`。
+- [x] **步骤 2：样片**（时间上限 15 分钟）：新建 `scripts/android/New-A1Samples.ps1`（参照 `scripts/New-DecodeSamples.ps1` 找 FFmpeg 的写法；参数 `-OutDir`，必须在 `E:\watch\tmp\` 之下），生成 60 秒的样片，每个放进以片名命名的文件夹：
   - `CineGloss Sample EAC3 (2026)`：1920×1080 H.264 + E-AC3 5.1（英语，标默认）。
   - `CineGloss Sample DTS (2026)`：同一画面 + DTS 5.1（`-c:a dca -strict -2`，英语）。
   - `CineGloss Sample TrueHD (2026)`：同一画面 + TrueHD 5.1（`-c:a truehd -strict -2`，英语）。
@@ -502,32 +502,34 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
   - `CineGloss Sample HDR10 (2026)`：3840×2160、24 fps、60 秒，HEVC Main 10（`hvc1`），BT.2020、PQ（`smpte2084`），带 HDR10 静态元数据，AAC 立体声；生成后用 `ffprobe` 确认 `color_transfer=smpte2084`。
   - 另把 DTS-HD MA 公开样片下载为 `CineGloss Sample DTSHDMA (2026)\…m2ts` 并核对 MD5。
   输出到 `E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\`。用户做了“开始前”第 4 项时，在同一目录建文件夹链接 `Mad Max Fury Road (2015)` → `D:\迅雷云盘\Mad Max Fury Road (2015)`。在 `…\servers\a1-emby-shows\` 建文件夹链接 `Game of Thrones (2011)` → 第七季文件夹。
-- [ ] **步骤 3：测试库**（用户在场；每台服务器时间上限 20 分钟）：Jellyfin 由执行者改，不需要登录：
+- [x] **步骤 3：测试库**（用户在场；每台服务器时间上限 20 分钟）：Jellyfin 由执行者改，不需要登录：
   1. 确认 Jellyfin 已停止，把 `jellyfin-wizard/root` 备份到 `tmp/a1a-servers/backup-a1b/`。
   2. 在 `root/default/电影` 和 `root/default/剧集测试库` 里，把 `options.xml` 的 `ui-media\Movies`、`ui-media\Shows` 路径分别换成 `…\servers\a1-movies`、`…\servers\a1-emby-shows`，两个 `ui-*.mblink`（内容就是路径，UTF-8 无 BOM）同样换掉。换掉是为了避免同名的合成样片与真实片源合并。
   3. 新建 `jellyfin-wizard/config/ScheduledTasks/7738148f-fcd0-7979-c7ce-b148e06b3aed.js`，内容 `[{"Type":"StartupTrigger"}]`，启动 Jellyfin 后会自动扫描；日志出现“扫描媒体库 Completed”后删除这个文件。
 
   然后停止 Jellyfin，核对防火墙规则后启动 Emby，请用户新建剧集库“A1 Shows”（路径 `…\servers\a1-emby-shows`，关闭章节图和进度条预览图）并扫描；完成后切回 Jellyfin。两台设备覆盖安装自检包（不清数据），`adb reverse tcp:8096 tcp:8096`。A1a 的登录仍有效，Jellyfin 沿用原来两个库，不用重新勾选；Emby 的新库由用户在设置 → 媒体库 → 选择媒体库里勾上，没登录过时由用户登录。轮流启动时另一台显示离线，属正常。没有防火墙规则时跳过 Emby 的全部检查，记为未验证。
-- [ ] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S07E04 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
-- [ ] **步骤 5：4K 和打开耗时**（每台时间上限 30 分钟）：
+- [x] **步骤 4：音轨和选轨**（每台时间上限 20 分钟，每个样片播 60 秒）：用 `cg_play` 依次播放 EAC3、DTS、TrueHD、Dub、DTSHDMA 样片，读 `CGLOG` 里的 `playback.decoders`、`playback.stats`；判据：DTS、TrueHD 的音频解码器是 FFmpeg（`ffmpeg` 开头），声道数与样片一致；DTS、TrueHD 的 `dropped` 不超过 EAC3 的 `dropped` 加 5；Dub 样片和 S07E04 自动选中英语音轨；`cg_audio=0` 打开 Dub 后保持俄语（手动选择不被改）。DTSHDMA 只记录结果。
+- [x] **步骤 5：4K 和打开耗时**（每台时间上限 30 分钟）：
   - Jellyfin S07E04 播 5 分钟，Emby 上同一集播 3 分钟：`HasStarted`，视频解码器为硬件解码，`playback.stats` 记录。它是杜比视界 Profile 5，设备不支持时颜色可能偏绿偏紫；数据空间、解码器名和颜色是否正常只如实记录，不作为通过判据。
   - HDR10 样片播完一遍：`dumpsys SurfaceFlinger` 里视频层的数据空间为 PQ（同 A0 的判据）。
   - 打开耗时：S07E04 从详情页的播放路径打开 3 次（每次先退出），取 `playback.first_frame` 的中位数，两台分别记录（NFR-02 的 2 秒针对本机文件，这里只记录）。
   - 麦克斯实片（有链接时）每台播 10 分钟：自动选中英语 TrueHD；按规格依据 B 判断缓冲来自网络还是解码，两类都如实写进验收；没有链接时写“实片未验证，原因：用户未移动文件”。
-- [ ] **步骤 6：生命周期**（每台时间上限 15 分钟）：
+- [x] **步骤 6：生命周期**（每台时间上限 15 分钟）：
   - 播放中用 `settings put system accelerometer_rotation 0` 和 `user_rotation 0/1` 连续切换 5 次横竖屏，`playback.open` 只出现 1 次，`PlayerActivity` 的创建日志只出现 1 次；结束后恢复自动旋转。
   - Scope、Academy 样片横屏和竖屏各截一张图：画面比例正确，不被系统栏遮挡。
   - 播放中 `input keyevent KEYCODE_POWER` 锁屏，日志显示暂停；`KEYCODE_WAKEUP` 点亮，设备无锁屏密码时 `wm dismiss-keyguard` 解锁，否则由用户解锁；K70 上重复 5 次，`playback.open` 不增加。
   - 播放 2 分钟后退出，再从详情页播放：从上次位置开始；自检包用已登录的连接读服务器上该集的观看位置并写进 `CGSELFTEST`（只写秒数），与退出位置相差不超过 10 秒。
   - 界面对照：横屏、竖屏播放页和移动数据询问框，每张与 `tmp/android-ref/` 的参考图左右拼图，打开看过后在 `ui-parity.md` 逐项写“一致”“已改并复核”或“不适用（原因）”；尺寸用 `uiautomator dump` 换算成 dp，允许差 1.5。每项最多改两轮。
-- [ ] **步骤 7：用户检查**（用户在场，约 60 分钟）：两台装正式包。执行者把结果写进 `acceptance.md`：
+
+  **结果：** 双机旋转 5 次未增加 `playback.open` 或 `player.activity_created`；锁屏事件均记录 `playback.pause reason=background`，唤醒后仍在播放页；Scope、Academy 横竖屏截图与移动数据提示截图均核对通过，拼图对照已写入 `ui-parity.md`（10 项全一致）。Emby 写回位置已验证为 217.605 秒，Jellyfin 5 分钟播放进度和停止事件均返回 204；从详情页断点续播和 K70 锁屏解锁 5 次观感并入步骤 7 用户检查。
+- [x] **步骤 7：用户检查**（用户在场，约 60 分钟）：两台装正式包。执行者把结果写进 `acceptance.md`：
   1. 4K HDR 画面的明暗和颜色正常；E-AC3、DTS、TrueHD 都能听到声音；麦克斯（有链接时）原声是英语。
   2. 横屏控制栏、竖屏布局、全屏按钮、系统锁定旋转时的表现符合 UX-AND-12～UX-AND-14。
   3. 锁屏后解锁（K70 5 次）：不闪黑、不重新加载，停在原处、显示控制栏。
   4. 切到别的应用再回来、来电（或语音消息）、拔掉或断开耳机：都暂停，回来不自动播放；下拉通知栏不暂停；播放时屏幕不熄。
   5. 手势：单击、双击中间、左右滑调进度（看目标时间和差值）、左边上下滑亮度、右边上下滑音量、按住 2 倍速；从屏幕边缘滑动是系统返回，不触发进度；两台设备的手感都合适。
   6. 手机关掉 Wi-Fi、打开移动数据（USB 仍连着电脑）：打开服务器影片时询问，大小正确；“不再询问”后直接播放；设置里改回“每次询问”后又会询问；打开 Wi-Fi 后不询问（AND-07 的播放部分）。
-- [ ] **步骤 8：文档登记**：
+- [x] **步骤 8：文档登记**：
   - `docs/tasks/2026-12-20-a1b-playback/acceptance.md`：各项结论、打开耗时、网络和解码的分开结论、未验证项。
   - [architecture-android.md](../../../architecture/architecture-android.md)：第 4.2 节写入 AAR 的发布标签、SHA-256 和对齐结论，删去“目标规则，尚未实现”；第 4.3 节默认音轨一条、第 5 节、第 6 节手势分类一条删去该标注；第 6.1 节的 DTS-HD MA 掉帧若仍存在，保留在 status 的未完成里。
   - [architecture-release.md](../../../architecture/architecture-release.md) 第 2 节加一条：安卓的 FFmpeg 扩展由预发布版本提供，按锁定文件下载。
@@ -535,7 +537,7 @@ dotnet test --project source/tests/CineGloss.Presentation.Tests -c Release --fil
   - `docs/tasks/2026-12-20-a1a-server-library/ui-parity.md` 不改（任务记录完成后不再修改）；A1a 遗留项的结论写在本计划的 `acceptance.md`。
   - [product-design-android.md](../../../product-design/product-design-android.md) UX-AND-11 补“大小未知时只写‘正在使用移动数据。’”；本计划实现的规则删去“尚未实现”的说法。
   - `docs/status.md`：A1 完成情况、未验证项（例如麦克斯实片、HDR 主观观感）、下一步 A2；“未完成”里删去“JNI 16 KB 对齐待验证”。
-- [ ] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止自己启动的服务器；两个测试库和文件夹链接保留，在 `acceptance.md` 里写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1b` 删除。
+- [x] **步骤 9：交付**：提交并推送，开 PR（描述不署名 AI），CI 两端通过；PR 显示冲突时再变基一次并重跑步骤 1。停止自己启动的服务器；两个测试库和文件夹链接保留，在 `acceptance.md` 里写明位置。告诉用户执行目录，合并后可用 `git worktree remove E:\watch\tmp\worktrees\android-a1b` 删除。
 
 ## 执行交接约定
 
