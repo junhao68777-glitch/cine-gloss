@@ -11,6 +11,7 @@ public sealed class MatroskaSubtitleReader
 {
     public const string ExtractorVersion = "mkv-1";
 
+    private readonly Stream _stream;
     private readonly EbmlReader _reader;
     private readonly long _segmentDataStart;
     private readonly long _segmentEnd;
@@ -24,6 +25,7 @@ public sealed class MatroskaSubtitleReader
     private bool _cuesLoaded;
 
     private MatroskaSubtitleReader(
+        Stream stream,
         EbmlReader reader,
         long segmentDataStart,
         long segmentEnd,
@@ -33,6 +35,7 @@ public sealed class MatroskaSubtitleReader
         long? cuesElementPosition,
         List<TrackInfo> tracks)
     {
+        _stream = stream;
         _reader = reader;
         _segmentDataStart = segmentDataStart;
         _segmentEnd = segmentEnd;
@@ -141,7 +144,7 @@ public sealed class MatroskaSubtitleReader
         }
 
         cuesElementPos ??= seekCuesPos;
-        return new MatroskaSubtitleReader(reader, segmentDataStart, segmentEnd, timestampScale,
+        return new MatroskaSubtitleReader(stream, reader, segmentDataStart, segmentEnd, timestampScale,
             firstClusterPos, firstClusterTimestamp, cuesElementPos, tracks);
     }
 
@@ -329,49 +332,81 @@ public sealed class MatroskaSubtitleReader
             return cmp != 0 ? cmp : a.RelativePos.CompareTo(b.RelativePos);
         });
 
+        var rangePrefetch = _stream as IRangePrefetch;
+        const int prefetchBatchSize = 64;
+        const int prefetchBlockSize = 4 * 1024;
+        const int prefetchConcurrency = 8;
+
         long cachedClusterPos = -1;
         long cachedClusterDataStart = 0;
         long cachedClusterTimestamp = 0;
         var total = blocks.Count;
         var lastReported = -1.0;
 
-        for (var i = 0; i < total; i++)
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            var (clusterPos, relativePos) = blocks[i];
-            if (clusterPos != cachedClusterPos)
+            for (var i = 0; i < total; i++)
             {
-                _reader.Seek(_segmentDataStart + clusterPos);
-                if (!_reader.TryReadId(out var cid) || cid != MatroskaIds.Cluster)
-                    continue;
-                _reader.ReadSize(out var csize, out var cunknown);
-                cachedClusterPos = clusterPos;
-                cachedClusterDataStart = _reader.Position;
-                var clusterEnd = cunknown ? _segmentEnd : Math.Min(_segmentEnd, cachedClusterDataStart + csize);
-                cachedClusterTimestamp = ReadClusterTimestamp(_reader, clusterEnd, cunknown);
-            }
-
-            _reader.Seek(cachedClusterDataStart + relativePos);
-            if (!_reader.TryReadId(out var id))
-                continue;
-            _reader.ReadSize(out var size, out var unknown);
-            if (unknown)
-                continue;
-            var blockEnd = Math.Min(_segmentEnd, _reader.Position + size);
-            if (id == MatroskaIds.SimpleBlock)
-                ReadBlockElement(size, null, cachedClusterTimestamp, active, drafts, failures);
-            else if (id == MatroskaIds.BlockGroup)
-                ReadBlockGroup(blockEnd, cachedClusterTimestamp, active, drafts, failures);
-
-            if (progress is not null && total > 0)
-            {
-                var fraction = (double)(i + 1) / total;
-                if (fraction - lastReported >= 0.01 || i + 1 == total)
+                ct.ThrowIfCancellationRequested();
+                if (rangePrefetch is not null && i % prefetchBatchSize == 0)
                 {
-                    lastReported = fraction;
-                    progress.Report(fraction);
+                    var batchEnd = Math.Min(total, i + prefetchBatchSize);
+                    var offsets = new List<long>((batchEnd - i) * 2);
+                    var prevCluster = cachedClusterPos;
+                    for (var j = i; j < batchEnd; j++)
+                    {
+                        var (cPos, rPos) = blocks[j];
+                        if (cPos != prevCluster)
+                        {
+                            offsets.Add(_segmentDataStart + cPos);
+                            prevCluster = cPos;
+                        }
+                        // Typical MKV Cluster header is 4-byte ID + up to 8-byte VINT size.
+                        offsets.Add(_segmentDataStart + cPos + 12 + rPos);
+                    }
+                    rangePrefetch.PrefetchSmallBlocksAsync(offsets, prefetchBlockSize, prefetchConcurrency, ct)
+                        .GetAwaiter().GetResult();
+                }
+
+                var (clusterPos, relativePos) = blocks[i];
+                if (clusterPos != cachedClusterPos)
+                {
+                    _reader.Seek(_segmentDataStart + clusterPos);
+                    if (!_reader.TryReadId(out var cid) || cid != MatroskaIds.Cluster)
+                        continue;
+                    _reader.ReadSize(out var csize, out var cunknown);
+                    cachedClusterPos = clusterPos;
+                    cachedClusterDataStart = _reader.Position;
+                    var clusterEnd = cunknown ? _segmentEnd : Math.Min(_segmentEnd, cachedClusterDataStart + csize);
+                    cachedClusterTimestamp = ReadClusterTimestamp(_reader, clusterEnd, cunknown);
+                }
+
+                _reader.Seek(cachedClusterDataStart + relativePos);
+                if (!_reader.TryReadId(out var id))
+                    continue;
+                _reader.ReadSize(out var size, out var unknown);
+                if (unknown)
+                    continue;
+                var blockEnd = Math.Min(_segmentEnd, _reader.Position + size);
+                if (id == MatroskaIds.SimpleBlock)
+                    ReadBlockElement(size, null, cachedClusterTimestamp, active, drafts, failures);
+                else if (id == MatroskaIds.BlockGroup)
+                    ReadBlockGroup(blockEnd, cachedClusterTimestamp, active, drafts, failures);
+
+                if (progress is not null && total > 0)
+                {
+                    var fraction = (double)(i + 1) / total;
+                    if (fraction - lastReported >= 0.01 || i + 1 == total)
+                    {
+                        lastReported = fraction;
+                        progress.Report(fraction);
+                    }
                 }
             }
+        }
+        finally
+        {
+            rangePrefetch?.ClearPrefetchedBlocks();
         }
     }
 

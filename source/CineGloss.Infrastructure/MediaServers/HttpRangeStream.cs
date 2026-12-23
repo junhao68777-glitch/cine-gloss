@@ -1,10 +1,12 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using CineGloss.Core.MediaServers;
+using CineGloss.Infrastructure.Subtitles;
 
 namespace CineGloss.Infrastructure.MediaServers;
 
-public sealed class HttpRangeStream : Stream
+public sealed class HttpRangeStream : Stream, IRangePrefetch
 {
     private readonly HttpMessageInvoker http;
     private readonly Uri uri;
@@ -15,6 +17,8 @@ public sealed class HttpRangeStream : Stream
     private readonly CancellationToken lifetime;
     private readonly Dictionary<long, LinkedListNode<Block>> cache = [];
     private readonly LinkedList<Block> recent = [];
+    private ConcurrentDictionary<long, byte[]>? smallBlocks;
+    private int smallBlockSize;
     private long position;
     private bool disposed;
 
@@ -44,6 +48,17 @@ public sealed class HttpRangeStream : Stream
     public override int Read(Span<byte> buffer)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (buffer.IsEmpty || position >= length)
+            return 0;
+        lifetime.ThrowIfCancellationRequested();
+        if (smallBlocks is { } blocks && smallBlockSize > 0)
+        {
+            var smallStart = position / smallBlockSize * smallBlockSize;
+            var smallBytes = blocks.TryGetValue(smallStart, out var existing)
+                ? existing
+                : blocks.GetOrAdd(smallStart, FetchSmallBlock(smallStart, smallBlockSize, lifetime));
+            return Copy(smallBytes, smallStart, buffer);
+        }
         var total = 0;
         while (total < buffer.Length && position < length)
         {
@@ -58,7 +73,21 @@ public sealed class HttpRangeStream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (buffer.IsEmpty || position >= length)
+            return 0;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellationToken);
+        linked.Token.ThrowIfCancellationRequested();
+        if (smallBlocks is { } blocks && smallBlockSize > 0)
+        {
+            var smallStart = position / smallBlockSize * smallBlockSize;
+            if (!blocks.TryGetValue(smallStart, out var smallBytes))
+            {
+                var count = (int)Math.Min(smallBlockSize, length - smallStart);
+                smallBytes = await DownloadRangeAsync(smallStart, count, linked.Token).ConfigureAwait(false);
+                blocks[smallStart] = smallBytes;
+            }
+            return Copy(smallBytes, smallStart, buffer.Span);
+        }
         var total = 0;
         while (total < buffer.Length && position < length)
         {
@@ -91,9 +120,81 @@ public sealed class HttpRangeStream : Stream
         return node.Value.Bytes;
     }
 
+    private byte[] FetchSmallBlock(long start, int size, CancellationToken ct)
+    {
+        var count = (int)Math.Min(size, length - start);
+        return DownloadRangeAsync(start, count, ct).GetAwaiter().GetResult();
+    }
+
+    public async Task PrefetchSmallBlocksAsync(IReadOnlyList<long> offsets, int prefetchBlockSize, int maxConcurrency,
+        CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(prefetchBlockSize);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, ct);
+
+        var targets = new HashSet<long>();
+        foreach (var offset in offsets)
+        {
+            if (offset >= 0 && offset < length)
+                targets.Add(offset / prefetchBlockSize * prefetchBlockSize);
+        }
+        if (targets.Count == 0)
+        {
+            smallBlocks = null;
+            smallBlockSize = 0;
+            return;
+        }
+
+        var fetched = new ConcurrentDictionary<long, byte[]>();
+        var previous = smallBlocks;
+        var previousSize = smallBlockSize;
+        var missing = new List<long>(targets.Count);
+        foreach (var start in targets)
+        {
+            if (previous is not null && previousSize == prefetchBlockSize && previous.TryGetValue(start, out var existing))
+                fetched[start] = existing;
+            else
+                missing.Add(start);
+        }
+
+        if (missing.Count > 0)
+        {
+            await Parallel.ForEachAsync(missing,
+                new ParallelOptions { MaxDegreeOfParallelism = maxConcurrency, CancellationToken = linked.Token },
+                async (start, token) =>
+                {
+                    var count = (int)Math.Min(prefetchBlockSize, length - start);
+                    fetched[start] = await DownloadRangeAsync(start, count, token).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+        }
+
+        smallBlockSize = prefetchBlockSize;
+        smallBlocks = fetched;
+    }
+
+    public void ClearPrefetchedBlocks()
+    {
+        smallBlocks = null;
+        smallBlockSize = 0;
+    }
+
     private async Task<byte[]> FetchAsync(long start, CancellationToken ct)
     {
         var count = (int)Math.Min(blockSize, length - start);
+        var bytes = await DownloadRangeAsync(start, count, ct).ConfigureAwait(false);
+        cache.Add(start, recent.AddFirst(new Block(start, bytes)));
+        if (cache.Count > cachedBlocks && recent.Last is { } last)
+        {
+            cache.Remove(last.Value.Start);
+            recent.RemoveLast();
+        }
+        return bytes;
+    }
+
+    private async Task<byte[]> DownloadRangeAsync(long start, int count, CancellationToken ct)
+    {
         var end = start + count - 1;
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.Range = new RangeHeaderValue(start, end);
@@ -113,12 +214,6 @@ public sealed class HttpRangeStream : Stream
         await using var stream = await response.Content.ReadAsStreamAsync(readTimeout.Token).ConfigureAwait(false);
         var bytes = new byte[count];
         await stream.ReadExactlyAsync(bytes, readTimeout.Token).ConfigureAwait(false);
-        cache.Add(start, recent.AddFirst(new Block(start, bytes)));
-        if (cache.Count > cachedBlocks && recent.Last is { } last)
-        {
-            cache.Remove(last.Value.Start);
-            recent.RemoveLast();
-        }
         return bytes;
     }
 
@@ -143,6 +238,8 @@ public sealed class HttpRangeStream : Stream
     protected override void Dispose(bool disposing)
     {
         disposed = true;
+        smallBlocks = null;
+        smallBlockSize = 0;
         cache.Clear();
         recent.Clear();
         base.Dispose(disposing);

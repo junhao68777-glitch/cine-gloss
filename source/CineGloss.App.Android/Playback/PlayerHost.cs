@@ -88,7 +88,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         {
             var container = EmbeddedSubtitleReader.FromServerContainer(remote.Media.Container);
             var origin = await Task.Run(
-                () => EmbeddedSubtitleReader.ReadStartTimeAsync(remote.OpenReadAsync, container, cts.Token).AsTask(),
+                () => EmbeddedSubtitleReader.ReadStartTimeAsync(token => remote.OpenReadAsync(64 * 1024, token), container, cts.Token).AsTask(),
                 cts.Token).ConfigureAwait(false);
             dispatcher.Post(() =>
             {

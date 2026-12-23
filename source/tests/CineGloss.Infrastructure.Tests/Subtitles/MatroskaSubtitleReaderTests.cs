@@ -1,5 +1,6 @@
 using System.Text;
 using CineGloss.Core.Subtitles;
+using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.Subtitles.Matroska;
 using CineGloss.Infrastructure.Subtitles.Text;
 
@@ -234,6 +235,50 @@ public sealed class MatroskaSubtitleReaderTests
         var cues = reader.Read(["mkv:1"], MatroskaReadMode.ScanOnly, null, TestToken).Cues["mkv:1"];
         Assert.Equal(TimeSpan.FromSeconds(12), start);
         Assert.Equal(TimeSpan.Zero, cues[0].Start);
+    }
+
+    [Fact]
+    public void Cues_over_http_range_stream_uses_small_reads_and_matches_direct_read()
+    {
+        var track = SimpleUtf8Track(1);
+        var padding = EbmlTestWriter.Element(0xEC, new byte[2 * 1024 * 1024]);
+        var ts0 = EbmlTestWriter.UIntElement(0xE7, 0);
+        var block0 = EbmlTestWriter.Element(0xA0, EbmlTestWriter.Concat(
+            EbmlTestWriter.Element(0xA1, EbmlTestWriter.BlockPayload(1, 500, 0, Encoding.UTF8.GetBytes("Alpha"))),
+            EbmlTestWriter.UIntElement(0x9B, 1000)));
+        var ts1 = EbmlTestWriter.UIntElement(0xE7, 10000);
+        var block1 = EbmlTestWriter.Element(0xA0, EbmlTestWriter.Concat(
+            EbmlTestWriter.Element(0xA1, EbmlTestWriter.BlockPayload(1, 0, 0, Encoding.UTF8.GetBytes("Beta"))),
+            EbmlTestWriter.UIntElement(0x9B, 1000)));
+        var ts2 = EbmlTestWriter.UIntElement(0xE7, 20000);
+        var block2 = EbmlTestWriter.Element(0xA0, EbmlTestWriter.Concat(
+            EbmlTestWriter.Element(0xA1, EbmlTestWriter.BlockPayload(1, 0, 0, Encoding.UTF8.GetBytes("Gamma"))),
+            EbmlTestWriter.UIntElement(0x9B, 1000)));
+
+        var file = EbmlTestWriter.BuildFile(
+            track,
+            [
+                (EbmlTestWriter.Concat(ts0, block0, padding), false),
+                (EbmlTestWriter.Concat(ts1, block1, padding), false),
+                (EbmlTestWriter.Concat(ts2, block2), false)
+            ],
+            [(1, 0, ts0.Length), (1, 1, ts1.Length), (1, 2, ts2.Length)]);
+
+        SubtitleReadResult direct;
+        using (var directStream = new MemoryStream(file))
+            direct = MatroskaSubtitleReader.Open(directStream).Read(["mkv:1"], MatroskaReadMode.Auto, null, TestToken);
+
+        var handler = new CineGloss.Infrastructure.Tests.MediaServers.HttpRangeStreamTests.RangeHandler(file);
+        using var http = new HttpMessageInvoker(handler);
+        using var rangeStream = new HttpRangeStream(http, new Uri("http://nas.invalid/sparse.mkv"), [], file.Length);
+        var reader = MatroskaSubtitleReader.Open(rangeStream);
+        var openBytes = handler.Bytes;
+        var remote = reader.Read(["mkv:1"], MatroskaReadMode.Auto, null, TestToken);
+        var readBytes = handler.Bytes - openBytes;
+
+        Assert.Equal("cues", remote.Method);
+        Assert.Equal(direct.Cues["mkv:1"], remote.Cues["mkv:1"]);
+        Assert.True(readBytes <= 64 * 1024, $"Expected ReadViaCues to download <= 64 KB, got {readBytes} bytes.");
     }
 
     private static byte[] SimpleUtf8Track(int trackNumber) => EbmlTestWriter.Element(0xAE, EbmlTestWriter.Concat(

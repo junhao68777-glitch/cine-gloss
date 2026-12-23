@@ -22,7 +22,7 @@ public sealed class ServerSubtitleSource(ServerVideoSource video, string cacheDi
         }
         var external = await GetExternalTracksAsync(ct).ConfigureAwait(false);
         var embedded = video.Media.Size > 0
-            ? await Task.Run(async () => await EmbeddedSubtitleReader.ListAsync(video.OpenReadAsync, Container, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
+            ? await Task.Run(async () => await EmbeddedSubtitleReader.ListAsync(token => video.OpenReadAsync(64 * 1024, token), Container, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
             : [];
         return [.. embedded, .. external.Values];
     }

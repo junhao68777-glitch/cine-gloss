@@ -52,10 +52,16 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private Ui.Controls.Spinner buffering = null!;
     private OrientationController orientation = null!;
     private BackCallback back = null!;
+    private static readonly TimeSpan BufferingSpinnerDelay = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan SeekSpinnerDelay = TimeSpan.FromMilliseconds(600);
     private ITimer hideTimer = null!;
+    private ITimer bufferingTimer = null!;
+    private ITimer seekSpinnerTimer = null!;
     private IDisposable? playbackSubscription;
     private PopupWindow? menu;
     private bool controlsVisible = true;
+    private bool isBuffering;
+    private long seekGraceUntilTick;
     private bool landscape;
     private bool closing;
     private bool startPlayback;
@@ -114,6 +120,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         var timers = services.Get<ITimerFactory>();
         hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
+        bufferingTimer = timers.Create(BufferingSpinnerDelay, repeating: false);
+        bufferingTimer.Tick += (_, _) => ShowBufferingSpinnerIfActive();
+        seekSpinnerTimer = timers.Create(SeekSpinnerDelay, repeating: false);
+        seekSpinnerTimer.Tick += (_, _) => ShowBufferingSpinnerIfActive();
         orientation = new OrientationController(this);
 
         var item = services.Get<IMediaItemRepository>().Find(session.MediaId);
@@ -224,6 +234,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         OnBackInvokedDispatcher!.RegisterOnBackInvokedCallback(0, back);
         engine.VideoSizeChanged += video.SetVideoSize;
         engine.Failed += ShowError;
+        engine.LoopSeeking += NoteUserSeek;
         model.PropertyChanged += ModelChanged;
         if (model.Subtitles is { } subs)
             subs.PropertyChanged += SubtitlesChanged;
@@ -258,7 +269,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         portraitControls.SetOpening(value);
         if (value)
         {
-            buffering.Visibility = ViewStates.Gone;
+            UpdateBufferingSpinner(false);
             openingView.Show();
             hideTimer.Stop();
             SetControlsVisible(true);
@@ -327,6 +338,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is not null)
         {
             hideTimer.Stop();
+            UpdateBufferingSpinner(false);
             gestures.Cancel();
             brightness.Hide();
             volume.Hide();
@@ -435,9 +447,23 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     public bool TryJump()
     {
         if (engine.CanSeek)
+        {
+            NoteUserSeek();
             return true;
+        }
         model?.ShowToastMessage("这个视频没有索引，不能跳转");
         return false;
+    }
+
+    private void NoteUserSeek()
+    {
+        seekGraceUntilTick = System.Environment.TickCount64 + (long)SeekSpinnerDelay.TotalMilliseconds;
+        if (isBuffering && buffering.Visibility != ViewStates.Visible)
+        {
+            bufferingTimer.Stop();
+            seekSpinnerTimer.Stop();
+            seekSpinnerTimer.Start();
+        }
     }
 
     public void OnCueJumped()
@@ -717,6 +743,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
 
         var current = model!;
+        if (current.ConnectionPhase != ReconnectPhase.Connected)
+            UpdateBufferingSpinner(false);
         if (current.ConnectionPhase == ReconnectPhase.Reconnecting)
         {
             var card = new LinearLayout(this) { Orientation = Orientation.Vertical };
@@ -747,8 +775,31 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     void IObserver<PlaybackState>.OnNext(PlaybackState state)
     {
         pausePolicy.Update(state);
-        buffering.Visibility = !opening && state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected
-            ? ViewStates.Visible : ViewStates.Gone;
+        UpdateBufferingSpinner(!opening && state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected);
+    }
+
+    private void UpdateBufferingSpinner(bool active)
+    {
+        isBuffering = active;
+        if (!active)
+        {
+            bufferingTimer.Stop();
+            seekSpinnerTimer.Stop();
+            buffering.Visibility = ViewStates.Gone;
+        }
+        else if (buffering.Visibility != ViewStates.Visible && !bufferingTimer.IsRunning && !seekSpinnerTimer.IsRunning)
+        {
+            if (System.Environment.TickCount64 < seekGraceUntilTick)
+                seekSpinnerTimer.Start();
+            else
+                bufferingTimer.Start();
+        }
+    }
+
+    private void ShowBufferingSpinnerIfActive()
+    {
+        if (!closing && !opening && isBuffering && model?.ConnectionPhase == ReconnectPhase.Connected)
+            buffering.Visibility = ViewStates.Visible;
     }
     void IObserver<PlaybackState>.OnError(Exception error) { }
     void IObserver<PlaybackState>.OnCompleted() { }
@@ -805,9 +856,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 subs.PropertyChanged -= SubtitlesChanged;
             model.PropertyChanged -= ModelChanged;
             engine.Failed -= ShowError;
+            engine.LoopSeeking -= NoteUserSeek;
             engine.VideoSizeChanged -= video.SetVideoSize;
             menu?.Dismiss();
             hideTimer.Dispose();
+            bufferingTimer.Dispose();
+            seekSpinnerTimer.Dispose();
             orientation.Disable();
             orientation.Dispose();
             video.Release();
