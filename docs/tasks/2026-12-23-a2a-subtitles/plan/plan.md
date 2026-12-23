@@ -359,7 +359,7 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`e81d68f`）：注册字幕缓存/选择/工厂并接入 `PlayerSubtitles`、`SubtitleAutoRetry` 与 MKV 起始时间读取；补状态视图、音轨字幕菜单和 `PopupMenu` 样式及 `ui-parity.md` 目标栏；双包 0 警告 0 错误。
 
 ### 实施步骤
 
@@ -381,7 +381,7 @@
 **Files：**
 
 - Create：`source/CineGloss.App.Android/Player/SubtitleOverlay.cs`、`Player/SubtitleSizes.cs`、`Player/CueStripView.cs`、`Ui/Controls/OutlinedTextView.cs`、`Pages/Settings/SubtitleSettingsSection.cs`
-- Modify：`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/SettingsControls.cs`、`Pages/Settings/SettingsPage.cs`、`ui-parity.md`
+- Modify：`Player/PlayerActivity.cs`、`Player/LandscapeControls.cs`、`Player/PortraitControls.cs`、`Ui/Controls/SettingsControls.cs`、`Ui/Controls/PrimitiveControls.cs`、`Pages/Settings/SettingsPage.cs`、`ui-parity.md`
 - Test：编译
 - 允许写入：上述文件和执行授权允许的安卓宿主接线。
 - 禁止写入：共享项目。
@@ -397,11 +397,11 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：字幕叠层**：放在画面上、手势层下，不拦截触摸。每行按 `SubtitleLine` 显示原文、译文、`StatusText` 或“未翻译，显示原文”。控制栏显示和隐藏时用 200 ms 移动位置。
-- [ ] **步骤 2：显示模式**：横竖屏各一个分段按钮“原文 / 双语 / 译文”，走 `SetSubtitleMode`。选中轨道只显示时停在“原文”并变暗不可点。位置和尺寸按原型。
-- [ ] **步骤 3：句子条**：自绘 View，占用现有的 24 dp 空位，整个高度都能点。只在可见且播放时逐帧重绘。点一段先 `TryJump()` 再 `JumpToCue`。没有字幕时不显示。按“显示句子条”和“句子条位置”决定是否显示；“常驻”只对横屏有效。
-- [ ] **步骤 4：字幕设置**：设置页加“字幕”组，顺序和文案按原型和区别表：原文字号、字幕离底部的距离、竖屏时画面上也显示字幕、显示句子条、句子条位置。选项行点开 `PopupMenu`，选中后保存并关闭。播放页在 `OnStart` 重新读设置。
-- [ ] **步骤 5：编译并提交**：两种构建都成功。
+- [x] **步骤 1：字幕叠层**：放在画面上、手势层下，不拦截触摸。每行按 `SubtitleLine` 显示原文、译文、`StatusText` 或“未翻译，显示原文”。控制栏显示和隐藏时用 200 ms 移动位置。
+- [x] **步骤 2：显示模式**：横竖屏各一个分段按钮“原文 / 双语 / 译文”，走 `SetSubtitleMode`。选中轨道只显示时停在“原文”并变暗不可点。位置和尺寸按原型。
+- [x] **步骤 3：句子条**：自绘 View，占用现有的 24 dp 空位，整个高度都能点。只在可见且播放时逐帧重绘。点一段先 `TryJump()` 再 `JumpToCue`。没有字幕时不显示。按“显示句子条”和“句子条位置”决定是否显示；“常驻”只对横屏有效。
+- [x] **步骤 4：字幕设置**：设置页加“字幕”组，顺序和文案按原型和区别表：原文字号、字幕离底部的距离、竖屏时画面上也显示字幕、显示句子条、句子条位置。选项行点开 `PopupMenu`，选中后保存并关闭。播放页在 `OnStart` 重新读设置。
+- [x] **步骤 5：编译并提交**：两种构建都成功。
 
 ## T06：竖屏字幕列表
 

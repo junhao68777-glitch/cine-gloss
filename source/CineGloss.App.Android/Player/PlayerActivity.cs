@@ -69,8 +69,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private TextView seekPreview = null!;
     private TextView playerToast = null!;
     private OpeningView openingView = null!;
+    private SubtitleOverlay subtitleOverlay = null!;
+    private CueStripView persistentCueStrip = null!;
     private SubtitleStatusView landscapeStatus = null!;
     private SubtitleStatusView portraitStatus = null!;
+    private ISettingsStore settingsStore = null!;
+    private SubtitleSettings subtitleSettings = new();
     private bool opening;
     private bool errorShown;
     private bool isServerMedia;
@@ -102,6 +106,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
         var smallestWidth = Resources?.Configuration?.SmallestScreenWidthDp ?? 0;
         isTablet = smallestWidth >= Dimens.TabletBreakpoint;
+        settingsStore = services.Get<ISettingsStore>();
+        subtitleSettings = settingsStore.Current.Subtitle;
         var timers = services.Get<ITimerFactory>();
         hideTimer = timers.Create(TimeSpan.FromSeconds(3.5), repeating: false);
         hideTimer.Tick += (_, _) => SetControlsVisible(false);
@@ -124,8 +130,15 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         root.AddView(content, new FrameLayout.LayoutParams(-1, -1));
         video = new VideoSurfaceLayout(this, engine);
         content.AddView(video);
+        subtitleOverlay = new SubtitleOverlay(this, isTablet);
+        video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
         gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel);
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
+        persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
+        video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
+        {
+            LeftMargin = Dp(34), RightMargin = Dp(34), BottomMargin = Dp(12)
+        });
         topShade = Shade(top: true);
         video.AddView(topShade, new FrameLayout.LayoutParams(-1, Dp(96), GravityFlags.Top));
         bottomShade = Shade(top: false);
@@ -248,6 +261,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             openingView.Hide();
         }
+        UpdateSubtitleOverlay(animate: false);
         UpdateSubtitleStatus();
     }
 
@@ -277,10 +291,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         base.OnStart();
         if (model is not null)
         {
+            subtitleSettings = settingsStore.Current.Subtitle;
             if (startedOnce)
                 host.SubtitleRetry?.RetryNow();
             startedOnce = true;
             pausePolicy.Start();
+            Render();
+            UpdateSubtitleOverlay(animate: false);
             ShowControls();
         }
     }
@@ -334,6 +351,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
         root.RequestApplyInsets();
         Render();
+        UpdateSubtitleOverlay(animate: false);
         ShowControls();
     }
 
@@ -383,6 +401,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         ShowOverlay(topShade, visible);
         ShowOverlay(bottomShade, visible && landscape);
         ShowOverlay(landscapeControls, visible && landscape);
+        UpdateSubtitleOverlay(animate: true);
         UpdateSubtitleStatus();
     }
 
@@ -399,6 +418,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             view.Animate()!.Alpha(0).SetDuration(Motion.Standard)
                 .WithEndAction(new EndFade(view));
         }
+    }
+
+    public bool TryJump()
+    {
+        if (engine.CanSeek)
+            return true;
+        model?.ShowToastMessage("这个视频没有索引，不能跳转");
+        return false;
     }
 
     public void TogglePlay()
@@ -466,6 +493,42 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (args.PropertyName is nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.LoadProgress)
             or nameof(PlayerSubtitles.FailureReason))
             UpdateSubtitleStatus();
+        if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
+            or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline))
+        {
+            Render();
+            UpdateSubtitleOverlay(animate: false);
+        }
+    }
+
+    private void UpdateSubtitleOverlay(bool animate)
+    {
+        if (model is null)
+            return;
+        var subs = model.Subtitles;
+        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening);
+        var showPersistentStrip = landscape && !opening && !controlsVisible &&
+            subtitleSettings.ShowCueStrip &&
+            subtitleSettings.CueStripPlacement == CueStripPlacement.Always &&
+            subs?.HasCues == true;
+        persistentCueStrip.Visibility = showPersistentStrip ? ViewStates.Visible : ViewStates.Gone;
+        persistentCueStrip.Refresh(showPersistentStrip && !model.IsPaused);
+
+        if (landscape)
+        {
+            var offsetPx = Dp(SubtitleSizes.BottomOffset(isTablet, subtitleSettings.BottomOffset));
+            var controlsBottom = landscapeControls.Height > 0 ? landscapeControls.Height + Dp(24) : Dp(142);
+            var target = controlsVisible
+                ? controlsBottom
+                : showPersistentStrip
+                    ? Math.Max(offsetPx, Dp(48))
+                    : offsetPx;
+            subtitleOverlay.MoveToBottomMargin(target, animate);
+        }
+        else
+        {
+            subtitleOverlay.MoveToBottomMargin(Dp(8), animate: false);
+        }
     }
 
     private void UpdateSubtitleStatus()
@@ -555,8 +618,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     private void Render()
     {
-        landscapeControls.Update(model!);
-        portraitControls.Update(model!);
+        landscapeControls.Update(model!, subtitleSettings);
+        portraitControls.Update(model!, subtitleSettings);
     }
 
     private TextView GestureText(TextRole role, float radius)

@@ -1,0 +1,168 @@
+using Android.Content;
+using Android.Graphics;
+using Android.Text;
+using Android.Text.Style;
+using Android.Views;
+using Android.Widget;
+using CineGloss.App.Android.Ui.Controls;
+using CineGloss.App.Android.Ui.Theme;
+using CineGloss.Core.Abstractions;
+using CineGloss.Presentation.Player.Subtitles;
+using Orientation = Android.Widget.Orientation;
+
+namespace CineGloss.App.Android.Player;
+
+internal sealed class SubtitleOverlay : LinearLayout
+{
+    private readonly bool tablet;
+    private IReadOnlyList<SubtitleLine> lastLines = [];
+    private bool lastLandscape;
+    private bool lastShowPortrait;
+    private SubtitleTextSize lastSize;
+    private int lastMaxWidth;
+
+    public SubtitleOverlay(Context context, bool tablet) : base(context)
+    {
+        this.tablet = tablet;
+        Orientation = Orientation.Vertical;
+        SetGravity(GravityFlags.CenterHorizontal | GravityFlags.Bottom);
+        Clickable = false;
+        Focusable = false;
+        ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants;
+        Visibility = ViewStates.Gone;
+    }
+
+    protected override void OnSizeChanged(int width, int height, int oldWidth, int oldHeight)
+    {
+        base.OnSizeChanged(width, height, oldWidth, oldHeight);
+        if (width > 0)
+            lastMaxWidth = (int)MathF.Round(width * 0.82f);
+    }
+
+    public void Update(IReadOnlyList<SubtitleLine> lines, SubtitleSettings settings, bool landscape, bool opening)
+    {
+        if (opening || lines.Count == 0 || (!landscape && !settings.ShowOnPortraitVideo))
+        {
+            Visibility = ViewStates.Gone;
+            lastLines = [];
+            return;
+        }
+
+        Visibility = ViewStates.Visible;
+        var parentWidth = (Parent as View)?.Width ?? Context!.Resources?.DisplayMetrics?.WidthPixels ?? 0;
+        var maxWidth = parentWidth > 0 ? (int)MathF.Round(parentWidth * 0.82f) : lastMaxWidth;
+        if (ReferenceEquals(lastLines, lines) &&
+            lastLandscape == landscape &&
+            lastShowPortrait == settings.ShowOnPortraitVideo &&
+            lastSize == settings.OriginalSize &&
+            lastMaxWidth == maxWidth)
+            return;
+
+        lastLines = lines;
+        lastLandscape = landscape;
+        lastShowPortrait = settings.ShowOnPortraitVideo;
+        lastSize = settings.OriginalSize;
+        lastMaxWidth = maxWidth;
+
+        RemoveAllViews();
+        var (origSp, transSp) = landscape
+            ? SubtitleSizes.Landscape(tablet, settings.OriginalSize)
+            : (tablet ? 26f : 15f, tablet ? 21f : 13f);
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            var block = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
+            block.SetGravity(GravityFlags.CenterHorizontal);
+
+            if (line.Words is { Count: > 0 } words)
+            {
+                var raw = string.Concat(words.Select(w => w.Text));
+                var text = new OutlinedTextView(Context!)
+                {
+                    Gravity = GravityFlags.CenterHorizontal
+                };
+                text.SetIncludeFontPadding(false);
+                TextStyles.ApplyFont(text, origSp, 600);
+                text.SetTextColor(Palette.White);
+                text.SetLineSpacing(0, 1.25f);
+                if (maxWidth > 0)
+                    text.SetMaxWidth(maxWidth);
+
+                if (line.ShowFallbackTag)
+                {
+                    var builder = new SpannableStringBuilder(raw);
+                    var tagStart = builder.Length();
+                    builder.Append("  未翻译，显示原文");
+                    builder.SetSpan(new ForegroundColorSpan(Palette.FaintText), tagStart, builder.Length(), SpanTypes.ExclusiveExclusive);
+                    builder.SetSpan(new RelativeSizeSpan(0.6f), tagStart, builder.Length(), SpanTypes.ExclusiveExclusive);
+                    text.SetText(builder, TextView.BufferType.Spannable);
+                }
+                else
+                {
+                    text.Text = raw;
+                }
+                block.AddView(text, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+            }
+
+            if (landscape || line.Words is not { Count: > 0 })
+            {
+                if (!string.IsNullOrEmpty(line.Translation))
+                {
+                    var tr = new OutlinedTextView(Context!)
+                    {
+                        Text = line.Translation,
+                        Gravity = GravityFlags.CenterHorizontal
+                    };
+                    tr.SetIncludeFontPadding(false);
+                    TextStyles.ApplyFont(tr, line.TranslationUsesOriginalSize ? origSp : transSp, line.TranslationUsesOriginalSize ? 600 : 500);
+                    tr.SetTextColor(Palette.Translation);
+                    tr.SetLineSpacing(0, 1.25f);
+                    if (maxWidth > 0)
+                        tr.SetMaxWidth(maxWidth);
+                    block.AddView(tr, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                    {
+                        TopMargin = line.Words is { Count: > 0 } ? Dimens.Dp(Context!, 2) : 0
+                    });
+                }
+                else if (landscape && !string.IsNullOrEmpty(line.StatusText))
+                {
+                    var status = new OutlinedTextView(Context!)
+                    {
+                        Text = line.StatusText,
+                        Gravity = GravityFlags.CenterHorizontal
+                    };
+                    status.SetIncludeFontPadding(false);
+                    TextStyles.ApplyFont(status, 12, 400);
+                    status.SetTextColor(Palette.FaintText);
+                    if (maxWidth > 0)
+                        status.SetMaxWidth(maxWidth);
+                    block.AddView(status, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                    {
+                        TopMargin = Dimens.Dp(Context!, 2)
+                    });
+                }
+            }
+
+            if (block.ChildCount > 0)
+            {
+                AddView(block, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                {
+                    TopMargin = i > 0 ? Dimens.Dp(Context!, 6) : 0
+                });
+            }
+        }
+    }
+
+    public void MoveToBottomMargin(int bottomPx, bool animate)
+    {
+        Animate()?.Cancel();
+        var target = -bottomPx;
+        if (!animate)
+        {
+            TranslationY = target;
+            return;
+        }
+        Animate()!.TranslationY(target).SetDuration(Motion.Standard).Start();
+    }
+}

@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.Graphics;
+using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 using CineGloss.App.Android.Ui.Theme;
@@ -62,6 +63,67 @@ public sealed class SettingsGroup : LinearLayout
             ControlHelpers.AddPressFeedback(row);
         }
         AddRowView(row);
+    }
+
+    public void AddChoiceRow(string title, string? description, IReadOnlyList<string> options, int selected, Action<int> changed)
+    {
+        var context = Context!;
+        var current = options.Count == 0 ? 0 : Math.Clamp(selected, 0, options.Count - 1);
+        var button = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        button.SetGravity(GravityFlags.CenterVertical);
+        var label = ControlHelpers.Text(context, options.Count > 0 ? options[current] : string.Empty, TextRole.ButtonSmall);
+        label.SetTextColor(Palette.SecondaryText);
+        var arrow = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        arrow.SetImageResource(Resource.Drawable.ic_down);
+        arrow.SetColorFilter(Palette.SecondaryText);
+        button.AddView(label);
+        button.AddView(arrow, new LayoutParams(Dimens.Dp(context, 16), Dimens.Dp(context, 16))
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space6)
+        });
+
+        void OpenMenu()
+        {
+            if (options.Count == 0)
+                return;
+            var menu = new PopupMenu(context);
+            menu.SetItems(options, current);
+            var scroll = new ScrollView(context) { FillViewport = true, VerticalScrollBarEnabled = false };
+            scroll.AddView(menu);
+            var width = Dimens.Dp(context, 210);
+            var height = Dimens.Dp(context, 12 + 48 * options.Count);
+            var popup = new PopupWindow(scroll, width, height, true)
+            {
+                OutsideTouchable = true,
+                Elevation = Dimens.Dp(context, Dimens.Space12)
+            };
+            popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent));
+            menu.ItemSelected += (_, index) =>
+            {
+                current = index;
+                label.Text = options[index];
+                changed(index);
+                popup.Dismiss();
+            };
+            var pos = new int[2];
+            button.GetLocationInWindow(pos);
+            var displayHeight = context.Resources?.DisplayMetrics?.HeightPixels ?? int.MaxValue;
+            var x = pos[0] + button.Width - width;
+            var y = pos[1] + button.Height + Dimens.Dp(context, 4);
+            if (y + height > displayHeight - Dimens.Dp(context, 90))
+                y = pos[1] - height - Dimens.Dp(context, 4);
+            popup.ShowAtLocation(button, GravityFlags.Top | GravityFlags.Left, Math.Max(0, x), Math.Max(0, y));
+        }
+
+        AddRow(title, description, button, OpenMenu);
+    }
+
+    public void AddToggleRow(string title, string? description, bool value, Action<bool> changed)
+    {
+        var toggle = new Toggle(Context!);
+        toggle.SetChecked(value);
+        toggle.CheckedChanged += (_, next) => changed(next);
+        AddRow(title, description, toggle, () => toggle.SetChecked(!toggle.IsChecked));
     }
 
     public void AddRowView(View row)
