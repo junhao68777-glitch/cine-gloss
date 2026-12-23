@@ -40,10 +40,13 @@ internal static class Media3Tracks
                     kind.Value, format.Label, format.Language, format.SampleMimeType, format.Codecs,
                     format.ChannelCount > 0 ? format.ChannelCount : null,
                     (format.SelectionFlags & C.SelectionFlagDefault) != 0,
-                    (format.SelectionFlags & C.SelectionFlagForced) != 0, false, group.IsTrackSelected(trackIndex)));
+                    (format.SelectionFlags & C.SelectionFlagForced) != 0, false, group.IsTrackSelected(trackIndex))
+                {
+                    SourceId = kind == MediaTrackKind.Audio ? MediaTrackOrder.ParseSourceId(format.Id) : null
+                });
             }
         }
-        return result;
+        return MediaTrackOrder.AudioInFileOrder(result);
     }
 
     public static bool SelectAudio(IExoPlayer player, string id)
