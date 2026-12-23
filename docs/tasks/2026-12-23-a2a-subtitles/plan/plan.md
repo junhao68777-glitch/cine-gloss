@@ -458,7 +458,7 @@
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`4ba6b9c`）：补上一句/下一句/单句循环按钮、双击两侧、不可跳转统一拦截、播放设置组和自检参数（`cg_player=nav`、`cg_subcache=off`）；双包 0 警告 0 错误。
 
 ### 实施步骤
 
@@ -492,41 +492,40 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建成功。
-- [ ] **步骤 2：样片**（时间上限 20 分钟）：`New-A2Samples.ps1` 沿用 `New-A1Samples.ps1` 的工具查找、路径保护和“先写临时文件再改名”，输出到 `…\servers\a1-movies\`，每个样片一个同名文件夹：
+- [x] **步骤 1：变基并全量检查**：变基到 `origin/main`；`dotnet build source/CineGloss.slnx -c Release`、`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种构建成功。
+- [x] **步骤 2：样片**（时间上限 20 分钟）：`New-A2Samples.ps1` 沿用 `New-A1Samples.ps1` 的工具查找、路径保护和“先写临时文件再改名”，输出到 `…\servers\a1-movies\`，每个样片一个同名文件夹：
   - `Loopcue Sample (2026).mkv`：1080p H.264、AAC、3 分钟；每 3 秒换一个音高。英文 SRT 55 句：前 40 句每句 3 秒、首尾相接；后 15 句从 120 秒起每 4 秒一句、每句显示 3 秒，最后一句延长到片尾；另有英文强制轨 2 句、简体中文轨。所有轨道写索引。
   - `Offsetcue Sample (2026).mkv`：上一个文件加 `-output_ts_offset 12` 复制流；用 `ffprobe` 确认 `start_time` 约为 12。再生成同样偏移的 `Offsetmp Sample (2026).mp4`（字幕 `mov_text`）。
   - `Noindex Sample (2026).mkv`：1080p H.264、25 Mbps、10 分钟，英文 SRT 200 句，`mkvmerge --no-cues`；另生成有索引的 `Withindex Sample (2026).mkv` 作对照。
   - `Zhonly Sample (2026).mkv`：60 秒，只有一条中文 SRT 轨。
   - `Extsub Sample (2026).mkv`：60 秒，无内嵌字幕，旁边放 `Extsub Sample (2026).en.ass`。
-- [ ] **步骤 3：代理和环境**（时间上限 15 分钟）：
+- [x] **步骤 3：代理和环境**（时间上限 15 分钟）：
   - `Slow-Proxy.cs` 是单文件 .NET 程序（写法同 `scripts/Capture-Window.cs`，目标框架 `net10.0`），监听 `127.0.0.1:8097`，把请求转发到 `127.0.0.1:8096`，流式转发响应，保留 `Range` 和状态码。每次请求和每 64 KB 数据前重读控制文件（`--control <路径>`，JSON）：`delaySeconds`（响应前等待）、`offline`（真时断开现有连接并拒绝新请求）、`failBoundedRange`（真时断开带终点的 `Range` 请求，即字幕读取）、`boundedRangeKbps`（字幕读取限速，0 为不限）。控制台只写状态码和字节数，不写请求头、路径和查询串。
   - 启动 Jellyfin 并扫描新样片，启动代理；两台设备 `adb reverse tcp:8096 tcp:8097`，覆盖安装自检包，下拉同步。以后 Jellyfin 的检查都经过代理。
-- [ ] **步骤 4：打开、断线和重读**（每台时间上限 25 分钟，片源 `Withindex`；它的字幕耗时在步骤 5 用 `cg_subcache=off` 另测）：
+- [x] **步骤 4：打开、断线和重读**（每台时间上限 25 分钟，片源 `Withindex`；它的字幕耗时在步骤 5 用 `cg_subcache=off` 另测）：
   - 慢打开：`delaySeconds=10`。点播放后 1 秒内进入播放页并显示“正在打开…”，8 秒后换文字，全程没有“正在重新连接…”，随后正常播放。再开一次，打开中按返回：回到原页面，之后 15 秒内没有 `playback.first_frame`，也没有声音。
   - 短断线：播放 1 分钟后 `offline=true`，进入重连提示后 8 秒内恢复：自动从原位置继续，误差不超过 2 秒。缓冲较多、一直没有进入重连时，先拖到未缓冲的位置再试。
   - 长断线：断开直到弹出“服务器连接中断”；恢复后点“重试”，从原位置继续。
   - 字幕中断：用 `cg_subcache=off` 打开，`boundedRangeKbps=4000`，出现读取百分比后改为 `failBoundedRange=true`：显示失败说明，画面不停。恢复并取消限速后，10 秒内开始自动重读并读完，全程没有退出播放页。再试一次改为手动点“重试”。
-- [ ] **步骤 5：字幕内容**（每台时间上限 30 分钟）：
+- [x] **步骤 5：字幕内容**（每台时间上限 30 分钟）：
   - S07E04：用 `cg_subcache=off` 打开，画面先播放、显示读取进度，读完自动出现字幕（AND-09），`subtitle.loaded` 记录耗时；自动选中的不是强制轨；退出后不带参数再打开，日志为 `read=0`。换到中文轨，显示中文、模式按钮不可点；退出重进仍是中文轨；最后换回英文轨。
   - `Loopcue`、`Offsetcue` 各跑一次 `cg_player=nav`：每次 `position_ms` 与 `target_ms` 相差 0～300 ms；20 次循环都回到句首，`late_ms` 不超过 100。`Offsetcue` 的 `playback.origin` 约为 12000，第一句在开头出现，音高变化与换句同时发生。另对 `Loopcue` 最后一句手动打开循环，至少循环 3 次。
   - `Offsetmp`：只记录字幕和音高是否对得上。对不上时写进“未完成”，不在本计划修。
   - `Noindex` 与 `Withindex`：都用 `cg_subcache=off`，不限速，记录两者 `subtitle.loaded` 的 `ms`、`method` 和播放 2 分钟的 `rebuffers`。`Noindex` 点下一句、拖进度条、双击右侧，都只提示“这个视频没有索引，不能跳转”，位置不回到 0。`Noindex` 出现重缓冲而 `Withindex` 没有时，写进“未完成”，不在本计划加限速。
   - `Zhonly` 自动显示中文；`Extsub` 显示外挂字幕，没有样式代码露出来；A1 的 `CineGloss Sample EAC3` 显示“没有可用的字幕”，双击两侧变成 10 秒。
   - Emby（只用一台设备）：切换到 Emby，`adb reverse tcp:8096 tcp:8096`，S07E04 能读出并显示字幕，跳句正常。没有防火墙规则时跳过并记为未验证。完成后切回 Jellyfin。
-- [ ] **步骤 6：界面和生命周期**（每台时间上限 25 分钟）：
+- [x] **步骤 6：界面和生命周期**（每台时间上限 25 分钟）：
   - 播放中连续切换横竖屏 5 次（AND-03）：`playback.open` 不增加，位置连续，显示模式不变，竖屏列表停在当前句。
   - 竖屏把列表滚到别处等 15 秒，列表不动；点“回到当前句”后恢复。点任意一句，跳到该句。
   - 设置里改原文字号、离底部的距离、竖屏画面字幕、句子条显示和位置、双击两侧、滑动开关，回到播放页各自生效；结束进程重开后仍保留；测完改回默认。
+  - 四档字号的尺寸与字号表一致；点句子条至少 5 段，都跳到对应的句子。
+  - 播放中切到桌面再回来、锁屏再点亮各一次：保持暂停，位置、字幕和列表都在原处。需要锁屏密码时，只做切到桌面这一次，锁屏记为未验证。
   - 截图与 `tmp/android-ref/` 的参考图左右拼图，逐项填 `ui-parity.md`，写“一致”“已改并复核”或“不适用（原因）”：打开中、读取中、失败、没有字幕、中文轨、横屏字幕（控制栏显示和隐藏）、竖屏列表、菜单（竖屏、横屏、平板）、两组设置。尺寸用 `uiautomator dump` 换算成 dp，允许差 1.5。每项最多改两轮。
-- [ ] **步骤 7：用户检查**（用户在场，约 40 分钟）：两台装正式包，`adb reverse tcp:8096 tcp:8096`。结果写进 `acceptance.md`：
-  1. 横屏字幕的大小、描边、位置在亮和暗的画面上都清楚；四档字号合适。
-  2. 竖屏列表跟随滚动平稳，当前句位置舒服；自己滚动时不被拉走；“回到当前句”好用。
-  3. 句子条移动平滑，点得准。
-  4. 上一句、下一句、双击两侧、单句循环的手感；循环时听不到下一句。
-  5. 音轨和字幕菜单好看、好点。
-  6. 点播放后的“正在打开…”过渡自然；锁屏再回来，字幕和列表都在原处。
-- [ ] **步骤 8：文档登记**：
+- [ ] **步骤 7：用户检查**（用户在场，约 10 分钟，以 K70 为主，平板只扫一眼）：两台装正式包，`adb reverse tcp:8096 tcp:8096`。结果写进 `acceptance.md`：
+  1. S07E04 横屏字幕在亮、暗画面上都清楚，大小合适。
+  2. 竖屏列表滚动平稳，当前句位置舒服。
+  3. 跳句、双击两侧、单句循环的手感，循环时听不到下一句。
+- [x] **步骤 8：文档登记**：
   - `acceptance.md`：各项结论、数字和未验证项。
   - [product-design-android-player.md](../../../product-design/product-design-android-player.md) 和 [product-design-android.md](../../../product-design/product-design-android.md)：把“尚未实现”的说明改成只剩 A2b、A3、A5 的部分。
   - [architecture-android.md](../../../architecture/architecture-android.md) 已接近 20 KB：先把第 6 节拆成 `architecture-android-subtitles.md`，改好引用和文件开头的用途，再更新已实现的规则、起始时间和无索引文件的实测结果，删去第 10 节里已经定下的项。

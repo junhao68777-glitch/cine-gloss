@@ -1,7 +1,7 @@
 # 架构：安卓
 
-用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、字幕叠层、打包和测试方法；各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档，这里只写安卓不同的部分。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23，v1.6（定 A2 的做法：打开影片时先进播放页、单句循环、字幕重读、句间点词、时间起点、词典压缩随包、原样模式只再试一次）。
+用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-23，v1.7（将第 6 节拆至 architecture-android-subtitles.md；更新 A2a 已实现的打开流程、时间起点、单句循环与不可跳转保护）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -103,24 +103,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 ## 6. 字幕与查词
 
-目标规则，尚未实现：字幕绘制、点词和 ASS 原样模式在 A2 接入，译文显示在 A3 接入。
-
-- 学习模式的字幕由叠在 `SurfaceView` 上方的原生 `TextView` 绘制，数据来自共享的字幕读取器，不用播放内核的字幕输出。英文在上，译文在下。
-- 点词：用 `Layout` 的行和字符位置换算出点中的字符，再对应到 `CueText.Segment` 的单词段；释义卡内容来自 `ILexicon`。
-- 模糊译文用 `RenderEffect`，点按后显示，换句后恢复。
-- 播放手势已接入，交互规则见 [product-design-android-player.md](../product-design/product-design-android-player.md) 第 2、3 节。手势分类（方向锁定、边缘让给系统、双击分区、拖动距离换算成时间、亮度和音量）只做坐标和时间的计算，放在 Presentation 并写单元测试，坐标一律用 dp；App.Android 只把 `MotionEvent` 换算成 dp 交给它，再把结果转成播放命令、窗口亮度和系统音量。
-- 直接复用 Presentation 的 `PlayerSubtitles` 和 `PlayerLookup`。点词用 `PlayerLookup.OpenAt`，不走为鼠标准备的 `PointerAt`（有停留和移开计时）。
-- **句间点词**：`PlayerLookup` 只在 `CurrentLines` 里找单词，两句之间它是空的，竖屏列表里保持高亮的上一句就查不了。给共享代码加“当前参考句”的行（取自 `CueTimeline.ReferenceIndex`），由安卓竖屏交给查词；Windows 仍用 `CurrentLines`，行为不变，跑两者的现有测试。
-- **字幕重读**：`PlayerSubtitles` 现在只读一次，失败后不能再读。加平台无关的重读入口，状态为失败时才生效；用户点“重试”、`ServerReconnectMonitor` 回到已连接、从后台回到播放页时调用（UX-AND-47）。字幕读取中断时，视频可能靠缓冲继续播放，不会进入重连流程，所以字幕因读取失败而停下时另外每 5 秒试一次连接，连上就重读，连续自动重读最多 3 次。
-- **时间起点**：MKV 读取器减去首个簇的时间，和 mpv 的 `time-pos` 一致。Media3 不减（1.11.1 的 `MatroskaExtractor` 直接用簇时间加块时间），起始时间不为 0 的 MKV 会差出这一段。打开影片时另外读出首个簇的时间，在 `Media3PlaybackEngine` 里统一换算位置、时长、跳转和循环点，读取器的结果不变。MP4 的起始时间用样片实测。Media3 不报告字幕时间，`CueTimeAligner` 在安卓上不起作用。
-- **没有字幕索引的文件**：读取器要顺序扫描整个文件。用无索引的大样片实测扫描期间的播放缓冲次数和读完耗时；影响播放时限制扫描速度，仍不行再评估媒体服务器的字幕接口。
-- ASS 原样模式：Media3 自带渲染保留置顶和固定位置，样片颜色、斜体、旋转、Georgia 字形和淡入有差异，不采用。libass-android 未能接入，结果不能说明 libass 本身不行：手机上的退出来自试做的桥接代码把全局 JNI 引用当作局部引用释放；平板上 OpenGL 方式不显示字幕，原因未查明；`OVERLAY_CANVAS` 方式没有测。A2b 用一个任务修好桥接，再用两种方式重测样片。仍不满足时首发不做原样模式，菜单里不出现这一项，ASS 轨按学习模式显示和查词（用户于 2026-12-23 确认）。
-- HDR 输出：明亮 4K HEVC 片段在两台设备上都输出 `BT2020_ITU_PQ`，约 25 秒采样各掉 0 帧。明暗和颜色还需与系统播放器目测对照。
-
-### 6.1 并发读取和运行时
-
-- 原闪退在本次条件下未复现。平板的 default 试验包另有一次无调用栈的 SIGSEGV。正式宿主使用 `MONO_THREADS_SUSPEND=coop`。等 [dotnet/runtime#121818](https://github.com/dotnet/runtime/issues/121818) 修复且宿主升级至含修复的版本后，再复测并评估移除。
-- Media3 播放时两台设备各读取 20 次，mpv 对照各 5 次，字幕哈希全部匹配。USB 和校园网 Wi-Fi 的读取结果通过校验，共享读取器沿用原实现，A2 评估媒体服务器字幕接口。
+已拆至 [architecture-android-subtitles.md](architecture-android-subtitles.md)。
 
 ## 7. 打包
 
@@ -154,6 +137,6 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 | 项 | 什么时候定 |
 | --- | --- |
-| 首发是否有 ASS 原样模式（第 6 节） | A2b 重测 libass 之后 |
+| 首发是否有 ASS 原样模式（[architecture-android-subtitles.md](architecture-android-subtitles.md)） | A2b 重测 libass 之后 |
 | 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
 | WebDAV（两端共用） | 单独立项 |

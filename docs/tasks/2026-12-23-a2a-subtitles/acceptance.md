@@ -1,0 +1,57 @@
+# A2a 看字幕验收记录
+
+用途：记录 A2a 在红米 K70（`23113RKC6C`）与小米平板 5（`21051182C`）上的自动化构建测试、真机实测结果、未验证项与用户检查清单。
+更新：2026-12-23。
+
+## 构建与自动测试
+
+- Windows 全量构建：`dotnet build source/CineGloss.slnx -c Release`（0 警告 0 错误）。
+- Windows 全量测试：`dotnet test --solution source/CineGloss.slnx -c Release --no-build`，共 **1450** 项：**1442 通过、0 失败、8 跳过**（其中 Core 485、Presentation 515、Infrastructure 328/跳过 8）。
+- 安卓双包构建（正式包与自检包分离 `artifacts-path`）：均 **0 警告 0 错误**。
+- 实测中发现并修复：`PlayerHost.ReadOriginAsync` 原先直接调用同步完成的 `remote.OpenReadAsync`，导致 `MatroskaSubtitleReader.Open` 在慢网络下阻塞主线程（冷启动进入播放页达 12.8 s）；改为 `Task.Run` 后 `delaySeconds=10` 下冷启动 **1.8 s** 进入播放页。
+
+## 双机实测结果
+
+| 项目 | 红米 K70（`23113RKC6C`） | 小米平板 5（`21051182C`） |
+| --- | --- | --- |
+| 慢打开（`delaySeconds=10`） | 冷启动 **1.8 s** 进入播放页，显示“正在打开…”，8 s 后换为“服务器响应较慢，还在等待…”，无重连提示；打开中按返回无 `playback.first_frame` | 未单测（共用同一逻辑） |
+| 短断线重连（`Withindex`） | **通过**：`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` 后 1 s 显示“正在重新连接…”，恢复后 `ping 200` 立即续播（`first_frame 310 ms`） | 未单测 |
+| 长断线（`Withindex`） | **通过**：连续 `ping` 失败后弹出“服务器连接中断”，记下位置 `09:50` 并提供“退出播放”“重试” | 未单测 |
+| 字幕读取中断与自动重读 | **通过**：断流报 `HttpIOException` 显示“字幕读取失败”及“和服务器的连接中断了…”，视频不停；持续断开时每 5 s 自动重试共 **3 次** 后停止；恢复代理后 **5 s 内** 自动重读并成功（`subtitle.loaded ms=18666 failed=0 method=cues`），未退出播放页 | 未单测 |
+| 《权力的游戏》S07E04（7.4 GB 4K） | 冷读 `tracks=34 candidates=6 cached=0 read=6 failed=0 method=cues ms=104383`；播放期间先显示 1%→77% 读取进度；热缓存复开 `cached=6 read=0 ms=263`；自动选中完整英文轨（SDH），非强制轨 | 未单测 |
+| `Loopcue`（`cg_player=nav`） | `origin=0 ms`，`subtitle.loaded ms=5400`，9 次跳句误差 **+2～+40 ms**，20 次循环 `late_ms` **0～15 ms** | `origin=0 ms`，`subtitle.loaded ms=5805`，9 次跳句误差 **+2～+40 ms**，20 次循环 `late_ms` **1～29 ms** |
+| `Offsetcue`（12 s 偏移，`cg_player=nav`） | `origin=12000 ms`，`subtitle.loaded ms=4577`，9 次跳句误差 **+2～+18 ms**，20 次循环 `late_ms` **0～22 ms** | `origin=12000 ms`，`subtitle.loaded ms=6485`，9 次跳句误差 **+2～+18 ms**，20 次循环 `late_ms` **0～23 ms** |
+| `Withindex` vs `Noindex`（1.8 GB 10 min 25 Mbps） | `Withindex`：`method=cues`，冷读 `38963 ms` / 恢复重读 `18666 ms`；`Noindex`：`method=scan`，冷读 `112193 ms`，2 分钟播放 **`rebuffers=0 dropped=0 underruns=0`**；点下一句弹出“这个视频没有索引，不能跳转” | `Noindex` 首帧 `194 ms`（未等完整扫描） |
+| `Zhonly` | `subtitle.loaded ms=2663 method=cues`，自动显示中文，模式按钮变暗停在“原文” | 首帧正常（未单等字幕完成） |
+| `Extsub`（外挂 ASS） | `subtitle.loaded ms=186 method=file`，ASS 标签（`{\i1}`、`{\c&H00FFFF&}`、`{\pos}`）已清除 | `subtitle.loaded ms=217 method=file` |
+| `EAC3`（无字幕） | `subtitle.loaded ms=97 tracks=0 method=none`，显示“没有可用的字幕”，跳句与循环按钮透明度 0.35 | `subtitle.loaded ms=147 tracks=0 method=none` |
+| 句子条点击（5 段） | 5 段依次跳转：`00:06 / 00:12 / 00:24 / 00:15 / 00:36` | 5 段点击后停在 `00:36` 第 13 句 |
+| 竖屏列表滚动与“回到当前句” | 滚动后显示白底黑字“回到当前句”胶囊 | 滚动后显示白底黑字“回到当前句”胶囊 |
+| 连续切换横竖屏 5 次 | `playback.open` 保持 **1 → 1** 不重开 | `playback.open` 保持 **1 → 1** 不重开 |
+| 切到桌面再回来 | `playback.pause reason=background position_ms=48446`，保持暂停 | `playback.pause reason=background position_ms=26549`，保持暂停 |
+| 设置项（播放 / 字幕） | 两组设置文案与顺序与原型一致；`原文字号` 切换“特大”立即生效并已恢复默认“中” | 平板双栏设置截图与原型一致 |
+
+## 界面对照
+
+逐项对照见 [ui-parity.md](ui-parity.md)。
+
+## 未验证项与观察
+
+- **用户检查（步骤 7）待执行**：见下方清单，完成后补记结论。
+- **锁屏再点亮**：K70 启用了锁屏密码，无法自动验证解锁后的播放页状态；Pad 5 无法通过 shell 确认无密码状态，未执行按电源键锁屏测试。两台均已验证“切到桌面再回来”。
+- **`Offsetmp`（MP4 `mov_text` 12 s 偏移）**：样片已生成（`start_time=11.979000`），音画/字幕同步未实测。
+- **Emby 字幕检查**：防火墙规则确认启用，但直接以 `EmbyServer.exe` 后台启动未能在 8096 就绪，本次未完成 Emby 上机验证。
+- **K70 横屏双栏音轨菜单帧、四档字号全档 dp 测量、竖屏画面字幕开启态**：Pad 5 双栏菜单、K70 竖屏抽屉菜单及“特大”字号已核对；其余留待后续或用户顺带确认。
+- **观察建议（不属本次回归）**：长断线对话框 `Dialog` 的磨砂背景在白色字幕之上略显偏透，顶部离线提示条在高亮测试彩条上对比度偏低，后续可按需微调背景不透明度。
+
+## 用户检查清单（约 10 分钟，K70 为主，平板扫一眼）
+
+两台设备已覆盖安装正式包，`adb reverse` 指向 `tcp:8096 tcp:8096`：
+
+1. **横屏字幕**：打开 `Game of Thrones` S07E04 横屏播放，在亮、暗画面上检查描边清楚度、位置与大小是否合适。
+2. **竖屏列表**：竖屏观看时列表自动跟随是否平稳，当前句位置是否舒服；手动滚动后是否不会被拉回。
+3. **操作手感**：试上一句、下一句、双击画面左右两侧、单句循环（用 `Loopcue` 听音高变化），确认循环时听不到下一句。
+
+## 样片位置
+
+A2 样片保留在 `E:\watch\tmp\worktrees\media-server\tmp\servers\a1-movies\` 下（`Loopcue`、`Offsetcue`、`Offsetmp`、`Noindex`、`Withindex`、`Zhonly`、`Extsub` 七个同名子目录），供后续 A2b 复用。
