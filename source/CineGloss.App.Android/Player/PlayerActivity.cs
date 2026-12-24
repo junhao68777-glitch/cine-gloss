@@ -1140,6 +1140,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 : lookup.UnavailableText);
             return true;
         }
+        if (lookup.IsCardFor(word))
+        {
+            lookup.CloseCard();
+            return true;
+        }
         if (eventTimeMs > 0)
             lookupCardHost.RecordTapTime(eventTimeMs);
         return lookup.OpenAt(word);
