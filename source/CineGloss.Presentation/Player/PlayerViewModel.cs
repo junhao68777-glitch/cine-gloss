@@ -278,6 +278,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             ShowToast(toast);
     }
 
+    public void ToggleTranslation(int cueIndex)
+    {
+        if (subtitles?.ToggleTranslation(cueIndex) is { } toast)
+            ShowToast(toast);
+    }
+
     public void SetSpeed(double speed)
     {
         engine.SetSpeed(speed);

@@ -18,6 +18,7 @@ using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 using CineGloss.Core.Input;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
@@ -162,7 +163,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
             OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump,
             (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
-            (word, time) => OpenWord(word, time));
+            (word, time) => OpenWord(word, time),
+            (wx, wy) => opening ? null : subtitleOverlay.TranslationCueAt(wx, wy),
+            cueIndex => model?.ToggleTranslation(cueIndex));
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
         video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
@@ -214,7 +217,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode, orientation.HasFullScreenButton);
         portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
-        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time)) { Visibility = ViewStates.Gone };
+        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time),
+            onTranslationTap: cueIndex => model?.ToggleTranslation(cueIndex)) { Visibility = ViewStates.Gone };
         portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
         portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -637,12 +641,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             UpdateSubtitleStatus();
         if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
             or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
-            or nameof(PlayerSubtitles.IsLooping))
+            or nameof(PlayerSubtitles.IsLooping) or nameof(PlayerSubtitles.UsesOnDemandButton))
         {
             Render();
             UpdateSubtitleOverlay(animate: false);
         }
         if (args.PropertyName is nameof(PlayerSubtitles.ListItems) or nameof(PlayerSubtitles.CurrentListIndex)
+            or nameof(PlayerSubtitles.CurrentListLine) or nameof(PlayerSubtitles.UsesOnDemandButton)
             or nameof(PlayerSubtitles.Status))
             UpdatePortraitList();
     }
@@ -653,7 +658,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             return;
         var subs = model.Subtitles;
         var visible = !landscape && !opening && subs is { Status: SubtitleLoadStatus.Ready, ListItems.Count: > 0 };
-        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible);
+        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible,
+            subtitleSettings.TranslationSize, subs?.CurrentListLine, subs?.UsesOnDemandButton == true,
+            subs is { IsDisplayOnly: false, EffectiveMode: SubtitleDisplayMode.Original });
         if (landscape && model.IsSidePanelOpen)
             subtitlePanel.Update(subs, isServerMedia, opening);
     }
@@ -663,7 +670,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is null)
             return;
         var subs = model.Subtitles;
-        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening, model.Lookup);
+        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening, model.Lookup,
+            subs?.UsesOnDemandButton == true);
         var showPersistentStrip = landscape && !opening && !controlsVisible &&
             subtitleSettings.ShowCueStrip &&
             subtitleSettings.CueStripPlacement == CueStripPlacement.Always &&

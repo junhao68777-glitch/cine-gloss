@@ -27,6 +27,8 @@ internal sealed class GestureLayer : View
     private readonly Func<bool>? tryJump;
     private readonly Func<float, float, WordRef?>? wordAt;
     private readonly Action<WordRef, long>? onWordTap;
+    private readonly Func<float, float, int?>? translationAt;
+    private readonly Action<int>? onTranslationTap;
     private readonly PlayerGestureOptions options = new(0, 0);
     private readonly PlayerGestureClassifier classifier;
     private int pointer = -1;
@@ -37,6 +39,7 @@ internal sealed class GestureLayer : View
     private int maxVolume;
     private TimeSpan? seekOrigin;
     private WordRef? downWord;
+    private int? downTranslationCue;
     private float downWindowX;
     private float downWindowY;
     private long downTime;
@@ -46,7 +49,8 @@ internal sealed class GestureLayer : View
     public GestureLayer(Activity activity, PlayerViewModel model, ITimerFactory timers, Action toggleControls,
         Action togglePlay, Action<TimeSpan?, TimeSpan> showSeek, Action<bool, double, bool> showLevel,
         Action<bool>? doubleTapSide = null, Func<bool>? swipeLevelsEnabled = null, Func<bool>? tryJump = null,
-        Func<float, float, WordRef?>? wordAt = null, Action<WordRef, long>? onWordTap = null) : base(activity)
+        Func<float, float, WordRef?>? wordAt = null, Action<WordRef, long>? onWordTap = null,
+        Func<float, float, int?>? translationAt = null, Action<int>? onTranslationTap = null) : base(activity)
     {
         this.activity = activity;
         this.model = model;
@@ -59,6 +63,8 @@ internal sealed class GestureLayer : View
         this.tryJump = tryJump;
         this.wordAt = wordAt;
         this.onWordTap = onWordTap;
+        this.translationAt = translationAt;
+        this.onTranslationTap = onTranslationTap;
         classifier = new PlayerGestureClassifier(options);
         audio = (AudioManager)activity.GetSystemService(Context.AudioService)!;
         timer = timers.Create(TimeSpan.FromMilliseconds(50), repeating: true);
@@ -87,14 +93,17 @@ internal sealed class GestureLayer : View
             GetLocationInWindow(loc);
             var winX = loc[0] + motion.GetX();
             var winY = loc[1] + motion.GetY();
-            var hitWord = wordAt?.Invoke(winX, winY);
+            var hitTranslationCue = translationAt?.Invoke(winX, winY);
+            var hitWord = hitTranslationCue.HasValue ? null : wordAt?.Invoke(winX, winY);
+            var hasDirectTarget = hitTranslationCue.HasValue || hitWord.HasValue;
             var inEdge = x < options.EdgeXDp || x > Width / density - options.EdgeXDp ||
                 y < options.EdgeYDp || y > Height / density - options.EdgeYDp;
 
-            if (inEdge && hitWord is null)
+            if (inEdge && !hasDirectTarget)
                 return false;
 
             pointer = motion.GetPointerId(0);
+            downTranslationCue = hitTranslationCue;
             downWord = hitWord;
             downWindowX = winX;
             downWindowY = winY;
@@ -141,13 +150,19 @@ internal sealed class GestureLayer : View
                     Apply(classifier.Move(px, py, time));
                 break;
             case MotionEventActions.Up:
-                if (downWord is { } word && !wordMovedTooFar && time - downTime < options.HoldMs)
+                if (downTranslationCue is { } trCue && !wordMovedTooFar && time - downTime < options.HoldMs)
+                {
+                    Cancel();
+                    onTranslationTap?.Invoke(trCue);
+                }
+                else if (downWord is { } word && !wordMovedTooFar && time - downTime < options.HoldMs)
                 {
                     Cancel();
                     onWordTap?.Invoke(word, time);
                 }
                 else if (wordOnly)
                 {
+                    downTranslationCue = null;
                     downWord = null;
                     wordOnly = false;
                     pointer = -1;
@@ -156,6 +171,7 @@ internal sealed class GestureLayer : View
                 {
                     Apply(classifier.Up(px, py, time));
                     pointer = -1;
+                    downTranslationCue = null;
                     downWord = null;
                     lastUp = time;
                 }
@@ -268,6 +284,7 @@ internal sealed class GestureLayer : View
     {
         Apply(classifier.Cancel());
         pointer = -1;
+        downTranslationCue = null;
         downWord = null;
         wordOnly = false;
         wordMovedTooFar = false;

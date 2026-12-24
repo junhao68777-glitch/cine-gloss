@@ -328,11 +328,7 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
-
-### 实施步骤
-
-- [x] **步骤 1：`InputDialog` 和 `ModelMenu`**。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
+**结果：** 已完成（`7d1a238`）。`InputDialog`、`ModelMenu`、`AiSettingsSection` 与 `SettingsPage` 接入已完成，`Presentation.Tests`（533/533）与安卓两种包 0 警告通过。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
 - [x] **步骤 2：`AiSettingsSection`**。小节和文案照原型：接口（服务、接口地址、API Key、测试连接）、模型（模型名、思考强度、上下文长度、最大输出）、批次（默认折叠）、剧集背景、网络、请求记录（只显示大小）。API Key 的说明为“加密保存在这台设备上，卸载后清除”。换服务后整组按 ViewModel 的新值重画。地址不合格时对话框不关闭，在输入框下显示 `BaseUrlError`。
 - [x] **步骤 3：接入 `SettingsPage`**：分组排在“查词”和“媒体库”之间，图标 `ic_spark`，手机上的说明照原型。
 - [x] **步骤 4：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。界面在 T06 检查。
