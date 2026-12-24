@@ -88,6 +88,10 @@ public sealed class TranslationQueue : IDisposable
         return cache.Resolve(sourceHash, key);
     }
 
+    public bool HasUnfinishedRevision(string sourceHash, string referenceFingerprint) =>
+        CurrentCacheKey(sourceHash, referenceFingerprint) is { } key &&
+        store.Find(key, RevisionState.Building) is not null;
+
     public SeriesContextRecord? LockedContext(TranslationRevision? revision) =>
         revision?.Glossary is { } locked ? contexts?.Find(locked.SeriesKey, locked.Revision) : null;
 

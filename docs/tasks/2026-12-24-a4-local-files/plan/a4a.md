@@ -452,7 +452,7 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 **失败与回滚：** 若转交授权后播放仍报 `SecurityException`，改为让 `OpenWithActivity` 留在自己的任务里、播放页关闭时再结束它，由它持有授权；其余不变。
 
-**结果：** 未完成
+**结果：** 完成（`bb4a146`；Android official 和 selftest 两种包均 0 警告）
 
 ### 实施步骤
 
@@ -490,7 +490,7 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 ### 实施步骤
 
-- [ ] **步骤 1：测试**：`Stopped_retranslation_can_continue`、`Rebuilt_view_model_and_queue_can_continue_retranslation`（新建队列和 ViewModel，共用同一个存储；继续后假服务只收到没完成的批次）、`Retranslation_with_failed_batches_offers_retry`、`Finished_translation_without_unfinished_revision_stays_translated`。停下后的断言：
+- [x] **步骤 1：测试**：`Stopped_retranslation_can_continue`、`Rebuilt_view_model_and_queue_can_continue_retranslation`（新建队列和 ViewModel，共用同一个存储；继续后假服务只收到没完成的批次）、`Retranslation_with_failed_batches_offers_retry`、`Finished_translation_without_unfinished_revision_stays_translated`。停下后的断言：
 
 ```csharp
 Assert.Equal(MainActionKind.ContinueRetranslate, vm.MainAction);
@@ -500,8 +500,8 @@ Assert.Equal("已翻译", vm.ControlButtonText);
 Assert.True(vm.CreateMainRequest()!.Retranslate);
 ```
 
-- [ ] **步骤 2：实现**。任务不在进行时的顺序：有失败批次、完整译文加未完成修订、完整译文、其余不变。`CreateMainRequest` 对新动作返回 `createRequest(true)`，`ExecuteMain` 同“继续翻译”，不弹确认框。按钮样式同“继续翻译”。没有配置 AI 接口时不可点。
-- [ ] **步骤 3：检查并提交**：解决方案和安卓编译 0 警告；`TranslationPanelViewModelTests` 通过。
+- [x] **步骤 2：实现**。任务不在进行时的顺序：有失败批次、完整译文加未完成修订、完整译文、其余不变。`CreateMainRequest` 对新动作返回 `createRequest(true)`，`ExecuteMain` 同“继续翻译”，不弹确认框。按钮样式同“继续翻译”。没有配置 AI 接口时不可点。
+- [x] **步骤 3：检查并提交**：解决方案和安卓编译 0 警告；`TranslationPanelViewModelTests` 通过。
 
 ## T06：完成通知的文字
 

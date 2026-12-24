@@ -794,4 +794,140 @@ public sealed class TranslationPanelViewModelTests
 
         Assert.Equal(expectedStatus, Assert.Single(vm.Queue).StatusText);
     }
+
+    [Fact]
+    public async Task Stopped_retranslation_can_continue()
+    {
+        var (vm, queue, transport, store, settings, _, pt) = Create(cueCount: 4);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+        settings.Update(s => s with { Translation = s.Translation with { FirstBatchSize = 2, BatchSize = 2 } });
+
+        var readyKey = queue.CurrentCacheKey("h1", "")!;
+        var ready = store.CreateBuilding("h1", "fp", readyKey, null, 4, DateTimeOffset.UnixEpoch, null);
+        store.SaveResults(ready.Id, Enumerable.Range(0, 4).Select(i => new CueResult(i, $"旧{i}", [])).ToArray());
+        store.Promote(ready.Id);
+        pt.SetTrack(pt.Track);
+
+        var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSecond = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"新0","glosses":[]},{"id":1,"translation":"新1","glosses":[]}]}""");
+        transport.Enqueue(_ =>
+        {
+            secondStarted.TrySetResult();
+            return [new ChatStreamUpdate.Content(releaseSecond.Task.GetAwaiter().GetResult()), new ChatStreamUpdate.Completed(ChatFinish.Stop, "stop", null)];
+        });
+
+        var reRequest = vm.CreateRetranslateRequest()!;
+        Assert.True(reRequest.Retranslate);
+        vm.Start(reRequest);
+        await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        queue.Stop(reRequest.Key);
+        releaseSecond.TrySetResult("""{"items":[{"id":2,"translation":"新2","glosses":[]},{"id":3,"translation":"新3","glosses":[]}]}""");
+        await queue.StopAndWaitAsync(reRequest.Key, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        vm.Refresh();
+
+        Assert.Equal(MainActionKind.ContinueRetranslate, vm.MainAction);
+        Assert.Equal("继续重新翻译", vm.MainButtonText);
+        Assert.True(vm.IsMainEnabled);
+        Assert.Equal("已翻译", vm.ControlButtonText);
+        Assert.True(vm.CreateMainRequest()!.Retranslate);
+    }
+
+    [Fact]
+    public async Task Rebuilt_view_model_and_queue_can_continue_retranslation()
+    {
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Translation = s.Translation with { FirstBatchSize = 2, BatchSize = 2 } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var store = new MemoryTranslationStore();
+        var dispatcher = new ImmediateDispatcher();
+
+        using (var firstQueue = new TranslationQueue(new FakeChatTransport(), store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5))
+        {
+            var cacheKey = firstQueue.CurrentCacheKey("h1", "")!;
+            var ready = store.CreateBuilding("h1", "fp", cacheKey, null, 4, DateTimeOffset.UnixEpoch, null);
+            store.SaveResults(ready.Id, Enumerable.Range(0, 4).Select(i => new CueResult(i, $"旧{i}", [])).ToArray());
+            store.Promote(ready.Id);
+
+            var building = store.CreateBuilding("h1", "fp", cacheKey, null, 4, DateTimeOffset.UnixEpoch, null);
+            store.SaveResults(building.Id, [new CueResult(0, "新0", []), new CueResult(1, "新1", [])]);
+        }
+
+        var transport = new FakeChatTransport();
+        transport.EnqueueContent("""{"items":[{"id":2,"translation":"新2","glosses":[]},{"id":3,"translation":"新3","glosses":[]}]}""");
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5);
+        using var pt = new PlayerTranslations("m1", queue, dispatcher);
+        pt.SetTrack(MakeTrack(4));
+        using var vm = new TranslationPanelViewModel(queue, pt, retranslate => pt.CreateRequest("Sample", 0, retranslate), dispatcher);
+
+        Assert.Equal(MainActionKind.ContinueRetranslate, vm.MainAction);
+        Assert.Equal("继续重新翻译", vm.MainButtonText);
+        Assert.True(vm.IsMainEnabled);
+        Assert.Equal("已翻译", vm.ControlButtonText);
+        Assert.True(vm.CreateMainRequest()!.Retranslate);
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.Translated) done.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var sent = Assert.Single(transport.Requests);
+        using var doc = System.Text.Json.JsonDocument.Parse(sent.UserContent);
+        var ids = doc.RootElement.GetProperty("items").EnumerateArray()
+            .Select(el => el.GetProperty("id").GetInt32()).ToArray();
+        Assert.Equal([2, 3], ids);
+    }
+
+    [Fact]
+    public async Task Retranslation_with_failed_batches_offers_retry()
+    {
+        var (vm, queue, transport, store, _, _, pt) = Create(cueCount: 2);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var cacheKey = queue.CurrentCacheKey("h1", "")!;
+        var ready = store.CreateBuilding("h1", "fp", cacheKey, null, 2, DateTimeOffset.UnixEpoch, null);
+        store.SaveResults(ready.Id, [new CueResult(0, "旧0", []), new CueResult(1, "旧1", [])]);
+        store.Promote(ready.Id);
+        pt.SetTrack(pt.Track);
+
+        for (var i = 0; i < 4; i++)
+            transport.EnqueueError(ChatErrorKind.Network);
+
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.MainAction == MainActionKind.RetryFailed) failed.TrySetResult(); };
+
+        vm.Start(vm.CreateRetranslateRequest()!);
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MainActionKind.RetryFailed, vm.MainAction);
+        Assert.Equal("重试失败的批次（1）", vm.MainButtonText);
+        Assert.Equal("已翻译", vm.ControlButtonText);
+    }
+
+    [Fact]
+    public void Finished_translation_without_unfinished_revision_stays_translated()
+    {
+        var (vm, queue, _, store, _, _, pt) = Create(cueCount: 2);
+        using var _1 = vm;
+        using var _2 = pt;
+        using var _3 = queue;
+
+        var cacheKey = queue.CurrentCacheKey("h1", "")!;
+        var ready = store.CreateBuilding("h1", "fp", cacheKey, null, 2, DateTimeOffset.UnixEpoch, null);
+        store.SaveResults(ready.Id, [new CueResult(0, "译0", []), new CueResult(1, "译1", [])]);
+        store.Promote(ready.Id);
+        pt.SetTrack(pt.Track);
+
+        Assert.Equal(MainActionKind.Translated, vm.MainAction);
+        Assert.Equal("已翻译", vm.MainButtonText);
+        Assert.False(vm.IsMainEnabled);
+        Assert.Equal("已翻译", vm.ControlButtonText);
+    }
 }
