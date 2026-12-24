@@ -172,7 +172,7 @@
 - **停止翻译**：取消在途请求，未发出的批次丢弃；已合格的条目已经写入，不受影响。
 - **离开播放页**：翻译继续，由翻译队列持有任务，不依赖播放页。
 - **关闭软件**：取消全部请求，不保存队列；下次启动不自动继续。
-- **断网或只差 Wi-Fi**：暂停并在恢复后自动继续，见 [architecture-translation-network.md](architecture-translation-network.md)（TRN-25，目标规则，尚未实现）。
+- **断网或只差 Wi-Fi**：暂停并在恢复后自动继续，见 [architecture-translation-network.md](architecture-translation-network.md)（TRN-25）。
 
 ## 8. 剧集背景与对照表（TRN-18、D01、D04、D13）
 

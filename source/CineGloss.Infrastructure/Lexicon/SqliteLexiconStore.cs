@@ -16,6 +16,7 @@ public sealed class SqliteLexiconStore : ILexiconStore, IDisposable
         "so", "up", "out", "if", "about", "who", "get", "which", "look", "running",
     ];
 
+    private readonly Lock _gate = new();
     private readonly SqliteConnection _connection;
     private readonly SqliteCommand _wordCmd;
     private readonly SqliteParameter _wordParam;
@@ -101,47 +102,59 @@ public sealed class SqliteLexiconStore : ILexiconStore, IDisposable
 
     public WordEntry? FindWord(string word)
     {
-        _wordParam.Value = word;
-        using var reader = _wordCmd.ExecuteReader();
-        if (!reader.Read())
-            return null;
+        lock (_gate)
+        {
+            _wordParam.Value = word;
+            using var reader = _wordCmd.ExecuteReader();
+            if (!reader.Read())
+                return null;
 
-        var headword = reader.GetString(0);
-        var uk = SplitPipe(reader.GetString(1));
-        var us = SplitPipe(reader.GetString(2));
-        var senses = SplitNewline(reader.GetString(3));
-        var tags = (ExamTags)reader.GetInt32(4);
-        var lemma = reader.IsDBNull(5) ? null : reader.GetString(5);
+            var headword = reader.GetString(0);
+            var uk = SplitPipe(reader.GetString(1));
+            var us = SplitPipe(reader.GetString(2));
+            var senses = SplitNewline(reader.GetString(3));
+            var tags = (ExamTags)reader.GetInt32(4);
+            var lemma = reader.IsDBNull(5) ? null : reader.GetString(5);
 
-        return new WordEntry(word, headword, uk, us, senses, tags, lemma);
+            return new WordEntry(word, headword, uk, us, senses, tags, lemma);
+        }
     }
 
     public string? FindLemma(string form)
     {
-        _lemmaParam.Value = form;
-        var result = _lemmaCmd.ExecuteScalar();
-        return result is string s ? s : null;
+        lock (_gate)
+        {
+            _lemmaParam.Value = form;
+            var result = _lemmaCmd.ExecuteScalar();
+            return result is string s ? s : null;
+        }
     }
 
     public IReadOnlyList<PhraseEntry> FindPhrases(string key)
     {
-        _phraseParam.Value = key;
-        using var reader = _phraseCmd.ExecuteReader();
-        List<PhraseEntry>? list = null;
-        while (reader.Read())
+        lock (_gate)
         {
-            list ??= [];
-            list.Add(new PhraseEntry(reader.GetString(0), SplitNewline(reader.GetString(1))));
+            _phraseParam.Value = key;
+            using var reader = _phraseCmd.ExecuteReader();
+            List<PhraseEntry>? list = null;
+            while (reader.Read())
+            {
+                list ??= [];
+                list.Add(new PhraseEntry(reader.GetString(0), SplitNewline(reader.GetString(1))));
+            }
+            return list ?? (IReadOnlyList<PhraseEntry>)[];
         }
-        return list ?? (IReadOnlyList<PhraseEntry>)[];
     }
 
     public void Dispose()
     {
-        _wordCmd.Dispose();
-        _lemmaCmd.Dispose();
-        _phraseCmd.Dispose();
-        _connection.Dispose();
+        lock (_gate)
+        {
+            _wordCmd.Dispose();
+            _lemmaCmd.Dispose();
+            _phraseCmd.Dispose();
+            _connection.Dispose();
+        }
     }
 
     private static IReadOnlyList<string> SplitPipe(string value) =>

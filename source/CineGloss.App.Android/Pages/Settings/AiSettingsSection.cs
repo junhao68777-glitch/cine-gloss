@@ -96,7 +96,7 @@ internal sealed class AiSettingsSection : LinearLayout
         }
         else
         {
-            var fillBtn = new PillButton(context) { Label = "填写", Tone = ButtonTone.Primary, Compact = true };
+            var fillBtn = new PillButton(context) { Label = "填写", Tone = ButtonTone.Accent, Compact = true };
             void OpenKeyDialog() => inputDialog.Show(
                 "API Key",
                 string.Empty,

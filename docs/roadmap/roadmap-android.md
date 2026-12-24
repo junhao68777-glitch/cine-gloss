@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
 用途：安卓首发版里程碑 A0～A6 的任务和验收标准；需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.5（A3 拆成两份计划，后台试验提到最前，加断网等待；需求覆盖和风险移到 roadmap-android-coverage.md。更早的版本见 git 历史）。
+更新：2026-12-24，v1.6（同步 a3/background-spike 验收以反映用户对小米锁屏冻结中断的决定）。
 
 ## 1. 任务
 
@@ -85,7 +85,7 @@ A3a：
 
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| a3/background-spike | 把共享翻译队列接入安卓，用前台服务运行；假 AI 服务脚本，每批耗时可调（architecture-android-translation.md 第 1、2、6 节） | 两台设备各做一次：模拟深度休眠，以及拔掉数据线真实锁屏 10 分钟，假服务的记录里请求没有中断。结论写进架构文档；有一台不通过就停下来，和用户定办法后再继续 |
+| a3/background-spike | 把共享翻译队列接入安卓，用前台服务运行；假 AI 服务脚本，每批耗时可调（architecture-android-translation.md 第 1、2、6 节） | 两台设备亮屏翻译完成、不卡死且释放唤醒锁；模拟深度休眠或锁屏试验结论写进架构文档。接受部分系统（实测 K70 小米 `GreezeManager`）锁屏冻结造成的中断：不改省电策略、不做引导、不换后台方案，解锁后应用不崩溃，已完成译文保留并可继续且不重新请求 |
 | a3/network-wait | 断网暂停和恢复，两端一起改（TRN-25、[architecture-translation-network.md](../architecture/architecture-translation-network.md)、UX-TRN-21） | TRN-25 在两台设备和 Windows 上各走一遍；规则有测试；Windows 现有的翻译测试全部通过 |
 | a3/ai-settings | 设置“AI 翻译”组：接口、Key、模型、思考强度、上下文长度和最大输出、批次、测试连接、剧集背景联网搜索、只在 Wi-Fi 下翻译、请求记录大小 | TRN-01、TRN-20、TRN-21；Key 在设置文件、数据库、日志里都搜不到，也不进系统备份（TRN-02） |
 | a3/translation-display | 双语和只显示译文；模糊遮挡和按需显示；手动暂停时自动显示译文；字幕组里和译文有关的设置；释义卡里的本句释义（UX-AND-22、UX-AND-34、UX-AND-35、SUB-02、SUB-07、DIC-07、TRN-17） | 点模糊译文变清楚，换句后恢复；横屏和竖屏一致；锁屏引起的暂停不会显示译文 |

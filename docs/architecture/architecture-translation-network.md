@@ -1,9 +1,7 @@
 # 架构：翻译时的断网等待
 
 用途：翻译遇到断网或“只在 Wi-Fi 下翻译”时怎么暂停和恢复（TRN-25），两端共用；翻译流程、失败分类和队列见 [architecture-translation.md](architecture-translation.md)，安卓的后台运行见 [architecture-android-translation.md](architecture-android-translation.md)，界面见 [product-design-player-translation.md](../product-design/product-design-player-translation.md) 的 UX-TRN-21。
-更新：2026-12-24，v1.0。
-
-目标规则，尚未实现。
+更新：2026-12-24，v1.1（A3a 已实现 Core 断网等待与两端网络状态来源；补充虚拟网卡、VPN 与剧集背景 2 秒复查细化规则）。
 
 ## 1. 分工
 
@@ -14,8 +12,8 @@
 
 | 宿主 | 来源 |
 | --- | --- |
-| Windows | `NetworkInformation.GetInternetConnectionProfile` 和 `NetworkStatusChanged`。不用 `NetworkInterface.GetIsNetworkAvailable`：装了虚拟网卡时，断网后它仍可能返回可用。Windows 始终不报告“用移动数据”，也没有“只在 Wi-Fi 下翻译”设置 |
-| 安卓 | `ConnectivityManager` 的默认网络回调。系统临时不让应用联网（`onBlockedStatusChanged`）也按没有网络处理 |
+| Windows | `NetworkInformation.GetInternetConnectionProfile` 和 `NetworkStatusChanged`，同时过滤 IANA 类型 53 等虚拟网卡（避免 sing-box 等代理虚拟网卡在拔掉网线后仍报告 `InternetAccess`）。不用 `NetworkInterface.GetIsNetworkAvailable`。Windows 始终不报告“用移动数据”，也没有“只在 Wi-Fi 下翻译”设置 |
+| 安卓 | `ConnectivityManager` 的默认网络回调（`OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`）。同时识别底层网络与 VPN 传输，避免开启 VPN 时误判网络类型；系统临时不让应用联网（`onBlockedStatusChanged`）也按没有网络处理 |
 
 ## 2. 暂停
 
@@ -28,7 +26,7 @@
 
 1. 不再发出新批次，也不开始准备剧集背景。
 2. 主动取消在途请求，不等 90 秒超时。这些批次退回“等待”，不计入重试次数。没收完的回复作废，已经写进 `cue_result` 的条目保留。
-3. 正在准备剧集背景时取消这次准备，恢复后重新开始，60 秒时限重新计算。否则断网会让整个修订锁定为“无对照表”。
+3. 正在准备剧集背景时取消这次准备，恢复后重新开始，60 秒时限重新计算。否则断网会让整个修订锁定为“无对照表”。如果背景请求先报 `Network` 错误，会先等 2 秒再复查网络状态；若期间断网则按等待处理并在恢复后重做。
 
 等待中的任务仍是活动任务：`JobState` 不变，快照加一个等待原因字段。它继续占着队首，后面的任务照常排队。“用时”不含等待的时间。
 

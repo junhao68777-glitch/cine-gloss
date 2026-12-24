@@ -112,7 +112,7 @@ internal sealed class TranslatePanelView : LinearLayout
         contextChevron.SetImageResource(Resource.Drawable.ic_chev);
         contextChevron.SetColorFilter(Palette.SecondaryText);
         ctxHeader.AddView(contextChevron, new LayoutParams(Dp(16), Dp(16)) { RightMargin = Dp(6) });
-        var ctxTitle = ControlHelpers.Text(context, "剧集背景", TextRole.BodyStrong);
+        var ctxTitle = ControlHelpers.Text(context, "剧集背景与人名对照表", TextRole.BodyStrong);
         TextStyles.ApplyFont(ctxTitle, 14, 700);
         ctxTitle.SetTextColor(Palette.White);
         ctxHeader.AddView(ctxTitle, new LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
@@ -210,10 +210,11 @@ internal sealed class TranslatePanelView : LinearLayout
         mainButton.Click += async (_, _) => await OnMainActionClickAsync();
         bottomBar.AddView(mainButton, new LayoutParams(0, Dp(44), 1f));
 
-        moreButton = new PlaybackIconButton(context, 48, 22);
+        moreButton = new PlaybackIconButton(context, 44, 22);
+        moreButton.Background = ControlHelpers.Shape(context, Palette.Fill, Dimens.CardRadius);
         moreButton.SetIcon(Resource.Drawable.ic_more, "更多");
         moreButton.Click += (_, _) => ShowMoreMenu();
-        bottomBar.AddView(moreButton, new LayoutParams(Dp(48), Dp(48)) { LeftMargin = Dp(6) });
+        bottomBar.AddView(moreButton, new LayoutParams(Dp(44), Dp(44)) { LeftMargin = Dp(8) });
 
         AddView(bottomBar, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
@@ -329,7 +330,7 @@ internal sealed class TranslatePanelView : LinearLayout
         {
             MainActionKind.Stop => ButtonTone.Danger,
             MainActionKind.Translated => ButtonTone.Secondary,
-            _ => ButtonTone.Primary
+            _ => ButtonTone.Accent
         };
         moreButton.Enabled = panel.CanRetranslate;
         moreButton.Alpha = panel.CanRetranslate ? 1f : 0.35f;
@@ -494,7 +495,7 @@ internal sealed class TranslatePanelView : LinearLayout
             CloseDialog(dialog);
             tcs.TrySetResult(false);
         };
-        var allowBtn = new PillButton(Context!) { Label = "允许并记住", Tone = ButtonTone.Primary };
+        var allowBtn = new PillButton(Context!) { Label = "允许并记住", Tone = ButtonTone.Accent };
         allowBtn.Click += (_, _) =>
         {
             askingSearchConsent = false;
@@ -538,7 +539,9 @@ internal sealed class TranslatePanelView : LinearLayout
         if (activeDialog is not null)
             CloseDialog(activeDialog);
         activeDialog = dialog;
+        dialog.Elevation = Dp(24);
         host.AddView(dialog, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        dialog.BringToFront();
     }
 
     private void CloseDialog(Ui.Controls.Dialog dialog)
