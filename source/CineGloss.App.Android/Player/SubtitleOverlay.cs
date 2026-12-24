@@ -38,8 +38,23 @@ internal sealed class SubtitleOverlay : LinearLayout
     protected override void OnSizeChanged(int width, int height, int oldWidth, int oldHeight)
     {
         base.OnSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0)
-            lastMaxWidth = (int)MathF.Round(width * 0.82f);
+        if (width <= 0 || width == oldWidth)
+            return;
+        // After a rotation Update runs before the new layout, so its lines still wrap at the old width.
+        Post(() =>
+        {
+            var maxWidth = (int)MathF.Round(Width * 0.82f);
+            if (maxWidth <= 0 || maxWidth == lastMaxWidth)
+                return;
+            lastMaxWidth = maxWidth;
+            for (var i = 0; i < ChildCount; i++)
+            {
+                if (GetChildAt(i) is not ViewGroup block)
+                    continue;
+                for (var j = 0; j < block.ChildCount; j++)
+                    (block.GetChildAt(j) as TextView)?.SetMaxWidth(maxWidth);
+            }
+        });
     }
 
     public void Update(IReadOnlyList<SubtitleLine> lines, SubtitleSettings settings, bool landscape, bool opening, PlayerLookup? lookup)

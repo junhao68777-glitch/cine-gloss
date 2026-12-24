@@ -23,7 +23,7 @@ internal sealed class LandscapeControls : LinearLayout
     private readonly ControlBarRow row;
     private bool opening;
 
-    public LandscapeControls(Context context, PlayerActivity activity, PlayerViewModel model) : base(context)
+    public LandscapeControls(Context context, PlayerActivity activity, PlayerViewModel model, bool fullScreenButton) : base(context)
     {
         Orientation = Orientation.Vertical;
         var background = ControlHelpers.Shape(context, Palette.Frosted, 22);
@@ -32,7 +32,9 @@ internal sealed class LandscapeControls : LinearLayout
         SetPadding(Dimens.Dp(context, 14), Dimens.Dp(context, 4), Dimens.Dp(context, 14), Dimens.Dp(context, 8));
 
         progress = new PlaybackProgress(context, model, activity.ShowControls, activity.TryJump);
-        AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
+        if (fullScreenButton)
+            progress.AddFullScreenButton(Resource.Drawable.ic_unfull, "退出全屏", activity.ToggleFullScreen);
+        AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 40)));
         cueStrip = new CueStripView(context, model, activity.TryJump, activity.ShowControls);
         AddView(cueStrip, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 
@@ -80,7 +82,7 @@ internal sealed class LandscapeControls : LinearLayout
         listButton.Click += (_, _) =>
         {
             if (!opening)
-                model.ToggleSidePanel();
+                activity.ToggleSidePanel();
         };
         right.AddView(listButton, new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48))
         {

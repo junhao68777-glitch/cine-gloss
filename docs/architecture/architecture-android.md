@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23，v1.8（补入音轨文件顺序、词典后台安装与校验规则；ASS 原样模式已定案并从待定移除）。
+更新：2026-12-24，v1.9（补入播放页强制方向的判断）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -99,6 +99,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 - **画面比例**：`SurfaceView` 的大小由视频宽高比和容器算出，居中留黑边。直接铺满时，Media3 和 libmpv `embed` 会把画面拉伸到屏幕比例。
 - **播放器不跟着页面销毁**：播放器由比 Activity 活得久的对象持有；播放页自行处理方向和屏幕尺寸变化，不让系统重建页面。试做中日志显示 K70 解锁时页面重建、视频重新打开，解锁后的短闪很可能由此而来，按本条实现后复测。
 - **画面交接**：`Surface` 销毁的回调返回前，播放器必须已经放开它；重新创建后再接上，位置不变。若用 libmpv，顺序是 `vo=null`、`force-window=no`、`wid=0`，最后删除 JNI 全局引用。
+- **强制方向**：全屏按钮和返回的规则在 `PlayerOrientationPolicy`，只有手机强制转屏。平板不强制：小米平板 5 在自动旋转打开、没有竖起来时，把请求竖屏的页面显示成横屏中间的小窗；安卓 16 起系统对大屏忽略转屏请求。手机何时恢复跟随旋转由 `DeviceTiltDetector` 按重力判断：立起约 35° 以上并稳定半秒才算。它读未校准的加速度计，并忽略完全不变的读数，因为小米平板会给请求竖屏的应用发固定的“竖直”假数据，`OrientationEventListener` 也随之出错。
 - 锁屏、切到后台、来电和耳机断开时暂停（AND-04）；试做没有处理，锁屏后会继续出声。
 
 ## 6. 字幕与查词

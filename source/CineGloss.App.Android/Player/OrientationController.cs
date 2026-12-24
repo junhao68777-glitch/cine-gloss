@@ -1,38 +1,80 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
-using Android.Views;
+using Android.Hardware;
+using Android.OS;
+using Android.Provider;
+using Android.Runtime;
+using CineGloss.Presentation.Player.Touch;
 
 namespace CineGloss.App.Android.Player;
 
-internal sealed class OrientationController(Activity activity) : OrientationEventListener(activity)
+/// <summary>
+/// Applies <see cref="PlayerOrientationPolicy"/>. While an orientation is forced it watches how the device is held;
+/// it reads the uncalibrated sensor itself because Xiaomi systems can feed an app that asked for portrait a constant,
+/// perfectly upright accelerometer, and so an upright OrientationEventListener.
+/// </summary>
+internal sealed class OrientationController : Java.Lang.Object, ISensorEventListener
 {
-    private bool? requestedLandscape;
+    private readonly Activity activity;
+    private readonly PlayerOrientationPolicy policy;
+    private readonly DeviceTiltDetector tilt = new();
+    private readonly SensorManager? sensors;
+    private bool listening;
+
+    public OrientationController(Activity activity, bool isTablet)
+    {
+        this.activity = activity;
+        policy = new PlayerOrientationPolicy(isTablet);
+        sensors = (SensorManager?)activity.GetSystemService(Context.SensorService);
+    }
+
+    public bool HasFullScreenButton => policy.HasFullScreenButton;
+
+    public bool BackLeavesFullScreen(bool landscape) => policy.BackLeavesFullScreen(landscape);
 
     public void FollowDevice()
     {
-        if (requestedLandscape is null)
+        if (policy.ForcedLandscape is null)
             activity.RequestedOrientation = ScreenOrientation.FullUser;
     }
 
-    public void Toggle(bool landscape)
+    public void Force(bool landscape)
     {
-        requestedLandscape = !landscape;
-        activity.RequestedOrientation = landscape ? ScreenOrientation.Portrait : ScreenOrientation.SensorLandscape;
-        Enable();
+        policy.Force(landscape);
+        activity.RequestedOrientation = landscape ? ScreenOrientation.SensorLandscape : ScreenOrientation.Portrait;
+        Start();
     }
 
-    public override void OnOrientationChanged(int orientation)
+    public void Start()
     {
-        if (requestedLandscape is not { } landscape || orientation < 0)
+        if (listening || policy.ForcedLandscape is null ||
+            (sensors?.GetDefaultSensor(SensorType.AccelerometerUncalibrated) ?? sensors?.GetDefaultSensor(SensorType.Accelerometer))
+                is not { } accelerometer)
             return;
+        tilt.Reset();
+        listening = sensors!.RegisterListener(this, accelerometer, SensorDelay.Ui);
+    }
 
-        var side = orientation is >= 60 and <= 120 or >= 240 and <= 300;
-        var upright = orientation is <= 30 or >= 330;
-        if (landscape ? !side : !upright)
+    public void Stop()
+    {
+        if (!listening)
             return;
+        listening = false;
+        sensors!.UnregisterListener(this);
+    }
 
-        requestedLandscape = null;
-        Disable();
+    public void OnAccuracyChanged(Sensor? sensor, [GeneratedEnum] SensorStatus accuracy) { }
+
+    public void OnSensorChanged(SensorEvent? e)
+    {
+        if (!listening || e?.Values is not { Count: >= 2 } values ||
+            tilt.Update(values[0], values[1], SystemClock.ElapsedRealtime()) is not { } landscape)
+            return;
+        var autoRotate = Settings.System.GetInt(activity.ContentResolver, Settings.System.AccelerometerRotation, 0) == 1;
+        if (!policy.OnDeviceHeld(landscape, autoRotate))
+            return;
+        Stop();
         FollowDevice();
     }
 }
