@@ -34,7 +34,7 @@
 
 **创建时间：** 2026-12-24 21:10（UTC+08:00）
 
-**计划状态：** 待用户检查（代码、构建、集成检查和文档登记已完成，草稿 PR 待必查项通过后合并）
+**计划状态：** 已完成（2026-12-24，`dc1ed81`；必查项 1、2 已通过，待合并 PR #91）
 
 ## 需要用户在场的一次
 
@@ -529,7 +529,7 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
 
 **失败与回滚：** 失败时回到对应任务修复，只重跑失败的项。测试服务器起不来时重试一次，仍不行就把相关项记为未验证并继续。中途结束时也要做完步骤 6 的恢复。
 
-**结果：** 集成检查与文档登记完成；部分项未在真机执行或缺乏条件，见 [a4a-acceptance.md](../a4a-acceptance.md)；待用户完成步骤 7 必查项后合并。
+**结果：** 完成（集成检查、文档登记及用户必查项 1、2 通过；部分项未在真机执行或缺乏条件，见 [a4a-acceptance.md](../a4a-acceptance.md)；合并后检查第 3 项留待日常使用观察）。
 
 ### 实施步骤
 
@@ -560,7 +560,7 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
   - `cg_check=privacy`：把 `cinegloss-local://` 和 `content://` 加进搜索内容，日志里都没有。
   - 与 `tmp/android-ref/` 的 `phone-home-menu`、`tablet-home-menu`、`phone-sub-none-file`、`phone-sub-none-file-land`、`phone-track-menu-file`、`phone-track-menu-file-land`、`tablet-track-menu-file`、`phone-recent-repick`、`tablet-recent-repick`、`phone-set-lib`、`phone-set-lib-remove`、`tablet-set-lib` 逐项对照，填 `a4a-ui-parity.md`；其中 TMDB 部分属于 A4b，不对照。尺寸允许差 1.5 dp，每项最多改两轮。
 - [x] **步骤 6：恢复设备**。`cg_ai=restore`，原来有真实 Key 的必须是 `key_restored=1`；恢复旋转、网络和通知状态；停止 Jellyfin 和假服务。两台装正式包，保留测试文件给步骤 7 用；用户检查后移除测试文件夹、删除测试记录和两个 `CgA4` 目录。
-- [ ] **步骤 7：用户检查**（用户在场，约 10 分钟）。结果写进 `a4a-acceptance.md`：
+- [x] **步骤 7：用户检查**（用户在场，约 10 分钟）。结果写进 `a4a-acceptance.md`：
   1. **合并前必查**：两台各重启一次，用户解锁。文件夹里的视频和单独打开的视频都能直接续播；重启前从文件管理器打开的视频，按提示重新选择后从原位置继续。
   2. **合并前必查**：在 K70 上添加一个自己的文件夹，再从文件管理器打开一个自己的视频，操作和返回都顺手。
   3. 合并后检查：平时用几天，看扫描有没有漏掉或重复的影片。
