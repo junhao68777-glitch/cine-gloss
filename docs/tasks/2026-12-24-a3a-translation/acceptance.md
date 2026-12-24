@@ -44,6 +44,11 @@
   1. 双击左右侧区域由 `1/3 - 1/3 - 1/3` 调整为 **左 20% / 中 60% / 右 20%**（`PlayerGestureClassifier` + `PlayerGestureClassifierTests` 537/537 通过）。
   2. 双击暂停、上一句、下一句（含双击快退/快进）不再唤出隐藏的控制栏；控制栏本来可见时仅重置自动隐藏计时。
   3. 修复竖屏打开影片时横屏控制栏叠在“正在打开…”上闪现的问题（竖屏或打开中直接取消动画并隐藏 `landscapeControls` 与 `bottomShade`），已实机截图确认（`k70-open-fix.png`）。
-- **合并前必查 2（待用户操作）**：在后台启动 Windows 假服务翻译时，拔掉电脑网线 1 分钟再插回，核对日志 `translation.wait` 依次为 `network`、`none` 且 0 失败完成；完成后清除测试 Key 并删除临时防火墙规则 `CineGloss Slow-Chat test`。
+- **合并前必查 2（已通过）**：在 Windows 测试窗口（隔离凭据范围 `a3a-test`，每批 90 秒）翻译途中拔掉电脑网线约 46 秒再插回，日志精准记录：
+  - `17:26:58.437 network.state value=none` → `17:26:58.441 translation.wait reason=network`（4 ms 暂停）；
+  - `17:27:44.559 network.state value=other` → `17:27:44.561 translation.wait reason=none`（2 ms 自动恢复，两批仍为 `attempt=1`）；
+  - `17:29:14.607` / `17:29:15.147` 两批均 `status=200 finish=stop` → `17:29:15.171 state=completed done=20 total=20`，0 失败。
+  - 已清除测试凭据 `CineGloss/test/a3a-test/ai/default`，已停止假服务与 Jellyfin，已通过 UAC 删除临时防火墙规则 `CineGloss Slow-Chat test`（`Get-NetFirewallRule` 确认无残留）。
+- **用户补充优化（已合入）**：再次点击当前正在显示释义卡的同一单词（或短语内任一词）时关闭卡片并恢复播放（`fc76c11`，UX-AND-32）。
 - **合并后检查**：在另一台设备上看一段双语字幕，确认字号与行距观感合适。
 - **本轮未逐项截图复测**：`http401` 测试连接错误文案（`Slow-Chat` 切换期间恰逢前一次 `ok` 返回）、按需“译”按钮实机点击录像、20 次连续点词统计（A2b 已通过）。
