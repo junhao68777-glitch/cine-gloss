@@ -15,21 +15,24 @@ internal sealed class SettingsPage : FrameLayout
 {
     private readonly AppServices services;
     private readonly Action<ServerConnectRequest> connect;
+    private readonly Action? exit;
     private readonly LinearLayout columns;
     private string? group;
     private bool tablet;
     private Ui.Controls.Dialog? dialog;
+    private AiSettingsSection? aiSection;
 
     public event EventHandler? BackStateChanged;
-    public bool HasBackAction => dialog is not null || !tablet && group is not null;
+    public bool HasBackAction => dialog is not null || aiSection is not null || !tablet && group is not null;
 
     public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
-        string? group = null) : base(context)
+        string? group = null, Action? exit = null) : base(context)
     {
         this.services = services;
         this.connect = connect;
         this.group = group;
         this.tablet = tablet;
+        this.exit = exit;
         columns = new LinearLayout(context);
         AddView(columns, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         Render();
@@ -51,8 +54,15 @@ internal sealed class SettingsPage : FrameLayout
             DismissDialog();
             return true;
         }
+        if (aiSection?.HandleBack() == true)
+            return true;
         if (group is null || tablet)
             return false;
+        if (exit is not null)
+        {
+            exit();
+            return true;
+        }
         SelectGroup(null);
         return true;
     }
@@ -82,6 +92,7 @@ internal sealed class SettingsPage : FrameLayout
             AddGroup(groups, "play", "播放", "双击、滑动手势、播到多少算看完", Resource.Drawable.ic_film);
             AddGroup(groups, "sub", "字幕", "字号、竖屏字幕、句子条", Resource.Drawable.ic_cc);
             AddGroup(groups, "dict", "查词", "考研和六级标记、自动暂停", Resource.Drawable.ic_book);
+            AddGroup(groups, "ai", "AI 翻译", "接口和模型、只在 Wi-Fi 下翻译", Resource.Drawable.ic_spark);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
             AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
@@ -104,6 +115,7 @@ internal sealed class SettingsPage : FrameLayout
             "play" => "播放",
             "sub" => "字幕",
             "dict" => "查词",
+            "ai" => "AI 翻译",
             "media" => "媒体库",
             _ => "关于"
         };
@@ -116,7 +128,13 @@ internal sealed class SettingsPage : FrameLayout
         {
             var back = new IconButton(context);
             back.SetIcon(Resource.Drawable.ic_back, "返回");
-            back.Click += (_, _) => SelectGroup(null);
+            back.Click += (_, _) =>
+            {
+                if (exit is not null)
+                    exit();
+                else
+                    SelectGroup(null);
+            };
             var touch = Dimens.Dp(context, Dimens.IconButtonSize);
             header.AddView(back, new LinearLayout.LayoutParams(touch, touch)
             {
@@ -129,11 +147,13 @@ internal sealed class SettingsPage : FrameLayout
             TopMargin = tablet ? Dimens.Dp(context, Dimens.Space4) : 0,
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
+        aiSection = active == "ai" ? new AiSettingsSection(context, services.Get<TranslationSettingsViewModel>()) : null;
         right.AddView(active switch
             {
                 "play" => new PlaybackSettingsSection(context, services.Get<ISettingsStore>()),
                 "sub" => new SubtitleSettingsSection(context, services.Get<ISettingsStore>()),
                 "dict" => new LookupSettingsSection(context, services.Get<ISettingsStore>()),
+                "ai" => aiSection!,
                 "media" => new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect),
                 _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
             },

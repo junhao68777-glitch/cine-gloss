@@ -273,7 +273,7 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。现有测试失败时改实现，不改断言。
 
-**结果：** 已完成（见 T02 提交）。Core 断网等待、两端网络状态来源与 Presentation 状态文案均已实现，`Core.Tests`、`Presentation.Tests` 与两端构建 0 警告通过。
+**结果：** 已完成（`77f6f87`）。Core 断网等待、两端网络状态来源与 Presentation 状态文案均已实现，`Core.Tests`（516/516）、`Presentation.Tests`（533/533）与两端构建 0 警告通过。
 
 ### 实施步骤
 
@@ -332,10 +332,10 @@ public enum TranslationWait { None, Network, WiFi }
 
 ### 实施步骤
 
-- [ ] **步骤 1：`InputDialog` 和 `ModelMenu`**。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
-- [ ] **步骤 2：`AiSettingsSection`**。小节和文案照原型：接口（服务、接口地址、API Key、测试连接）、模型（模型名、思考强度、上下文长度、最大输出）、批次（默认折叠）、剧集背景、网络、请求记录（只显示大小）。API Key 的说明为“加密保存在这台设备上，卸载后清除”。换服务后整组按 ViewModel 的新值重画。地址不合格时对话框不关闭，在输入框下显示 `BaseUrlError`。
-- [ ] **步骤 3：接入 `SettingsPage`**：分组排在“查词”和“媒体库”之间，图标 `ic_spark`，手机上的说明照原型。
-- [ ] **步骤 4：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。界面在 T06 检查。
+- [x] **步骤 1：`InputDialog` 和 `ModelMenu`**。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
+- [x] **步骤 2：`AiSettingsSection`**。小节和文案照原型：接口（服务、接口地址、API Key、测试连接）、模型（模型名、思考强度、上下文长度、最大输出）、批次（默认折叠）、剧集背景、网络、请求记录（只显示大小）。API Key 的说明为“加密保存在这台设备上，卸载后清除”。换服务后整组按 ViewModel 的新值重画。地址不合格时对话框不关闭，在输入框下显示 `BaseUrlError`。
+- [x] **步骤 3：接入 `SettingsPage`**：分组排在“查词”和“媒体库”之间，图标 `ic_spark`，手机上的说明照原型。
+- [x] **步骤 4：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。界面在 T06 检查。
 
 ## T04：译文显示
 

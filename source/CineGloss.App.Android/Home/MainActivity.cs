@@ -172,6 +172,10 @@ public sealed class MainActivity : Activity
             case "recent": host.Navigate(new PageRequest(PageKey.Recent)); break;
             case "settings": host.Navigate(new PageRequest(PageKey.Settings)); break;
             case "settings-media": host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }); break;
+            case "settings-ai":
+                host.Navigate(new PageRequest(PageKey.Settings));
+                host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "ai"));
+                break;
             case "settings-about":
                 host.Navigate(new PageRequest(PageKey.Settings));
                 host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "about"));

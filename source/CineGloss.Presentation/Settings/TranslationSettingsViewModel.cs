@@ -244,6 +244,19 @@ public sealed partial class TranslationSettingsViewModel(
         }
     }
 
+    public bool WifiOnly
+    {
+        get => settings.Current.Translation.WifiOnly;
+        set
+        {
+            if (value != WifiOnly)
+            {
+                UpdateTranslation(t => t with { WifiOnly = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     private void UpdateTranslation(Func<TranslationSettings, TranslationSettings> change) =>
         settings.Update(current => current with { Translation = change(current.Translation) });
 }

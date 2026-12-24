@@ -126,6 +126,41 @@ public sealed class SettingsGroup : LinearLayout
         AddRow(title, description, toggle, () => toggle.SetChecked(!toggle.IsChecked));
     }
 
+    public void AddValueArrowRow(string title, string? description, string value, Action click, Color? dotColor = null)
+    {
+        var context = Context!;
+        var trailing = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        trailing.SetGravity(GravityFlags.CenterVertical);
+        if (dotColor is { } color)
+        {
+            var dot = new View(context) { Background = ControlHelpers.Shape(context, color, Dimens.PillRadius) };
+            trailing.AddView(dot, new LayoutParams(Dimens.Dp(context, 7), Dimens.Dp(context, 7))
+            {
+                RightMargin = Dimens.Dp(context, Dimens.Space6)
+            });
+        }
+        var label = ControlHelpers.Text(context, value, TextRole.ButtonSmall);
+        label.SetTextColor(dotColor.HasValue ? Palette.Text : Palette.SecondaryText);
+        label.SetSingleLine();
+        trailing.AddView(label);
+        var arrow = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        arrow.SetImageResource(Resource.Drawable.ic_chev);
+        arrow.SetColorFilter(Palette.SecondaryText);
+        trailing.AddView(arrow, new LayoutParams(Dimens.Dp(context, 16), Dimens.Dp(context, 16))
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space6)
+        });
+        AddRow(title, description, trailing, click);
+    }
+
+    public static TextView CreateSectionHeader(Context context, string title)
+    {
+        var view = ControlHelpers.Text(context, title, TextRole.FaintCaption);
+        view.SetPadding(Dimens.Dp(context, Dimens.Space4), Dimens.Dp(context, Dimens.Space18),
+            0, Dimens.Dp(context, Dimens.Space6));
+        return view;
+    }
+
     public void AddRowView(View row)
     {
         if (ChildCount > 0)
