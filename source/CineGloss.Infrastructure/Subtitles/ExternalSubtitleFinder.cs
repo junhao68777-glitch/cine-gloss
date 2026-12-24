@@ -1,23 +1,24 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
+using CineGloss.Infrastructure.Library;
 
 namespace CineGloss.Infrastructure.Subtitles;
 
 public static class ExternalSubtitleFinder
 {
-    public static IReadOnlyList<SubtitleTrack> Find(string videoPath)
-    {
-        var directory = Path.GetDirectoryName(videoPath);
-        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
-            return [];
+    public static IReadOnlyList<SubtitleTrack> Find(string videoPath) =>
+        Find(videoPath, SystemLocalFileAccess.Instance);
 
+    public static IReadOnlyList<SubtitleTrack> Find(string videoPath, ILocalFileAccess files)
+    {
         var stem = Path.GetFileNameWithoutExtension(videoPath);
         if (string.IsNullOrEmpty(stem))
             return [];
 
         var matches = new List<(string FileName, string FullPath, SubtitleFormat Format, string ExtractorVersion)>();
-        foreach (var fullPath in Directory.EnumerateFiles(directory))
+        foreach (var sibling in files.ListSubtitles(videoPath))
         {
-            var ext = Path.GetExtension(fullPath);
+            var ext = Path.GetExtension(sibling.Name);
             SubtitleFormat format;
             string version;
             if (ext.Equals(".srt", StringComparison.OrdinalIgnoreCase))
@@ -35,13 +36,13 @@ public static class ExternalSubtitleFinder
                 continue;
             }
 
-            var fileName = Path.GetFileName(fullPath);
-            var nameWithoutExt = Path.GetFileNameWithoutExtension(fullPath);
+            var fileName = sibling.Name;
+            var nameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
             if (!nameWithoutExt.Equals(stem, StringComparison.OrdinalIgnoreCase) &&
                 !nameWithoutExt.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            matches.Add((fileName, Path.GetFullPath(fullPath), format, version));
+            matches.Add((fileName, sibling.Path, format, version));
         }
 
         matches.Sort((a, b) => StringComparer.Ordinal.Compare(a.FileName, b.FileName));

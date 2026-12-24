@@ -346,6 +346,34 @@ public sealed class PlayerSubtitlesTrackChoiceTests
         Assert.DoesNotContain("自动选择", auto.Detail);
     }
 
+    [Fact]
+    public async Task Reload_selects_the_added_track_and_remembers_it()
+    {
+        var source = SampleSource();
+        var choices = new MemorySubtitleChoices();
+        var log = new RecordingLog();
+        await using var subs = new PlayerSubtitles(CreateSession(), source, new SubtitleLoader(new MemorySubtitleCache(), log),
+            new FakePlaybackEngine(), new ImmediateDispatcher(), log, choices, new MemorySettings(), new ManualTimerFactory(), () => TimeSpan.Zero);
+        subs.Start();
+        await WaitUntilAsync(() => subs.Status == SubtitleLoadStatus.Ready);
+        Assert.Equal("mkv:5", subs.SelectedTrack!.Track.Id);
+
+        var added = new SubtitleTrack("file:added.en.srt", "en", "added.en.srt", false, SubtitleFormat.Srt)
+        {
+            IsExternal = true,
+            ExtractorVersion = "srt-2"
+        };
+        source.Tracks = [.. source.Tracks, added];
+        source.Cues[added.Id] = MakeCues(5);
+
+        subs.ReloadAndSelect(added.Id);
+        Assert.Equal(SubtitleLoadStatus.Ready, subs.Status);
+        Assert.NotNull(subs.SelectedTrack);
+
+        await WaitUntilAsync(() => subs.SelectedTrack?.Track.Id == added.Id);
+        Assert.Equal(new SubtitleChoice("m1", added.Id, false), choices.Find("m1"));
+    }
+
     private sealed class StubVideoSource : IVideoSource
     {
         public string PlaybackUri => "v.mkv";

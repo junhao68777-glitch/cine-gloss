@@ -107,6 +107,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IServerSyncRunner, MediaServerSyncService>()
             .AddSingleton<LibraryChanges>()
             .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))
+            .AddSingleton<ILocalFileAccess>(_ => SystemLocalFileAccess.Instance)
             .AddSingleton<LibraryScanner>()
             .AddSingleton(services => new LibraryService(
                 services.GetRequiredService<ILibraryRepository>(),
@@ -132,9 +133,16 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<MetadataService>()
             .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
             .AddSingleton<LocalFileVideoSourceFactory>()
-            .AddSingleton<IVideoSourceFactory, MediaVideoSourceFactory>()
+            .AddSingleton<IVideoSourceFactory>(services => new MediaVideoSourceFactory(
+                services.GetRequiredService<LocalFileVideoSourceFactory>(),
+                services.GetRequiredService<IMediaServerRepository>(),
+                services.GetRequiredService<MediaServerStates>(),
+                services.GetRequiredService<IMediaServerClients>(),
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<MediaServerHttp>()))
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
-                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
+                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(),
+                path => File.Exists(path) ? AvailabilityKind.Available : AvailabilityKind.MissingFile))
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IDisplayCatalog>(_ => new WindowsDisplayCatalog(() =>
                 WinRT.Interop.WindowNative.GetWindowHandle(((App)Microsoft.UI.Xaml.Application.Current).MainWindow)))
@@ -180,7 +188,9 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISeriesContextStore>(),
                 services.GetRequiredService<IRequestTraceStore>(),
                 services.GetRequiredService<INetworkStatus>()))
-            .AddSingleton<ISubtitleSourceFactory>(_ => new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
+            .AddSingleton<ISubtitleSourceFactory>(services => new MediaSubtitleSourceFactory(
+                Path.Combine(paths.Root, "Cache", "server-subtitles"),
+                services.GetRequiredService<ILocalFileAccess>()))
             .AddSingleton<LexiconHandle>(services =>
             {
                 var log = services.GetRequiredService<IAppLog>();

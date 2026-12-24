@@ -13,6 +13,7 @@ using Android.Widget;
 using Android.Window;
 using CineGloss.App.Android.Home;
 using CineGloss.App.Android.Lexicon;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Player.Translate;
 using CineGloss.App.Android.Player.Translate.Trace;
@@ -21,6 +22,7 @@ using CineGloss.App.Android.Translation;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Library;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Input;
 using CineGloss.Core.MediaServers;
@@ -104,6 +106,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private bool opening;
     private bool errorShown;
     private bool isServerMedia;
+    private bool isSingleLocalFile;
+    private bool fromOpenWith;
     private bool isTablet;
 
     /// <summary>Space the landscape control card takes above the picture's bottom edge, with a gap, in dp.</summary>
@@ -144,6 +148,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         model = current;
         engine = playback;
+        fromOpenWith = Intent?.GetBooleanExtra("from_open_with", false) == true;
 #if CINEGLOSS_SELFTEST
         CurrentInstance = this;
 #endif
@@ -155,6 +160,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             isServerMedia = true;
             serverName = services.Get<IMediaServerRepository>().Find(remote.Media.ServerRowId)?.Name ?? serverName;
+        }
+        else if (LocalFilePath.TryParse(session.Source.Identity.Path, out var grantId, out _))
+        {
+            isSingleLocalFile = services.Get<ILocalGrantStore>().Find(grantId)?.Kind == LocalGrantKind.File;
         }
         var smallestWidth = Resources?.Configuration?.SmallestScreenWidthDp ?? 0;
         isTablet = smallestWidth >= Dimens.TabletBreakpoint;
@@ -240,13 +249,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             LeftMargin = Dp(20), RightMargin = Dp(20), BottomMargin = Dp(12)
         });
-        landscapeStatus = new SubtitleStatusView(this, pill: true, RetrySubtitles);
+        landscapeStatus = new SubtitleStatusView(this, pill: true, RetrySubtitles, isSingleLocalFile ? RequestAddSubtitle : null);
         video.AddView(landscapeStatus, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal)
         {
             BottomMargin = Dp(ControlsClearance)
         });
         portraitControls = new PortraitControls(this, this, model, title, episode, orientation.HasFullScreenButton);
-        portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
+        portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles, isSingleLocalFile ? RequestAddSubtitle : null);
         portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time),
             onTranslationTap: cueIndex => model?.ToggleTranslation(cueIndex)) { Visibility = ViewStates.Gone };
         portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
@@ -268,7 +277,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 if (model is { IsSidePanelOpen: true })
                     ToggleSidePanel();
             },
-            tab => translatePageOpen = tab == SubtitlePanel.PanelTab.Translation);
+            tab => translatePageOpen = tab == SubtitlePanel.PanelTab.Translation,
+            isSingleLocalFile ? RequestAddSubtitle : null);
         var panelMargin = Dp(10);
         root.AddView(subtitlePanel, new FrameLayout.LayoutParams(subtitlePanel.PanelWidthPx, -1, GravityFlags.Right)
         {
@@ -374,6 +384,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         base.OnNewIntent(intent);
         Intent = intent;
+        if (intent?.GetBooleanExtra("switch_open_with", false) == true && intent.Data is { } openWithUri)
+        {
+            _ = SwitchToOpenWithAsync(openWithUri);
+            return;
+        }
         if (!TranslationLink.TryRead(intent, out var linkMediaId, out var linkTrackId))
             return;
         TranslationLink.MarkHandled(intent);
@@ -390,9 +405,19 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
     }
 
+    private async Task SwitchToOpenWithAsync(global::Android.Net.Uri uri)
+    {
+        await CloseAsync(moveToBack: false);
+        using var reopen = new Intent(this, typeof(OpenWithActivity));
+        reopen.SetAction(global::Android.Content.Intent.ActionView);
+        reopen.SetData(uri);
+        reopen.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
+        StartActivity(reopen);
+    }
+
     private async Task SwitchToTranslationAsync(string mediaId, string? trackId)
     {
-        await CloseAsync();
+        await CloseAsync(moveToBack: false);
         using var intent = TranslationLink.For(this, typeof(MainActivity), mediaId, trackId);
         StartActivity(intent);
     }
@@ -622,7 +647,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (!opening && orientation.BackLeavesFullScreen(landscape))
             orientation.Force(landscape: false);
         else
-            _ = CloseAsync();
+            _ = CloseAsync(moveToBack: fromOpenWith);
     }
 
     public void ToggleFullScreen()
@@ -898,7 +923,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             menu = null;
             if (!closing)
                 ShowControls();
-        });
+        }, isSingleLocalFile ? RequestAddSubtitle : null);
         menu = trackMenu.Show(root, anchor, above);
     }
 
@@ -1162,7 +1187,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             var dialog = new Ui.Controls.Dialog(this);
             dialog.SetContent("服务器连接中断", $"连不上“{serverName}”。已记下播放位置 {TimeText.Format(current.ReconnectPosition)}，下次可以从这里继续。");
             var exit = new PillButton(this) { Label = "退出播放", Tone = ButtonTone.Secondary };
-            exit.Click += (_, _) => _ = CloseAsync();
+            exit.Click += (_, _) => _ = CloseAsync(moveToBack: fromOpenWith);
             dialog.AddAction(exit);
             var retry = new PillButton(this) { Label = "重试" };
             retry.Click += (_, _) => current.RetryConnection();
@@ -1215,21 +1240,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         var dialog = new Ui.Controls.Dialog(this);
         dialog.SetContent(message, string.Empty);
         var ok = new PillButton(this) { Label = "确定" };
-        ok.Click += (_, _) => _ = CloseAsync();
+        ok.Click += (_, _) => _ = CloseAsync(moveToBack: fromOpenWith);
         dialog.AddAction(ok);
         root.AddView(dialog, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private async Task GoToLibrarySettingsAsync()
     {
-        await CloseAsync();
+        await CloseAsync(moveToBack: false);
         using var intent = new Intent(this, typeof(MainActivity));
         intent.AddFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
         intent.PutExtra("open_media_settings", true);
         StartActivity(intent);
     }
 
-    private async Task CloseAsync()
+    private async Task CloseAsync(bool moveToBack = false)
     {
         if (closing)
             return;
@@ -1240,7 +1265,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             if (host.Engine == engine)
                 await host.CloseAsync();
         }
-        finally { Finish(); }
+        finally
+        {
+            if (moveToBack)
+                MoveTaskToBack(true);
+            Finish();
+        }
     }
 
     private IEnumerable<WordTextView> VisibleWordViews()
@@ -1330,12 +1360,26 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         NotificationPermission.OnResult(this, requestCode, permissions, grantResults);
     }
 
+    private void RequestAddSubtitle()
+    {
+        if (!DocumentPicks.PickSubtitle(this))
+            model?.ShowToastMessage("打不开系统的文件选择界面");
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
 #pragma warning disable CS0618
         base.OnActivityResult(requestCode, resultCode, data);
 #pragma warning restore CS0618
-        subtitleExport?.HandleResult(requestCode, resultCode, data);
+        if (subtitleExport?.HandleResult(requestCode, resultCode, data) == true)
+            return;
+
+        if (requestCode == DocumentPicks.AddSubtitle && resultCode == Result.Ok && data?.Data is { } uri &&
+            host.Session is { } session && model?.Subtitles is { } subs)
+        {
+            _ = MainApplication.Services.Get<LocalMediaActions>().AddSubtitleAsync(
+                this, session.MediaId, uri, subs, msg => model?.ShowToastMessage(msg));
+        }
     }
 
     protected override void OnDestroy()

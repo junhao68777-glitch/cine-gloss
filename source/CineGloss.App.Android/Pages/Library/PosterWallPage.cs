@@ -21,6 +21,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly MediaServerStates servers;
     private readonly SyncCoordinator sync;
     private readonly Action connect;
+    private readonly Action addFolder;
     private readonly TextView heading;
     private readonly CountPill count;
     private readonly PillButton sort;
@@ -38,8 +39,8 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly CancellationTokenSource lifetime = new();
 
     public PosterWallPage(Context context, PosterWallViewModel model, MediaKind kind, MediaServerStates servers,
-        BitmapLoader images, SyncCoordinator sync, Action connect, Action<long> detail, Action<MediaKind> selectKind,
-        Action showProgress, Action showTasks)
+        BitmapLoader images, SyncCoordinator sync, Action connect, Action addFolder, Action<long> detail,
+        Action<MediaKind> selectKind, Action showProgress, Action showTasks)
         : base(context)
     {
         this.model = model;
@@ -47,6 +48,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         this.servers = servers;
         this.sync = sync;
         this.connect = connect;
+        this.addFolder = addFolder;
         Orientation = Orientation.Vertical;
 
         heading = ControlHelpers.Text(context, "媒体库", TextRole.PageTitle);
@@ -207,7 +209,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         grid.Visibility = model.Items.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
         if (model.Items.Count == 0)
         {
-            empty = BrowseViews.LibraryState(Context!, servers, sync, connect);
+            empty = BrowseViews.LibraryState(Context!, servers, sync, connect, addFolder);
             viewport.AddView(empty, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         }
         adapter.SetItems(model.Items);

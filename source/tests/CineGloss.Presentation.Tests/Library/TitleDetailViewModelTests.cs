@@ -365,6 +365,30 @@ public sealed class TitleDetailViewModelTests
         Assert.False(vm.SelectSource("42"));
     }
 
+    [Fact]
+    public void Unavailable_local_file_is_not_shown_as_server_offline()
+    {
+        var repo = new FakeLibraryRepository();
+        const string localPath = "cinegloss-local://5/Movies/Sample.mkv";
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "Sample", 2026, T0, 1, []);
+        repo.AddTitle(new(summary, [new LibraryFileEntry("m1", localPath, null, null, T0)]));
+        var availability = new FixedAvailability(AvailabilityKind.FolderUnavailable);
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true),
+            _ => Untranslated, availability, new MediaServerStates(), _ => false);
+
+        vm.Reload();
+
+        Assert.NotEqual("服务器离线", vm.PrimaryLabel);
+        var source = Assert.Single(vm.Sources);
+        Assert.Equal("Movies/Sample.mkv", source.Location);
+        Assert.NotEqual("服务器离线", source.Specification);
+    }
+
+    private sealed class FixedAvailability(AvailabilityKind kind) : IMediaAvailability
+    {
+        public MediaAvailability Check(string path) => new(kind);
+    }
+
     private static (TitleDetailViewModel ViewModel, FakeLibraryRepository Repository) ServerMovie(
         bool local = true, bool localExists = true, ServerState state = ServerState.Online)
     {

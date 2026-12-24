@@ -23,9 +23,11 @@ internal sealed class TrackMenu
     private readonly bool landscape;
     private readonly bool tablet;
     private readonly Action onDismiss;
+    private readonly Action? addSubtitle;
     private PopupWindow? popup;
 
-    public TrackMenu(Context context, PlayerViewModel model, bool opening, bool landscape, bool tablet, Action onDismiss)
+    public TrackMenu(Context context, PlayerViewModel model, bool opening, bool landscape, bool tablet, Action onDismiss,
+        Action? addSubtitle = null)
     {
         this.context = context;
         this.model = model;
@@ -33,6 +35,7 @@ internal sealed class TrackMenu
         this.landscape = landscape;
         this.tablet = tablet;
         this.onDismiss = onDismiss;
+        this.addSubtitle = addSubtitle;
     }
 
     public PopupWindow Show(View root, View anchor, bool above)
@@ -183,6 +186,8 @@ internal sealed class TrackMenu
         {
             parent.AddView(MakeHeader("字幕", null));
             parent.AddView(MakeEmpty("没有可用的字幕"));
+            if (addSubtitle is not null)
+                parent.AddView(MakeAddSubtitleRow(addSubtitle));
             return;
         }
 
@@ -249,12 +254,79 @@ internal sealed class TrackMenu
             row.AddView(seg, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
             parent.AddView(row);
         }
+
+        if (addSubtitle is not null)
+            parent.AddView(MakeAddSubtitleRow(addSubtitle));
     }
 
-    private static string FormatDetail(SubtitleTrackItem item) =>
-        string.IsNullOrEmpty(item.Badge) ? item.Detail
-        : string.IsNullOrEmpty(item.Detail) ? item.Badge
-        : $"{item.Detail} · {item.Badge}";
+    private View MakeAddSubtitleRow(Action onClick)
+    {
+        var container = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        var divider = new View(context);
+        divider.SetBackgroundColor(Palette.Divider);
+        container.AddView(divider, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dp(1))
+        {
+            TopMargin = Dp(6)
+        });
+
+        var row = new LinearLayout(context)
+        {
+            Orientation = Orientation.Horizontal,
+            Clickable = true,
+            Focusable = true,
+            ContentDescription = "添加字幕文件"
+        };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetPadding(Dp(12), 0, Dp(12), 0);
+        var press = new StateListDrawable();
+        press.AddState([global::Android.Resource.Attribute.StatePressed],
+            ControlHelpers.Shape(context, Palette.Fill, 10));
+        press.AddState([], new ColorDrawable(Color.Transparent));
+        row.Background = press;
+        row.Click += (_, _) =>
+        {
+            popup?.Dismiss();
+            onClick();
+        };
+
+        var icon = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        icon.SetImageResource(Resource.Drawable.ic_file);
+        icon.SetColorFilter(Palette.Text);
+        var iconSize = Dp(18);
+        row.AddView(icon, new LinearLayout.LayoutParams(iconSize, iconSize)
+        {
+            RightMargin = Dp(10)
+        });
+
+        var label = ControlHelpers.Text(context, "添加字幕文件", TextRole.Body);
+        TextStyles.ApplyFont(label, 15, 400);
+        label.SetTextColor(Palette.Text);
+        row.AddView(label, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+
+        var hint = ControlHelpers.Text(context, "srt、ass", TextRole.FaintCaption);
+        row.AddView(hint, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dp(8)
+        });
+
+        container.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dp(48)));
+        return container;
+    }
+
+    private static string FormatDetail(SubtitleTrackItem item)
+    {
+        var detail = item.Detail;
+        if (detail.StartsWith("SRT · 外挂", StringComparison.Ordinal))
+            detail = "外挂 SRT" + detail["SRT · 外挂".Length..];
+        else if (detail.StartsWith("ASS · 外挂", StringComparison.Ordinal))
+            detail = "外挂 ASS" + detail["ASS · 外挂".Length..];
+        else if (detail.StartsWith("SSA · 外挂", StringComparison.Ordinal))
+            detail = "外挂 SSA" + detail["SSA · 外挂".Length..];
+
+        return string.IsNullOrEmpty(item.Badge) ? detail
+            : string.IsNullOrEmpty(detail) ? item.Badge
+            : $"{detail} · {item.Badge}";
+    }
 
     private View MakeHeader(string title, string? hint)
     {

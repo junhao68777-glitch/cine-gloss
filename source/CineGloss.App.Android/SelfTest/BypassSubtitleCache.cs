@@ -12,5 +12,7 @@ internal sealed class BypassSubtitleCache(ISubtitleTrackCache inner) : ISubtitle
         Bypass ? null : inner.Find(mediaId, trackId);
 
     public void Save(CachedSubtitleTrack track) => inner.Save(track);
+
+    public void Delete(string mediaId, string trackId) => inner.Delete(mediaId, trackId);
 }
 #endif

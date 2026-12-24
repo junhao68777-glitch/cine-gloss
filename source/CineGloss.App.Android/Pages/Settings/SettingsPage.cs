@@ -1,6 +1,7 @@
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
@@ -15,6 +16,9 @@ internal sealed class SettingsPage : FrameLayout
 {
     private readonly AppServices services;
     private readonly Action<ServerConnectRequest> connect;
+    private readonly Action? addFolder;
+    private readonly Action<long>? repickFolder;
+    private readonly Action<string>? showToast;
     private readonly Action? exit;
     private readonly LinearLayout columns;
     private string? group;
@@ -26,10 +30,14 @@ internal sealed class SettingsPage : FrameLayout
     public bool HasBackAction => dialog is not null || aiSection is not null || !tablet && group is not null;
 
     public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
-        string? group = null, Action? exit = null) : base(context)
+        string? group = null, Action? exit = null, Action? addFolder = null, Action<long>? repickFolder = null,
+        Action<string>? showToast = null) : base(context)
     {
         this.services = services;
         this.connect = connect;
+        this.addFolder = addFolder;
+        this.repickFolder = repickFolder;
+        this.showToast = showToast;
         this.group = group;
         this.tablet = tablet;
         this.exit = exit;
@@ -154,7 +162,17 @@ internal sealed class SettingsPage : FrameLayout
                 "sub" => new SubtitleSettingsSection(context, services.Get<ISettingsStore>()),
                 "dict" => new LookupSettingsSection(context, services.Get<ISettingsStore>()),
                 "ai" => aiSection!,
-                "media" => new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect),
+                "media" => new MediaSettingsSection(
+                    context,
+                    services.Get<MediaServerListViewModel>(),
+                    services.Get<LocalFolderListViewModel>(),
+                    services.Get<LocalGrantStates>(),
+                    services.Get<ISettingsStore>(),
+                    connect,
+                    ShowDisconnect,
+                    () => addFolder?.Invoke(),
+                    grantId => repickFolder?.Invoke(grantId),
+                    ShowRemoveFolder),
                 _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
             },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
@@ -221,6 +239,29 @@ internal sealed class SettingsPage : FrameLayout
         };
         dialog.AddAction(cancel);
         dialog.AddAction(disconnect);
+        AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowRemoveFolder(LocalFolderRow row)
+    {
+        if (dialog is not null)
+            return;
+        var context = Context!;
+        dialog = new Ui.Controls.Dialog(context);
+        dialog.SetContent("移除这个文件夹？",
+            "影片会从媒体库里移除。观看记录和译文保留，重新添加这个文件夹后恢复。");
+        var cancel = new PillButton(context) { Label = "取消", Tone = ButtonTone.Secondary };
+        cancel.Click += (_, _) => DismissDialog();
+        var remove = new PillButton(context) { Label = "移除", Tone = ButtonTone.Danger };
+        remove.Click += (_, _) =>
+        {
+            services.Get<LocalMediaActions>().RemoveFolder(row.RootId);
+            DismissDialog();
+            showToast?.Invoke("已移除");
+        };
+        dialog.AddAction(cancel);
+        dialog.AddAction(remove);
         AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }

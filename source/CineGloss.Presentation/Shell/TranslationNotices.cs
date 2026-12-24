@@ -50,7 +50,7 @@ public static class TranslationNotices
         return job.State switch
         {
             JobState.Completed => new TranslationResultNotice(
-                job.Key, "翻译完成", videoName, "已存入缓存，断网也能看"),
+                job.Key, "已翻译", videoName, null),
             JobState.CompletedWithFailures => new TranslationResultNotice(
                 job.Key,
                 $"有 {job.Rows.Count(r => r.Kind == TranslationRowKind.Batch && r.State == BatchState.Failed)} 批没翻好",

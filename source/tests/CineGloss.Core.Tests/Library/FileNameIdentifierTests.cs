@@ -115,5 +115,19 @@ public sealed class FileNameIdentifierTests
         Assert.Null(FileNameIdentifier.Identify(@"D:\S01E01.mkv"));
 
     [Fact]
+    public void Identifies_local_addresses_without_using_grant_number()
+    {
+        var tv = Assert.IsType<MediaIdentification>(FileNameIdentifier.Identify("cinegloss-local://12/狂飙/E01.mkv"));
+        Assert.Equal(MediaKind.Tv, tv.Kind);
+        Assert.Equal("狂飙", tv.Title);
+        Assert.Equal(1, tv.Episode);
+
+        var movie = Assert.IsType<MediaIdentification>(FileNameIdentifier.Identify("cinegloss-local://2024/Dune.mkv"));
+        Assert.Equal(MediaKind.Movie, movie.Kind);
+        Assert.Equal("Dune", movie.Title);
+        Assert.Null(movie.Year);
+    }
+
+    [Fact]
     public void Version_is_3() => Assert.Equal(3, FileNameIdentifier.Version);
 }

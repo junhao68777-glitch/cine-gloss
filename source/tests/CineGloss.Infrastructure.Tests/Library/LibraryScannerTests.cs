@@ -33,7 +33,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteFile(Path.Combine(mediaDir, "d.txt"), BaseTime);
 
         var root = repository.AddRoot(mediaDir, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
         var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Assert.False(result.WasOffline);
@@ -51,7 +51,7 @@ public sealed class LibraryScannerTests : IDisposable
         for (var index = 0; index < 250; index++)
             WriteFile(Path.Combine(mediaDir, $"{index}{(index < 3 ? ".mkv" : ".txt")}"), BaseTime);
         var root = repository.AddRoot(mediaDir, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
         var progress = new List<int>();
 
         var result = await scanner.ScanAsync(root, new RecordingProgress(progress), TestContext.Current.CancellationToken);
@@ -75,7 +75,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteFile(fileB, BaseTime);
 
         var root = repository.AddRoot(mediaDir, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
 
         await scanner.ScanAsync(root, null, CancellationToken.None);
         Assert.Equal(2, identifier.CallCount);
@@ -96,7 +96,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteFile(Path.Combine(mediaDir, "Alpha.2020.mkv"), BaseTime);
 
         var root = repository.AddRoot(mediaDir, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
         await scanner.ScanAsync(root, null, CancellationToken.None);
 
         Directory.Move(mediaDir, renamedDir);
@@ -117,7 +117,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteFile(fileB, BaseTime);
 
         var root = repository.AddRoot(mediaDir, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
         await scanner.ScanAsync(root, null, CancellationToken.None);
 
         File.Delete(fileA);
@@ -137,7 +137,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteFile(Path.Combine(dirA, "Beta.2021.mp4"), BaseTime, "222222");
 
         var rootA = repository.AddRoot(dirA, BaseTime);
-        var scanner = new LibraryScanner(repository, identifier, clock);
+        var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
         await scanner.ScanAsync(rootA, null, CancellationToken.None);
         var originalIds = repository.ListFiles(rootA.Id)
             .ToDictionary(f => Path.GetFileName(f.Path), f => f.MediaId, StringComparer.OrdinalIgnoreCase);
@@ -166,7 +166,7 @@ public sealed class LibraryScannerTests : IDisposable
         try
         {
             var root = repository.AddRoot(mediaDir, BaseTime);
-            var scanner = new LibraryScanner(repository, identifier, clock);
+            var scanner = new LibraryScanner(repository, identifier, clock, SystemLocalFileAccess.Instance);
             var result = await scanner.ScanAsync(root, null, CancellationToken.None);
 
             Assert.Equal(1, result.Applied.Added);

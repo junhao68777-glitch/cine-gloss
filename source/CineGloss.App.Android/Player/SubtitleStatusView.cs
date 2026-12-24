@@ -17,16 +17,18 @@ internal sealed class SubtitleStatusView : LinearLayout
 
     private readonly bool pill;
     private readonly Action retry;
+    private readonly Action? addSubtitle;
     private SubtitleLoadStatus? renderedStatus;
     private SubtitleFailureReason renderedReason;
     private bool renderedServer;
     private int renderedPercent = -1;
     private TextView? loadingLabel;
 
-    public SubtitleStatusView(Context context, bool pill, Action retry) : base(context)
+    public SubtitleStatusView(Context context, bool pill, Action retry, Action? addSubtitle = null) : base(context)
     {
         this.pill = pill;
         this.retry = retry;
+        this.addSubtitle = addSubtitle;
         Orientation = pill ? Orientation.Horizontal : Orientation.Vertical;
         SetGravity(GravityFlags.Center);
         if (pill)
@@ -129,6 +131,25 @@ internal sealed class SubtitleStatusView : LinearLayout
             var text = ControlHelpers.Text(context, "没有可用的字幕", TextRole.BodyStrong);
             text.SetTextColor(Palette.SecondaryText);
             AddView(text);
+
+            if (addSubtitle is not null)
+            {
+                var button = ControlHelpers.Text(context, "添加字幕文件", TextRole.BodyStrong);
+                button.SetTextColor(RetryTextColor);
+                TextStyles.ApplyFont(button, 14, 700);
+                button.Gravity = GravityFlags.Center;
+                button.SetMinimumHeight(Dp(40));
+                button.SetPadding(Dp(10), 0, Dp(10), 0);
+                button.Clickable = true;
+                button.Focusable = true;
+                button.Click += (_, _) => addSubtitle();
+                ControlHelpers.AddPressFeedback(button);
+                AddView(button, new LayoutParams(LayoutParams.WrapContent, Dp(40))
+                {
+                    LeftMargin = Dp(2),
+                    RightMargin = -Dp(10)
+                });
+            }
         }
     }
 
@@ -190,6 +211,16 @@ internal sealed class SubtitleStatusView : LinearLayout
             var button = new PillButton(context) { Label = "重试", Tone = ButtonTone.Secondary };
             button.SetIcon(Resource.Drawable.ic_refresh);
             button.Click += (_, _) => retry();
+            AddView(button, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dp(18)
+            });
+        }
+        else if (status == SubtitleLoadStatus.NoCandidates && addSubtitle is not null)
+        {
+            var button = new PillButton(context) { Label = "添加字幕文件", Tone = ButtonTone.Secondary };
+            button.SetIcon(Resource.Drawable.ic_file);
+            button.Click += (_, _) => addSubtitle();
             AddView(button, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
             {
                 TopMargin = Dp(18)

@@ -31,7 +31,7 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
             return ReadItem(lookup) ?? throw new InvalidOperationException("The server media item was not found.");
         }
 
-        var path = Path.GetFullPath(identity.Path);
+        var path = LocalFilePath.Normalize(identity.Path);
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
@@ -63,6 +63,90 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
         command.CommandText = $"{ItemSelect} WHERE m.id = $id";
         command.Parameters.AddWithValue("$id", id);
         return ReadItem(command);
+    }
+
+    public MediaItem? FindByPath(string path)
+    {
+        var normalized = LocalFilePath.Normalize(path);
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"{ItemSelect} WHERE m.path = $path";
+        command.Parameters.AddWithValue("$path", normalized);
+        return ReadItem(command);
+    }
+
+    public IReadOnlyList<MediaItem> ListLocal(string fileName, long size)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            {ItemSelect}
+            WHERE m.size = $size AND m.path LIKE 'cinegloss-local://%'
+            ORDER BY m.created_utc ASC, m.id ASC;
+            """;
+        command.Parameters.AddWithValue("$size", size);
+        var items = new List<MediaItem>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var path = reader.GetString(1);
+            if (!string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase))
+                continue;
+            items.Add(ReadCurrentRow(reader));
+        }
+        return items;
+    }
+
+    public void MoveTo(string mediaId, string path)
+    {
+        var normalized = LocalFilePath.Normalize(path);
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE media_item
+            SET path = $path,
+                root_id = NULL,
+                is_missing = 0
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", mediaId);
+        command.Parameters.AddWithValue("$path", normalized);
+        command.ExecuteNonQuery();
+    }
+
+    private static MediaItem ReadCurrentRow(SqliteDataReader reader)
+    {
+        TitleBinding? binding = null;
+        if (!reader.IsDBNull(12))
+        {
+            var charactersJson = reader.IsDBNull(18) ? null : reader.GetString(18);
+            var characters = string.IsNullOrWhiteSpace(charactersJson)
+                ? []
+                : JsonSerializer.Deserialize<string[]>(charactersJson, JsonOptions) ?? [];
+            binding = new TitleBinding(
+                reader.GetInt64(12),
+                reader.GetString(13) == "tv" ? MediaKind.Tv : MediaKind.Movie,
+                reader.IsDBNull(14) ? null : reader.GetInt32(14),
+                reader.IsDBNull(15) ? null : reader.GetString(15),
+                reader.IsDBNull(16) ? null : reader.GetString(16),
+                reader.IsDBNull(17) ? null : reader.GetString(17),
+                characters);
+        }
+
+        var item = new MediaItem(reader.GetString(0), reader.GetString(1), reader.GetInt64(2),
+            DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4))
+        {
+            Binding = binding,
+            ServerId = reader.IsDBNull(19) ? null : reader.GetInt64(19),
+            FrameFile = reader.IsDBNull(21) ? null : reader.GetString(21)
+        };
+
+        int? Number(int column) => reader.IsDBNull(column) ? null : reader.GetInt32(column);
+        return reader.IsDBNull(5) ? item : item with
+        {
+            Identification = new(reader.GetString(5) == "tv" ? MediaKind.Tv : MediaKind.Movie,
+                reader.GetString(6), Number(7), Number(8), Number(9), reader.GetString(10))
+        };
     }
 
     private static MediaItem? ReadItem(SqliteCommand command)

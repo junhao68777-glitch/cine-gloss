@@ -237,7 +237,7 @@ public sealed partial class PlayerPage : Page
         }
         var tracker = new WatchProgressTracker(opening.MediaId, services.GetRequiredService<IWatchHistoryRepository>(),
             services.GetRequiredService<ISettingsStore>(), clock, timers, serverReporter);
-        var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source);
+        var subtitleSource = services.GetRequiredService<ISubtitleSourceFactory>().Create(opening.Source, opening.MediaId);
         var clockWatch = Stopwatch.StartNew();
         var translationQueue = services.GetRequiredService<TranslationQueue>();
         this.translationQueue = translationQueue;

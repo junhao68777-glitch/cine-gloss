@@ -3,12 +3,15 @@ using CineGloss.Core.MediaServers;
 namespace CineGloss.Infrastructure.MediaServers;
 
 public sealed class MediaAvailabilityService(IMediaServerRepository servers, MediaServerStates states,
-    Func<string, bool> fileExists) : IMediaAvailability
+    Func<string, AvailabilityKind> localAvailability) : IMediaAvailability
 {
     public MediaAvailability Check(string path)
     {
         if (!ServerItemPath.TryParse(path, out _, out _))
-            return fileExists(path) ? MediaAvailability.Available : new(AvailabilityKind.MissingFile);
+        {
+            var kind = localAvailability(path);
+            return kind == AvailabilityKind.Available ? MediaAvailability.Available : new(kind);
+        }
         if (servers.FindMedia(path) is not { } media || states.Find(media.ServerRowId) is not { } status)
             return new(AvailabilityKind.MissingFile);
         return status.State switch

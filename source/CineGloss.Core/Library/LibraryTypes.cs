@@ -1,6 +1,9 @@
 namespace CineGloss.Core.Library;
 
-public sealed record MediaFileInfo(string Path, long Size, DateTimeOffset LastWriteTimeUtc);
+public sealed record MediaFileInfo(string Path, long Size, DateTimeOffset LastWriteTimeUtc)
+{
+    public string? DocumentKey { get; init; }
+}
 
 public sealed record LibraryRoot(long Id, string Path, int ItemCount, DateTimeOffset? LastScanUtc);
 

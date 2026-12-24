@@ -1,3 +1,4 @@
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Presentation.Library;
@@ -9,6 +10,8 @@ internal sealed class SyncCoordinator : IDisposable
 {
     private readonly ILibraryService library;
     private readonly ILibraryRepository repository;
+    private readonly LocalGrantStates grantStates;
+    private readonly LocalMediaActions localActions;
     private readonly IClock clock;
     private readonly IUiDispatcher dispatcher;
     private bool wasScanning;
@@ -16,10 +19,13 @@ internal sealed class SyncCoordinator : IDisposable
     private DateTimeOffset? lastCompleted;
     private HashSet<long> previousTitles = [];
 
-    public SyncCoordinator(ILibraryService library, ILibraryRepository repository, IClock clock, IUiDispatcher dispatcher)
+    public SyncCoordinator(ILibraryService library, ILibraryRepository repository, LocalGrantStates grantStates,
+        LocalMediaActions localActions, IClock clock, IUiDispatcher dispatcher)
     {
         this.library = library;
         this.repository = repository;
+        this.grantStates = grantStates;
+        this.localActions = localActions;
         this.clock = clock;
         this.dispatcher = dispatcher;
         wasScanning = library.IsScanning;
@@ -32,15 +38,18 @@ internal sealed class SyncCoordinator : IDisposable
 
     public void OnForeground()
     {
+        _ = grantStates.RefreshAsync();
         if (ForegroundSyncPolicy.ShouldSync(lastCompleted, clock.UtcNow, library.IsScanning))
-            library.SyncServers();
+            library.RescanAll();
     }
 
     public void Refresh()
     {
         if (!library.IsScanning)
-            library.SyncServers();
+            library.RescanAll();
     }
+
+    internal void AgeLastCompleted(TimeSpan age) => lastCompleted = clock.UtcNow - age;
 
     private void OnScanChanged(object? sender, EventArgs e)
     {
@@ -64,6 +73,11 @@ internal sealed class SyncCoordinator : IDisposable
             return;
 
         lastCompleted = clock.UtcNow;
+        _ = Task.Run(() =>
+        {
+            localActions.ReleaseUnusedFileGrants();
+            return grantStates.RefreshAsync();
+        });
         var unavailable = status.Servers.FirstOrDefault(server => server.Phase is SyncPhase.Offline or SyncPhase.Expired);
         var added = TitleIds().Count(id => !previousTitles.Contains(id));
         var text = unavailable is not null

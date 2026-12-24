@@ -40,7 +40,7 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
         shown = status;
         hideTimer.Stop();
         IsScanning = status.IsScanning;
-        Sources = status.Roots.Select(folder => new ScanSourceRow("folder", folder.Path, FolderStatusText(folder)))
+        Sources = status.Roots.Select(folder => new ScanSourceRow("folder", FormatRootLabel(folder.Path), FolderStatusText(folder)))
             .Concat(status.Servers.Select(server => new ScanSourceRow("server", $"{server.Name} · {server.Kind}", server.Phase switch
             {
                 SyncPhase.Waiting => "等待同步",
@@ -61,6 +61,14 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
     {
         if (!library.ScanStatus.IsScanning)
             IsVisible = false;
+    }
+
+    private static string FormatRootLabel(string path)
+    {
+        if (!LocalFilePath.TryParse(path, out _, out var name))
+            return path;
+        var slash = name.IndexOf('/');
+        return slash > 0 ? name[..slash] : name;
     }
 
     internal static string FolderStatusText(RootScanState folder) => folder.Phase switch

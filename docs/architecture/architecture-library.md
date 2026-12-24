@@ -1,6 +1,6 @@
 # 架构：媒体库
 
-用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
+用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，安卓的本机文件见 [architecture-android-local-files.md](architecture-android-local-files.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
 更新：2026-12-13，v1.1（中文季集和片名目录识别，识别版本升到 3。v1.0 第 2.1 节按实现记录扫描进度与顶栏标记；此前补全电影文件名括号年份识别、TMDB 标语和标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
 
 ## 1. 数据模型（LIB-01、LIB-03）
@@ -16,10 +16,10 @@
 
 ## 2. 扫描（LIB-01）
 
-- 递归枚举 `.mkv`、`.mp4`（扩展名忽略大小写），跳过重解析点、隐藏和系统文件，忽略无权访问的子目录。
+- 递归枚举 `.mkv`、`.mp4`（扩展名忽略大小写），经 `ILocalFileAccess` 抽象层访问：Windows 端（`SystemLocalFileAccess`）跳过重解析点、隐藏和系统文件，忽略无权访问的子目录；安卓端（`SafLocalFileAccess`）通过系统文档接口枚举并填入 `DocumentKey`。
 - **增量**：路径已在索引里、大小和修改时间（毫秒）相同、识别版本不低于识别链版本、未标记缺失的文件跳过；其余文件重新识别并写入。一次扫描的写入在一个事务里完成。
 - **离线**：根目录不存在，或枚举时抛 I/O 或权限异常，本次视为离线，不改索引，不标记删除。根目录在线但文件没找到时标记缺失（从海报墙隐藏，记录保留）；文件重新出现时清除标记。
-- **移动后重新关联**：索引里没有的文件，如果某个旧条目的文件名（不含目录，忽略大小写）、大小、修改时间都相同，而旧路径的文件已不存在，就把旧条目改到新路径和新根目录；多个候选取最早创建的。移动硬盘换盘符、改文件夹名后，历史和资料都跟着条目走。
+- **移动后重新关联**：索引里没有的文件，如果某个旧条目的文件名（不含目录，忽略大小写）、大小、修改时间都相同，而旧路径的文件已不存在，就把旧条目改到新路径和新根目录；多个候选取最早创建的。移动硬盘换盘符、改文件夹名后，历史和资料都跟着条目走。对于安卓本机地址（`cinegloss-local://`），先按 `document_key` 匹配单独打开记录，再按文件名、大小和修改时间（精确到秒）匹配单独打开或原位置已不存在的记录；仍存在且位于另一可访问文件夹内的副本不归并（见 [architecture-android-local-files.md](architecture-android-local-files.md) 第 4 节）。
 - **时机**：添加文件夹后立即扫描；每次启动扫描全部根目录；“立即重新扫描”扫描全部。所有扫描串行，在后台执行，不阻塞界面；同一根目录排队中的请求合并。
 - **监视**：每个根目录一个 `FileSystemWatcher`（含子目录，缓冲 64 KB），只关心目录和 `.mkv` / `.mp4` 文件的事件；事件去抖 2 秒后对整个根目录做一次增量扫描；`Error`（缓冲溢出）时立即重扫。根目录离线时不建监视器，靠下次启动的扫描补上。
 

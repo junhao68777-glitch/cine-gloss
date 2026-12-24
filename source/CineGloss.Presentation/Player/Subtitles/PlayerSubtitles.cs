@@ -43,6 +43,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     private bool lastLinesOriginalAss;
     private OriginalModeTranslation lastOriginalModeTranslation;
     private int? lastRevealedCue;
+    private string? pendingSelectTrackId;
 
     [ObservableProperty] public partial SubtitleLoadStatus Status { get; private set; } = SubtitleLoadStatus.Loading;
     [ObservableProperty] public partial SubtitleFailureReason FailureReason { get; private set; }
@@ -216,6 +217,15 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         Status = SubtitleLoadStatus.Loading;
         BeginLoad();
         return true;
+    }
+
+    public void ReloadAndSelect(string trackId)
+    {
+        if (disposed || string.IsNullOrEmpty(trackId))
+            return;
+        started = true;
+        pendingSelectTrackId = trackId;
+        BeginLoad();
     }
 
     private void BeginLoad()
@@ -414,7 +424,17 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         LoadedSubtitleTrack? chosen = null;
         var saved = choices.Find(session.MediaId);
         var restoreOriginalAss = false;
-        if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack) && IsSelectableTrack(savedTrack.Track))
+        var requestedTrackId = pendingSelectTrackId;
+        pendingSelectTrackId = null;
+        if (requestedTrackId is not null &&
+            result.Loaded.TryGetValue(requestedTrackId, out var requestedTrack) &&
+            IsSelectableTrack(requestedTrack.Track))
+        {
+            chosen = requestedTrack;
+            restoreOriginalAss = false;
+            choices.Save(new SubtitleChoice(session.MediaId, requestedTrackId, UseOriginalAssStyle: false));
+        }
+        else if (saved is not null && result.Loaded.TryGetValue(saved.TrackId, out var savedTrack) && IsSelectableTrack(savedTrack.Track))
         {
             chosen = savedTrack;
             restoreOriginalAss = saved.UseOriginalAssStyle &&

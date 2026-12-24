@@ -154,6 +154,9 @@ public sealed class HomeViewModelTests
 
         public MediaItem GetOrAdd(VideoIdentity identity) => throw new NotImplementedException();
         public MediaItem? Find(string id) => items.TryGetValue(id, out var item) ? item : null;
+        public MediaItem? FindByPath(string path) => items.Values.FirstOrDefault(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase));
+        public IReadOnlyList<MediaItem> ListLocal(string fileName, long size) => [];
+        public void MoveTo(string mediaId, string path) { }
         public void Save(WatchRecord record) => records[record.MediaId] = record;
         public WatchRecord? Find(string mediaId, bool _) => FindRecord(mediaId);
         WatchRecord? IWatchHistoryRepository.Find(string mediaId) => FindRecord(mediaId);

@@ -20,6 +20,8 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private readonly MediaServerStates servers;
     private readonly SyncCoordinator sync;
     private readonly Action connect;
+    private readonly Action addFolder;
+    private readonly Action openFile;
     private readonly Action<long> detail;
     private readonly Action<string, bool> play;
     private readonly ScrollView scroll;
@@ -41,14 +43,16 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private int safeTop;
 
     public HomePage(Context context, HomeViewModel model, BitmapLoader images,
-        MediaServerStates servers, SyncCoordinator sync, ITimerFactory timers, Action connect, Action<long> detail,
-        Action<string, bool> play) : base(context)
+        MediaServerStates servers, SyncCoordinator sync, ITimerFactory timers, Action connect, Action addFolder,
+        Action openFile, Action<long> detail, Action<string, bool> play) : base(context)
     {
         this.model = model;
         this.images = images;
         this.servers = servers;
         this.sync = sync;
         this.connect = connect;
+        this.addFolder = addFolder;
+        this.openFile = openFile;
         this.detail = detail;
         this.play = play;
         heroTimer = timers.Create(TimeSpan.FromSeconds(9), repeating: true);
@@ -186,7 +190,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var context = Context!;
         if (model.IsLibraryEmpty)
         {
-            column.AddView(new FirstUsePage(context, connect), new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1)
+            column.AddView(new FirstUsePage(context, connect, addFolder, openFile), new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1)
             {
                 TopMargin = safeTop + Dimens.Dp(context, Dimens.IconButtonSize)
             });
@@ -196,7 +200,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         if (model.Hero.Count == 0)
         {
             column.SetPadding(0, safeTop + Dimens.Dp(context, Dimens.IconButtonSize), 0, Dimens.Dp(context, Dimens.Space24));
-            var state = BrowseViews.LibraryState(context, servers, sync, connect);
+            var state = BrowseViews.LibraryState(context, servers, sync, connect, addFolder);
             column.AddView(state, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
             return;
         }

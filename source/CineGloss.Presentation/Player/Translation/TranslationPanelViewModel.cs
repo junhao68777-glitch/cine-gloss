@@ -14,7 +14,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CineGloss.Presentation.Player.Translation;
 
-public enum MainActionKind { Start, Continue, Stop, RetryFailed, Translated }
+public enum MainActionKind { Start, Continue, ContinueRetranslate, Stop, RetryFailed, Translated }
 
 public enum BatchFilter { All, Active, Failed, Done }
 
@@ -147,8 +147,12 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         Refresh();
     }
 
-    public TranslationJobRequest? CreateMainRequest() => MainAction is MainActionKind.Start or MainActionKind.Continue
-        ? createRequest(false) : null;
+    public TranslationJobRequest? CreateMainRequest() => MainAction switch
+    {
+        MainActionKind.Start or MainActionKind.Continue => createRequest(false),
+        MainActionKind.ContinueRetranslate => createRequest(true),
+        _ => null
+    };
 
     public bool NeedsSearchConsent(TranslationJobRequest request) => queue.CanSearchFor(request) && !queue.SearchConsented;
 
@@ -166,6 +170,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         {
             case MainActionKind.Start:
             case MainActionKind.Continue:
+            case MainActionKind.ContinueRetranslate:
                 return CreateMainRequest() is { } req ? Start(req) : null;
             case MainActionKind.Stop:
                 if (translations.Key is { } stopKey)
@@ -238,17 +243,23 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             nextButtonText = "停止翻译";
             nextMainEnabled = true;
         }
-        else if (isReady)
-        {
-            nextAction = MainActionKind.Translated;
-            nextButtonText = "已翻译";
-            nextMainEnabled = false;
-        }
         else if (snap is not null && failedBatches > 0)
         {
             nextAction = MainActionKind.RetryFailed;
             nextButtonText = $"重试失败的批次（{failedBatches}）";
             nextMainEnabled = configured && track is { Cues.Count: > 0 };
+        }
+        else if (isReady && track is not null && queue.HasUnfinishedRevision(track.SourceHash, translations.ReferenceFingerprint))
+        {
+            nextAction = MainActionKind.ContinueRetranslate;
+            nextButtonText = "继续重新翻译";
+            nextMainEnabled = configured && track is { Cues.Count: > 0 };
+        }
+        else if (isReady)
+        {
+            nextAction = MainActionKind.Translated;
+            nextButtonText = "已翻译";
+            nextMainEnabled = false;
         }
         else if (display.Source == DisplaySource.Partial || snap?.State == JobState.Stopped)
         {

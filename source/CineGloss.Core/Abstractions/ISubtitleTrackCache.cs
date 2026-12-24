@@ -15,4 +15,5 @@ public interface ISubtitleTrackCache
 {
     CachedSubtitleTrack? Find(string mediaId, string trackId);
     void Save(CachedSubtitleTrack track);
+    void Delete(string mediaId, string trackId);
 }

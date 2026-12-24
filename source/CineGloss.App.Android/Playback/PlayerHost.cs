@@ -3,6 +3,7 @@ using Android.Content;
 using CineGloss.App.Android.Lexicon;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
+using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
@@ -49,7 +50,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             var reconnect = ping is null ? null : new ServerReconnectMonitor(ping, timers, clock);
             var tracker = new WatchProgressTracker(session.MediaId, history, settings, clock, timers,
                 remote is null ? null : reporter);
-            var subtitleSource = subtitleSources.Create(session.Source);
+            var subtitleSource = subtitleSources.Create(session.Source, session.MediaId);
             var watch = Stopwatch.StartNew();
             var translation = new PlayerTranslationSession(session, translationQueue, dispatcher, mediaItems,
                 referenceChoices, settings, modelCatalog, traceStore, lexicon);
@@ -88,12 +89,9 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             Current = viewModel;
             SubtitleRetry = retry;
             subtitles.Start();
-            if (remote is not null)
-            {
-                var oCts = new CancellationTokenSource();
-                originCts = oCts;
-                _ = ReadOriginAsync(remote, engine, oCts);
-            }
+            var oCts = new CancellationTokenSource();
+            originCts = oCts;
+            _ = ReadOriginAsync(session.Source, engine, oCts);
             var openTask = RunOpenAsync(viewModel, cts);
             Opening = openTask;
             _ = openTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
@@ -106,13 +104,18 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         }
     });
 
-    private async Task ReadOriginAsync(ServerVideoSource remote, Media3PlaybackEngine engine, CancellationTokenSource cts)
+    private async Task ReadOriginAsync(IVideoSource source, Media3PlaybackEngine engine, CancellationTokenSource cts)
     {
         try
         {
-            var container = EmbeddedSubtitleReader.FromServerContainer(remote.Media.Container);
+            var container = source is ServerVideoSource remote
+                ? EmbeddedSubtitleReader.FromServerContainer(remote.Media.Container)
+                : EmbeddedSubtitleReader.FromExtension(Path.GetExtension(source.Identity.Path));
+            Func<CancellationToken, ValueTask<Stream>> openRead = source is ServerVideoSource server
+                ? token => server.OpenReadAsync(64 * 1024, token)
+                : source.OpenReadAsync;
             var origin = await Task.Run(
-                () => EmbeddedSubtitleReader.ReadStartTimeAsync(token => remote.OpenReadAsync(64 * 1024, token), container, cts.Token).AsTask(),
+                () => EmbeddedSubtitleReader.ReadStartTimeAsync(openRead, container, cts.Token).AsTask(),
                 cts.Token).ConfigureAwait(false);
             dispatcher.Post(() =>
             {

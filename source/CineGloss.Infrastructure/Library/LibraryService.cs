@@ -53,7 +53,9 @@ public sealed class LibraryService(
 
     public LibraryRoot AddFolder(string path)
     {
-        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var fullPath = LocalFilePath.TryParse(path, out _, out _)
+            ? path.TrimEnd('/')
+            : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var root = repository.AddRoot(fullPath, DateTimeOffset.UtcNow);
         EnsureWatcher(root);
         changes.Notify();

@@ -1,3 +1,4 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.Storage;
@@ -347,6 +348,89 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
         repository.ApplyScan(root.Id, new ScanChanges(files, []), _ => true, BaseTime);
 
         Assert.Equal(20, repository.Search("Item", 20).Count);
+    }
+
+    [Fact]
+    public void Scan_adopts_a_single_file_record_by_document_key()
+    {
+        var grants = new SqliteLocalGrantStore(database);
+        const string docKey = "com.android.externalstorage.documents|primary:Movies/Alpha.2020.mkv";
+        var singleGrant = grants.Add(LocalGrantKind.File, "content://single/1", docKey, "Alpha.2020.mkv", BaseTime);
+        var singlePath = LocalFilePath.ForFile(singleGrant.Id, "Alpha.2020.mkv");
+        var original = mediaItems.GetOrAdd(new VideoIdentity(singlePath, 1024, BaseTime));
+
+        var folderGrant = grants.Add(LocalGrantKind.Folder, "content://tree/movies",
+            "com.android.externalstorage.documents|primary:Movies", "Movies", BaseTime);
+        var folderRoot = repository.AddRoot(LocalFilePath.ForFolder(folderGrant.Id, "Movies"), BaseTime);
+        var folderFilePath = LocalFilePath.Combine(folderRoot.Path, "Alpha.2020.mkv");
+
+        var applied = repository.ApplyScan(folderRoot.Id, new ScanChanges([
+            new ScannedFile(
+                new MediaFileInfo(folderFilePath, 1024, BaseTime) { DocumentKey = docKey },
+                FileNameIdentifier.Identify(folderFilePath),
+                FileNameIdentifier.Version)
+        ], []), _ => true, BaseTime.AddMinutes(1));
+
+        Assert.Equal(1, applied.Relinked);
+        var file = Assert.Single(repository.ListFiles(folderRoot.Id));
+        Assert.Equal(original.Id, file.MediaId);
+        Assert.Equal(folderFilePath, file.Path);
+    }
+
+    [Fact]
+    public void Scan_adopts_a_single_file_record_from_another_provider()
+    {
+        var grants = new SqliteLocalGrantStore(database);
+        var singleGrant = grants.Add(LocalGrantKind.File, "content://media/video/99",
+            "com.android.providers.media.documents|video:99", "Beta.2021.mkv", BaseTime);
+        var singlePath = LocalFilePath.ForFile(singleGrant.Id, "Beta.2021.mkv");
+        var original = mediaItems.GetOrAdd(new VideoIdentity(singlePath, 2048, BaseTime));
+
+        var folderGrant = grants.Add(LocalGrantKind.Folder, "content://tree/movies",
+            "com.android.externalstorage.documents|primary:Movies", "Movies", BaseTime);
+        var folderRoot = repository.AddRoot(LocalFilePath.ForFolder(folderGrant.Id, "Movies"), BaseTime);
+        var folderFilePath = LocalFilePath.Combine(folderRoot.Path, "Beta.2021.mkv");
+
+        var applied = repository.ApplyScan(folderRoot.Id, new ScanChanges([
+            new ScannedFile(
+                new MediaFileInfo(folderFilePath, 2048, BaseTime.AddMilliseconds(789))
+                {
+                    DocumentKey = "com.android.externalstorage.documents|primary:Movies/Beta.2021.mkv"
+                },
+                FileNameIdentifier.Identify(folderFilePath),
+                FileNameIdentifier.Version)
+        ], []), _ => true, BaseTime.AddMinutes(1));
+
+        Assert.Equal(1, applied.Relinked);
+        var file = Assert.Single(repository.ListFiles(folderRoot.Id));
+        Assert.Equal(original.Id, file.MediaId);
+        Assert.Single(repository.ListTitles(MediaKind.Movie));
+    }
+
+    [Fact]
+    public void Copy_still_present_in_another_folder_is_not_adopted()
+    {
+        var grants = new SqliteLocalGrantStore(database);
+        var g1 = grants.Add(LocalGrantKind.Folder, "content://tree/1", "auth|primary:A", "A", BaseTime);
+        var g2 = grants.Add(LocalGrantKind.Folder, "content://tree/2", "auth|primary:B", "B", BaseTime);
+        var root1 = repository.AddRoot(LocalFilePath.ForFolder(g1.Id, "A"), BaseTime);
+        var root2 = repository.AddRoot(LocalFilePath.ForFolder(g2.Id, "B"), BaseTime);
+        var path1 = LocalFilePath.Combine(root1.Path, "Gamma.2022.mkv");
+        var path2 = LocalFilePath.Combine(root2.Path, "Gamma.2022.mkv");
+
+        repository.ApplyScan(root1.Id, new ScanChanges([
+            new ScannedFile(new MediaFileInfo(path1, 4096, BaseTime), FileNameIdentifier.Identify(path1), FileNameIdentifier.Version)
+        ], []), _ => true, BaseTime);
+
+        var applied = repository.ApplyScan(root2.Id, new ScanChanges([
+            new ScannedFile(new MediaFileInfo(path2, 4096, BaseTime), FileNameIdentifier.Identify(path2), FileNameIdentifier.Version)
+        ], []), path => string.Equals(path, path1, StringComparison.OrdinalIgnoreCase), BaseTime.AddMinutes(1));
+
+        Assert.Equal(1, applied.Added);
+        Assert.Equal(0, applied.Relinked);
+        var f1 = Assert.Single(repository.ListFiles(root1.Id));
+        var f2 = Assert.Single(repository.ListFiles(root2.Id));
+        Assert.NotEqual(f1.MediaId, f2.MediaId);
     }
 
     private static ScannedFile Scanned(string path, long size, DateTimeOffset lastWrite) =>

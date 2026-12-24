@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Pages.Detail;
 using CineGloss.App.Android.Pages.Home;
@@ -43,6 +44,7 @@ internal sealed class PageHost : FrameLayout
     private readonly ScanIndicatorViewModel scan;
     private readonly ServerNoticeViewModel notice;
     private readonly MediaServerStates servers;
+    private readonly LocalGrantStates grantStates;
     private readonly LibraryChanges changes;
     private readonly TranslationQueue queue;
     private readonly TranslationStatusCache statusCache;
@@ -59,6 +61,11 @@ internal sealed class PageHost : FrameLayout
     private readonly PillButton scanning;
     private readonly TranslationTasksBadge tasksBadge;
     private readonly TranslationTasksPopover tasksPopover;
+    private readonly FrameLayout moreMenuLayer;
+    private readonly LinearLayout moreMenuCard;
+    private readonly Action openFileAction;
+    private readonly Action addFolderAction;
+    private readonly Action<long> repickFolderAction;
     private readonly Banner expiredBanner;
     private readonly Ui.Controls.Toast toast;
     private View? current;
@@ -72,14 +79,19 @@ internal sealed class PageHost : FrameLayout
     private bool reloadPosted;
     private bool released;
 
-    public PageHost(Context context, AppServices services, bool tablet) : base(context)
+    public PageHost(Context context, AppServices services, bool tablet, Action openFileAction, Action addFolderAction,
+        Action<long> repickFolderAction) : base(context)
     {
         this.services = services;
         this.tablet = tablet;
+        this.openFileAction = openFileAction;
+        this.addFolderAction = addFolderAction;
+        this.repickFolderAction = repickFolderAction;
         sync = services.Get<SyncCoordinator>();
         scan = services.Get<ScanIndicatorViewModel>();
         notice = services.Get<ServerNoticeViewModel>();
         servers = services.Get<MediaServerStates>();
+        grantStates = services.Get<LocalGrantStates>();
         changes = services.Get<LibraryChanges>();
         queue = services.Get<TranslationQueue>();
         statusCache = services.Get<TranslationStatusCache>();
@@ -93,6 +105,7 @@ internal sealed class PageHost : FrameLayout
         topNav = new TopNav(context);
         topNav.SetItems(["首页", "电影", "电视剧", "最近观看"], 0);
         topNav.BackClick += (_, _) => Back();
+        topNav.MoreClick += (_, _) => ToggleMoreMenu();
         topNav.SettingsClick += (_, _) => Navigate(new PageRequest(PageKey.Settings), fromMenu: true);
         topNav.SelectionChanged += (_, i) => Navigate(new PageRequest(TabletTabs[i]), fromMenu: true);
         pages = new FrameLayout(context);
@@ -143,8 +156,24 @@ internal sealed class PageHost : FrameLayout
         AddView(overlay, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         AddView(tasksPopover, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
+        moreMenuLayer = new FrameLayout(context) { Visibility = ViewStates.Gone, Clickable = true };
+        moreMenuLayer.Click += (_, _) => DismissMoreMenu();
+        moreMenuCard = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        var menuBg = ControlHelpers.Shape(context, Palette.MenuBackground, 14);
+        menuBg.SetStroke(Dimens.Dp(context, 1), global::Android.Graphics.Color.Argb(26, 255, 255, 255));
+        moreMenuCard.Background = menuBg;
+        moreMenuCard.Elevation = Dimens.Dp(context, 18);
+        var menuPad = Dimens.Dp(context, 6);
+        moreMenuCard.SetPadding(menuPad, menuPad, menuPad, menuPad);
+        moreMenuCard.AddView(MakeMoreMenuItem(context, "打开文件", () => { DismissMoreMenu(); openFileAction(); }));
+        moreMenuCard.AddView(MakeMoreMenuItem(context, "添加文件夹", () => { DismissMoreMenu(); addFolderAction(); }));
+        moreMenuLayer.AddView(moreMenuCard, new FrameLayout.LayoutParams(Dimens.Dp(context, 190), LayoutParams.WrapContent,
+            GravityFlags.Top | GravityFlags.End));
+        AddView(moreMenuLayer, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+
         changes.Changed += OnLibraryChanged;
         servers.Changed += OnLibraryChanged;
+        grantStates.Changed += OnLibraryChanged;
         sync.StateChanged += OnLibraryChanged;
         sync.Completed += OnSyncCompleted;
         scan.PropertyChanged += OnIndicatorsChanged;
@@ -156,11 +185,13 @@ internal sealed class PageHost : FrameLayout
 
     public event EventHandler? BackStateChanged;
 
-    public bool CanHandleBack => tasksPopover.IsOpen || connection is not null || progressDialog is not null ||
+    public bool CanHandleBack => moreMenuLayer.Visibility == ViewStates.Visible || tasksPopover.IsOpen ||
+        connection is not null || progressDialog is not null ||
         navigation.CanGoBack || current is SettingsPage { HasBackAction: true };
 
     public void Navigate(PageRequest request, bool fromMenu = false)
     {
+        DismissMoreMenu();
         DismissTasksPopover();
         CloseConnection();
         DismissProgress();
@@ -185,6 +216,11 @@ internal sealed class PageHost : FrameLayout
 
     public void Back()
     {
+        if (moreMenuLayer.Visibility == ViewStates.Visible)
+        {
+            DismissMoreMenu();
+            return;
+        }
         if (tasksPopover.IsOpen)
         {
             DismissTasksPopover();
@@ -267,11 +303,13 @@ internal sealed class PageHost : FrameLayout
         ReplacePage(request.Page switch
         {
             PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images,
-                servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play),
+                servers, sync, services.Get<ITimerFactory>(), Connect, addFolderAction, openFileAction, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
             PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
             PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation),
-            PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
+            PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection,
+                request.OpenLibrarySettings ? "media" : null,
+                addFolder: addFolderAction, repickFolder: repickFolderAction, showToast: toast.Show),
             _ => new EmptyState(context)
         });
     }
@@ -280,7 +318,7 @@ internal sealed class PageHost : FrameLayout
     {
         phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
         return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
-            images, sync, Connect, OpenDetail, SelectKind, ShowProgress, ToggleTasksPopover);
+            images, sync, Connect, addFolderAction, OpenDetail, SelectKind, ShowProgress, ToggleTasksPopover);
     }
 
     public void ReplacePage(View next)
@@ -339,6 +377,7 @@ internal sealed class PageHost : FrameLayout
         topNav.SetTopInset(topInset);
         topNav.SetMinimumHeight(Dimens.Dp(context, Dimens.IconButtonSize) + topInset);
         topNav.SetSettingsSelected(page == PageKey.Settings);
+        topNav.SetShowMore(page == PageKey.Home);
         topNav.Select(Array.IndexOf(TabletTabs, page));
         scanning.Visibility = scan.IsScanning && (page == PageKey.Home || (tablet && page is PageKey.Movies or PageKey.Tv))
             ? ViewStates.Visible : ViewStates.Gone;
@@ -386,6 +425,10 @@ internal sealed class PageHost : FrameLayout
         overlay.SetPadding(0, topInset, 0, lowerInset);
         connection?.LayoutFor(tablet, Height - topInset - lowerInset);
         tasksPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));
+        var menuLayout = (FrameLayout.LayoutParams)moreMenuCard.LayoutParameters!;
+        menuLayout.TopMargin = topOffset + Dimens.Dp(context, 6);
+        menuLayout.RightMargin = Dimens.Dp(context, tablet ? 84 : 12);
+        moreMenuCard.LayoutParameters = menuLayout;
     }
 
     protected override void OnWindowVisibilityChanged(ViewStates visibility)
@@ -430,6 +473,42 @@ internal sealed class PageHost : FrameLayout
             if (tasksPopover.IsOpen)
                 tasksPopover.Update(tasks.Items);
         });
+    }
+
+    private void ToggleMoreMenu()
+    {
+        if (moreMenuLayer.Visibility == ViewStates.Visible)
+        {
+            DismissMoreMenu();
+            return;
+        }
+        DismissTasksPopover();
+        moreMenuLayer.Visibility = ViewStates.Visible;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void DismissMoreMenu()
+    {
+        if (moreMenuLayer.Visibility != ViewStates.Visible)
+            return;
+        moreMenuLayer.Visibility = ViewStates.Gone;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static View MakeMoreMenuItem(Context context, string label, Action onClick)
+    {
+        var item = ControlHelpers.Text(context, label, TextRole.Body);
+        TextStyles.ApplyFont(item, 14, 400);
+        item.SetTextColor(Palette.SecondaryText);
+        item.Gravity = GravityFlags.CenterVertical;
+        item.SetPadding(Dimens.Dp(context, 12), 0, Dimens.Dp(context, 12), 0);
+        item.Clickable = true;
+        item.Focusable = true;
+        item.Background = ControlHelpers.Shape(context, global::Android.Graphics.Color.Transparent, 9);
+        ControlHelpers.AddPressFeedback(item);
+        item.Click += (_, _) => onClick();
+        item.LayoutParameters = new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 48));
+        return item;
     }
 
     private void ToggleTasksPopover()
@@ -528,6 +607,7 @@ internal sealed class PageHost : FrameLayout
         (current as IBrowserPage)?.Release();
         changes.Changed -= OnLibraryChanged;
         servers.Changed -= OnLibraryChanged;
+        grantStates.Changed -= OnLibraryChanged;
         sync.StateChanged -= OnLibraryChanged;
         sync.Completed -= OnSyncCompleted;
         if (current is SettingsPage settings)
@@ -555,7 +635,7 @@ internal static class BrowseViews
         card.SetScore(item.RatingText);
     }
 
-    public static View LibraryState(Context context, MediaServerStates servers, SyncCoordinator sync, Action connect)
+    public static View LibraryState(Context context, MediaServerStates servers, SyncCoordinator sync, Action connect, Action addFolder)
     {
         if (sync.Status.IsScanning)
         {
@@ -589,10 +669,13 @@ internal static class BrowseViews
         }
         else
         {
-            empty.SetContent("媒体库还是空的", null);
+            empty.SetContent("媒体库还是空的", "连接媒体服务器或添加文件夹后，影片会出现在这里。");
             var button = new PillButton(context) { Label = "连接媒体服务器" };
             button.Click += (_, _) => connect();
             empty.AddAction(button);
+            var folderButton = new PillButton(context) { Label = "添加文件夹", Tone = ButtonTone.Secondary };
+            folderButton.Click += (_, _) => addFolder();
+            empty.AddAction(folderButton);
         }
         return empty;
     }

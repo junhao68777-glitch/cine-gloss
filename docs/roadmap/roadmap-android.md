@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
 用途：安卓首发版里程碑 A0～A6 的任务和验收标准；需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.6（同步 a3/background-spike 验收以反映用户对小米锁屏冻结中断的决定）。
+更新：2026-12-24，v1.7（A4 按定稿的设计拆成 A4a、A4b 六个任务）。
 
 ## 1. 任务
 
@@ -103,12 +103,18 @@ A3b：
 
 ### A4 本机文件
 
+写计划前先补原型，由用户确认；同时在两台设备上做两项试验：从授权地址读取的耗时、HDR10 和杜比视界的截帧颜色。设计见 [A4 设计](../tasks/2026-12-24-a4-local-files/design.md)，技术方案见 [architecture-android-local-files.md](../architecture/architecture-android-local-files.md)。
+
+A4 分两份计划依次执行：A4a 看本机视频（前四个任务），A4b 海报和资料（其余任务）。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| a4/local-source | 定下本机文件怎么读取：共享代码现在按路径扫描、打开和找外挂字幕，安卓只能拿到 URI。给共享代码加与平台无关的入口，Windows 的行为不变；先写方案进架构文档再改 | 从 URI 播放、跳转、读取内封字幕都正常；Windows 端相关测试全部通过，用本地文件走一遍主流程 |
-| a4/folders | 添加文件夹、扫描、增量更新、外挂字幕、和服务器影片合并、失去权限后的提示（UX-AND-08、UX-AND-09、LIB-01） | AND-06 的文件夹部分；收回权限后写“无法访问”，重新选择后恢复 |
-| a4/open-file | 首次使用的三张卡片、单独打开文件、手动添加字幕文件（UX-AND-07、UX-AND-10、LIB-04） | AND-06 的单个文件部分；重启手机后能从最近观看继续播放 |
-| a4/frames-tmdb | 用系统接口截帧和读取技术信息；TMDB Key、资料和重新匹配（LIB-02、LIB-03） | 不填 TMDB Key 时没有请求，海报用截帧；HDR 片源的截帧不发灰 |
+| a4/local-source | 固定地址、与平台无关的本机文件接口、起始时间校正；Windows 的行为不变 | 播放、跳转、读取内封字幕都正常；起点不为 0 的 MKV 和 MP4 字幕与声音对得上；NFR-02；Windows 相关测试全部通过，用本地文件走一遍主流程 |
+| a4/open-file | 首次使用的三张卡片、单独打开文件、手动添加字幕文件（UX-AND-07、UX-AND-10、LIB-04） | AND-06 的单个文件部分；重启手机后能从最近观看继续播放；断网时译文和查词可用 |
+| a4/folders | 添加和移除文件夹、扫描时机、外挂字幕、失去权限后重新选择、单独打开过的文件归入文件夹（UX-AND-08、UX-AND-09、UX-AND-41、LIB-01） | AND-06 的文件夹部分；收回权限后写“无法访问”，重新选择后影片、进度和译文都在；先单独打开再添加文件夹时只有一条记录 |
+| a4/open-with | 从文件管理器打开、授权失效后重新选择（UX-AND-58、UX-AND-59） | AND-06 的“打开方式”部分，用两台设备自带的文件管理器测 |
+| a4/frames | 截帧和技术信息，播放时暂停（LIB-02） | SDR、HDR10、杜比视界样片的截帧与播放画面对照，不发灰、不偏色；播放时不启动新的截帧 |
+| a4/tmdb | TMDB Key、资料、重新匹配、和服务器影片合并（UX-AND-60、LIB-02、LIB-03） | 不填 Key 时没有请求，海报用截帧；填 Key 后与服务器上的同一部影片合并；重新匹配后进度和译文不变 |
 
 ### A5 浏览与设置补齐
 

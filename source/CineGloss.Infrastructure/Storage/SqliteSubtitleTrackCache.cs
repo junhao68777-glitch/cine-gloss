@@ -65,6 +65,16 @@ public sealed class SqliteSubtitleTrackCache(SqliteDatabase database) : ISubtitl
         command.ExecuteNonQuery();
     }
 
+    public void Delete(string mediaId, string trackId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM subtitle_track_cache WHERE media_id = $mediaId AND track_id = $trackId;";
+        command.Parameters.AddWithValue("$mediaId", mediaId);
+        command.Parameters.AddWithValue("$trackId", trackId);
+        command.ExecuteNonQuery();
+    }
+
     private static byte[] CompressCues(IReadOnlyList<Cue> cues)
     {
         var dto = new CueDto[cues.Count];

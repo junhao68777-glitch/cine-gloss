@@ -16,5 +16,5 @@ public interface ISubtitleSource
 
 public interface ISubtitleSourceFactory
 {
-    ISubtitleSource Create(IVideoSource video);
+    ISubtitleSource Create(IVideoSource video, string? mediaId = null);
 }

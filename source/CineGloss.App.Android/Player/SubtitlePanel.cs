@@ -34,7 +34,8 @@ internal sealed class SubtitlePanel : LinearLayout
         Func<bool> tryJump,
         Action retrySubtitles,
         Action close,
-        Action<PanelTab>? onTabChanged = null) : base(context)
+        Action<PanelTab>? onTabChanged = null,
+        Action? addSubtitle = null) : base(context)
     {
         panelWidthPx = Dimens.Dp(context, tablet ? Dimens.TabletSidePanelWidth : Dimens.PhoneSidePanelWidth);
         Orientation = Orientation.Vertical;
@@ -81,7 +82,7 @@ internal sealed class SubtitlePanel : LinearLayout
         var body = new FrameLayout(context);
         subtitlesHost = new FrameLayout(context);
         list = new SubtitleList(context, model, tryJump, panelMode: true) { Visibility = ViewStates.Gone };
-        status = new SubtitleStatusView(context, pill: false, retrySubtitles) { Visibility = ViewStates.Gone };
+        status = new SubtitleStatusView(context, pill: false, retrySubtitles, addSubtitle) { Visibility = ViewStates.Gone };
         subtitlesHost.AddView(list, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         subtitlesHost.AddView(status, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 

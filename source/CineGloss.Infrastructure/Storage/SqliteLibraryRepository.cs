@@ -128,7 +128,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
 
         foreach (var scanned in changes.Changed)
         {
-            var fullPath = Path.GetFullPath(scanned.File.Path);
+            var fullPath = LocalFilePath.Normalize(scanned.File.Path);
             var size = scanned.File.Size;
             var lastWriteMs = scanned.File.LastWriteTimeUtc.ToUnixTimeMilliseconds();
             var fileTitle = Path.GetFileNameWithoutExtension(fullPath);
@@ -143,7 +143,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
                 continue;
             }
 
-            var relinkId = FindRelinkCandidate(connection, transaction, fullPath, size, lastWriteMs, fileExists);
+            var relinkId = FindRelinkCandidate(connection, transaction, fullPath, scanned.File.DocumentKey, size, lastWriteMs, fileExists);
             if (relinkId is not null)
             {
                 var titleId = UpsertTitle(connection, transaction, relinkId, fileTitle, scanned.Identification);
@@ -863,9 +863,64 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
     }
 
     private static string? FindRelinkCandidate(SqliteConnection connection, SqliteTransaction transaction,
-        string fullPath, long size, long lastWriteMs, Func<string, bool> fileExists)
+        string fullPath, string? documentKey, long size, long lastWriteMs, Func<string, bool> fileExists)
     {
         var fileName = Path.GetFileName(fullPath);
+
+        if (LocalFilePath.TryParse(fullPath, out _, out _))
+        {
+            if (!string.IsNullOrEmpty(documentKey))
+            {
+                using var byDoc = connection.CreateCommand();
+                byDoc.Transaction = transaction;
+                byDoc.CommandText = """
+                    SELECT m.id
+                    FROM media_item m
+                    JOIN local_grant g ON g.kind = 'file'
+                        AND g.document_key = $docKey
+                        AND m.path LIKE ('cinegloss-local://' || g.id || '/%')
+                    WHERE m.server_item_id IS NULL
+                    ORDER BY m.created_utc ASC, m.id ASC
+                    LIMIT 1;
+                    """;
+                byDoc.Parameters.AddWithValue("$docKey", documentKey);
+                if (byDoc.ExecuteScalar() is string matchedByDoc)
+                    return matchedByDoc;
+            }
+
+            var targetSecond = lastWriteMs / 1000;
+            using var byMeta = connection.CreateCommand();
+            byMeta.Transaction = transaction;
+            byMeta.CommandText = """
+                SELECT m.id, m.path
+                FROM media_item m
+                WHERE m.size = $size
+                  AND (m.last_write_utc / 1000) = $second
+                  AND m.server_item_id IS NULL
+                  AND m.path LIKE 'cinegloss-local://%'
+                ORDER BY m.created_utc ASC, m.id ASC;
+                """;
+            byMeta.Parameters.AddWithValue("$size", size);
+            byMeta.Parameters.AddWithValue("$second", targetSecond);
+            var candidates = new List<(string Id, string Path)>();
+            using (var reader = byMeta.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var candidatePath = reader.GetString(1);
+                    if (string.Equals(Path.GetFileName(candidatePath), fileName, StringComparison.OrdinalIgnoreCase))
+                        candidates.Add((reader.GetString(0), candidatePath));
+                }
+            }
+
+            foreach (var (candidateId, candidatePath) in candidates)
+            {
+                if (IsSingleFileGrant(connection, transaction, candidatePath) || !fileExists(candidatePath))
+                    return candidateId;
+            }
+            return null;
+        }
+
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
@@ -876,16 +931,27 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
             """;
         command.Parameters.AddWithValue("$size", size);
         command.Parameters.AddWithValue("$lastWrite", lastWriteMs);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
+        using var fallbackReader = command.ExecuteReader();
+        while (fallbackReader.Read())
         {
-            var candidateId = reader.GetString(0);
-            var candidatePath = reader.GetString(1);
+            var candidateId = fallbackReader.GetString(0);
+            var candidatePath = fallbackReader.GetString(1);
             if (string.Equals(Path.GetFileName(candidatePath), fileName, StringComparison.OrdinalIgnoreCase) &&
                 !fileExists(candidatePath))
                 return candidateId;
         }
         return null;
+    }
+
+    private static bool IsSingleFileGrant(SqliteConnection connection, SqliteTransaction transaction, string path)
+    {
+        if (!LocalFilePath.TryParse(path, out var grantId, out _))
+            return false;
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT kind FROM local_grant WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", grantId);
+        return string.Equals(command.ExecuteScalar() as string, "file", StringComparison.Ordinal);
     }
 
     private static long UpsertTitle(SqliteConnection connection, SqliteTransaction transaction,
@@ -992,5 +1058,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         reader.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)));
 
     private static string NormalizeRootPath(string path) =>
-        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        LocalFilePath.TryParse(path, out _, out _)
+            ? path.TrimEnd('/')
+            : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

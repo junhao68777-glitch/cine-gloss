@@ -1,6 +1,6 @@
 namespace CineGloss.Core.MediaServers;
 
-public enum AvailabilityKind { Available, MissingFile, ServerOffline, ServerExpired }
+public enum AvailabilityKind { Available, MissingFile, ServerOffline, ServerExpired, NeedsRepick, FolderUnavailable }
 
 public sealed record MediaAvailability(AvailabilityKind Kind, string? ServerName = null)
 {
