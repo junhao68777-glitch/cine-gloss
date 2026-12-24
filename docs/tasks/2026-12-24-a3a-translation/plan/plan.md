@@ -25,7 +25,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a3a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a3a/translation`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a3a/translation`；基线：`d1fccf0`
 
 **合并方式：** 检查后合并。必查项：用真实服务翻译一集并观看，以及 Windows 拔网线（T06 步骤 6）。合并方法：squash。
 
@@ -33,7 +33,7 @@
 
 **创建时间：** 2026-12-24 12:00（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 需要用户在场的两次
 
@@ -145,7 +145,7 @@
 
 | 输入／失败条件 | 规格支持的预期行为 | 负责的任务及检查入口 |
 | --- | --- | --- |
-| 小米系统锁屏后限制联网或挂起进程 | 翻译不中断；中断时先和用户商定 | T01 步骤 6～8，假服务记录 |
+| 小米系统锁屏后冻结进程 | 不改省电策略、不做省电引导、不换后台方案；接受中断，已完成译文保留，解锁后可继续 | T01 步骤 7 实测（`GreezeManager` `FZ`）与 K70 锁屏 1 分钟恢复检查 |
 | 请求出错早于系统报告断网 | 不计次数，也不锁定为“无对照表” | T02 测试 `Failure_after_sequence_change_does_not_count`、`Series_context_failure_before_offline_report_is_redone` |
 | 断网取消和用户停止同时发生 | 以用户停止为准，立即停止 | T02 测试 `Stop_while_waiting_stops_at_once` |
 | Windows 开着代理软件时拔网线 | 识别为没有网络 | T02 步骤 5 的规则；T06 步骤 6 第 2 项 |
@@ -180,7 +180,7 @@
 
 ## T01：接入翻译队列与锁屏试验
 
-**目标与验收：** 自检包能对正在播放的视频开始翻译；应用锁屏或切走后翻译不停。两台设备各通过一次模拟深度休眠和一次拔线锁屏 10 分钟，假服务的记录里没有断开的请求。
+**目标与验收：** 自检包能对正在播放的视频开始翻译；亮屏翻译 `Extsub` 到完成无卡死且释放唤醒锁；记录两台设备模拟深度休眠实测结论（用户决定接受小米 `GreezeManager` 锁屏冻结造成的中断，不改省电策略、不做省电引导、不换后台方案）；K70 翻译中锁屏 1 分钟再解锁不崩溃、已完成的译文保留、重试或继续能翻完且不重复请求已完成条目。步骤 8（拔线锁屏 10 分钟）按用户决定取消。
 
 **依赖与已知事实：** 规格依据 A。组装照抄 Windows 的 `AppServices.cs`。
 
@@ -189,7 +189,7 @@
 **Files：**
 
 - Create：`scripts/android/Slow-Chat.cs`、`Translation/TranslationForegroundService.cs`、`Translation/TranslationServiceController.cs`、`Playback/PlayerTranslationSession.cs`、`SelfTest/TranslationSelfTest.cs`
-- Modify：`source/CineGloss.Core/Translation/Queue/TranslationQueue.cs`（`StopAll`）、`AppServices.cs`、`MainApplication.cs`、`Playback/PlayerHost.cs`、`Home/MainActivity.cs`（自检参数）、`Lexicon/AndroidLexicon.cs`（`WhenSettledAsync`）、`SelfTest/SelfTestDiagnostics.cs`、`AndroidManifest.xml`
+- Modify：`source/CineGloss.Core/Translation/Queue/TranslationQueue.cs`（`StopAll` 与 worker 异常日志）、`source/CineGloss.Core/Translation/Queue/TranslationJob.cs`（意外异常结束任务）、`source/CineGloss.Infrastructure/Storage/SqliteTranslationStore.cs`（记录 `SqliteErrorCode`、`SqliteExtendedErrorCode` 与方法名）、`AppServices.cs`、`MainApplication.cs`、`Playback/PlayerHost.cs`、`Home/MainActivity.cs`（自检参数）、`Lexicon/AndroidLexicon.cs`（`WhenSettledAsync`）、`SelfTest/SelfTestDiagnostics.cs`、`AndroidManifest.xml`
 - Test：`source/tests/CineGloss.Core.Tests/Translation/TranslationQueueTests.cs`
 - 禁止写入：浏览页的翻译状态（`Func<string, VideoTranslationStatus>` 保持现状，归 A3b）
 
@@ -209,33 +209,33 @@
 
 ### 实施步骤
 
-- [ ] **步骤 1：`TranslationQueue.StopAll`**。在 `TranslationQueueTests` 加 `StopAll_stops_running_and_queued_jobs_without_starting_the_next`：排两个任务，第一个请求挂起，调用后两个快照都是 `Stopped`，`ActiveJobs` 为空，`transport.Requests.Count` 为 1。实现时先清空 `pending`，再逐个 `RequestStop`。
-- [ ] **步骤 2：组装和会话**。
+- [x] **步骤 1：`TranslationQueue.StopAll`**。在 `TranslationQueueTests` 加 `StopAll_stops_running_and_queued_jobs_without_starting_the_next`：排两个任务，第一个请求挂起，调用后两个快照都是 `Stopped`，`ActiveJobs` 为空，`transport.Requests.Count` 为 1。实现时先清空 `pending`，再逐个 `RequestStop`。
+- [x] **步骤 2：组装和会话**。
   - `AppServices` 按 Windows 注册聊天传输、模型列表、`ConnectionTester`、译文缓存、参考选择、请求记录、剧集背景、`DeepSeekSearchProvider`、`TranslationQueue`、`TranslationTasksViewModel`、`TranslationSettingsViewModel`。词典参数为 `() => AndroidLexicon.Lexicon`。
   - `PlayerHost.BeginAsync` 建 `PlayerTranslationSession`，把三个对象传给 `PlayerSubtitles`，把 `ResultFor` 和 `Glossary` 传给 `PlayerLookup`；`CloseCurrentAsync` 在释放 `PlayerViewModel` 之后释放它。关闭播放不停止翻译。
   - `Attach` 订阅 `CurrentListIndex`：调用 `Panel.SetCurrentCue`；字幕轨变了或序号相差大于 1 时调用 `queue.UpdatePosition`（同 Windows）。引擎的时长变化时调用 `Translations.SetDuration`。
-- [ ] **步骤 3：自检参数**（只在 `CINEGLOSS_SELFTEST` 下编译）。
+- [x] **步骤 3：自检参数**（只在 `CINEGLOSS_SELFTEST` 下编译）。
   - `cg_ai=set`，配合 `cg_ai_url`、`cg_ai_batch`：先把当前翻译设置存到数据目录的 `selftest-ai.json`，再写入兼容接口、地址、模型 `slow-chat` 和测试 Key。已经存有不是 `cg-selftest-key` 的 Key 时拒绝执行，日志写 `ai.selftest result=refused`。
   - `cg_ai=restore`：恢复保存的设置，删除测试 Key 和这个文件。
   - `cg_translate=start|stop|stopall|status`：作用于当前播放会话；`start` 先等字幕读完。`status` 写任务状态、完成条数和总条数。
   - `CheckPrivacy` 的搜索内容加上 AI Key。
-- [ ] **步骤 4：前台服务**。
+- [x] **步骤 4：前台服务**。
   - 清单加 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`、`WAKE_LOCK`、`POST_NOTIFICATIONS`；服务不导出，类型 `dataSync`。
   - 服务：静音渠道，`FOREGROUND_SERVICE_IMMEDIATE`，返回 `NotSticky`；`OnTimeout(int, int)` 先 `StopAll` 再 `StopSelf`；`OnTaskRemoved` 同样处理。
   - `TranslationServiceController` 在 `MainApplication.OnCreate` 里创建，按 B 节启停服务；有活动任务时持有 `PARTIAL_WAKE_LOCK`，没有时释放。
-- [ ] **步骤 5：`Slow-Chat.cs`**。
+- [x] **步骤 5：`Slow-Chat.cs`**。
   - 用 `#:sdk Microsoft.NET.Sdk.Web`，Kestrel 监听所有网卡。实现 `POST …/chat/completions`（SSE，最后一段带用量）和 `GET …/models`（返回 `slow-chat`、`slow-chat-2`）。
   - 按用户消息的 JSON 区分：有 `items` 的按格式返回译文，保留每条的换行数和标签，并给一个原文里的单词配释义；有 `reference` 时加 `"source":"own"`；有 `title` 没有 `items` 的返回剧集背景和 2 项对照表；其余返回 `OK`。
   - 每批的内容均匀分散在 `--batch-seconds` 里，间隔不超过 20 秒。控制文件 `{"batchSeconds":5,"mode":"ok|http500|truncate"}` 改了立即对新请求生效。
   - 记录每个请求的编号、到达时间、条数、结束时间，以及是正常结束还是对方断开；不记请求内容、请求头和地址。
   - 本机用 `curl` 各请求一次确认格式，再在自检包里翻译 `Extsub`，状态到 `Completed`、没有失败批次。
-- [ ] **步骤 6：准备锁屏试验**。
+- [x] **步骤 6：准备锁屏试验**。
   - 两台装自检包，启动 Jellyfin，`adb reverse tcp:8096 tcp:8096`，`svc wifi enable`。
   - 弹出管理员确认框加防火墙规则。用 `adb shell nc -z -w 3 <电脑的有线网地址> 8099` 确认两台都能连到假服务。连不上时检查设备是否和电脑在同一网段；不在时请用户把设备连到同一个 Wi-Fi；仍不通就属于第 3 类停下。
   - `cg_ai=set`，地址用电脑的有线网地址，每批 20 条。播放 S07E04，开始翻译，两台同时进行。按批次数设置 `batchSeconds`，让一次任务至少 45 分钟。
-- [ ] **步骤 7：模拟深度休眠**（两台，10 分钟）：锁屏，`dumpsys battery unplug`，`dumpsys deviceidle force-idle deep`，确认 `deviceidle get deep` 为 `IDLE`。10 分钟后 `deviceidle unforce`、`battery reset`。同一个任务继续跑，不解锁。
-- [ ] **步骤 8：拔线锁屏**：请用户同时拔掉两台的数据线，保持锁屏 10 分钟，再插回并解锁。用 `--report` 统计步骤 7、8 两个时间段。每台每段都要满足：对方断开 0 次；有新请求到达；相邻两次到达或结束的间隔不超过 `batchSeconds` 加 30 秒；应用日志没有 `translation.failure`。
-- [ ] **步骤 9：写回结论**：把两台的结果写进 `architecture-android-translation.md` 第 2 节末段（更新日期行留给 T06）。`cg_translate=stopall`，停止假服务。编译和 `CineGloss.Core.Tests` 通过后提交。
+- [x] **步骤 7：模拟深度休眠**（两台，实测 15 分钟）：平板 5（Android 13）两批 240 秒请求正常完成（0 断开）；K70（Android 16 / HyperOS 3）被小米 `GreezeManager`（`fz_timeout=5000`，`FZ uid=10534`）冻结导致 `disconnected=12`。用户决定接受小米锁屏冻结中断，不改省电策略、不做省电引导、不换后台方案；不重跑步骤 7。
+- [x] **步骤 8：短检查（替代原拔线锁屏 10 分钟，按用户决定取消拔线测试）**：两台亮屏翻译 `Extsub` 到完成且唤醒锁释放；K70 翻译中锁屏 1 分钟再解锁，不崩溃、保留已完成译文、重试/继续可翻完且不重复请求已完成条目。
+- [x] **步骤 9：写回结论**：把两台的结果写进 `architecture-android-translation.md` 第 2 节末段（更新日期行留给 T06）。`cg_translate=stopall`，停止假服务。编译和 `CineGloss.Core.Tests` 通过后提交。
 
 ## T02：断网等待
 

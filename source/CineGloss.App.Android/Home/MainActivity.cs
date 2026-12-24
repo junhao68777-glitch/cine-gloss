@@ -137,6 +137,11 @@ public sealed class MainActivity : Activity
         }
         if (intent?.GetStringExtra("cg_check") == "privacy")
             await Task.Run(() => SelfTestDiagnostics.CheckPrivacy(MainApplication.Services), token);
+        if (intent?.GetStringExtra("cg_ai") is { Length: > 0 } aiAction)
+            TranslationSelfTest.ApplyAiCommand(MainApplication.Services, aiAction,
+                intent.GetStringExtra("cg_ai_url"), intent.GetStringExtra("cg_ai_batch"));
+        if (intent?.GetStringExtra("cg_translate") is { Length: > 0 } translateAction)
+            _ = TranslationSelfTest.RunTranslateCommandAsync(MainApplication.Services, translateAction, token);
         if (string.Equals(intent?.GetStringExtra("cg_dict"), "slow", StringComparison.OrdinalIgnoreCase))
             MainApplication.Services.Get<Lexicon.AndroidLexicon>().RestartSlow();
 

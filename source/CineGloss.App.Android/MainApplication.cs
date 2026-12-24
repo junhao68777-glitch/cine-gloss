@@ -4,6 +4,7 @@ using Android.Runtime;
 using CineGloss.Core.Abstractions;
 using CineGloss.App.Android.Diagnostics;
 using CineGloss.App.Android.Lexicon;
+using CineGloss.App.Android.Translation;
 
 namespace CineGloss.App.Android;
 
@@ -19,6 +20,7 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership transfer) 
     {
         base.OnCreate();
         Services = new AppServices(FilesDir!.AbsolutePath);
+        _ = Services.Get<TranslationServiceController>();
         Services.Get<AndroidLexicon>().Start();
         var log = Services.Get<IAppLog>();
 

@@ -4,6 +4,9 @@ using CineGloss.App.Android.Lexicon;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Subtitles;
+using CineGloss.Core.Translation.Chat;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Presentation.Playback;
@@ -17,7 +20,8 @@ namespace CineGloss.App.Android.Playback;
 internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITimerFactory timers, IAppLog log,
     IWatchHistoryRepository history, ISettingsStore settings, IClock clock, IPlaybackReporter reporter,
     ISubtitleSourceFactory subtitleSources, SubtitleLoader subtitleLoader, ISubtitleChoiceRepository subtitleChoices,
-    AndroidLexicon lexicon)
+    AndroidLexicon lexicon, TranslationQueue translationQueue, IMediaItemRepository mediaItems,
+    IReferenceChoiceRepository referenceChoices, IModelCatalog modelCatalog, IRequestTraceStore traceStore)
 {
     private EventHandler<ServerNotice>? noticeHandler;
     private EventHandler? lexiconHandler;
@@ -27,6 +31,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
     public PlayerViewModel? Current { get; private set; }
     public Media3PlaybackEngine? Engine { get; private set; }
     public PlayerSession? Session { get; private set; }
+    public PlayerTranslationSession? Translation { get; private set; }
     public SubtitleAutoRetry? SubtitleRetry { get; private set; }
     public Task Opening { get; private set; } = Task.CompletedTask;
 
@@ -45,9 +50,14 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
                 remote is null ? null : reporter);
             var subtitleSource = subtitleSources.Create(session.Source);
             var watch = Stopwatch.StartNew();
+            var translation = new PlayerTranslationSession(session, translationQueue, dispatcher, mediaItems,
+                referenceChoices, settings, modelCatalog, traceStore, lexicon);
             var subtitles = new PlayerSubtitles(session, subtitleSource, subtitleLoader, engine, dispatcher, log,
-                subtitleChoices, settings, timers, () => watch.Elapsed);
+                subtitleChoices, settings, timers, () => watch.Elapsed,
+                translation.Translations, translation.Reveal, translation.Reference);
+            translation.Attach(subtitles, engine);
             var lookup = new PlayerLookup(lexicon.Lexicon, settings, engine, timers,
+                translation.Translations.ResultFor, () => translation.Translations.Glossary,
                 lexiconPending: lexicon.State == LexiconState.Preparing);
             var retry = ping is null ? null : new SubtitleAutoRetry(subtitles, ping, timers);
             var viewModel = new PlayerViewModel(session, engine, dispatcher, timers, tracker, subtitles, lookup, reconnect: reconnect);
@@ -73,6 +83,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             var cts = new CancellationTokenSource();
             openCts = cts;
             Session = session;
+            Translation = translation;
             Current = viewModel;
             SubtitleRetry = retry;
             subtitles.Start();
@@ -163,6 +174,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         SubtitleRetry = null;
         retry?.Dispose();
         var viewModel = Current;
+        var translation = Translation;
         var engine = Engine;
         if (noticeHandler is not null)
         {
@@ -175,6 +187,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             lexiconHandler = null;
         }
         Current = null;
+        Translation = null;
         Engine = null;
         Session = null;
         Opening = Task.CompletedTask;
@@ -185,6 +198,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         }
         finally
         {
+            translation?.Dispose();
             if (engine is not null)
                 await engine.DisposeAsync();
         }

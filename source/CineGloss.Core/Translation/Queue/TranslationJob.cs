@@ -213,6 +213,11 @@ internal sealed class TranslationJob
         {
             MarkStopped();
         }
+        catch (Exception ex)
+        {
+            log.Write("translation.worker", $"error={ex.GetType().Name}");
+            MarkStopped();
+        }
         finally
         {
             elapsed.Stop();

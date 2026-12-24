@@ -190,6 +190,19 @@ public sealed class TranslationQueue : IDisposable
         job.RequestStop();
     }
 
+    public void StopAll()
+    {
+        TranslationJob[] active;
+        lock (gate)
+        {
+            pending.Clear();
+            active = activeOrder.Where(j => j.IsActive).ToArray();
+        }
+
+        foreach (var job in active)
+            job.RequestStop();
+    }
+
     public async Task<bool> StopAndWaitAsync(TranslationJobKey key, TimeSpan timeout, CancellationToken ct)
     {
         TranslationJob? job;
@@ -430,9 +443,10 @@ public sealed class TranslationQueue : IDisposable
             {
                 return;
             }
-            catch
+            catch (Exception ex)
             {
-                // Job state handles errors internally; keep worker alive.
+                log.Write("translation.worker", $"error={ex.GetType().Name}");
+                // Job state handles expected errors internally; keep worker alive.
             }
             finally
             {

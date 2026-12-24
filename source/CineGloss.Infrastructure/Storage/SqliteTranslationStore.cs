@@ -1,13 +1,14 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Cache;
 using Microsoft.Data.Sqlite;
 
 namespace CineGloss.Infrastructure.Storage;
 
-public sealed class SqliteTranslationStore(SqliteDatabase database) : ITranslationStore
+public sealed class SqliteTranslationStore(SqliteDatabase database, IAppLog? log = null) : ITranslationStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -16,20 +17,28 @@ public sealed class SqliteTranslationStore(SqliteDatabase database) : ITranslati
 
     public TranslationRevision? Find(string cacheKey, RevisionState state)
     {
-        using var conn = database.OpenConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, source_hash, profile_fingerprint, cache_key, glossary_series_key, glossary_revision, state, cue_count, created_utc,
-                   reference_fingerprint, reference_track_label
-            FROM translation_revision
-            WHERE cache_key = $cacheKey AND state = $state
-            ORDER BY id DESC
-            LIMIT 1;
-            """;
-        cmd.Parameters.AddWithValue("$cacheKey", cacheKey);
-        cmd.Parameters.AddWithValue("$state", StateToString(state));
-        using var reader = cmd.ExecuteReader();
-        return reader.Read() ? ReadRevision(reader) : null;
+        try
+        {
+            using var conn = database.OpenConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT id, source_hash, profile_fingerprint, cache_key, glossary_series_key, glossary_revision, state, cue_count, created_utc,
+                       reference_fingerprint, reference_track_label
+                FROM translation_revision
+                WHERE cache_key = $cacheKey AND state = $state
+                ORDER BY id DESC
+                LIMIT 1;
+                """;
+            cmd.Parameters.AddWithValue("$cacheKey", cacheKey);
+            cmd.Parameters.AddWithValue("$state", StateToString(state));
+            using var reader = cmd.ExecuteReader();
+            return reader.Read() ? ReadRevision(reader) : null;
+        }
+        catch (SqliteException ex)
+        {
+            LogSqliteError(nameof(Find), ex);
+            throw;
+        }
     }
 
     public TranslationRevision? LatestReadyForSource(string sourceHash, string excludeCacheKey)
@@ -89,36 +98,48 @@ public sealed class SqliteTranslationStore(SqliteDatabase database) : ITranslati
         if (results.Count == 0)
             return;
 
-        using var conn = database.OpenConnection();
-        using var tx = conn.BeginTransaction();
-        using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = """
-            INSERT INTO cue_result(revision_id, cue_index, translation, glosses, source)
-            VALUES ($revId, $cueIndex, $translation, $glosses, $source)
-            ON CONFLICT(revision_id, cue_index) DO UPDATE SET
-                translation = excluded.translation,
-                glosses = excluded.glosses,
-                source = excluded.source;
-            """;
-        var pRev = cmd.Parameters.Add("$revId", SqliteType.Integer);
-        var pIdx = cmd.Parameters.Add("$cueIndex", SqliteType.Integer);
-        var pTrans = cmd.Parameters.Add("$translation", SqliteType.Text);
-        var pGloss = cmd.Parameters.Add("$glosses", SqliteType.Text);
-        var pSource = cmd.Parameters.Add("$source", SqliteType.Text);
-
-        pRev.Value = revisionId;
-        foreach (var item in results)
+        try
         {
-            pIdx.Value = item.CueIndex;
-            pTrans.Value = item.Translation;
-            pGloss.Value = SerializeGlosses(item.Glosses);
-            pSource.Value = item.Source switch { CueSource.Official => "official", CueSource.Own => "own", _ => "" };
-            cmd.ExecuteNonQuery();
-        }
+            using var conn = database.OpenConnection();
+            using var tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO cue_result(revision_id, cue_index, translation, glosses, source)
+                VALUES ($revId, $cueIndex, $translation, $glosses, $source)
+                ON CONFLICT(revision_id, cue_index) DO UPDATE SET
+                    translation = excluded.translation,
+                    glosses = excluded.glosses,
+                    source = excluded.source;
+                """;
+            var pRev = cmd.Parameters.Add("$revId", SqliteType.Integer);
+            var pIdx = cmd.Parameters.Add("$cueIndex", SqliteType.Integer);
+            var pTrans = cmd.Parameters.Add("$translation", SqliteType.Text);
+            var pGloss = cmd.Parameters.Add("$glosses", SqliteType.Text);
+            var pSource = cmd.Parameters.Add("$source", SqliteType.Text);
 
-        tx.Commit();
+            pRev.Value = revisionId;
+            foreach (var item in results)
+            {
+                pIdx.Value = item.CueIndex;
+                pTrans.Value = item.Translation;
+                pGloss.Value = SerializeGlosses(item.Glosses);
+                pSource.Value = item.Source switch { CueSource.Official => "official", CueSource.Own => "own", _ => "" };
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+        catch (SqliteException ex)
+        {
+            LogSqliteError(nameof(SaveResults), ex);
+            throw;
+        }
     }
+
+    private void LogSqliteError(string method, SqliteException ex) =>
+        log?.Write("translation.sqlite_error",
+            FormattableString.Invariant($"method={method} code={ex.SqliteErrorCode} extended={ex.SqliteExtendedErrorCode}"));
 
     public IReadOnlyDictionary<int, CueResult> LoadResults(long revisionId)
     {
@@ -155,46 +176,54 @@ public sealed class SqliteTranslationStore(SqliteDatabase database) : ITranslati
 
     public void Promote(long revisionId)
     {
-        using var conn = database.OpenConnection();
-        using var tx = conn.BeginTransaction();
-
-        string cacheKey;
-        using (var findCmd = conn.CreateCommand())
+        try
         {
-            findCmd.Transaction = tx;
-            findCmd.CommandText = "SELECT cache_key FROM translation_revision WHERE id = $id;";
-            findCmd.Parameters.AddWithValue("$id", revisionId);
-            cacheKey = findCmd.ExecuteScalar() as string
-                ?? throw new InvalidOperationException($"Revision {revisionId} not found.");
-        }
+            using var conn = database.OpenConnection();
+            using var tx = conn.BeginTransaction();
 
-        using (var supersedeCmd = conn.CreateCommand())
+            string cacheKey;
+            using (var findCmd = conn.CreateCommand())
+            {
+                findCmd.Transaction = tx;
+                findCmd.CommandText = "SELECT cache_key FROM translation_revision WHERE id = $id;";
+                findCmd.Parameters.AddWithValue("$id", revisionId);
+                cacheKey = findCmd.ExecuteScalar() as string
+                    ?? throw new InvalidOperationException($"Revision {revisionId} not found.");
+            }
+
+            using (var supersedeCmd = conn.CreateCommand())
+            {
+                supersedeCmd.Transaction = tx;
+                supersedeCmd.CommandText = """
+                    UPDATE translation_revision
+                    SET state = 'superseded'
+                    WHERE cache_key = $cacheKey AND state = 'ready' AND id <> $id;
+                    """;
+                supersedeCmd.Parameters.AddWithValue("$cacheKey", cacheKey);
+                supersedeCmd.Parameters.AddWithValue("$id", revisionId);
+                supersedeCmd.ExecuteNonQuery();
+            }
+
+            using (var promoteCmd = conn.CreateCommand())
+            {
+                promoteCmd.Transaction = tx;
+                promoteCmd.CommandText = """
+                    UPDATE translation_revision
+                    SET state = 'ready', completed_utc = $now
+                    WHERE id = $id;
+                    """;
+                promoteCmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                promoteCmd.Parameters.AddWithValue("$id", revisionId);
+                promoteCmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+        catch (SqliteException ex)
         {
-            supersedeCmd.Transaction = tx;
-            supersedeCmd.CommandText = """
-                UPDATE translation_revision
-                SET state = 'superseded'
-                WHERE cache_key = $cacheKey AND state = 'ready' AND id <> $id;
-                """;
-            supersedeCmd.Parameters.AddWithValue("$cacheKey", cacheKey);
-            supersedeCmd.Parameters.AddWithValue("$id", revisionId);
-            supersedeCmd.ExecuteNonQuery();
+            LogSqliteError(nameof(Promote), ex);
+            throw;
         }
-
-        using (var promoteCmd = conn.CreateCommand())
-        {
-            promoteCmd.Transaction = tx;
-            promoteCmd.CommandText = """
-                UPDATE translation_revision
-                SET state = 'ready', completed_utc = $now
-                WHERE id = $id;
-                """;
-            promoteCmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            promoteCmd.Parameters.AddWithValue("$id", revisionId);
-            promoteCmd.ExecuteNonQuery();
-        }
-
-        tx.Commit();
     }
 
     public void LinkMedia(TrackLink link)
