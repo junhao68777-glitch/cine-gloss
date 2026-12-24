@@ -15,6 +15,7 @@ using CineGloss.App.Android.Home;
 using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Player.Translate;
+using CineGloss.App.Android.Player.Translate.Trace;
 using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
@@ -23,6 +24,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Input;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Player.Lookup;
@@ -87,6 +89,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitlePanel subtitlePanel = null!;
     private TranslatePanelView? translatePanelView;
     private TranslateSheet? translateSheet;
+    private RequestTraceView? traceView;
+    private bool pausedByTrace;
     private bool translatePageOpen;
     private WordTapResolver wordTapResolver = null!;
     private LookupCardHost lookupCardHost = null!;
@@ -267,6 +271,29 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 ShowControls();
             });
             root.AddView(translateSheet, new FrameLayout.LayoutParams(-1, -1));
+            traceView = new RequestTraceView(this, services.Get<IRequestTraceStore>(), isTablet)
+            {
+                Elevation = Dp(28)
+            };
+            traceView.Closed += () =>
+            {
+                if (pausedByTrace)
+                {
+                    model?.ResumeAfterOverlay(pausedByTrace);
+                    pausedByTrace = false;
+                }
+            };
+            traceView.ToastRequested += msg => model?.ShowToastMessage(msg);
+            translatePanelView.TraceRequested += target =>
+            {
+                if (traceView is null || model is null)
+                    return;
+                pausedByTrace = model.PauseForOverlay();
+                _ = traceView.OpenAsync(target);
+            };
+            root.AddView(traceView, new FrameLayout.LayoutParams(-1, -1));
+            playerToast.Elevation = Dp(36);
+            playerToast.BringToFront();
         }
         lookupCardHost = new LookupCardHost(
             this,
@@ -425,6 +452,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         menu?.Dismiss();
         model?.Lookup?.CloseCard();
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
+        traceView?.SetLandscape(landscape);
         if (model is not null)
             model.LookupIncludesReferenceCue = !landscape;
         var keepTranslate = translatePageOpen ||
@@ -488,6 +516,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     private void GoBack()
     {
+        if (traceView?.Close() == true)
+            return;
         if (translatePanelView?.DismissOverlay() == true)
             return;
         if (menu is { IsShowing: true } popup)
@@ -1215,6 +1245,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             brightness.Release();
             volume.Release();
             openingView.Release();
+            traceView?.Release();
             translatePanelView?.Release();
             if (model.Lookup is { } lookup)
             {

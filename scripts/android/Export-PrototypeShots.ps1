@@ -128,6 +128,7 @@ $shots = @(
     @('tablet-detail-tv-land', 'scene=detail&dev=tablet&kind=tv&land=true', $th, $tw),
     @('tablet-connect-1', 'scene=connect&dev=tablet&step=1&land=true', $th, $tw),
     @('tablet-trace', 'scene=trace&dev=tablet', $tw, $th),
+    @('tablet-trace-land', 'scene=trace&dev=tablet&land=true&ttab=raw', $th, $tw),
     @('tablet-set-lib', 'scene=set&dev=tablet&sgroup=lib&land=true', $th, $tw)
 )
 $url = [Uri]::new($page).AbsoluteUri

@@ -33,6 +33,7 @@ internal sealed class TranslatePanelView : LinearLayout
     private readonly TextView contextSources;
     private readonly GlossaryWrapLayout glossaryWrap;
     private readonly TextView backgroundText;
+    private readonly PillButton contextTraceButton;
     private readonly BatchRows batchRows;
     private readonly TextView emptyBatchText;
     private readonly LinearLayout queueList;
@@ -158,6 +159,22 @@ internal sealed class TranslatePanelView : LinearLayout
         contextBody.AddView(backgroundText, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
             TopMargin = Dp(8)
+        });
+        contextTraceButton = new PillButton(context)
+        {
+            Label = "查看请求与回复",
+            Tone = ButtonTone.Secondary,
+            Compact = true,
+            Visibility = ViewStates.Gone
+        };
+        contextTraceButton.Click += (_, _) =>
+        {
+            if (session.Panel.ContextTraceId is { } id)
+                TraceRequested?.Invoke(new TraceTarget([id]));
+        };
+        contextBody.AddView(contextTraceButton, new LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(34))
+        {
+            TopMargin = Dp(10)
         });
         contextCard.AddView(contextBody);
         body.AddView(contextCard, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
@@ -370,6 +387,7 @@ internal sealed class TranslatePanelView : LinearLayout
         contextChip.Background = ControlHelpers.Shape(Context!, bg, 999);
         contextSources.Text = panel.ContextSourcesText ?? string.Empty;
         contextBody.Visibility = contextExpanded && panel.ContextRecord is not null ? ViewStates.Visible : ViewStates.Gone;
+        contextTraceButton.Visibility = contextExpanded && panel.ContextTraceId.HasValue ? ViewStates.Visible : ViewStates.Gone;
 
         if (ReferenceEquals(renderedContext, panel.ContextRecord))
             return;
