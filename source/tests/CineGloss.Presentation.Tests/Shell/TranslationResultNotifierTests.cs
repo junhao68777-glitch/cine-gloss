@@ -62,8 +62,9 @@ public sealed class TranslationResultNotifierTests
         queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false));
         await WaitUntilAsync(() => sink.Shown.Count == 1);
 
-        Assert.Equal("翻译完成", sink.Shown[0].Title);
+        Assert.Equal("已翻译", sink.Shown[0].Title);
         Assert.Equal("V:m1", sink.Shown[0].VideoName);
+        Assert.Null(sink.Shown[0].Detail);
         Assert.Single(sink.Shown);
     }
 

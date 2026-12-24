@@ -479,14 +479,12 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 - Modify：上面三个项目里的四个文件
 - Test：`tests/CineGloss.Presentation.Tests/Player/TranslationPanelViewModelTests.cs`
 
-**Interfaces：**
-
-- Consumes：不适用。
+**Interfaces：** 不适用。
 - Produces：`TranslationQueue.HasUnfinishedRevision(string sourceHash, string referenceFingerprint) : bool`；`MainActionKind.ContinueRetranslate`
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 完成（`fbccec7`；Infra 355/355；Presentation 561/561；Windows 和 Android 两种包均 0 警告）
+**结果：** 完成（`1fd3ef1`；`TranslationPanelViewModelTests` 42/42；Windows 和 Android 均 0 警告）
 
 ### 实施步骤
 
@@ -513,12 +511,12 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 完成（`fbccec7`；Infra 355/355；Presentation 561/561；Windows 和 Android 两种包均 0 警告）
+**结果：** 未完成
 
 ### 实施步骤
 
-- [ ] **步骤 1**：两处测试的断言改为标题“已翻译”、`Detail` 为 `null`，再改 `Result` 的 `Completed` 分支。安卓在 `Detail` 为 `null` 时不留空行。
-- [ ] **步骤 2：检查并提交**：`TranslationNoticesTests`、`TranslationResultNotifierTests` 通过，安卓编译 0 警告。
+- [x] **步骤 1**：两处测试的断言改为标题“已翻译”、`Detail` 为 `null`，再改 `Result` 的 `Completed` 分支。安卓在 `Detail` 为 `null` 时不留空行。
+- [x] **步骤 2：检查并提交**：`TranslationNoticesTests`、`TranslationResultNotifierTests` 通过，安卓编译 0 警告。
 
 ## T07：集成检查与文档登记
 

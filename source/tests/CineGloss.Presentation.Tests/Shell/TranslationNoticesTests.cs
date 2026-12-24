@@ -63,8 +63,9 @@ public sealed class TranslationNoticesTests
     public void Result_formats_completed_failures_config_error_and_stopped()
     {
         var completed = TranslationNotices.Result(MakeJob("m1", JobState.Completed, 100, 100), "片名")!;
-        Assert.Equal("翻译完成", completed.Title);
+        Assert.Equal("已翻译", completed.Title);
         Assert.Equal("片名", completed.VideoName);
+        Assert.Null(completed.Detail);
 
         var rows = new[]
         {
