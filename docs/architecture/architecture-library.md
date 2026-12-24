@@ -1,6 +1,6 @@
 # 架构：媒体库
 
-用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
+用途：媒体库的技术方案：数据模型、扫描与扫描进度、识别、截帧与技术信息、TMDB 资料、变化通知；总览见 [architecture.md](architecture.md)，安卓的本机文件见 [architecture-android-local-files.md](architecture-android-local-files.md)，播放见 [architecture-player.md](architecture-player.md)，剧集背景见 [architecture-translation.md](architecture-translation.md) 第 8 节。
 更新：2026-12-13，v1.1（中文季集和片名目录识别，识别版本升到 3。v1.0 第 2.1 节按实现记录扫描进度与顶栏标记；此前补全电影文件名括号年份识别、TMDB 标语和标题 Logo、分级、导演编剧作曲、演员头像、集简介，以及资料版本和按 ID 重新获取）。
 
 ## 1. 数据模型（LIB-01、LIB-03）
