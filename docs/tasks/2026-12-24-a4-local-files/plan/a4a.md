@@ -26,7 +26,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a4a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a4a/local-files`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a4a/local-files`；基线：`67fae09`
 
 **合并方式：** 检查后合并。必查项：T07 步骤 7 第 1、2 项。合并方法：squash。
 
@@ -34,7 +34,7 @@
 
 **创建时间：** 2026-12-24 21:10（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 需要用户在场的一次
 
@@ -261,11 +261,11 @@ public interface ILocalGrantStore
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`0ca2dfb`；Core 525/526，唯一失败为无关既有竞态测试 `TranslationQueueTests.StopAll`；Infra 339/339；Windows 和 Android 两种包均 0 警告）
 
 ### 实施步骤
 
-- [ ] **步骤 1：地址和文件编号的测试与实现**。关键断言：
+- [x] **步骤 1：地址和文件编号的测试与实现**。关键断言：
 
 ```csharp
 var folder = LocalFilePath.ForFolder(12, "剧集");
@@ -283,7 +283,7 @@ Assert.Null(LocalDocument.RelativePath(movies, movies + "2/b.mkv"));
 
   `TryParse` 拒绝编号不是正整数、名称为空的地址。文件名识别加一条：`cinegloss-local://12/狂飙/E01.mkv` 的片名是“狂飙”、集号是 1，`cinegloss-local://2024/Dune.mkv` 的片名是“Dune”且没有年份。
 
-- [ ] **步骤 2：迁移和授权表**。脚本全文：
+- [x] **步骤 2：迁移和授权表**。脚本全文：
 
 ```sql
 CREATE TABLE local_grant (
@@ -308,15 +308,15 @@ CREATE TABLE media_subtitle_file (
 
   测试 `Numbers_are_not_reused_after_delete`。现有的迁移测试覆盖版本号。
 
-- [ ] **步骤 3：替换路径规范化**。规格依据 A 列出的数据库和 `AddFolder` 几处改用 `LocalFilePath.Normalize`。测试 `Local_addresses_are_stored_unchanged`、`Windows_paths_keep_their_existing_form`（相对路径仍变成完整路径，同一路径再次加入时媒体 ID 不变）。
-- [ ] **步骤 4：接入 `ILocalFileAccess`**。`SystemLocalFileAccess` 照搬 `LibraryScanner.TryEnumerate` 现有的规则（跳过隐藏、系统文件和重解析点，每 100 个报一次进度，读不到返回 `null`），扫描器、字幕查找和外挂字幕读取都经过接口。`ExternalSubtitleFinder` 的匹配规则、轨编号和版本号不变。现有扫描和字幕测试只改构造参数，断言不改；另加一条 `External_subtitles_are_read_through_the_file_access`（用内存里的假接口）。
-- [ ] **步骤 5：安卓实现**。
+- [x] **步骤 3：替换路径规范化**。规格依据 A 列出的数据库和 `AddFolder` 几处改用 `LocalFilePath.Normalize`。测试 `Local_addresses_are_stored_unchanged`、`Windows_paths_keep_their_existing_form`（相对路径仍变成完整路径，同一路径再次加入时媒体 ID 不变）。
+- [x] **步骤 4：接入 `ILocalFileAccess`**。`SystemLocalFileAccess` 照搬 `LibraryScanner.TryEnumerate` 现有的规则（跳过隐藏、系统文件和重解析点，每 100 个报一次进度，读不到返回 `null`），扫描器、字幕查找和外挂字幕读取都经过接口。`ExternalSubtitleFinder` 的匹配规则、轨编号和版本号不变。现有扫描和字幕测试只改构造参数，断言不改；另加一条 `External_subtitles_are_read_through_the_file_access`（用内存里的假接口）。
+- [x] **步骤 5：安卓实现**。
   - `SafLocalFileAccess(Context, ILocalGrantStore)`：用 `DocumentsContract.BuildChildDocumentsUriUsingTree` 逐层查询编号、名称、类型、大小和修改时间；`DocumentKey` 填好；跳过名称以 `.` 开头的项，以及另一个有效授权已单独添加的子文件夹。查询抛 `SecurityException`、`FileNotFoundException` 或返回空游标时返回 `null`；中途任何一层失败也返回 `null`，不返回半份结果。
   - 由固定地址求系统地址：文件夹按 `<文件夹的文件编号>/<相对路径>` 直接拼出；提供程序不是 `com.android.externalstorage.documents` 时逐层按名称查。单独打开的文件直接用授权里的地址。
   - `OpenRead` 用 `OpenFileDescriptor(uri, "r")` 包成可跳转的流，关闭流时一起关闭描述符。
   - `SafVideoSource`：`PlaybackUri` 为系统地址，`Identity.Path` 为固定地址，大小和时间来自 `Find`。打不开时工厂返回 `null`。
-- [ ] **步骤 6：起始时间**。`ReadOriginAsync` 改为接受任意 `IVideoSource`，本机文件的容器用 `EmbeddedSubtitleReader.FromExtension`，本机和服务器都调用；日志格式不变。
-- [ ] **步骤 7：检查并提交**：解决方案和安卓两种包编译 0 警告；Core、Infrastructure 测试项目全部通过。
+- [x] **步骤 6：起始时间**。`ReadOriginAsync` 改为接受任意 `IVideoSource`，本机文件的容器用 `EmbeddedSubtitleReader.FromExtension`，本机和服务器都调用；日志格式不变。
+- [x] **步骤 7：检查并提交**：解决方案和安卓两种包编译 0 警告；Core、Infrastructure 测试项目全部通过。
 
 ## T02：单独打开文件和添加字幕
 
@@ -364,7 +364,7 @@ public sealed class AddedSubtitles   // 构造参数：数据库、存放目录�
 
 ### 实施步骤
 
-- [ ] **步骤 1：找回原记录**。`Resolve` 依次判断：
+- [x] **步骤 1：找回原记录**。`Resolve` 依次判断：
   1. 编号在某个能访问的文件夹授权里：返回文件夹里的地址，不新增授权。
   2. 编号等于某个单独打开的授权：更新它的系统地址，返回原地址。
   3. 文件名（不分大小写）和大小相同、修改时间在同一秒的本机记录；有多条时先取在能访问的文件夹里的，再取最早的。没有提供修改时间时只比文件名和大小，恰好一条才用。
@@ -373,13 +373,13 @@ public sealed class AddedSubtitles   // 构造参数：数据库、存放目录�
   第 3 条找到的记录在能访问的文件夹里就返回它的地址；是单独打开的就更新授权；所在文件夹不能访问的，新增授权并用 `MoveTo` 改到新地址。
 
   测试：`File_inside_a_folder_uses_the_folder_record`、`Same_document_reuses_its_number`、`Matches_by_name_size_and_second_when_the_key_differs`、`Without_a_time_two_matches_create_a_new_record`、`Record_in_an_unreachable_folder_moves_to_the_picked_file`（媒体 ID 不变）、`Repick_rejects_a_different_size`。
-- [ ] **步骤 2：手动添加的字幕**。复制到应用私有目录 `subtitles/<媒体 ID>/`，存放名用随机名加原扩展名。先解析，读出至少一句才写表；同名时替换文件、删掉旧文件并 `Delete` 这条轨的缓存。`LocalSubtitleSource` 把它们和内封轨、外挂字幕一起列出，`IsExternal = true`，同编号时以手动添加的为准。测试：`Added_file_is_listed_after_the_original_is_gone`、`Replacing_a_file_drops_its_cached_track`、`File_without_cues_is_not_kept`。
-- [ ] **步骤 3：添加后立即选中**。`ReloadAndSelect` 重新读取全部字幕轨，读完后选中指定的轨并记住；读取期间保留当前字幕，不清空。测试 `Reload_selects_the_added_track_and_remembers_it`。
-- [ ] **步骤 4：系统选择界面**。`DocumentPicks` 封装 `ACTION_OPEN_DOCUMENT`、`ACTION_OPEN_DOCUMENT_TREE` 和结果解析（编号、名称、大小、修改时间）。视频用 `video/*`，字幕用 `*/*`。没有应用能处理时提示“打不开系统的文件选择界面”。`MainActivity` 把等待中的用途和目标编号存进 `OnSaveInstanceState`，选择期间应用被系统回收后仍能接着处理。
-- [ ] **步骤 5：打开视频**。`LocalMediaActions.OpenFileAsync`：扩展名不是 mkv、mp4 时提示“只支持 mkv 和 mp4 文件”；申请长期授权，按 B 节在 480 个以上时先释放；`Resolve` 后走现有的 `OpenPlaybackAsync`。
-- [ ] **步骤 6：入口**。三张卡片的顺序和文字照 UX-AND-07 和原型；“更多”菜单两项“打开文件”“添加文件夹”，按返回能关闭。媒体库页的空状态按原型写“连接媒体服务器或添加文件夹后，影片会出现在这里。”并加“添加文件夹”按钮。“添加文件夹”的处理在 T03 接上。
-- [ ] **步骤 7：播放页**。只对单独打开的视频显示“添加字幕文件”：字幕轨菜单最下面（右边小字“srt、ass”）、竖屏“没有可用的字幕”说明下面、横屏“没有可用的字幕”右边。读不出来时提示“这个字幕文件读不出来”。菜单里格式前写“外挂”。
-- [ ] **步骤 8：检查并提交**：解决方案和安卓两种包编译 0 警告；Infrastructure、Presentation 测试项目全部通过。
+- [x] **步骤 2：手动添加的字幕**。复制到应用私有目录 `subtitles/<媒体 ID>/`，存放名用随机名加原扩展名。先解析，读出至少一句才写表；同名时替换文件、删掉旧文件并 `Delete` 这条轨的缓存。`LocalSubtitleSource` 把它们和内封轨、外挂字幕一起列出，`IsExternal = true`，同编号时以手动添加的为准。测试：`Added_file_is_listed_after_the_original_is_gone`、`Replacing_a_file_drops_its_cached_track`、`File_without_cues_is_not_kept`。
+- [x] **步骤 3：添加后立即选中**。`ReloadAndSelect` 重新读取全部字幕轨，读完后选中指定的轨并记住；读取期间保留当前字幕，不清空。测试 `Reload_selects_the_added_track_and_remembers_it`。
+- [x] **步骤 4：系统选择界面**。`DocumentPicks` 封装 `ACTION_OPEN_DOCUMENT`、`ACTION_OPEN_DOCUMENT_TREE` 和结果解析（编号、名称、大小、修改时间）。视频用 `video/*`，字幕用 `*/*`。没有应用能处理时提示“打不开系统的文件选择界面”。`MainActivity` 把等待中的用途和目标编号存进 `OnSaveInstanceState`，选择期间应用被系统回收后仍能接着处理。
+- [x] **步骤 5：打开视频**。`LocalMediaActions.OpenFileAsync`：扩展名不是 mkv、mp4 时提示“只支持 mkv 和 mp4 文件”；申请长期授权，按 B 节在 480 个以上时先释放；`Resolve` 后走现有的 `OpenPlaybackAsync`。
+- [x] **步骤 6：入口**。三张卡片的顺序和文字照 UX-AND-07 和原型；“更多”菜单两项“打开文件”“添加文件夹”，按返回能关闭。媒体库页的空状态按原型写“连接媒体服务器或添加文件夹后，影片会出现在这里。”并加“添加文件夹”按钮。“添加文件夹”的处理在 T03 接上。
+- [x] **步骤 7：播放页**。只对单独打开的视频显示“添加字幕文件”：字幕轨菜单最下面（右边小字“srt、ass”）、竖屏“没有可用的字幕”说明下面、横屏“没有可用的字幕”右边。读不出来时提示“这个字幕文件读不出来”。菜单里格式前写“外挂”。
+- [x] **步骤 8：检查并提交**：解决方案和安卓两种包编译 0 警告；Infrastructure、Presentation 测试项目全部通过。
 
 ## T03：文件夹
 

@@ -50,7 +50,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             var reconnect = ping is null ? null : new ServerReconnectMonitor(ping, timers, clock);
             var tracker = new WatchProgressTracker(session.MediaId, history, settings, clock, timers,
                 remote is null ? null : reporter);
-            var subtitleSource = subtitleSources.Create(session.Source);
+            var subtitleSource = subtitleSources.Create(session.Source, session.MediaId);
             var watch = Stopwatch.StartNew();
             var translation = new PlayerTranslationSession(session, translationQueue, dispatcher, mediaItems,
                 referenceChoices, settings, modelCatalog, traceStore, lexicon);

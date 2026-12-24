@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
 using Android.Window;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Shell;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
@@ -26,6 +27,8 @@ public sealed class MainActivity : Activity
     private PageHost host = null!;
     private BackCallback back = null!;
     private bool backRegistered;
+    private int pendingPickCode;
+    private string? pendingPickTarget;
 #if CINEGLOSS_SELFTEST
     private readonly CancellationTokenSource lifetime = new();
 #endif
@@ -36,7 +39,12 @@ public sealed class MainActivity : Activity
         SetOrientation();
         SystemBars.Configure(Window!);
         back = new BackCallback(() => host.Back());
-        host = new PageHost(this, MainApplication.Services, IsTablet);
+        if (savedInstanceState is not null)
+        {
+            pendingPickCode = savedInstanceState.GetInt("pending_pick_code", 0);
+            pendingPickTarget = savedInstanceState.GetString("pending_pick_target");
+        }
+        host = new PageHost(this, MainApplication.Services, IsTablet, StartOpenFilePicker, StartAddFolderPicker);
         host.BackStateChanged += BackStateChanged;
         SetContentView(host);
         UpdateBackCallback();
@@ -47,6 +55,64 @@ public sealed class MainActivity : Activity
         _ = AppSelfTest.RunAsync(MainApplication.Services);
         _ = RunSelfTestCommandAsync(Intent);
 #endif
+    }
+
+    protected override void OnSaveInstanceState(Bundle outState)
+    {
+        base.OnSaveInstanceState(outState);
+        if (pendingPickCode != 0)
+        {
+            outState.PutInt("pending_pick_code", pendingPickCode);
+            if (pendingPickTarget is not null)
+                outState.PutString("pending_pick_target", pendingPickTarget);
+        }
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+#pragma warning disable CS0618
+        base.OnActivityResult(requestCode, resultCode, data);
+#pragma warning restore CS0618
+        var target = pendingPickTarget;
+        if (requestCode == pendingPickCode)
+        {
+            pendingPickCode = 0;
+            pendingPickTarget = null;
+        }
+        if (resultCode != Result.Ok || data?.Data is not { } uri)
+            return;
+
+        if (requestCode == DocumentPicks.OpenVideo)
+        {
+            _ = MainApplication.Services.Get<LocalMediaActions>().OpenFileAsync(
+                this,
+                uri,
+                MainApplication.Services,
+                host.ShowToast,
+                () => host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
+        }
+    }
+
+    internal void StartOpenFilePicker()
+    {
+        pendingPickCode = DocumentPicks.OpenVideo;
+        pendingPickTarget = null;
+        if (!DocumentPicks.PickVideo(this))
+        {
+            pendingPickCode = 0;
+            host.ShowToast("打不开系统的文件选择界面");
+        }
+    }
+
+    internal void StartAddFolderPicker()
+    {
+        pendingPickCode = DocumentPicks.AddFolder;
+        pendingPickTarget = null;
+        if (!DocumentPicks.PickFolder(this))
+        {
+            pendingPickCode = 0;
+            host.ShowToast("打不开系统的文件选择界面");
+        }
     }
 
     protected override void OnStart()
@@ -211,6 +277,12 @@ public sealed class MainActivity : Activity
                     host.Navigate(new PageRequest(PageKey.Detail, first.Id));
                 break;
             case "home": host.Navigate(new PageRequest(PageKey.Home)); break;
+            case "first":
+                host.ReplacePage(new Pages.Home.FirstUsePage(this,
+                    () => host.OpenConnection(new ServerConnectRequest()),
+                    StartAddFolderPicker,
+                    StartOpenFilePicker));
+                break;
         }
     }
 #endif

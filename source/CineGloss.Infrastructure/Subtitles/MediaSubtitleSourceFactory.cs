@@ -5,8 +5,12 @@ using CineGloss.Infrastructure.MediaServers;
 
 namespace CineGloss.Infrastructure.Subtitles;
 
-public sealed class MediaSubtitleSourceFactory(string cacheDirectory, ILocalFileAccess files) : ISubtitleSourceFactory
+public sealed class MediaSubtitleSourceFactory(
+    string cacheDirectory,
+    ILocalFileAccess files,
+    AddedSubtitles? addedSubtitles = null) : ISubtitleSourceFactory
 {
-    public ISubtitleSource Create(IVideoSource video) => video is ServerVideoSource server
-        ? new ServerSubtitleSource(server, cacheDirectory) : new LocalSubtitleSource(video, files);
+    public ISubtitleSource Create(IVideoSource video, string? mediaId = null) => video is ServerVideoSource server
+        ? new ServerSubtitleSource(server, cacheDirectory)
+        : new LocalSubtitleSource(video, files, addedSubtitles, mediaId);
 }

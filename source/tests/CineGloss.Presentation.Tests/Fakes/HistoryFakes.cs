@@ -17,6 +17,9 @@ internal sealed class MemoryHistory : IMediaItemRepository, IWatchHistoryReposit
         return item;
     }
     MediaItem? IMediaItemRepository.Find(string id) => media.GetValueOrDefault(id);
+    public MediaItem? FindByPath(string path) => media.Values.FirstOrDefault(m => string.Equals(m.Path, path, StringComparison.OrdinalIgnoreCase));
+    public IReadOnlyList<MediaItem> ListLocal(string fileName, long size) => [];
+    public void MoveTo(string mediaId, string path) { }
     public WatchRecord? Find(string id) => history.GetValueOrDefault(id);
     public void Save(WatchRecord record) { history[record.MediaId] = record; SaveCount++; }
     public IReadOnlyList<WatchHistoryEntry> List() => history.Values.OrderByDescending(r => r.LastWatchedUtc).Select(r => new WatchHistoryEntry(media[r.MediaId], r)).ToArray();

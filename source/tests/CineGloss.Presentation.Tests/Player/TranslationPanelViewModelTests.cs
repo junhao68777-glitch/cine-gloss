@@ -182,6 +182,9 @@ public sealed class TranslationPanelViewModelTests
         {
             Identification = FileNameIdentifier.Identify("Sample.S01E01.mkv")
         };
+        public MediaItem? FindByPath(string path) => null;
+        public IReadOnlyList<MediaItem> ListLocal(string fileName, long size) => [];
+        public void MoveTo(string mediaId, string path) { }
     }
 
     private sealed class ExampleSearch : ISearchProvider

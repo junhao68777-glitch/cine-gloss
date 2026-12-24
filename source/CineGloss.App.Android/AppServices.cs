@@ -166,10 +166,16 @@ internal sealed class AppServices : IDisposable
                 return cache;
             })
             .AddTransient<TranslationSettingsViewModel>()
+            .AddSingleton(services => new AddedSubtitles(
+                services.GetRequiredService<SqliteDatabase>(),
+                Path.Combine(paths.Root, "subtitles"),
+                services.GetRequiredService<ISubtitleTrackCache>(),
+                services.GetRequiredService<IClock>()))
             .AddSingleton<ISubtitleSourceFactory>(services =>
                 new MediaSubtitleSourceFactory(
                     Path.Combine(paths.Root, "Cache", "server-subtitles"),
-                    services.GetRequiredService<ILocalFileAccess>()))
+                    services.GetRequiredService<ILocalFileAccess>(),
+                    services.GetRequiredService<AddedSubtitles>()))
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
@@ -188,6 +194,14 @@ internal sealed class AppServices : IDisposable
                 global::Android.App.Application.Context,
                 services.GetRequiredService<ILocalGrantStore>()))
             .AddSingleton<ILocalFileAccess>(services => services.GetRequiredService<SafLocalFileAccess>())
+            .AddSingleton<LocalFileOpener>()
+            .AddSingleton(services => new LocalMediaActions(
+                global::Android.App.Application.Context,
+                services.GetRequiredService<LocalFileOpener>(),
+                services.GetRequiredService<ILocalGrantStore>(),
+                services.GetRequiredService<IWatchHistoryRepository>(),
+                services.GetRequiredService<AddedSubtitles>(),
+                services.GetRequiredService<IAppLog>()))
             .AddSingleton<LocalFileVideoSourceFactory>()
             .AddSingleton<SafVideoSourceFactory>()
             .AddSingleton<IVideoSourceFactory>(services => new MediaVideoSourceFactory(
