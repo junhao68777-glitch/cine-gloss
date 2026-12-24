@@ -31,7 +31,7 @@ public sealed class SqliteMediaItemRepository(SqliteDatabase database) : IMediaI
             return ReadItem(lookup) ?? throw new InvalidOperationException("The server media item was not found.");
         }
 
-        var path = Path.GetFullPath(identity.Path);
+        var path = LocalFilePath.Normalize(identity.Path);
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();

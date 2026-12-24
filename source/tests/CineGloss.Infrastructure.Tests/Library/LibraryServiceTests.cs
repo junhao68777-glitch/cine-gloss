@@ -31,7 +31,7 @@ public sealed class LibraryServiceTests : IDisposable
         var online = AddServer("online");
         serverRepository.SetState(AddServer("expired"), ServerState.Expired, BaseTime);
         var runner = new ScanServer();
-        var scanner = new LibraryScanner(repository, new FileNameMediaIdentifier(), new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(repository, new FileNameMediaIdentifier(), new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(repository, scanner, new LibraryChanges(), new ManualDelay(), new NullLog(),
             _ => new FakeWatcher(), runner, serverRepository);
         var phases = new List<SyncPhase>();
@@ -70,7 +70,7 @@ public sealed class LibraryServiceTests : IDisposable
         var notifications = 0;
         changes.Changed += (_, _) => Interlocked.Increment(ref notifications);
 
-        var scanner = new LibraryScanner(repository, new FileNameMediaIdentifier(), new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(repository, new FileNameMediaIdentifier(), new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(repository, scanner, changes, new ManualDelay(), new NullLog(), _ => new FakeWatcher());
 
         service.AddFolder(mediaDir);
@@ -90,7 +90,7 @@ public sealed class LibraryServiceTests : IDisposable
         var watcher = new FakeWatcher();
         var delay = new ManualDelay();
         var countingRepo = new CountingLibraryRepository(repository);
-        var scanner = new LibraryScanner(countingRepo, new FileNameMediaIdentifier(), new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(countingRepo, new FileNameMediaIdentifier(), new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(countingRepo, scanner, new LibraryChanges(), delay, new NullLog(), _ => watcher);
 
         service.AddFolder(mediaDir);
@@ -115,7 +115,7 @@ public sealed class LibraryServiceTests : IDisposable
         var watcher = new FakeWatcher();
         var delay = new ManualDelay();
         var countingRepo = new CountingLibraryRepository(repository);
-        var scanner = new LibraryScanner(countingRepo, new FileNameMediaIdentifier(), new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(countingRepo, new FileNameMediaIdentifier(), new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(countingRepo, scanner, new LibraryChanges(), delay, new NullLog(), _ => watcher);
 
         service.AddFolder(mediaDir);
@@ -140,7 +140,7 @@ public sealed class LibraryServiceTests : IDisposable
         var releaseFirstScan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blockingIdentifier = new BlockingIdentifier(firstScanStarted, releaseFirstScan);
         var countingRepo = new CountingLibraryRepository(repository);
-        var scanner = new LibraryScanner(countingRepo, blockingIdentifier, new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(countingRepo, blockingIdentifier, new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(countingRepo, scanner, new LibraryChanges(), new ManualDelay(), new NullLog(), _ => new FakeWatcher());
 
         service.AddFolder(mediaDir);
@@ -169,7 +169,7 @@ public sealed class LibraryServiceTests : IDisposable
         var changes = new LibraryChanges();
         var contentNotifications = 0;
         changes.Changed += (_, _) => Interlocked.Increment(ref contentNotifications);
-        var scanner = new LibraryScanner(repository, new BlockingIdentifier(started, release), new FixedClock(BaseTime));
+        var scanner = new LibraryScanner(repository, new BlockingIdentifier(started, release), new FixedClock(BaseTime), SystemLocalFileAccess.Instance);
         using var service = new LibraryService(repository, scanner, changes, new ManualDelay(), new NullLog(), _ => new FakeWatcher());
         var statusNotifications = 0;
         service.ScanStatusChanged += (_, _) => Interlocked.Increment(ref statusNotifications);

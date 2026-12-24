@@ -1,24 +1,27 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Playback;
 using CineGloss.Core.Subtitles;
+using CineGloss.Infrastructure.Library;
 
 namespace CineGloss.Infrastructure.Subtitles;
 
-public sealed class LocalSubtitleSource(IVideoSource video) : ISubtitleSource
+public sealed class LocalSubtitleSource(IVideoSource video, ILocalFileAccess? files = null) : ISubtitleSource
 {
+    private readonly ILocalFileAccess fileAccess = files ?? SystemLocalFileAccess.Instance;
     private IReadOnlyList<SubtitleTrack>? _cachedExternal;
 
     public async ValueTask<IReadOnlyList<SubtitleTrack>> ListTracksAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var embedded = await EmbeddedSubtitleReader.ListAsync(video.OpenReadAsync, Container, ct).ConfigureAwait(false);
-        _cachedExternal = ExternalSubtitleFinder.Find(video.Identity.Path);
+        _cachedExternal = ExternalSubtitleFinder.Find(video.Identity.Path, fileAccess);
         return [.. embedded, .. _cachedExternal];
     }
 
     public async ValueTask<SubtitleReadResult> ReadCuesAsync(IReadOnlyCollection<string> trackIds, IProgress<double>? progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var externalTracks = _cachedExternal ?? ExternalSubtitleFinder.Find(video.Identity.Path);
+        var externalTracks = _cachedExternal ?? ExternalSubtitleFinder.Find(video.Identity.Path, fileAccess);
         var externalById = externalTracks.ToDictionary(t => t.Id, StringComparer.Ordinal);
 
         var embeddedIds = new List<string>();
@@ -49,7 +52,7 @@ public sealed class LocalSubtitleSource(IVideoSource video) : ISubtitleSource
             var track = externalIds[i];
             try
             {
-                cues[track.Id] = await ExternalSubtitleFile.ReadAsync(track, ct).ConfigureAwait(false);
+                cues[track.Id] = await ExternalSubtitleFile.ReadAsync(track, fileAccess, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -71,7 +74,7 @@ public sealed class LocalSubtitleSource(IVideoSource video) : ISubtitleSource
     private EmbeddedContainer Container => EmbeddedSubtitleReader.FromExtension(Path.GetExtension(video.Identity.Path));
 }
 
-public sealed class LocalSubtitleSourceFactory : ISubtitleSourceFactory
+public sealed class LocalSubtitleSourceFactory(ILocalFileAccess? files = null) : ISubtitleSourceFactory
 {
-    public ISubtitleSource Create(IVideoSource video) => new LocalSubtitleSource(video);
+    public ISubtitleSource Create(IVideoSource video) => new LocalSubtitleSource(video, files);
 }

@@ -26,6 +26,8 @@ public static partial class FileNameIdentifier
 
     public static MediaIdentification? Identify(string path)
     {
+        if (LocalFilePath.TryParse(path, out _, out var localName))
+            path = localName;
         var parts = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
             return null;
@@ -48,7 +50,8 @@ public static partial class FileNameIdentifier
                 ChineseNumber.Parse(episode.Groups[1].Value));
         }
 
-        if (folderSeason is not null && EpisodeOnly().Match(name) is { Success: true } episodeOnly)
+        if (EpisodeOnly().Match(name) is { Success: true } episodeOnly &&
+            (folderSeason is not null || (parts.Length > 1 && episodeOnly.Index == 0)))
             return Tv(name[..episodeOnly.Index], parts, folderSeason, null, Number(episodeOnly.Groups[1].Value));
 
         if (ReleaseTag().Match(name) is { Success: true } tag)

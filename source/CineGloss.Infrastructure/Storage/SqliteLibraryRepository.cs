@@ -128,7 +128,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
 
         foreach (var scanned in changes.Changed)
         {
-            var fullPath = Path.GetFullPath(scanned.File.Path);
+            var fullPath = LocalFilePath.Normalize(scanned.File.Path);
             var size = scanned.File.Size;
             var lastWriteMs = scanned.File.LastWriteTimeUtc.ToUnixTimeMilliseconds();
             var fileTitle = Path.GetFileNameWithoutExtension(fullPath);
@@ -992,5 +992,7 @@ public sealed class SqliteLibraryRepository(SqliteDatabase database) : ILibraryR
         reader.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)));
 
     private static string NormalizeRootPath(string path) =>
-        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        LocalFilePath.TryParse(path, out _, out _)
+            ? path.TrimEnd('/')
+            : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

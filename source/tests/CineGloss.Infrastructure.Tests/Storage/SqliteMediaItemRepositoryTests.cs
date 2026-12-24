@@ -113,6 +113,31 @@ public sealed class SqliteMediaItemRepositoryTests : IDisposable
         Assert.Equal("srv-server-movie-frame-v1.jpg", items.Find(mediaId)?.FrameFile);
     }
 
+    [Fact]
+    public void Local_addresses_are_stored_unchanged()
+    {
+        var repository = CreateRepository();
+        const string address = "cinegloss-local://12/剧集/狂飙/E01.mkv";
+        var item = repository.GetOrAdd(new VideoIdentity(address, 512, DateTimeOffset.UnixEpoch));
+
+        Assert.Equal(address, item.Path);
+        Assert.Equal(item.Id, repository.GetOrAdd(new VideoIdentity(address, 512, DateTimeOffset.UnixEpoch)).Id);
+    }
+
+    [Fact]
+    public void Windows_paths_keep_their_existing_form()
+    {
+        var repository = CreateRepository();
+        var relative = Path.Combine(".", "relative-test-sample.mkv");
+        var expected = Path.GetFullPath(relative);
+
+        var first = repository.GetOrAdd(new VideoIdentity(relative, 100, DateTimeOffset.UnixEpoch));
+        var second = repository.GetOrAdd(new VideoIdentity(expected, 100, DateTimeOffset.UnixEpoch));
+
+        Assert.Equal(expected, first.Path);
+        Assert.Equal(first.Id, second.Id);
+    }
+
     private SqliteMediaItemRepository CreateRepository() => new(new SqliteDatabase(Path.Combine(directory, "test.db")));
 
     private VideoIdentity CreateIdentity(string name) => new(Path.Combine(directory, name), 100, DateTimeOffset.UnixEpoch);

@@ -6,7 +6,7 @@ using CineGloss.Infrastructure.Playback;
 
 namespace CineGloss.Infrastructure.MediaServers;
 
-public sealed class MediaVideoSourceFactory(LocalFileVideoSourceFactory local, IMediaServerRepository servers,
+public sealed class MediaVideoSourceFactory(IVideoSourceFactory local, IMediaServerRepository servers,
     MediaServerStates states, IMediaServerClients clients, ISecretStore secrets, MediaServerHttp http) : IVideoSourceFactory
 {
     public IVideoSource? TryCreate(string path)

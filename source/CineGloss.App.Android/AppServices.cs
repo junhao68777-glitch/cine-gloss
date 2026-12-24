@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Build = Android.OS.Build;
 using CineGloss.App.Android.Lexicon;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Player;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Secrets;
@@ -165,8 +166,10 @@ internal sealed class AppServices : IDisposable
                 return cache;
             })
             .AddTransient<TranslationSettingsViewModel>()
-            .AddSingleton<ISubtitleSourceFactory>(_ =>
-                new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
+            .AddSingleton<ISubtitleSourceFactory>(services =>
+                new MediaSubtitleSourceFactory(
+                    Path.Combine(paths.Root, "Cache", "server-subtitles"),
+                    services.GetRequiredService<ILocalFileAccess>()))
             .AddSingleton<SubtitleLoader>()
             .AddSingleton<ISettingsStore>(_ => new JsonSettingsStore(paths.SettingsFile))
             .AddSingleton(_ => new SqliteDatabase(paths.DatabaseFile))
@@ -180,8 +183,20 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<EmbyClient>()
             .AddSingleton<IMediaServerClients, MediaServerClients>()
             .AddSingleton<IServerProbe, ServerTypeProbe>()
+            .AddSingleton<ILocalGrantStore, SqliteLocalGrantStore>()
+            .AddSingleton(services => new SafLocalFileAccess(
+                global::Android.App.Application.Context,
+                services.GetRequiredService<ILocalGrantStore>()))
+            .AddSingleton<ILocalFileAccess>(services => services.GetRequiredService<SafLocalFileAccess>())
             .AddSingleton<LocalFileVideoSourceFactory>()
-            .AddSingleton<IVideoSourceFactory, MediaVideoSourceFactory>()
+            .AddSingleton<SafVideoSourceFactory>()
+            .AddSingleton<IVideoSourceFactory>(services => new MediaVideoSourceFactory(
+                services.GetRequiredService<SafVideoSourceFactory>(),
+                services.GetRequiredService<IMediaServerRepository>(),
+                services.GetRequiredService<MediaServerStates>(),
+                services.GetRequiredService<IMediaServerClients>(),
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<MediaServerHttp>()))
             .AddSingleton<PlaybackLauncher>()
             .AddSingleton<IMediaItemRepository, SqliteMediaItemRepository>()
             .AddSingleton<ILibraryRepository, SqliteLibraryRepository>()
