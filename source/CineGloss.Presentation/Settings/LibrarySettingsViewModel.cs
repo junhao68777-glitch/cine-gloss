@@ -16,8 +16,8 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher dispatcher;
     private readonly Func<string, bool> directoryExists;
     private readonly TimeZoneInfo timeZone;
-    private readonly ISecretStore secrets;
     private readonly IMetadataService metadata;
+    private readonly TmdbSettingsViewModel tmdb;
 
     private IReadOnlyList<LibraryFolderItem> folders = [];
     private IReadOnlyList<LibraryRoot> roots = [];
@@ -38,8 +38,9 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
         this.dispatcher = dispatcher;
         this.directoryExists = directoryExists;
         this.timeZone = timeZone;
-        this.secrets = secrets;
         this.metadata = metadata;
+        tmdb = new TmdbSettingsViewModel(secrets, metadata);
+        tmdb.PropertyChanged += OnTmdbPropertyChanged;
         this.changes.Changed += OnLibraryChanged;
         library.ScanStatusChanged += OnScanStatusChanged;
         Reload();
@@ -63,30 +64,22 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
 
     public string ScanText => IsScanning ? "正在扫描…" : string.Empty;
 
-    public bool HasKey => !string.IsNullOrWhiteSpace(secrets.Read(MetadataSecrets.TmdbKey));
+    public bool HasKey => tmdb.HasKey;
 
-    public string KeyStatusText => HasKey ? "已配置" : "未配置";
+    public string KeyStatusText => tmdb.KeyStatusText;
 
-    public void SaveKey(string key)
-    {
-        var trimmed = (key ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmed))
-            return;
-        secrets.Write(MetadataSecrets.TmdbKey, trimmed);
-        OnPropertyChanged(nameof(HasKey));
-        OnPropertyChanged(nameof(KeyStatusText));
-        metadata.KeyChanged();
-    }
+    public void SaveKey(string key) => tmdb.SaveKey(key);
 
-    public void ClearKey()
-    {
-        secrets.Delete(MetadataSecrets.TmdbKey);
-        OnPropertyChanged(nameof(HasKey));
-        OnPropertyChanged(nameof(KeyStatusText));
-    }
+    public void ClearKey() => tmdb.ClearKey();
 
     public Task<string> TestConnectionAsync(CancellationToken ct = default) =>
         metadata.TestConnectionAsync(ct);
+
+    private void OnTmdbPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TmdbSettingsViewModel.HasKey) or nameof(TmdbSettingsViewModel.KeyStatusText))
+            OnPropertyChanged(e.PropertyName);
+    }
 
     public void Add(string path) => library.AddFolder(path);
 
@@ -141,6 +134,7 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         disposed = true;
+        tmdb.PropertyChanged -= OnTmdbPropertyChanged;
         changes.Changed -= OnLibraryChanged;
         library.ScanStatusChanged -= OnScanStatusChanged;
     }

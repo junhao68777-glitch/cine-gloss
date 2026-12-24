@@ -25,9 +25,10 @@ internal sealed class SettingsPage : FrameLayout
     private bool tablet;
     private Ui.Controls.Dialog? dialog;
     private AiSettingsSection? aiSection;
+    private MediaSettingsSection? mediaSection;
 
     public event EventHandler? BackStateChanged;
-    public bool HasBackAction => dialog is not null || aiSection is not null || !tablet && group is not null;
+    public bool HasBackAction => dialog is not null || aiSection is not null || mediaSection is not null || !tablet && group is not null;
 
     public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
         string? group = null, Action? exit = null, Action? addFolder = null, Action<long>? repickFolder = null,
@@ -63,6 +64,8 @@ internal sealed class SettingsPage : FrameLayout
             return true;
         }
         if (aiSection?.HandleBack() == true)
+            return true;
+        if (mediaSection?.HandleBack() == true)
             return true;
         if (group is null || tablet)
             return false;
@@ -156,23 +159,26 @@ internal sealed class SettingsPage : FrameLayout
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
         aiSection = active == "ai" ? new AiSettingsSection(context, services.Get<TranslationSettingsViewModel>()) : null;
+        mediaSection = active == "media" ? new MediaSettingsSection(
+            context,
+            services.Get<MediaServerListViewModel>(),
+            services.Get<LocalFolderListViewModel>(),
+            services.Get<LocalGrantStates>(),
+            services.Get<ISettingsStore>(),
+            services.Get<TmdbSettingsViewModel>(),
+            connect,
+            ShowDisconnect,
+            () => addFolder?.Invoke(),
+            grantId => repickFolder?.Invoke(grantId),
+            ShowRemoveFolder,
+            showToast) : null;
         right.AddView(active switch
             {
                 "play" => new PlaybackSettingsSection(context, services.Get<ISettingsStore>()),
                 "sub" => new SubtitleSettingsSection(context, services.Get<ISettingsStore>()),
                 "dict" => new LookupSettingsSection(context, services.Get<ISettingsStore>()),
                 "ai" => aiSection!,
-                "media" => new MediaSettingsSection(
-                    context,
-                    services.Get<MediaServerListViewModel>(),
-                    services.Get<LocalFolderListViewModel>(),
-                    services.Get<LocalGrantStates>(),
-                    services.Get<ISettingsStore>(),
-                    connect,
-                    ShowDisconnect,
-                    () => addFolder?.Invoke(),
-                    grantId => repickFolder?.Invoke(grantId),
-                    ShowRemoveFolder),
+                "media" => mediaSection!,
                 _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
             },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });

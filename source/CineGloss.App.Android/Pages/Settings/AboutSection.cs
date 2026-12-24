@@ -60,6 +60,13 @@ internal sealed class AboutSection : LinearLayout
             }
         };
         group.AddRow("分享日志", "把最近 7 天的运行日志和崩溃记录打包成一个文件，用系统的分享发出去。日志里没有 API Key、密码、登录凭证和服务器地址。", share, null);
+        var dataSource = ControlHelpers.Text(context, AboutViewModel.DataSourceText, TextRole.FaintCaption);
+        AddView(dataSource, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space12),
+            LeftMargin = Dimens.Dp(context, Dimens.Space4),
+            RightMargin = Dimens.Dp(context, Dimens.Space4)
+        });
         AddView(status);
     }
 

@@ -122,11 +122,7 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IMediaProber, MpvMediaProber>()
             .AddSingleton<MediaProbeWorker>()
             .AddSingleton<IMetadataProvider>(services => new TmdbMetadataProvider(
-                new SocketsHttpHandler
-                {
-                    ConnectTimeout = TimeSpan.FromSeconds(20),
-                    AutomaticDecompression = DecompressionMethods.All
-                },
+                TmdbMetadataProvider.CreateHandler(),
                 services.GetRequiredService<ISecretStore>(),
                 services.GetRequiredService<IDelay>(),
                 services.GetRequiredService<IAppLog>()))

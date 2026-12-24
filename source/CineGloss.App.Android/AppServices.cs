@@ -21,6 +21,7 @@ using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Library;
+using CineGloss.Infrastructure.Metadata;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
 using CineGloss.Infrastructure.Playback;
@@ -249,6 +250,22 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<IMediaProber>(services => services.GetRequiredService<Media3MediaProber>())
             .AddSingleton<MediaProbeWorker>()
             .AddSingleton<ProbeSchedule>()
+            .AddSingleton<IMetadataProvider>(services =>
+            {
+                var secrets = services.GetRequiredService<ISecretStore>();
+                var handler = TmdbMetadataProvider.CreateHandler();
+#if CINEGLOSS_SELFTEST
+                handler = SelfTest.TmdbSelfTest.WrapHandler(handler, secrets);
+#endif
+                return new TmdbMetadataProvider(
+                    handler,
+                    secrets,
+                    services.GetRequiredService<IDelay>(),
+                    services.GetRequiredService<IAppLog>());
+            })
+            .AddSingleton<MetadataService>()
+            .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
+            .AddTransient<TmdbSettingsViewModel>()
             .AddSingleton<ILibraryService>(services => new LibraryService(
                 services.GetRequiredService<ILibraryRepository>(),
                 services.GetRequiredService<LibraryScanner>(),

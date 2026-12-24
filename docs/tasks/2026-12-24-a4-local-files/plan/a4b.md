@@ -299,9 +299,7 @@ internal sealed class ProbeSchedule(MediaProbeWorker worker, PlayerHost player, 
 
   `PlayerHost` 加 `bool IsOpen` 和 `event EventHandler? OpenChanged`。
 
-**失败与回滚：** 构建报 Java 依赖缺失（XA4241、XA4242）时，加提示里的 NuGet 包；`concurrent-futures` 对应 `Xamarin.AndroidX.Concurrent.Futures`，版本取 `project.assets.json` 里已解析的那个。`MetadataRetriever` 在设备上读不出某种样片时，先查官方问题记录；确属库的限制就按“读不出轨道”记失败，写进验收记录，不改用系统接口。
-
-**结果：** 未完成
+**结果：** 完成（`0873520`）。引入 `media3-inspector` 与 `media3-inspector-frame` 1.11.1，显式补齐 `Xamarin.AndroidX.Concurrent.Futures` 1.3.0.4；安卓正式包和自检包均 0 警告。
 
 ### 实施步骤
 
@@ -360,19 +358,19 @@ public sealed class TmdbSettingsViewModel(ISecretStore secrets, IMetadataService
 
 ### 实施步骤
 
-- [ ] **步骤 1：`TmdbSettingsViewModel`**。`LibrarySettingsViewModel` 的 Key 成员改为转发给它，公开成员和通知不变。测试：
+- [x] **步骤 1：`TmdbSettingsViewModel`**。`LibrarySettingsViewModel` 的 Key 成员改为转发给它，公开成员和通知不变。测试：
   - `Test_result_shows_ready_or_the_error`：“连接成功”变成 `Ready` 和“可用”；“Key 无效”“无法连接 TMDB”原样显示，状态 `Failed`。
   - `Changing_the_key_drops_the_test_result`：保存或清除后回到 `Idle`；测试还没返回时换了 Key，旧结果不显示。
-- [ ] **步骤 2：后台处理**。`EnqueuePending` 对每部作品用 `Task.Run` 启动处理，`RematchAsync` 的取资料和写库也放进 `Task.Run`；计数、去重和并发上限 4 不变。
-- [ ] **步骤 3：安卓接线**。注册 `IMetadataProvider`、`MetadataService`、`IMetadataService`、`TmdbSettingsViewModel`（每次新建）。`MetadataService.Start()` 与 `ProbeSchedule.Start()` 在同一处后台调用。
-- [ ] **步骤 4：设置界面**。照原型在“用移动数据播放服务器影片”下面加小节“影视资料”，两行加一行小字，文案逐字照原型。Key 用 `InputDialog` 的密码样式，说明文字用原型里的申请方法。没有 Key 或正在测试时“测试”不可点。清除后提示“已清除”，保存后提示“已保存”。“关于”加一行 `AboutViewModel.DataSourceText`。
-- [ ] **步骤 5：假 TMDB 和自检参数**。
+- [x] **步骤 2：后台处理**。`EnqueuePending` 对每部作品用 `Task.Run` 启动处理，`RematchAsync` 的取资料和写库也放进 `Task.Run`；计数、去重和并发上限 4 不变。
+- [x] **步骤 3：安卓接线**。注册 `IMetadataProvider`、`MetadataService`、`IMetadataService`、`TmdbSettingsViewModel`（每次新建）。`MetadataService.Start()` 与 `ProbeSchedule.Start()` 在同一处后台调用。
+- [x] **步骤 4：设置界面**。照原型在“用移动数据播放服务器影片”下面加小节“影视资料”，两行加一行小字，文案逐字照原型。Key 用 `InputDialog` 的密码样式，说明文字用原型里的申请方法。没有 Key 或正在测试时“测试”不可点。清除后提示“已清除”，保存后提示“已保存”。“关于”加一行 `AboutViewModel.DataSourceText`。
+- [x] **步骤 5：假 TMDB 和自检参数**。
   - `Fake-Tmdb.cs` 仿照 `Slow-Chat.cs`，默认 8098，提供 `authentication`、`search/movie`、`search/tv`、`movie/{id}`、`tv/{id}`、`tv/{id}/season/{n}` 和图片。只认识这几个词，按“包含、不分大小写”匹配：“Mad Max Fury Road”返回 76341 和 990000001 两个结果，“Game of Thrones”“权力的游戏”返回 1399，“Loopcue”返回 990000002，“zzz”返回空结果。返回的片名都包含对应的词，这样重新匹配时用新片名自动搜索也能找到。**其他词一律返回 503**，这样用户自己的影片记为失败，以后会用真实 Key 重试；返回空结果会让它们永久记为“未匹配”。简介都以 `[selftest]` 开头，不返回演员。日志写每次请求的类别和时间。
   - 自检包里用一层 `DelegatingHandler`：保存的 Key 是测试 Key 时，把 TMDB 的两个域名改到 `http://127.0.0.1:8098`；正式包没有这段代码。
   - `cg_tmdb=set`：先备份真实 Key 并核对，再写测试 Key 并调用 `KeyChanged()`，做法同 `cg_ai=set`；日志写 `key_backup=0|1`。
   - `cg_tmdb=restore`：放回真实 Key 或删除测试 Key；把简介以 `[selftest]` 开头的本机作品恢复成没有资料的 `pending`，删除它们的集名和已下载的海报；日志写 `key_restored=0|1` 和处理的作品数。
   - `cg_check=privacy` 的搜索内容加上 TMDB Key。
-- [ ] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告；`TmdbSettingsViewModelTests`、`LibrarySettingsViewModelTests`、`MetadataServiceTests` 通过。
+- [x] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告；`TmdbSettingsViewModelTests`、`LibrarySettingsViewModelTests`、`MetadataServiceTests` 通过。
 
 ## T04：重新匹配
 

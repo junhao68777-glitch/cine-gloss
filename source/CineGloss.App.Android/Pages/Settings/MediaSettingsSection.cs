@@ -21,27 +21,43 @@ internal sealed class MediaSettingsSection : LinearLayout
     private readonly LocalFolderListViewModel folders;
     private readonly LocalGrantStates grantStates;
     private readonly ISettingsStore settings;
+    private readonly TmdbSettingsViewModel tmdb;
+    private readonly InputDialog inputDialog;
+    private readonly CancellationTokenSource lifetime = new();
     private readonly Action<ServerConnectRequest> connect;
     private readonly Action<MediaServerRowItem> confirmDisconnect;
     private readonly Action addFolder;
     private readonly Action<long> repickFolder;
     private readonly Action<LocalFolderRow> confirmRemoveFolder;
+    private readonly Action<string>? showToast;
 
     public MediaSettingsSection(Context context, MediaServerListViewModel model, LocalFolderListViewModel folders,
-        LocalGrantStates grantStates, ISettingsStore settings, Action<ServerConnectRequest> connect,
-        Action<MediaServerRowItem> confirmDisconnect, Action addFolder, Action<long> repickFolder,
-        Action<LocalFolderRow> confirmRemoveFolder) : base(context)
+        LocalGrantStates grantStates, ISettingsStore settings, TmdbSettingsViewModel tmdb,
+        Action<ServerConnectRequest> connect, Action<MediaServerRowItem> confirmDisconnect,
+        Action addFolder, Action<long> repickFolder, Action<LocalFolderRow> confirmRemoveFolder,
+        Action<string>? showToast = null) : base(context)
     {
         this.model = model;
         this.folders = folders;
         this.grantStates = grantStates;
         this.settings = settings;
+        this.tmdb = tmdb;
         this.connect = connect;
         this.confirmDisconnect = confirmDisconnect;
         this.addFolder = addFolder;
         this.repickFolder = repickFolder;
         this.confirmRemoveFolder = confirmRemoveFolder;
+        this.showToast = showToast;
+        inputDialog = new InputDialog(context);
         Orientation = Orientation.Vertical;
+    }
+
+    public bool HandleBack()
+    {
+        if (!inputDialog.IsShowing)
+            return false;
+        inputDialog.Dismiss();
+        return true;
     }
 
     protected override void OnAttachedToWindow()
@@ -51,17 +67,27 @@ internal sealed class MediaSettingsSection : LinearLayout
         folders.Reload();
         model.PropertyChanged += ModelChanged;
         folders.PropertyChanged += FoldersChanged;
+        tmdb.PropertyChanged += TmdbChanged;
         grantStates.Changed += GrantStatesChanged;
         Render();
     }
 
     protected override void OnDetachedFromWindow()
     {
+        inputDialog.Dismiss();
+        lifetime.Cancel();
         model.PropertyChanged -= ModelChanged;
         folders.PropertyChanged -= FoldersChanged;
+        tmdb.PropertyChanged -= TmdbChanged;
         grantStates.Changed -= GrantStatesChanged;
         base.OnDetachedFromWindow();
     }
+
+    private void TmdbChanged(object? sender, PropertyChangedEventArgs e) => Post(() =>
+    {
+        if (IsAttachedToWindow)
+            Render();
+    });
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -102,6 +128,7 @@ internal sealed class MediaSettingsSection : LinearLayout
             TopMargin = Dimens.Dp(Context!, Dimens.Space12)
         });
         AddMeteredPlaybackSetting();
+        AddTmdbSection();
     }
 
     private void AddFoldersSection()
@@ -194,6 +221,105 @@ internal sealed class MediaSettingsSection : LinearLayout
             value.Text = CurrentValue();
         });
         AddRow(group);
+    }
+
+    private void AddTmdbSection()
+    {
+        var context = Context!;
+        var header = ControlHelpers.Text(context, "影视资料", TextRole.Overline);
+        AddView(header, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space18)
+        });
+
+        var group = new SettingsGroup(context);
+        const string note = "申请方法：在 TMDB 官网注册账号 → 账户设置 → API → 申请个人用途的 Key（免费）→ 复制到这里。v3 API Key 或 v4 读访问令牌都可以。加密保存在这台设备上。";
+
+        void OpenKeyDialog() => inputDialog.Show(
+            "TMDB API Key",
+            string.Empty,
+            "输入 TMDB Key 或令牌",
+            InputKind.Secret,
+            save: key =>
+            {
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    tmdb.SaveKey(key);
+                    showToast?.Invoke("已保存");
+                }
+            },
+            clear: tmdb.HasKey ? () =>
+            {
+                tmdb.ClearKey();
+                showToast?.Invoke("已清除");
+            } : null,
+            note: note);
+
+        if (tmdb.HasKey)
+        {
+            group.AddValueArrowRow(
+                "TMDB API Key",
+                "用来获取海报、简介和演员；不填时用文件名和视频截帧",
+                "已配置",
+                OpenKeyDialog,
+                Palette.Success);
+        }
+        else
+        {
+            var fillBtn = new PillButton(context) { Label = "填写", Tone = ButtonTone.Accent, Compact = true };
+            fillBtn.Click += (_, _) => OpenKeyDialog();
+            group.AddRow("TMDB API Key", "用来获取海报、简介和演员；不填时用文件名和视频截帧", fillBtn, OpenKeyDialog);
+        }
+
+        var testBtn = new PillButton(context) { Label = "测试", Tone = ButtonTone.Secondary, Compact = true };
+        testBtn.SetLoading(tmdb.TestState == TmdbTestState.Testing);
+        testBtn.SetButtonEnabled(tmdb.HasKey && tmdb.TestState != TmdbTestState.Testing);
+        testBtn.Click += async (_, _) =>
+        {
+            try
+            {
+                await tmdb.TestAsync(lifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        };
+
+        var testRow = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        testRow.SetGravity(GravityFlags.CenterVertical);
+        testRow.SetMinimumHeight(Dimens.Dp(context, 56));
+        testRow.SetPadding(Dimens.Dp(context, 16), Dimens.Dp(context, 10), Dimens.Dp(context, 16), Dimens.Dp(context, 10));
+
+        var testCol = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        var testTitle = ControlHelpers.Text(context, "测试连接", TextRole.Body);
+        testTitle.SetTextColor(Palette.Text);
+        testCol.AddView(testTitle);
+
+        var testDesc = ControlHelpers.Text(context, tmdb.TestText, TextRole.FaintCaption);
+        if (tmdb.TestState == TmdbTestState.Ready)
+            testDesc.SetTextColor(Palette.Success);
+        else if (tmdb.TestState == TmdbTestState.Failed)
+            testDesc.SetTextColor(Palette.Warning);
+        testCol.AddView(testDesc, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, 2)
+        });
+
+        testRow.AddView(testCol, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f)
+        {
+            RightMargin = Dimens.Dp(context, 12)
+        });
+        testRow.AddView(testBtn, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        group.AddRowView(testRow);
+
+        AddRow(group);
+        var credit = ControlHelpers.Text(context, "影视资料来自 TMDB；本产品与 TMDB 无隶属关系", TextRole.FaintCaption);
+        AddView(credit, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space8),
+            LeftMargin = Dimens.Dp(context, Dimens.Space4),
+            RightMargin = Dimens.Dp(context, Dimens.Space4)
+        });
     }
 
     private void AddServer(MediaServerRowItem server)

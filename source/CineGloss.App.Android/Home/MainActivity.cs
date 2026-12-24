@@ -162,7 +162,11 @@ public sealed class MainActivity : Activity
     {
         base.OnStart();
         host.OnForeground();
-        _ = Task.Run(() => MainApplication.Services.Get<Playback.Probe.ProbeSchedule>().Start());
+        _ = Task.Run(() =>
+        {
+            MainApplication.Services.Get<Playback.Probe.ProbeSchedule>().Start();
+            MainApplication.Services.Get<Infrastructure.Library.MetadataService>().Start();
+        });
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -279,6 +283,8 @@ public sealed class MainActivity : Activity
             ApplyLocalSelfTest(localAction);
         if (intent?.GetStringExtra("cg_probe") is { Length: > 0 } probeAction)
             _ = ProbeSelfTest.RunAsync(this, MainApplication.Services, probeAction, token);
+        if (intent?.GetStringExtra("cg_tmdb") is { Length: > 0 } tmdbAction)
+            TmdbSelfTest.ApplyCommand(MainApplication.Services, tmdbAction);
 
         if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
         {
