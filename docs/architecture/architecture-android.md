@@ -138,5 +138,4 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 | 项 | 什么时候定 |
 | --- | --- |
-| 本机文件的 HDR 截帧用什么接口（[architecture-android-local-files.md](architecture-android-local-files.md) 第 7 节） | A4 开头的双设备试验 |
 | WebDAV（两端共用） | 单独立项 |

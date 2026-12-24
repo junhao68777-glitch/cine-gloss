@@ -32,7 +32,7 @@
 
 ## 进行中任务
 
-- 安卓 A4（本机文件）：设计和原型已定稿，正在做双设备试验，之后写 A4a 计划。见 [A4 设计](tasks/2026-12-24-a4-local-files/design.md)。
+- 安卓 A4（本机文件）：设计和原型已定稿，双设备试验已完成，下一步写 A4a 计划。见 [A4 设计](tasks/2026-12-24-a4-local-files/design.md)、[试验记录](tasks/2026-12-24-a4-local-files/experiments.md)。
 - 安卓 A3b 合并后检查（日常后台耗电统计、“请求与回复”可读性观感）待用户完成，见 [A3b 验收](tasks/2026-12-24-a3b-translation-background/acceptance.md)。
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
@@ -42,4 +42,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步是完成授权地址读取和 HDR 截帧两项试验，再写 A4a 计划。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步是写 A4a 计划。

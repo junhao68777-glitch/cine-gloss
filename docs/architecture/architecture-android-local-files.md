@@ -23,7 +23,7 @@
 ## 3. 本机文件接口
 
 - 共享项目加一个与平台无关的接口：列出文件夹里的文件（名称、相对路径、大小、修改时间）、打开为可跳转的只读流、判断是否存在、列出同目录的字幕。
-- Windows 的实现包住现有的 `File`、`Directory` 调用，数据库里仍存真实路径，行为不变。安卓的实现放在 App.Android，用 `DocumentsContract` 逐层查询，不用 `DocumentFile`。
+- Windows 的实现包住现有的 `File`、`Directory` 调用，数据库里仍存真实路径，行为不变。安卓的实现放在 App.Android，用 `DocumentsContract` 逐层查询，不用 `DocumentFile`。两台测试设备列出 503 个文件约 0.2–1.1 秒，在后台线程做。
 - 播放把系统地址直接交给 Media3（现有的 `DefaultDataSource` 支持 `content://`）；字幕读取用打开的流，容器类型按文件名的扩展名判断。
 - 本机视频和服务器影片一样，打开时读取首个簇的时间并调用 `SetTimeOrigin`。
 
@@ -52,5 +52,31 @@
 
 - 沿用共享的 `MediaProbeWorker`，安卓实现 `IMediaProber`。播放页打开时暂停，关闭后继续。
 - 文件打不开时不写探测版本，恢复后再试；能打开但截不出时才写。
-- HDR 截帧用什么接口，由 A4 开头的双设备试验决定：先试系统的 `MediaMetadataRetriever`，发灰或偏色时改试 Media3 的截帧。
+- 截帧用 Media3 的 `FrameExtractor`（`androidx.media3:media3-inspector-frame`，版本与其他 Media3 组件相同），默认把 HDR 转成 SDR，跳到最近的关键帧，用 `Presentation` 缩小后再取图。不用系统的 `MediaMetadataRetriever`：它把杜比视界 Profile 5 截成绿紫色，在 K70 上还会截错时间点（[试验记录](../tasks/2026-12-24-a4-local-files/experiments.md)）。
+- 这个模块没有对应的 NuGet 包，用 `AndroidMavenLibrary`（`Bind="false"`）引入，由一个小的 Java 桥接类调用，做法同 `AssBridge`。
 - TMDB 直接用共享的 `MetadataService`，Key 存 `ISecretStore`。本机影片和服务器影片按 TMDB ID 合并，没有 Key 时不合并。
+
+## 8. 随 A4a 一起修的 A3b 问题
+
+这两项与本机文件无关，核对 A3b 时发现，写 A4a 计划时列为单独的任务。
+
+### 8.1 重新翻译停下后，主按钮能继续
+
+- **现状**：已有完整译文的字幕轨重新翻译到一半停下（用户停止、到系统时限、配置错误、应用被关掉），“翻译”页的主按钮是不可点的“已翻译”。有失败批次时也一样，不出现“重试失败的批次”。这与通知里的“点开后可以继续”“点开可以重试”矛盾，也与[翻译缓存](architecture-translation-cache.md)里“未完成的重新翻译修订保留，下次继续时接着补”不符。
+- **原因**：共享的 `TranslationPanelViewModel.Refresh()` 先判断有没有完整译文，再判断失败和停止。
+- **改法**：任务不在进行时，按下面的顺序决定主按钮：
+  1. 本次有失败批次：“重试失败的批次（n）”。
+  2. 有完整译文，且当前配置下有未完成的修订：“继续重新翻译”，强调按钮，可点。
+  3. 有完整译文：“已翻译”，不可点。
+  4. 其余不变。
+- 第 2 条按数据库里的修订判断（同一缓存键、状态为 `Building`），不靠内存里的任务，这样应用重启后仍能继续。
+- 点“继续重新翻译”时请求要带 `Retranslate = true`，否则队列发现已有完整译文会直接算完成。已完成的批次不重新请求，也不再弹“重新翻译”的确认框。
+- 全部翻完之前继续显示现有译文，控制栏按钮和浏览页仍写“已翻译”。
+- Windows 共用这段代码，行为一起改变。同时改 [UX-TRN-02](../product-design/product-design-player-translation.md) 的按钮状态。
+- **验收**：单元测试覆盖停止后继续、重建 ViewModel 和队列（模拟重启）后继续、有失败批次时重试，以及没有未完成修订时仍为“已翻译”。真机上对已翻译的视频重新翻译，翻完两批后停止，强制结束应用再打开，点“继续重新翻译”，假服务收不到前两批的请求。
+
+### 8.2 完成通知的文字改回定稿
+
+- **现状**：翻译完成的通知标题是“翻译完成”，下面多一行“已存入缓存，断网也能看”。
+- **改法**：照 [UX-AND-54](../product-design/product-design-android-player.md) 和原型，标题为“已翻译”，只写片名和集数，没有说明行。改 `TranslationNotices.Result`，`Detail` 为 `null`。
+- **验收**：`TranslationNoticesTests` 和 `TranslationResultNotifierTests` 里的断言改为定稿文字；真机上完成一次后台翻译，核对通知。
