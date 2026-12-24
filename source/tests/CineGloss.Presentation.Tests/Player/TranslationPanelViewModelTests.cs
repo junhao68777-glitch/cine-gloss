@@ -699,4 +699,37 @@ public sealed class TranslationPanelViewModelTests
         vm.RefreshContextTrace();
         Assert.Equal(9L, vm.ContextTraceId);
     }
+
+    [Fact]
+    public async Task Waiting_for_network_shows_amber_status()
+    {
+        var settings = new MemorySettings();
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var network = new FakeNetworkStatus(NetworkConnection.None);
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5, network: network);
+        var dispatcher = new ImmediateDispatcher();
+        using var pt = new PlayerTranslations("m1", queue, dispatcher);
+        var track = MakeTrack(2);
+        var key = queue.CurrentCacheKey(track.SourceHash, "")!;
+        var rev = store.CreateBuilding(track.SourceHash, "fp", key, null, 2, DateTimeOffset.UnixEpoch, null);
+        store.SaveResults(rev.Id, [new CueResult(0, "一", [])]);
+        pt.SetTrack(track);
+        using var vm = new TranslationPanelViewModel(queue, pt, retranslate => pt.CreateRequest("Sample", 0, retranslate), dispatcher);
+
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Dot == ControlDot.Waiting) waiting.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("等待网络", vm.Title);
+        Assert.Equal("没有网络，翻译已暂停，恢复后自动继续", vm.Description);
+        Assert.Equal("等待网络 50%", vm.ControlButtonText);
+        Assert.Equal(ControlDot.Waiting, vm.Dot);
+        Assert.Equal("warn", vm.StatusStyle);
+        Assert.Equal("停止翻译", vm.MainButtonText);
+    }
 }

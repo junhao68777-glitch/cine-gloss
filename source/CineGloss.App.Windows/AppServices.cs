@@ -1,6 +1,7 @@
 using System.Net;
 using System.Diagnostics;
 using CineGloss.App.Windows.Files;
+using CineGloss.App.Windows.Network;
 using CineGloss.App.Windows.Security;
 using CineGloss.App.Windows.Updates;
 using CineGloss.App.Windows.Video;
@@ -164,6 +165,7 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IClock>(),
                 services.GetRequiredService<IAppLog>(),
                 services.GetRequiredService<IRequestTraceStore>()))
+            .AddSingleton<INetworkStatus, WindowsNetworkStatus>()
             .AddSingleton(services => new TranslationQueue(
                 services.GetRequiredService<IChatTransport>(),
                 services.GetRequiredService<ITranslationStore>(),
@@ -176,7 +178,8 @@ internal sealed class AppServices : IDisposable
                 () => Random.Shared.NextDouble(),
                 services.GetRequiredService<SeriesContextPreparer>(),
                 services.GetRequiredService<ISeriesContextStore>(),
-                services.GetRequiredService<IRequestTraceStore>()))
+                services.GetRequiredService<IRequestTraceStore>(),
+                services.GetRequiredService<INetworkStatus>()))
             .AddSingleton<ISubtitleSourceFactory>(_ => new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
             .AddSingleton<LexiconHandle>(services =>
             {

@@ -26,6 +26,7 @@ public sealed class TranslationQueue : IDisposable
     private readonly SeriesContextPreparer? preparer;
     private readonly ISeriesContextStore? contexts;
     private readonly IRequestTraceStore? traces;
+    private readonly INetworkStatus? network;
 
     private readonly object gate = new();
     private readonly Dictionary<TranslationJobKey, TranslationJob> jobs = new();
@@ -48,7 +49,8 @@ public sealed class TranslationQueue : IDisposable
         Func<double> random,
         SeriesContextPreparer? preparer = null,
         ISeriesContextStore? contexts = null,
-        IRequestTraceStore? traces = null)
+        IRequestTraceStore? traces = null,
+        INetworkStatus? network = null)
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.store = store ?? throw new ArgumentNullException(nameof(store));
@@ -62,6 +64,7 @@ public sealed class TranslationQueue : IDisposable
         this.preparer = preparer;
         this.contexts = contexts;
         this.traces = traces;
+        this.network = network;
         cache = new TranslationCache(store);
         workerTask = Task.Run(WorkerLoopAsync);
     }
@@ -161,7 +164,8 @@ public sealed class TranslationQueue : IDisposable
                 RaiseChanged,
                 preparer,
                 contexts,
-                traces);
+                traces,
+                network);
 
             jobs[request.Key] = job;
             activeOrder.RemoveAll(j => j.Key == request.Key);

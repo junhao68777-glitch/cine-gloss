@@ -205,7 +205,7 @@
 
 **失败与回滚：** 前台服务启动报错时先核对清单里的类型和权限。锁屏试验不通过时，先排除 Wi-Fi 掉线（设备 `dumpsys wifi`）和假服务自身出错，重做一次；仍不通过就按“执行授权”停下，向用户说明是哪台、哪种情况和假服务的记录，给出两个选项：引导用户放开省电限制，或改用第二种后台方案。
 
-**结果：** 未完成
+**结果：** 已完成（`c458315`）。平板 5（Android 13）深度休眠两批 240 秒请求正常完成；K70（Android 16 / HyperOS 3）被 `GreezeManager`（`fz_timeout=5000`，`FZ uid=10534`）冻结导致中断，用户决定接受中断、不改省电策略、不做省电引导、不换后台方案。亮屏 `Extsub` 短检查两台通过并释放唤醒锁；K70 锁屏 1 分钟不崩溃、保留 `272/572`、解锁继续完成到 `572/572`。已撤回 `busy_timeout`，改为记录 `SqliteErrorCode`/`SqliteExtendedErrorCode` 与方法名，并在意外异常时结束任务（未复现平板 5 的同毫秒异常，原因待查）。额外修改 `SqliteTranslationStore.cs`、`TranslationJob.cs`（修复静默卡死并记录诊断码）。
 
 ### 实施步骤
 
@@ -273,11 +273,11 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。现有测试失败时改实现，不改断言。
 
-**结果：** 未完成
+**结果：** 已完成（见 T02 提交）。Core 断网等待、两端网络状态来源与 Presentation 状态文案均已实现，`Core.Tests`、`Presentation.Tests` 与两端构建 0 警告通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写 `TranslationNetworkWaitTests`**，每个测试的关键断言如下。
+- [x] **步骤 1：写 `TranslationNetworkWaitTests`**，每个测试的关键断言如下。
 
 | 测试 | 关键断言 |
 | --- | --- |
@@ -293,15 +293,15 @@ public enum TranslationWait { None, Network, WiFi }
 | `Loopback_address_never_waits` | `localhost`、`127.0.0.1`、`[::1]` 在断网时都照常完成 |
 | `Waiting_time_is_not_counted_and_resume_uses_current_position` | 等待期间 `Elapsed` 不增加；等待时调用 `UpdatePosition`，恢复后第一个请求是新位置所在的批次 |
 
-- [ ] **步骤 2：实现 Core**。
+- [x] **步骤 2：实现 Core**。
   - `NetworkGate` 由网络状态、实时的 `WifiOnly` 和任务的接口地址算出 `TranslationWait`，网络或设置变化时通知。
   - 任务的每一段可中断工作（准备背景、执行批次）用一个单独的取消源，它连到任务的取消令牌，需要等待时由 `NetworkGate` 取消。取消后等在途批次都退出，再把快照的 `Wait` 设上、停表、写日志、发 `JobState` 通知；条件解除后清除并继续。
   - 只有任务自己的令牌没有取消时，才按“等待”处理被取消的批次；否则按用户停止或配置错误处理。
   - `BatchRunner` 在发出请求前记下序号；`Network` 或 `Timeout` 失败时序号变过，就把这次记录写成 `Cancelled` 并返回 `Interrupted`，不报告失败。
   - 任务到了配置检查、缓存命中检查之后才开始等待：没配置或已翻译完时，断网也立即得到结果。
-- [ ] **步骤 3：状态文案**。`TranslationPanelViewModel`、`TranslationTasksViewModel` 按 UX-TRN-21 和 UX-AND-39 显示；Wi-Fi 的写法把“等待网络”换成“等待 Wi-Fi”。各加一个测试：`Waiting_for_network_shows_amber_status`（标题、说明、`ControlButtonText == "等待网络 50%"`、`Dot == Waiting`、`StatusStyle == "warn"`、主按钮仍是“停止翻译”），`Waiting_job_changes_badge_and_row`（`BadgeText == "等待网络"`，行为“等待网络 · 50%”）。
-- [ ] **步骤 4：安卓来源**。`AndroidNetworkStatus` 用 `RegisterDefaultNetworkCallback`，处理 `OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`，判断规则见 B 节；初始值同步读一次。`TranslationServiceController` 在当前任务等待时释放唤醒锁，恢复时重新持有，服务不停。
-- [ ] **步骤 5：Windows 来源**。`WindowsNetworkStatus` 按 B 节判断；状态变化时写日志 `network.state value=none|other`。圆点 `Waiting` 用 `CgWarningBrush`，不闪烁；顶栏任务标记等待时不闪烁。
+- [x] **步骤 3：状态文案**。`TranslationPanelViewModel`、`TranslationTasksViewModel` 按 UX-TRN-21 和 UX-AND-39 显示；Wi-Fi 的写法把“等待网络”换成“等待 Wi-Fi”。各加一个测试：`Waiting_for_network_shows_amber_status`（标题、说明、`ControlButtonText == "等待网络 50%"`、`Dot == Waiting`、`StatusStyle == "warn"`、主按钮仍是“停止翻译”），`Waiting_job_changes_badge_and_row`（`BadgeText == "等待网络"`，行为“等待网络 · 50%”）。
+- [x] **步骤 4：安卓来源**。`AndroidNetworkStatus` 用 `RegisterDefaultNetworkCallback`，处理 `OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`，判断规则见 B 节；初始值同步读一次。`TranslationServiceController` 在当前任务等待时释放唤醒锁，恢复时重新持有，服务不停。
+- [x] **步骤 5：Windows 来源**。`WindowsNetworkStatus` 按 B 节判断；状态变化时写日志 `network.state value=none|other`。圆点 `Waiting` 用 `CgWarningBrush`，不闪烁；顶栏任务标记等待时不闪烁。
 - [ ] **步骤 6：检查并提交**。解决方案和安卓两种包编译 0 警告；`CineGloss.Core.Tests`、`CineGloss.Presentation.Tests` 全部通过。
 
 ## T03：设置“AI 翻译”组
@@ -372,7 +372,7 @@ public enum TranslationWait { None, Network, WiFi }
 - [ ] **步骤 3：横屏**。`SubtitleOverlay` 用 `TranslationLineView` 画译文，`UsesOnDemandButton` 为真时在原文右侧放“译”按钮，两行原文时垂直居中，按钮不改变原文的居中位置。点击按 B 节优先级处理。
 - [ ] **步骤 4：竖屏列表**。当前行用 `CurrentListLine`，其他行照旧只列原文；点译文行或“译”按钮不跳句、不查词。画面上的竖屏字幕仍只显示原文。
 - [ ] **步骤 5：字幕组设置**：加“译文字号”“原文模式下的译文”（模糊遮挡 / 按需显示，说明用安卓的写法）、“手动暂停时自动显示译文”，顺序和说明照原型。
-- [ ] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
+- [x] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
 
 ## T05：“翻译”页
 

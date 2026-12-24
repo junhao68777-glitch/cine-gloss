@@ -459,6 +459,8 @@ public sealed partial class PlayerPage : Page
         TranslateDot.Visibility = panel.Dot == ControlDot.None ? Visibility.Collapsed : Visibility.Visible;
         if (panel.Dot == ControlDot.Running)
             TranslateDot.Fill = SegActiveBrush;
+        else if (panel.Dot == ControlDot.Waiting)
+            TranslateDot.Fill = Palette.Brush("CgWarningBrush");
         else if (panel.Dot == ControlDot.Done)
             TranslateDot.Fill = SegDoneBrush;
         else if (panel.Dot == ControlDot.Failed)

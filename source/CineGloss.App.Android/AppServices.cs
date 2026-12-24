@@ -125,6 +125,7 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IClock>(),
                 services.GetRequiredService<IAppLog>(),
                 services.GetRequiredService<IRequestTraceStore>()))
+            .AddSingleton<INetworkStatus>(_ => new AndroidNetworkStatus(global::Android.App.Application.Context))
             .AddSingleton(services => new TranslationQueue(
                 services.GetRequiredService<IChatTransport>(),
                 services.GetRequiredService<ITranslationStore>(),
@@ -137,7 +138,8 @@ internal sealed class AppServices : IDisposable
                 () => Random.Shared.NextDouble(),
                 services.GetRequiredService<SeriesContextPreparer>(),
                 services.GetRequiredService<ISeriesContextStore>(),
-                services.GetRequiredService<IRequestTraceStore>()))
+                services.GetRequiredService<IRequestTraceStore>(),
+                services.GetRequiredService<INetworkStatus>()))
             .AddSingleton(services => new TranslationServiceController(
                 global::Android.App.Application.Context,
                 services.GetRequiredService<TranslationQueue>(),

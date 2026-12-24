@@ -1,3 +1,4 @@
+using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation;
 using CineGloss.Core.Translation.Chat;
@@ -88,5 +89,35 @@ public sealed class TranslationTasksViewModelTests
 
         Assert.Equal("翻译中 · 0%", vm.Items[0].StatusText);
         Assert.Equal("排队中", vm.Items[1].StatusText);
+    }
+
+    [Fact]
+    public async Task Waiting_job_changes_badge_and_row()
+    {
+        var settings = new MemorySettings();
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var store = new MemoryTranslationStore();
+        var network = new FakeNetworkStatus(NetworkConnection.None);
+        using var queue = new TranslationQueue(new FakeChatTransport(), store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5, network: network);
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher());
+
+        var key = queue.CurrentCacheKey("h1", "")!;
+        var rev = store.CreateBuilding("h1", "fp", key, null, 2, DateTimeOffset.UnixEpoch, null);
+        store.SaveResults(rev.Id, [new CueResult(0, "一", [])]);
+
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) =>
+        {
+            if (vm.BadgeText == "等待网络")
+                ready.TrySetResult();
+        };
+
+        queue.Start(new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "h1", 0, false));
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("等待网络", vm.BadgeText);
+        Assert.False(vm.IsRunning);
+        Assert.Equal("等待网络 · 50%", Assert.Single(vm.Items).StatusText);
     }
 }

@@ -52,7 +52,7 @@ internal sealed class TranslationServiceController : IDisposable
                 return;
             var active = queue.ActiveJobs;
             hasActive = active.Count > 0;
-            holdWakeLock = hasActive;
+            holdWakeLock = active.Any(job => job.Wait == TranslationWait.None);
             title = active.FirstOrDefault()?.Title;
             start = hasActive && !serviceRunning;
             stop = !hasActive && serviceRunning;

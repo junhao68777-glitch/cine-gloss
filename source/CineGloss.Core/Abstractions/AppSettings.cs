@@ -63,6 +63,7 @@ public sealed record TranslationSettings
     public int ContextCues { get; init; } = 10;
     public bool WebSearch { get; init; }
     public bool WebSearchConsented { get; init; }
+    public bool WifiOnly { get; init; }
 }
 
 public sealed record LookupSettings
