@@ -8,6 +8,7 @@ using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Playback.Probe;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
+using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Updates;
 using CineGloss.App.Android.Translation;
 using CineGloss.Core.Abstractions;
@@ -265,6 +266,14 @@ internal sealed class AppServices : IDisposable
             })
             .AddSingleton<MetadataService>()
             .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
+            .AddSingleton(services =>
+            {
+                var handler = TmdbMetadataProvider.CreateHandler();
+#if CINEGLOSS_SELFTEST
+                handler = SelfTest.TmdbSelfTest.WrapHandler(handler, services.GetRequiredService<ISecretStore>());
+#endif
+                return new RemoteThumbnails(global::Android.App.Application.Context, handler);
+            })
             .AddTransient<TmdbSettingsViewModel>()
             .AddSingleton<ILibraryService>(services => new LibraryService(
                 services.GetRequiredService<ILibraryRepository>(),
@@ -313,6 +322,9 @@ internal sealed class AppServices : IDisposable
         Get<IWatchHistoryRepository>(), Get<LibraryImages>(), Get<Func<string, VideoTranslationStatus>>(),
         Get<IMediaAvailability>(), Get<MediaServerStates>(),
         path => Get<LocalGrantStates>().Check(path) == AvailabilityKind.Available);
+
+    public RematchViewModel CreateRematch(long id, MediaKind kind, string query) =>
+        new(id, kind, query, Get<IMetadataService>());
     public Task OpenTranslationAsync(Activity activity, string mediaId, string? trackId, Action<string> showMessage,
         Action? openLibrarySettings = null)
     {

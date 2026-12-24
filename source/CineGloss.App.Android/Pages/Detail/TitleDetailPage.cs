@@ -17,6 +17,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private readonly BitmapLoader images;
     private readonly Action<string, bool> play;
     private readonly Action<string, string?> openTranslation;
+    private readonly Action<long, MediaKind, string> openRematch;
     private readonly LinearLayout content;
     private DotLabel? statusPill;
     private readonly List<(string MediaId, View Card)> episodeBindings = [];
@@ -26,12 +27,14 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private bool tablet;
 
     public TitleDetailPage(Context context, TitleDetailViewModel model, BitmapLoader images,
-        Action<string, bool> play, Action<string, string?> openTranslation) : base(context)
+        Action<string, bool> play, Action<string, string?> openTranslation,
+        Action<long, MediaKind, string> openRematch) : base(context)
     {
         this.model = model;
         this.images = images;
         this.play = play;
         this.openTranslation = openTranslation;
+        this.openRematch = openRematch;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         FillViewport = true;
         VerticalScrollBarEnabled = false;
@@ -129,6 +132,12 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         if (model.Kind == MediaKind.Tv && model.Exists)
             AddEpisodes(body);
         AddSources(body);
+        if (model.UsesTmdb && string.IsNullOrWhiteSpace(model.ServerMetadataNote))
+        {
+            AddSpaced(body, ControlHelpers.Text(Context!,
+                "片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）",
+                TextRole.FaintCaption), Dimens.Space16);
+        }
         if (scrollPosition > 0)
             Post(() => ScrollTo(0, scrollPosition));
     }
@@ -190,6 +199,12 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         };
         statusPill = status;
         actions.AddView(status);
+        if (string.IsNullOrWhiteSpace(model.ServerMetadataNote))
+        {
+            var rematch = new PillButton(context) { Label = model.RematchLabel, Tone = ButtonTone.Secondary };
+            rematch.Click += (_, _) => openRematch(model.TitleId, model.Kind, model.OriginalTitle ?? model.Title);
+            actions.AddView(rematch);
+        }
         AddSpaced(copy, actions, tablet ? Dimens.Space16 : Dimens.Space10);
         if (!string.IsNullOrWhiteSpace(model.ServerMetadataNote))
             AddSpaced(copy, ControlHelpers.Text(context, model.ServerMetadataNote, TextRole.FaintCaption), Dimens.Space10);

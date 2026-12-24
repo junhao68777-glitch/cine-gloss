@@ -352,9 +352,7 @@ public sealed class TmdbSettingsViewModel(ISecretStore secrets, IMetadataService
 
   `TmdbMetadataProvider` 加 `public static HttpMessageHandler CreateHandler()`，内容为 Windows 现在的 `SocketsHttpHandler` 参数，两端共用。
 
-**失败与回滚：** 修复后重跑本任务检查。
-
-**结果：** 未完成
+**结果：** 完成（`d148f45`）。抽出 `TmdbSettingsViewModel` 并接线安卓 TMDB 与“影视资料”设置界面；解决方案、安卓正式包和自检包 0 警告，`TmdbSettingsViewModelTests`、`LibrarySettingsViewModelTests`（12 项）及 `MetadataServiceTests`（10 项）通过。
 
 ### 实施步骤
 
@@ -402,15 +400,15 @@ internal interface IOverlayPage { void LayoutFor(bool tablet, int availableHeigh
 
 ### 实施步骤
 
-- [ ] **步骤 1：共用外框**。把 `ConnectServerPage` 的标题栏、滚动区、手机满页和平板 520 宽对话框、键盘避让提取成 `OverlayPanel`，尺寸不变；`PageHost` 的返回键、切换页面时关闭、键盘调整都改走 `IOverlayPage`。
-- [ ] **步骤 2：`RematchPage`**。
+- [x] **步骤 1：共用外框**。把 `ConnectServerPage` 的标题栏、滚动区、手机满页和平板 520 宽对话框、键盘避让提取成 `OverlayPanel`，尺寸不变；`PageHost` 的返回键、切换页面时关闭、键盘调整都改走 `IOverlayPage`。
+- [x] **步骤 2：`RematchPage`**。
   - 输入框预填当前片名，提示文字“输入片名搜索 TMDB”，键盘动作键为搜索；打开后自动搜一次，再次搜索时取消上一次。
   - 结果行：缩略图 46×69、圆角 8，片名，“年份 · 电影或电视剧”。没有缩略图或取不到时留占位底色。
   - 状态文字用 `StatusText`；没有 Key 时下面加按钮“去设置”，点了关闭并打开设置 → 媒体库。选中失败时保留结果，状态文字写在列表上面。
   - 点一行后整个列表不可点，成功就关闭、刷新详情页并提示“已更新资料”。关闭页面时取消搜索和缩略图；已经开始的更新照常完成。
-- [ ] **步骤 3：缩略图**。`RemoteThumbnails` 用 `TmdbMetadataProvider.CreateHandler()` 取图，后台解码，最多 4 个同时请求，单张超过 1 MB 丢弃；请求不带 Key，不写日志。
-- [ ] **步骤 4：详情页**。`ServerMetadataNote` 为空时，在翻译状态按钮后面加次要按钮，文字用 `RematchLabel`。`UsesTmdb` 且 `ServerMetadataNote` 为空时，页面最下面加小字“片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）”。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；`RematchViewModelTests` 通过。
+- [x] **步骤 3：缩略图**。`RemoteThumbnails` 用 `TmdbMetadataProvider.CreateHandler()` 取图，后台解码，最多 4 个同时请求，单张超过 1 MB 丢弃；请求不带 Key，不写日志。
+- [x] **步骤 4：详情页**。`ServerMetadataNote` 为空时，在翻译状态按钮后面加次要按钮，文字用 `RematchLabel`。`UsesTmdb` 且 `ServerMetadataNote` 为空时，页面最下面加小字“片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）”。
+- [x] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；`RematchViewModelTests` 通过。
 
 ## T05：集成检查与文档登记
 
