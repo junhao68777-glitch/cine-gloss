@@ -152,7 +152,18 @@ internal sealed class AppServices : IDisposable
                 global::Android.App.Application.Context,
                 services.GetRequiredService<TranslationQueue>(),
                 services.GetRequiredService<IAppLog>()))
-            .AddSingleton<TranslationTasksViewModel>()
+            .AddSingleton(services => new TranslationTasksViewModel(
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<IUiDispatcher>(),
+                job => VideoNameText.For(services.GetRequiredService<IMediaItemRepository>().Find(job.MediaId), job.Title)))
+            .AddSingleton(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
+                var cache = new TranslationStatusCache(queue, id => queue.StatusOf(id, choices.Find(id)?.TrackId));
+                services.GetRequiredService<ISettingsStore>().Changed += (_, _) => cache.Clear();
+                return cache;
+            })
             .AddTransient<TranslationSettingsViewModel>()
             .AddSingleton<ISubtitleSourceFactory>(_ =>
                 new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
@@ -204,8 +215,8 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备"))
             .AddTransient<ConnectServerViewModel>()
             .AddSingleton(new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
-            .AddSingleton<Func<string, VideoTranslationStatus>>(_ => path =>
-                new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, false))
+            .AddSingleton<Func<string, VideoTranslationStatus>>(services =>
+                id => services.GetRequiredService<TranslationStatusCache>().Of(id))
             .AddSingleton(TimeZoneInfo.Local)
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
                 services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
@@ -214,9 +225,12 @@ internal sealed class AppServices : IDisposable
             {
                 var images = services.GetRequiredService<LibraryImages>();
                 var items = services.GetRequiredService<IMediaItemRepository>();
+                var statuses = services.GetRequiredService<TranslationStatusCache>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(), services.GetRequiredService<IMediaAvailability>(),
-                    TimeZoneInfo.Local, frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
+                    TimeZoneInfo.Local,
+                    translationStatus: id => TranslationText.VideoStatus(statuses.Of(id)),
+                    frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     states: services.GetRequiredService<MediaServerStates>(), clock: services.GetRequiredService<IClock>());
             })
             .AddSingleton<ScanIndicatorViewModel>()

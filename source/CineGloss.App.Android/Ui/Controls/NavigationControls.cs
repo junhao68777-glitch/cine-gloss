@@ -130,7 +130,10 @@ public sealed class TopNav : LinearLayout
 
     public void SetStatus(View status)
     {
-        AddView(status, IndexOfChild(settings), new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        AddView(status, IndexOfChild(settings), new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        {
+            LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
+        });
     }
 
     public void SetItems(IReadOnlyList<string> labels, int selectedIndex)

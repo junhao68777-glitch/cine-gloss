@@ -9,13 +9,23 @@ namespace CineGloss.App.Android.Ui.Controls;
 
 internal sealed class DotLabel : LinearLayout
 {
+    private readonly View dot;
+    private readonly TextView label;
+
     public DotLabel(Context context, string text, AndroidColor dotColor, TextRole role) : base(context)
     {
         SetGravity(GravityFlags.CenterVertical);
         var size = Dimens.Dp(context, Dimens.StatusDot);
-        AddView(new View(context) { Background = ControlHelpers.Shape(context, dotColor, Dimens.PillRadius) },
-            new LayoutParams(size, size) { RightMargin = size });
-        AddView(ControlHelpers.Text(context, text, role), new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+        dot = new View(context) { Background = ControlHelpers.Shape(context, dotColor, Dimens.PillRadius) };
+        AddView(dot, new LayoutParams(size, size) { RightMargin = size });
+        label = ControlHelpers.Text(context, text, role);
+        AddView(label, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+    }
+
+    public void Update(string text, AndroidColor dotColor)
+    {
+        label.Text = text;
+        dot.Background = ControlHelpers.Shape(Context!, dotColor, Dimens.PillRadius);
     }
 
     public void SetPill()

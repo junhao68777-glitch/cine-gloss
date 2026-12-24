@@ -392,7 +392,7 @@ Assert.Null(TranslationNotices.Result(stopped, "x"));
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`806106f`）。安卓双包 0 警告。
 
 ### 实施步骤
 
@@ -432,12 +432,12 @@ Assert.Null(TranslationNotices.Result(stopped, "x"));
 
 ### 实施步骤
 
-- [ ] **步骤 1：状态缓存**。`TranslationStatusCacheTests`：`Queue_change_only_recomputes_that_video`（两个视频各算一次后，其中一个收到队列事件，再查时只有它重算）；`Change_during_compute_is_not_cached`（计算途中收到该视频的事件，结果不留在缓存里）。`AppServices` 用它提供 `Func<string, VideoTranslationStatus>`，并给 `RecentViewModel` 传翻译状态；`ISettingsStore.Changed` 和 `MainActivity.OnStart` 时调用 `Clear()`。
-- [ ] **步骤 2：任务名**。给 `TranslationTasksViewModel` 加测试 `Uses_the_supplied_video_name`，再加可选参数；安卓传 `VideoNameText`。
-- [ ] **步骤 3：页面刷新**。`PageHost` 订阅队列，用 `ReloadThrottle` 每秒最多一次调用当前页的 `RefreshStatus()`，规则见 B 节“浏览页”。各页重新取数据后只更新徽标和状态文字；条目集合变了才改走 `Reload()`。最近观看补上“部分翻译”的徽标；第二行的状态文字已由共享代码拼好。
-- [ ] **步骤 4：任务标记和浮层**。标记进行中时蓝点闪烁，等待为琥珀点，排队为灰点。浮层点外面或按返回关闭，进度条只增不退，任务都结束时自动关闭；点一行先关浮层再打开。没有任务时标记隐藏。
-- [ ] **步骤 5：详情页**。翻译状态胶囊改为按钮，打开主按钮对应的那个文件；服务器离线或没有可播放的文件时不可点。
-- [ ] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
+- [x] **步骤 1：状态缓存**。`TranslationStatusCacheTests`：`Queue_change_only_recomputes_that_video`（两个视频各算一次后，其中一个收到队列事件，再查时只有它重算）；`Change_during_compute_is_not_cached`（计算途中收到该视频的事件，结果不留在缓存里）。`AppServices` 用它提供 `Func<string, VideoTranslationStatus>`，并给 `RecentViewModel` 传翻译状态；`ISettingsStore.Changed` 和 `MainActivity.OnStart` 时调用 `Clear()`。
+- [x] **步骤 2：任务名**。给 `TranslationTasksViewModel` 加测试 `Uses_the_supplied_video_name`，再加可选参数；安卓传 `VideoNameText`。
+- [x] **步骤 3：页面刷新**。`PageHost` 订阅队列，用 `ReloadThrottle` 每秒最多一次调用当前页的 `RefreshStatus()`，规则见 B 节“浏览页”。各页重新取数据后只更新徽标和状态文字；条目集合变了才改走 `Reload()`。最近观看补上“部分翻译”的徽标；第二行的状态文字已由共享代码拼好。
+- [x] **步骤 4：任务标记和浮层**。标记进行中时蓝点闪烁，等待为琥珀点，排队为灰点。浮层点外面或按返回关闭，进度条只增不退，任务都结束时自动关闭；点一行先关浮层再打开。没有任务时标记隐藏。
+- [x] **步骤 5：详情页**。翻译状态胶囊改为按钮，打开主按钮对应的那个文件；服务器离线或没有可播放的文件时不可点。
+- [x] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
 
 ## T07：集成检查与文档登记
 
