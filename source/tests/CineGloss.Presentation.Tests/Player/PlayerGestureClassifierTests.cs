@@ -58,9 +58,11 @@ public sealed class PlayerGestureClassifierTests
 
     [Theory]
     [InlineData(100, PlayerGestureKind.DoubleTapLeft)]
+    [InlineData(200, PlayerGestureKind.DoubleTapCenter)]
     [InlineData(400, PlayerGestureKind.DoubleTapCenter)]
+    [InlineData(600, PlayerGestureKind.DoubleTapCenter)]
     [InlineData(700, PlayerGestureKind.DoubleTapRight)]
-    public void Double_tap_thirds(int x, PlayerGestureKind kind)
+    public void Double_tap_zones(int x, PlayerGestureKind kind)
     {
         classifier.Down(x, 200, 0);
         classifier.Up(x, 200, 5);

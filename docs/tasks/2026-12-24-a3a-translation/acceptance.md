@@ -8,7 +8,7 @@
 - 解决方案：`dotnet build source/CineGloss.slnx -c Release -p:DepsDir=...` 0 警告 0 错误。
 - 单元测试：`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 共 1508 项：1500 通过、0 失败、8 跳过（需外部夹具）。
   - 含 `TranslationQueueTests` 新增 2 项（`StopAll`、`SaveResults` 异常释放任务）、`TranslationNetworkWaitTests` 11 项、`TranslationPanelViewModelTests` / `TranslationTasksViewModelTests` 等待态 2 项、`PlayerSubtitlesTranslationTests` 新增 2 项。
-- 安卓包：自检包与正式包（`CineGloss.App.Android.csproj`）均 0 警告 0 错误。
+- 安卓包：自检包与正式包（`CineGloss.App.Android.csproj`）均 0 警告 0 错误（注意正式包必须使用独立的 `--artifacts-path tmp/a3a/official`，不可与自检包共用 `obj/`，否则会触发 `Compressed assembly` 启动中止）。
 
 ## 2. 真机集成验证（红米 K70、小米平板 5）
 
@@ -40,7 +40,10 @@
 
 ## 4. 未验证项与用户检查
 
-- **合并前必查 1**：在一台安卓设备正式包里填入真实 API Key，完整翻译一集并观看几分钟，确认译文显示、模糊/点开手感与“翻译”页操作顺手。
-- **合并前必查 2**：在后台启动 Windows 假服务翻译时，按提示拔掉电脑网线 1 分钟再插回，核对日志 `translation.wait` 依次为 `network`、`none` 且 0 失败完成；完成后清除测试 Key 并删除临时防火墙规则 `CineGloss Slow-Chat test`。
+- **合并前必查 1（已通过 + 3 项反馈已修）**：用户使用真实 API Key 完成体验并反馈“没太大问题”，同时提出 3 处小问题并已在本分支修复、干净重编正式包并覆盖安装两台设备实机验证：
+  1. 双击左右侧区域由 `1/3 - 1/3 - 1/3` 调整为 **左 20% / 中 60% / 右 20%**（`PlayerGestureClassifier` + `PlayerGestureClassifierTests` 537/537 通过）。
+  2. 双击暂停、上一句、下一句（含双击快退/快进）不再唤出隐藏的控制栏；控制栏本来可见时仅重置自动隐藏计时。
+  3. 修复竖屏打开影片时横屏控制栏叠在“正在打开…”上闪现的问题（竖屏或打开中直接取消动画并隐藏 `landscapeControls` 与 `bottomShade`），已实机截图确认（`k70-open-fix.png`）。
+- **合并前必查 2（待用户操作）**：在后台启动 Windows 假服务翻译时，拔掉电脑网线 1 分钟再插回，核对日志 `translation.wait` 依次为 `network`、`none` 且 0 失败完成；完成后清除测试 Key 并删除临时防火墙规则 `CineGloss Slow-Chat test`。
 - **合并后检查**：在另一台设备上看一段双语字幕，确认字号与行距观感合适。
 - **本轮未逐项截图复测**：`http401` 测试连接错误文案（`Slow-Chat` 切换期间恰逢前一次 `ok` 返回）、按需“译”按钮实机点击录像、20 次连续点词统计（A2b 已通过）。

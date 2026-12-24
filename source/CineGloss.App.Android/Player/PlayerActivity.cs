@@ -165,7 +165,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         subtitleOverlay = new SubtitleOverlay(this, isTablet);
         video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
         wordTapResolver = new WordTapResolver(VisibleWordViews, Dp(12));
-        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
+        gestures = new GestureLayer(this, model, timers, ToggleControls, () => TogglePlay(showControls: false), ShowSeekPreview, ShowLevel,
             OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump,
             (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
             (word, time) => OpenWord(word, time),
@@ -329,6 +329,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             UpdateBufferingSpinner(false);
             openingView.Show();
             hideTimer.Stop();
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Visibility = ViewStates.Gone;
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Visibility = ViewStates.Gone;
             SetControlsVisible(true);
         }
         else
@@ -449,6 +453,15 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         video.Landscape = landscape;
         video.LayoutParameters = new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1 : 0);
         portraitControls.Visibility = landscape ? ViewStates.Gone : ViewStates.Visible;
+        if (!landscape)
+        {
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Alpha = 0;
+            landscapeControls.Visibility = ViewStates.Gone;
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Alpha = 0;
+            bottomShade.Visibility = ViewStates.Gone;
+        }
         if (Window?.InsetsController is { } bars)
         {
             bars.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
@@ -632,8 +645,20 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         controlsVisible = visible;
         ShowOverlay(top, visible);
         ShowOverlay(topShade, visible);
-        ShowOverlay(bottomShade, visible && landscape);
-        ShowOverlay(landscapeControls, visible && landscape);
+        if (landscape && !opening)
+        {
+            ShowOverlay(bottomShade, visible);
+            ShowOverlay(landscapeControls, visible);
+        }
+        else
+        {
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Alpha = 0;
+            bottomShade.Visibility = ViewStates.Gone;
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Alpha = 0;
+            landscapeControls.Visibility = ViewStates.Gone;
+        }
         UpdateSubtitleOverlay(animate: true);
         UpdateSubtitleStatus();
     }
@@ -677,7 +702,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void OnCueJumped()
     {
-        ShowControls();
+        if (controlsVisible)
+            ShowControls();
         if (!landscape)
             portraitList.FollowCurrent(animate: true);
         else if (model?.IsSidePanelOpen == true)
@@ -698,11 +724,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         else
         {
             model.Handle(new InputCommand(right ? InputAction.SeekForward : InputAction.SeekBack, Amount: 10));
-            ShowControls();
+            if (controlsVisible)
+                ShowControls();
         }
     }
 
-    public void TogglePlay()
+    public void TogglePlay(bool showControls = true)
     {
         if (opening || model is not { ConnectionPhase: ReconnectPhase.Connected } current)
             return;
@@ -719,7 +746,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             current.Handle(new InputCommand(InputAction.TogglePlay));
         }
-        ShowControls();
+        if (showControls && controlsVisible)
+            ShowControls();
     }
 
     public PillButton NewSpeedButton(bool above)

@@ -51,8 +51,8 @@ public sealed class PlayerGestureClassifier(PlayerGestureOptions options)
             DistanceSquared(x - first.X, y - first.Y) <= options.DoubleTapSlopDp * options.DoubleTapSlopDp)
         {
             pendingTap = null;
-            var doubleTap = x < width / 3 ? PlayerGestureKind.DoubleTapLeft
-                : x < width * 2 / 3 ? PlayerGestureKind.DoubleTapCenter : PlayerGestureKind.DoubleTapRight;
+            var doubleTap = x < width * 0.2 ? PlayerGestureKind.DoubleTapLeft
+                : x <= width * 0.8 ? PlayerGestureKind.DoubleTapCenter : PlayerGestureKind.DoubleTapRight;
             result = [.. gestures, new(doubleTap, true)];
         }
         else
