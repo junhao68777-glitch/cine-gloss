@@ -170,7 +170,10 @@ public sealed class TranslationQueueTests
             var first = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false);
             var second = new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(10), "hash2", 0, false);
             queue.Start(first);
-            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
+            var deadline = DateTime.UtcNow.AddMilliseconds(2000);
+            while (transport.Requests.Count == 0 && DateTime.UtcNow < deadline)
+                await Task.Delay(5, TestContext.Current.CancellationToken);
+            Assert.Single(transport.Requests);
             queue.Start(second);
             Assert.Equal(JobState.Queued, queue.Snapshot(second.Key)?.State);
 
