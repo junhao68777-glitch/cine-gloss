@@ -1,7 +1,7 @@
 # 开发路线图
 
 用途：两端共用的入口：Windows 和安卓各有哪些里程碑，以及每个任务的开发流程。各里程碑的任务、验收、需求覆盖和风险见 [roadmap-windows.md](roadmap-windows.md)、[roadmap-android.md](roadmap-android.md)；不写需求理由（见 [requirements.md](../requirements/requirements.md)）、界面（见 [product-design/](../product-design/product-design.md)）和技术方案（见 [architecture/](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23（合并改为 squash，并区分自动合并和检查后合并）。
+更新：2026-12-24（安卓的需求覆盖和风险移到 roadmap-android-coverage.md）。
 
 ## 1. 里程碑
 
@@ -24,7 +24,7 @@
 
 ### 1.2 安卓（A0～A6）
 
-任务和验收见 [roadmap-android.md](roadmap-android.md)。
+任务和验收见 [roadmap-android.md](roadmap-android.md)，需求覆盖和风险见 [roadmap-android-coverage.md](roadmap-android-coverage.md)。
 
 | 里程碑 | 目标 | 做完后能做什么 |
 | --- | --- | --- |

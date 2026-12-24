@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
-用途：安卓首发版里程碑 A0～A6 的任务、验收标准、需求覆盖、风险与预案；里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23，v1.4（A2 拆成两份计划，先补 A1 留下的断线重连实测和打开提示；相关设置提前到 A2；ASS 原样模式只再试一次。更早的版本见 git 历史）。
+用途：安卓首发版里程碑 A0～A6 的任务和验收标准；需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-24，v1.5（A3 拆成两份计划，后台试验提到最前，加断网等待；需求覆盖和风险移到 roadmap-android-coverage.md。更早的版本见 git 历史）。
 
 ## 1. 任务
 
@@ -77,14 +77,29 @@ A2b：
 
 ### A3 翻译
 
+写计划前先补原型，由用户确认：“翻译”页的模型和思考强度、四格数字、剧集背景、批次展开、失败和等待网络状态、“更多”菜单；设置“AI 翻译”组的全部项，包括输入 Key 和测试连接。
+
+A3 分两份计划依次执行：A3a 能翻译（前五个任务），做完由用户在设备上输入 Key、完整翻译一集并看一段，确认译文显示和“翻译”页；A3b 过程、后台和浏览页（其余任务），做完由用户检查通知和耗电。翻译规则已由共享代码的测试覆盖，安卓上只测接入和设备行为。技术方案见 [architecture-android-translation.md](../architecture/architecture-android-translation.md)。
+
+A3a：
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| a3/ai-settings | 设置“AI 翻译”组：接口、Key、模型、思考强度、批次、测试连接、剧集背景联网搜索开关 | TRN-01；Key 在设置文件、数据库、日志里都搜不到，也不进系统备份（TRN-02） |
-| a3/translation-display | 双语和只显示译文；模糊遮挡和按需显示；手动暂停时自动显示译文；字幕组里和译文有关的设置；释义卡里的本句释义（UX-AND-22、UX-AND-34、UX-AND-35、SUB-02、SUB-07、DIC-07） | 点模糊译文变清楚，换句后恢复；横屏和竖屏一致 |
-| a3/translate-panel | 横屏和竖屏的“翻译”页：开始、停止、继续、重新翻译、字幕轨、参考译文、批次列表、“请求与回复”、导出（UX-AND-18、UX-TRN-01～UX-TRN-20） | TRN-09、TRN-13、TRN-14、TRN-16、TRN-22～TRN-24 |
-| a3/background-translation | 后台继续翻译、通知和停止按钮、通知权限、只在 Wi-Fi 下翻译、浏览页的任务标记（UX-AND-37～UX-AND-39） | AND-05 在两台设备上锁屏 10 分钟通过；AND-07 的翻译部分；从最近任务里划掉后不再发请求 |
+| a3/background-spike | 把共享翻译队列接入安卓，用前台服务运行；假 AI 服务脚本，每批耗时可调（architecture-android-translation.md 第 1、2、6 节） | 两台设备各做一次：模拟深度休眠，以及拔掉数据线真实锁屏 10 分钟，假服务的记录里请求没有中断。结论写进架构文档；有一台不通过就停下来，和用户定办法后再继续 |
+| a3/network-wait | 断网暂停和恢复，两端一起改（TRN-25、[architecture-translation-network.md](../architecture/architecture-translation-network.md)、UX-TRN-21） | TRN-25 在两台设备和 Windows 上各走一遍；规则有测试；Windows 现有的翻译测试全部通过 |
+| a3/ai-settings | 设置“AI 翻译”组：接口、Key、模型、思考强度、上下文长度和最大输出、批次、测试连接、剧集背景联网搜索、只在 Wi-Fi 下翻译、请求记录大小 | TRN-01、TRN-20、TRN-21；Key 在设置文件、数据库、日志里都搜不到，也不进系统备份（TRN-02） |
+| a3/translation-display | 双语和只显示译文；模糊遮挡和按需显示；手动暂停时自动显示译文；字幕组里和译文有关的设置；释义卡里的本句释义（UX-AND-22、UX-AND-34、UX-AND-35、SUB-02、SUB-07、DIC-07、TRN-17） | 点模糊译文变清楚，换句后恢复；横屏和竖屏一致；锁屏引起的暂停不会显示译文 |
+| a3/translate-panel | 横屏和竖屏的“翻译”页：开始、停止、继续、重新翻译、字幕轨、参考译文、模型和思考强度、剧集背景和首次搜索确认、批次列表、后台任务（UX-AND-18、UX-TRN-01～UX-TRN-08、UX-TRN-10～UX-TRN-12） | TRN-08、TRN-10、TRN-13、TRN-14、TRN-16、TRN-18、TRN-23、TRN-24 |
 
-A3 收尾时，用户在手机上完整翻译一集并看完一段，检查整条流程和耗电。翻译规则已由共享代码的测试覆盖，不在安卓上重复测。
+A3b：
+
+| 任务 | 内容 | 验收 |
+| --- | --- | --- |
+| a3/batch-detail | 批次展开后的步骤、耗时、失败记录和“重试此批”（UX-TRN-09） | TRN-09；假服务制造一批失败时能看出是哪一批和原因，重试后成功 |
+| a3/request-trace | “请求与回复”页（UX-AND-18、UX-TRN-14～UX-TRN-20） | TRN-22 中断网查看和搜不到 Key 的部分；手机、平板横竖屏和参考图一致 |
+| a3/export | 导出双语 srt 和 ass（UX-AND-55） | TRN-11；导出的文件能在电脑的播放器里正常显示 |
+| a3/notification | 通知和停止按钮、通知权限、结果通知、等待 Wi-Fi、从通知打开、系统时限、从最近任务划掉（UX-AND-37～UX-AND-39、UX-AND-53、UX-AND-54） | AND-05 全部；AND-07 的翻译部分；拒绝通知权限后照常翻译；模拟到达后台时限时不崩溃，译文保留 |
+| a3/browse-status | 海报、首页、详情页、最近观看的翻译状态和浏览页的任务标记（UX-AND-01、UX-AND-04、UX-TRN-13、UX-BRW-08） | 翻译中、部分翻译和已翻译的视频在四处状态一致；点任务标记里的任务按 UX-AND-53 打开 |
 
 ### A4 本机文件
 
@@ -102,7 +117,7 @@ A3 收尾时，用户在手机上完整翻译一集并看完一段，检查整�
 | a5/home-detail | 详情页的其余部分：演员、资料、文件（UX-AND-05） | 手机和平板截图与产品设计一致 |
 | a5/search-recent | 搜索（UX-AND-40）、最近观看的删除和清空、扫描标记的浮层 | 按片名和文件名都能搜到；PLY-10 |
 | a5/tablet | 平板浏览页的横竖屏布局、顶部导航（UX-AND-02） | 平板 5 横竖切换时停留在原来的位置 |
-| a5/settings | 余下的设置项：通用、缓存管理、关于和许可证、减少动画（产品设计第 3 节、TRN-15） | 每一项改动后生效，重启后保留 |
+| a5/settings | 余下的设置项：通用、缓存管理、关于和许可证、减少动画（产品设计第 3 节、TRN-15） | 每一项改动后生效，重启后保留；删除一集的译文后，它的请求记录也不存在（TRN-22） |
 
 ### A6 发布
 
@@ -111,32 +126,3 @@ A3 收尾时，用户在手机上完整翻译一集并看完一段，检查整�
 | a6/release-pipeline | 用 A1 的发布密钥签名、安装包、随包许可文件、安卓专用的 tag 和发布流程；安装包减小体积；更新日志。规则写进 [architecture-release.md](../architecture/architecture-release.md) | 推测试 tag 生成预发布；签名密钥不进仓库和日志；Windows 旧版检查更新、README 的“最新版本”和下载链接都仍指向 Windows 版 |
 | a6/update-check | 启动后检查新版本并提示，由用户下载安装（AND-08） | 从上一个测试版覆盖安装，设置、译文、观看记录都在；安卓版不把 Windows 的发布当成新版本 |
 | a6/v1-release | 逐条验收 AND-01～AND-09、用户检查、README 加安卓版说明、发布 | 所有“必须”项有结果；发布按 [roadmap.md](roadmap.md) 2.6 节确认 |
-
-## 2. 需求覆盖
-
-| 需求 | 里程碑 |
-| --- | --- |
-| PLY-01、PLY-02、PLY-04、PLY-05、PLY-09～PLY-11，SRC-01，AND-04 | A1（PLY-01、PLY-02、PLY-04、PLY-09 的技术结论在 A0） |
-| PLY-06、PLY-07，SUB-01、SUB-03、SUB-04、SUB-08～SUB-10，DIC-01～DIC-05，NFR-03，AND-02、AND-03、AND-09 | A2（AND-03 的横竖切换在 A1） |
-| SUB-02、SUB-07，DIC-07，TRN-01～TRN-11、TRN-13、TRN-14、TRN-16～TRN-24，AND-05 | A3（TRN-02 的密钥存储在 A1） |
-| AND-07 | A1（播放）、A3（翻译） |
-| LIB-01～LIB-04，AND-06 | A4 |
-| TRN-15 | A5 |
-| AND-01 | 每个界面任务都遵守，A6 走完整流程 |
-| AND-08，C-01、C-04 | A6（A0 选定的组件当时就要核对许可证） |
-| NFR-01、NFR-04、NFR-07、SUB-05、LIB-05 | 全程：由共享项目保证，安卓宿主不重复实现 |
-| NFR-02、NFR-06 | NFR-02 在 A1 实测并记录；NFR-06 每个界面任务都遵守 |
-
-首发不做：WebDAV（SRC-02）、电视版，以及 Windows 版也没有做的 TRN-12、SUB-06、DIC-06、SYN-01。PLY-03、PLY-08、INP-02、INP-03、INP-05、SRC-03 不适用；INP-01、INP-04 由 AND-01 代替，NFR-05、NFR-08、NFR-09 由 AND-08 代替。理由见 [requirements-android.md](../requirements/requirements-android.md) 第 2、3 节。
-
-## 3. 主要风险与预案
-
-| 风险 | 预案 |
-| --- | --- |
-| 边播边读字幕的闪退查不出原因，或 Media3 也会出现 | 播放中暂不读取，改为打开前先读完并显示进度；这会违反 AND-09，要和用户确认后再改需求 |
-| 系统解不了 DTS 或 TrueHD | 按 [architecture-android.md](../architecture/architecture-android.md) 第 4.2 节，先评估 FFmpeg 音频扩展，再考虑 libmpv 后备；都不行时在音轨菜单里写明不支持 |
-| 无线网络下读完一集字幕要几分钟，开始翻译前等太久 | A0 先实测。太慢时优化共享的读取器，或改用媒体服务器的字幕接口；改用接口时要保证和 Windows 版得到相同的字幕内容。A0 实测有索引的文件不需要优化；没有索引的文件在 a2/subtitle-load 实测 |
-| libass 在安卓上仍接不进去 | 首发不做 ASS 原样模式（用户已确认），ASS 轨按学习模式显示和查词 |
-| 小米系统限制后台运行，锁屏后翻译被中断 | A3 开头先在两台设备上试；仍被中断时保留已完成的批次，回到应用后自动继续，并在“翻译”页说明怎样允许后台运行 |
-| 本机文件只能按 URI 读取，改共享代码影响 Windows 版 | 放在 A4 单独一个任务，先写方案；Windows 的路径用法保持不变，用现有测试把关 |
-| 两端的发布放在同一个仓库，互相影响更新检查 | A6 用测试 tag 实测两端的更新检查，通过后才发正式版 |

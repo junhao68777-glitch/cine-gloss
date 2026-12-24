@@ -1,9 +1,9 @@
 # 架构：安卓
 
-用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.9（补入播放页强制方向的判断）。
+用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，翻译与后台运行见 [architecture-android-translation.md](architecture-android-translation.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-24，v1.10（后台翻译定为前台服务，移到 architecture-android-translation.md；v1.9 补入播放页强制方向的判断）。
 
-安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
+技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
 ## 1. 路线
 
@@ -138,5 +138,5 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 | 项 | 什么时候定 |
 | --- | --- |
-| 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
+| 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作） | A4 开头 |
 | WebDAV（两端共用） | 单独立项 |
