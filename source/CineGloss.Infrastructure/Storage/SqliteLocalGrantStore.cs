@@ -100,6 +100,46 @@ public sealed class SqliteLocalGrantStore(SqliteDatabase database) : ILocalGrant
         command.ExecuteNonQuery();
     }
 
+    public IReadOnlyList<LocalGrant> DeleteUnusedFileGrants()
+    {
+        using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var unused = new List<LocalGrant>();
+        using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = """
+                SELECT g.id, g.kind, g.system_uri, g.document_key, g.display_name, g.added_utc
+                FROM local_grant g
+                WHERE g.kind = 'file'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM media_item m
+                      WHERE m.path LIKE ('cinegloss-local://' || g.id || '/%')
+                  )
+                ORDER BY g.id ASC;
+                """;
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+                unused.Add(ReadGrant(reader));
+        }
+
+        if (unused.Count > 0)
+        {
+            using var delete = connection.CreateCommand();
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM local_grant WHERE id = $id;";
+            var idParam = delete.Parameters.Add("$id", SqliteType.Integer);
+            foreach (var grant in unused)
+            {
+                idParam.Value = grant.Id;
+                delete.ExecuteNonQuery();
+            }
+        }
+
+        transaction.Commit();
+        return unused;
+    }
+
     private static string KindText(LocalGrantKind kind) => kind == LocalGrantKind.Folder ? "folder" : "file";
 
     private static LocalGrant ReadGrant(SqliteDataReader reader) => new(

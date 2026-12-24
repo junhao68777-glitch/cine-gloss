@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Pages.Detail;
 using CineGloss.App.Android.Pages.Home;
@@ -43,6 +44,7 @@ internal sealed class PageHost : FrameLayout
     private readonly ScanIndicatorViewModel scan;
     private readonly ServerNoticeViewModel notice;
     private readonly MediaServerStates servers;
+    private readonly LocalGrantStates grantStates;
     private readonly LibraryChanges changes;
     private readonly TranslationQueue queue;
     private readonly TranslationStatusCache statusCache;
@@ -63,6 +65,7 @@ internal sealed class PageHost : FrameLayout
     private readonly LinearLayout moreMenuCard;
     private readonly Action openFileAction;
     private readonly Action addFolderAction;
+    private readonly Action<long> repickFolderAction;
     private readonly Banner expiredBanner;
     private readonly Ui.Controls.Toast toast;
     private View? current;
@@ -76,16 +79,19 @@ internal sealed class PageHost : FrameLayout
     private bool reloadPosted;
     private bool released;
 
-    public PageHost(Context context, AppServices services, bool tablet, Action openFileAction, Action addFolderAction) : base(context)
+    public PageHost(Context context, AppServices services, bool tablet, Action openFileAction, Action addFolderAction,
+        Action<long> repickFolderAction) : base(context)
     {
         this.services = services;
         this.tablet = tablet;
         this.openFileAction = openFileAction;
         this.addFolderAction = addFolderAction;
+        this.repickFolderAction = repickFolderAction;
         sync = services.Get<SyncCoordinator>();
         scan = services.Get<ScanIndicatorViewModel>();
         notice = services.Get<ServerNoticeViewModel>();
         servers = services.Get<MediaServerStates>();
+        grantStates = services.Get<LocalGrantStates>();
         changes = services.Get<LibraryChanges>();
         queue = services.Get<TranslationQueue>();
         statusCache = services.Get<TranslationStatusCache>();
@@ -167,6 +173,7 @@ internal sealed class PageHost : FrameLayout
 
         changes.Changed += OnLibraryChanged;
         servers.Changed += OnLibraryChanged;
+        grantStates.Changed += OnLibraryChanged;
         sync.StateChanged += OnLibraryChanged;
         sync.Completed += OnSyncCompleted;
         scan.PropertyChanged += OnIndicatorsChanged;
@@ -300,7 +307,9 @@ internal sealed class PageHost : FrameLayout
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
             PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
             PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation),
-            PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
+            PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection,
+                request.OpenLibrarySettings ? "media" : null,
+                addFolder: addFolderAction, repickFolder: repickFolderAction, showToast: toast.Show),
             _ => new EmptyState(context)
         });
     }
@@ -598,6 +607,7 @@ internal sealed class PageHost : FrameLayout
         (current as IBrowserPage)?.Release();
         changes.Changed -= OnLibraryChanged;
         servers.Changed -= OnLibraryChanged;
+        grantStates.Changed -= OnLibraryChanged;
         sync.StateChanged -= OnLibraryChanged;
         sync.Completed -= OnSyncCompleted;
         if (current is SettingsPage settings)

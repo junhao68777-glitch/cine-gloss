@@ -126,7 +126,16 @@ internal sealed class SafLocalFileAccess(Context context, ILocalGrantStore grant
         return results;
     }
 
-    public bool Exists(string path) => Find(path) is not null;
+    public bool Exists(string path)
+    {
+        if (LocalFilePath.TryParse(path, out var grantId, out var name) && !name.Contains('/'))
+        {
+            var grant = grants.Find(grantId);
+            if (grant is { Kind: LocalGrantKind.Folder })
+                return IsFolderAccessible(grant);
+        }
+        return Find(path) is not null;
+    }
 
     public MediaFileInfo? Find(string path)
     {

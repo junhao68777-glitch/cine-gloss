@@ -126,9 +126,9 @@ T07 步骤 7，约 10 分钟：两台设备各重启一次并由用户解锁，�
 - 清理脚本：`C:\Users\junha\.claude\skills\portable-solution-planning\scripts\clean-merged-worktrees.ps1`（需要 PowerShell 7）。清理 worktree 只用它，不直接运行 `git worktree remove`：`media-server` 里有指向 `D:\迅雷云盘` 的文件夹链接。
 - 磁盘：E 盘规划时只剩约 17 GB。开始构建前少于 8 GB 时，先删执行目录里可重新生成的构建产物，不删别处的文件。
 - 构建命令（都要求 0 警告）：
-  - 共享和 Windows：`dotnet build source/CineGloss.slnx -c Release`；单个测试项目 `dotnet test --project source/tests/<项目> -c Release --no-build`。
+  - 共享和 Windows：`dotnet build source/CineGloss.slnx -c Release`；按测试类运行 `dotnet test --project source/tests/<项目> -c Release --no-build --filter-class "*<类名>" "*<类名>"`。
   - 安卓：`dotnet build source/CineGloss.App.Android -c Release --artifacts-path tmp/a4a/official`；自检包加 `-p:CineGlossSelfTest=true` 并改为 `tmp/a4a/selftest`。两种包不能共用输出目录，否则启动时崩溃。
-- 验证强度：个人项目，单人使用；两台设备保留现有数据和登录，只覆盖安装，不清数据、不卸载。验证只使用各任务列出的命令与判据；计划外的发现记为建议交用户。各任务只跑编译和受影响的单元测试；上机检查全部集中在 T07，每项失败后修复并只重跑这一项。
+- 验证强度：个人项目，单人使用；两台设备保留现有数据和登录，只覆盖安装，不清数据、不卸载。验证只使用各任务列出的命令与判据；计划外的发现记为建议交用户。各任务只跑编译和本任务列出的测试类；整个测试项目、全量测试和上机检查集中在 T07，每项失败后修复并只重跑这一项。
 
 ## 执行授权
 
@@ -360,7 +360,7 @@ public sealed class AddedSubtitles   // 构造参数：数据库、存放目录�
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`22fd56e`；Infra 348/348；Presentation 558/558；Windows 和 Android 两种包均 0 警告）
 
 ### 实施步骤
 
@@ -422,15 +422,15 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 ### 实施步骤
 
-- [ ] **步骤 1：文件夹规则**。测试：`Readding_a_folder_reuses_its_number`（移除后再添加，地址和编号相同）、`Folder_inside_an_added_one_is_not_added_twice`、`Folder_inside_an_unreachable_one_is_added`、`Repick_keeps_every_address`（文件夹改名后重新选择，`library_root.path` 不变，只有授权里的显示名变）。`Add` 和 `Repick` 成功后都立即扫描。
-- [ ] **步骤 2：归并**。`ApplyScan` 对没有记录的文件依次找：`document_key` 相同的单独打开记录；文件名、大小相同，修改时间同一秒，且是单独打开的或原位置已不存在的本机记录。Windows 路径仍走原来的规则。测试：`Scan_adopts_a_single_file_record_by_document_key`、`Scan_adopts_a_single_file_record_from_another_provider`（媒体 ID 不变、媒体库里只有一份）、`Copy_still_present_in_another_folder_is_not_adopted`。
-- [ ] **步骤 3：释放授权**。扫描结束后，没有任何记录指向的单独文件授权删掉并释放系统授权；移除文件夹时释放它的授权。`ReleasePersistableUriPermission` 对没有长期授权的地址会抛异常，忽略即可。
-- [ ] **步骤 4：是否可用**。按 B 节实现 `LocalGrantStates` 并接到首页、最近观看、详情页和 `OpenPlaybackAsync`：播放前先 `VerifyAsync`；`Unavailable` 按种类分别提示，不再把所有情况写成服务器离线。“服务器离线”只用于两种服务器状态；`NeedsRepick` 在最近观看里照常显示。测试：`Unavailable_local_file_is_not_shown_as_server_offline`。
-- [ ] **步骤 5：显示名**。详情页的来源说明用 `LocalFilePath.DisplayPath`；扫描浮层对本机文件夹只写文件夹名，Windows 仍写完整路径。各加一条断言。
-- [ ] **步骤 6：扫描时机**。`SyncCoordinator` 的两处改为 `RescanAll()`，10 分钟规则和完成提示不变。没有服务器、只有文件夹时下拉也要出现同步标记。
-- [ ] **步骤 7：设置页**。“文件夹”小节照原型 `phone-set-lib`、`tablet-set-lib`：名称、影片数和上次扫描时间，文字规则与 Windows 的 `FormatDetail` 共用；无法访问时红字“无法访问”和按钮“重新选择”。移除的确认框标题“移除这个文件夹？”，正文照 UX-AND-08，按钮“取消”“移除”，完成后提示“已移除”。小节里有“添加文件夹”按钮。
-- [ ] **步骤 8：自检参数**。`cg_local=release` 释放测试文件夹 `CgA4` 的长期授权，模拟权限被收回；`cg_local=age` 把上次扫描完成时间改到 11 分钟前。日志只写授权编号。
-- [ ] **步骤 9：检查并提交**：解决方案和安卓两种包编译 0 警告；Infrastructure、Presentation 测试项目全部通过。
+- [x] **步骤 1：文件夹规则**。测试：`Readding_a_folder_reuses_its_number`（移除后再添加，地址和编号相同）、`Folder_inside_an_added_one_is_not_added_twice`、`Folder_inside_an_unreachable_one_is_added`、`Repick_keeps_every_address`（文件夹改名后重新选择，`library_root.path` 不变，只有授权里的显示名变）。`Add` 和 `Repick` 成功后都立即扫描。
+- [x] **步骤 2：归并**。`ApplyScan` 对没有记录的文件依次找：`document_key` 相同的单独打开记录；文件名、大小相同，修改时间同一秒，且是单独打开的或原位置已不存在的本机记录。Windows 路径仍走原来的规则。测试：`Scan_adopts_a_single_file_record_by_document_key`、`Scan_adopts_a_single_file_record_from_another_provider`（媒体 ID 不变、媒体库里只有一份）、`Copy_still_present_in_another_folder_is_not_adopted`。
+- [x] **步骤 3：释放授权**。扫描结束后，没有任何记录指向的单独文件授权删掉并释放系统授权；移除文件夹时释放它的授权。`ReleasePersistableUriPermission` 对没有长期授权的地址会抛异常，忽略即可。
+- [x] **步骤 4：是否可用**。按 B 节实现 `LocalGrantStates` 并接到首页、最近观看、详情页和 `OpenPlaybackAsync`：播放前先 `VerifyAsync`；`Unavailable` 按种类分别提示，不再把所有情况写成服务器离线。“服务器离线”只用于两种服务器状态；`NeedsRepick` 在最近观看里照常显示。测试：`Unavailable_local_file_is_not_shown_as_server_offline`。
+- [x] **步骤 5：显示名**。详情页的来源说明用 `LocalFilePath.DisplayPath`；扫描浮层对本机文件夹只写文件夹名，Windows 仍写完整路径。各加一条断言。
+- [x] **步骤 6：扫描时机**。`SyncCoordinator` 的两处改为 `RescanAll()`，10 分钟规则和完成提示不变。没有服务器、只有文件夹时下拉也要出现同步标记。
+- [x] **步骤 7：设置页**。“文件夹”小节照原型 `phone-set-lib`、`tablet-set-lib`：名称、影片数和上次扫描时间，文字规则与 Windows 的 `FormatDetail` 共用；无法访问时红字“无法访问”和按钮“重新选择”。移除的确认框标题“移除这个文件夹？”，正文照 UX-AND-08，按钮“取消”“移除”，完成后提示“已移除”。小节里有“添加文件夹”按钮。
+- [x] **步骤 8：自检参数**。`cg_local=release` 释放测试文件夹 `CgA4` 的长期授权，模拟权限被收回；`cg_local=age` 把上次扫描完成时间改到 11 分钟前。日志只写授权编号。
+- [x] **步骤 9：检查并提交**：解决方案和安卓两种包编译 0 警告；`LocalFoldersTests`、`SqliteLibraryRepositoryTests`（Infrastructure），`LocalFolderListViewModelTests`、`TitleDetailViewModelTests`、`HomeViewModelTests`、`RecentViewModelTests`、`ScanIndicatorViewModelTests`（Presentation）通过。
 
 ## T04：打开方式和重新选择文件
 
@@ -501,7 +501,7 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
 ```
 
 - [ ] **步骤 2：实现**。任务不在进行时的顺序：有失败批次、完整译文加未完成修订、完整译文、其余不变。`CreateMainRequest` 对新动作返回 `createRequest(true)`，`ExecuteMain` 同“继续翻译”，不弹确认框。按钮样式同“继续翻译”。没有配置 AI 接口时不可点。
-- [ ] **步骤 3：检查并提交**：解决方案和安卓编译 0 警告；Presentation 测试项目全部通过。
+- [ ] **步骤 3：检查并提交**：解决方案和安卓编译 0 警告；`TranslationPanelViewModelTests` 通过。
 
 ## T06：完成通知的文字
 
@@ -518,7 +518,7 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
 ### 实施步骤
 
 - [ ] **步骤 1**：两处测试的断言改为标题“已翻译”、`Detail` 为 `null`，再改 `Result` 的 `Completed` 分支。安卓在 `Detail` 为 `null` 时不留空行。
-- [ ] **步骤 2：检查并提交**：Presentation 测试项目全部通过，安卓编译 0 警告。
+- [ ] **步骤 2：检查并提交**：`TranslationNoticesTests`、`TranslationResultNotifierTests` 通过，安卓编译 0 警告。
 
 ## T07：集成检查与文档登记
 

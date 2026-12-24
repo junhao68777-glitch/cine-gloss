@@ -18,4 +18,5 @@ public interface ILocalGrantStore
     LocalGrant Add(LocalGrantKind kind, string? systemUri, string? documentKey, string displayName, DateTimeOffset utc);
     void Update(long id, string? systemUri, string? documentKey, string displayName);
     void Delete(long id);
+    IReadOnlyList<LocalGrant> DeleteUnusedFileGrants();
 }

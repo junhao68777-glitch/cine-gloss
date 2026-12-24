@@ -314,7 +314,13 @@ public sealed class TitleDetailViewModel(
             BuildPlayActions(detail.Summary.Kind, target, history.Find(target.MediaId));
         else
         {
-            PrimaryLabel = choice.Reason.Kind == AvailabilityKind.MissingFile ? "找不到源文件" : "服务器离线";
+            PrimaryLabel = choice.Reason.Kind switch
+            {
+                AvailabilityKind.MissingFile => "找不到源文件",
+                AvailabilityKind.FolderUnavailable => "文件夹无法访问",
+                AvailabilityKind.NeedsRepick => "需要重新选择文件",
+                _ => "服务器离线"
+            };
             Primary = null;
             FromStart = null;
         }
@@ -327,10 +333,12 @@ public sealed class TitleDetailViewModel(
                 ? group.Any(entry => !entry.IsMissing && LocalExists(entry.Path))
                 : info?.State == ServerState.Online && group.Any(entry => !entry.IsMissing);
             var label = group.Key is null ? "本地" : info is null ? detail.ServerName ?? "媒体服务器" : $"{info.Kind} · {info.Name}";
-            var location = group.Key is null ? file.Path : $"{file.ServerAddress} · {file.ServerLibraryName}";
+            var location = group.Key is null ? LocalFilePath.DisplayPath(file.Path) : $"{file.ServerAddress} · {file.ServerLibraryName}";
             var specification = available
                 ? string.Join(" · ", MediaTechText.FileCells(file.Tech).Select(cell => cell.Value))
-                : group.Key is null ? "找不到源文件" : "服务器离线";
+                : group.Key is null
+                    ? (availability?.Check(file.Path).Kind == AvailabilityKind.FolderUnavailable ? "文件夹无法访问" : "找不到源文件")
+                    : "服务器离线";
             return new SourceCardItem(group.Key?.ToString(CultureInfo.InvariantCulture) ?? "local", label, location,
                 specification, choice.Copy is not null && choice.Copy.ServerRowId == group.Key, available);
         }).ToArray();

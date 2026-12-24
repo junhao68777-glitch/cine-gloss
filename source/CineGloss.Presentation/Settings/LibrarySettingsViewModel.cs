@@ -115,20 +115,23 @@ public sealed class LibrarySettingsViewModel : ObservableObject, IDisposable
         IsScanning = status.IsScanning;
     }
 
-    private string FormatDetail(LibraryRoot root, RootScanState? state)
+    private string FormatDetail(LibraryRoot root, RootScanState? state) =>
+        FormatDetail(root, state, directoryExists(root.Path), timeZone);
+
+    internal static string FormatDetail(LibraryRoot root, RootScanState? state, bool accessible, TimeZoneInfo timeZone, string unit = "个视频")
     {
         if (state?.Phase is RootScanPhase.Waiting or RootScanPhase.Scanning)
-            return $"{root.ItemCount} 个视频 · {ScanIndicatorViewModel.FolderStatusText(state)}";
+            return $"{root.ItemCount} {unit} · {ScanIndicatorViewModel.FolderStatusText(state)}";
         if (state?.Phase == RootScanPhase.Offline)
-            return $"{root.ItemCount} 个视频 · 无法访问";
-        var prefix = directoryExists(root.Path) ? string.Empty : "离线 · ";
+            return $"{root.ItemCount} {unit} · 无法访问";
+        var prefix = accessible ? string.Empty : "离线 · ";
         if (root.LastScanUtc is { } lastScan)
         {
             var local = TimeZoneInfo.ConvertTime(lastScan, timeZone);
             return string.Create(CultureInfo.InvariantCulture,
-                $"{prefix}{root.ItemCount} 个视频 · 上次扫描 {local:yyyy-MM-dd HH:mm}");
+                $"{prefix}{root.ItemCount} {unit} · 上次扫描 {local:yyyy-MM-dd HH:mm}");
         }
-        return string.Create(CultureInfo.InvariantCulture, $"{prefix}{root.ItemCount} 个视频 · 尚未扫描");
+        return string.Create(CultureInfo.InvariantCulture, $"{prefix}{root.ItemCount} {unit} · 尚未扫描");
     }
 
     private void OnLibraryChanged(object? sender, EventArgs e) => dispatcher.Post(Reload);

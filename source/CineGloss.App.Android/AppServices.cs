@@ -194,14 +194,25 @@ internal sealed class AppServices : IDisposable
                 global::Android.App.Application.Context,
                 services.GetRequiredService<ILocalGrantStore>()))
             .AddSingleton<ILocalFileAccess>(services => services.GetRequiredService<SafLocalFileAccess>())
+            .AddSingleton<LocalGrantStates>()
             .AddSingleton<LocalFileOpener>()
+            .AddSingleton<LocalFolders>()
             .AddSingleton(services => new LocalMediaActions(
                 global::Android.App.Application.Context,
                 services.GetRequiredService<LocalFileOpener>(),
+                services.GetRequiredService<LocalFolders>(),
                 services.GetRequiredService<ILocalGrantStore>(),
+                services.GetRequiredService<LocalGrantStates>(),
                 services.GetRequiredService<IWatchHistoryRepository>(),
                 services.GetRequiredService<AddedSubtitles>(),
                 services.GetRequiredService<IAppLog>()))
+            .AddSingleton(services => new LocalFolderListViewModel(
+                services.GetRequiredService<ILibraryService>(),
+                services.GetRequiredService<ILocalGrantStore>(),
+                services.GetRequiredService<LibraryChanges>(),
+                services.GetRequiredService<IUiDispatcher>(),
+                id => services.GetRequiredService<LocalGrantStates>().IsGrantAccessible(id),
+                TimeZoneInfo.Local))
             .AddSingleton<LocalFileVideoSourceFactory>()
             .AddSingleton<SafVideoSourceFactory>()
             .AddSingleton<IVideoSourceFactory>(services => new MediaVideoSourceFactory(
@@ -248,7 +259,8 @@ internal sealed class AppServices : IDisposable
                 id => services.GetRequiredService<TranslationStatusCache>().Of(id))
             .AddSingleton(TimeZoneInfo.Local)
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
-                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
+                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(),
+                services.GetRequiredService<LocalGrantStates>().Check))
             .AddTransient<HomeViewModel>()
             .AddTransient(services =>
             {
@@ -275,7 +287,8 @@ internal sealed class AppServices : IDisposable
 
     public TitleDetailViewModel CreateDetail(long id) => new(id, Get<ILibraryRepository>(),
         Get<IWatchHistoryRepository>(), Get<LibraryImages>(), Get<Func<string, VideoTranslationStatus>>(),
-        Get<IMediaAvailability>(), Get<MediaServerStates>(), File.Exists);
+        Get<IMediaAvailability>(), Get<MediaServerStates>(),
+        path => Get<LocalGrantStates>().Check(path) == AvailabilityKind.Available);
     public Task OpenTranslationAsync(Activity activity, string mediaId, string? trackId, Action<string> showMessage,
         Action? openLibrarySettings = null)
     {
@@ -301,6 +314,11 @@ internal sealed class AppServices : IDisposable
         var host = Get<PlayerHost>();
         try
         {
+            if (LocalFilePath.TryParse(path, out _, out _))
+                await Get<LocalGrantStates>().VerifyAsync(path);
+            if (activity.IsFinishing || activity.IsDestroyed)
+                return;
+
             var launch = Get<PlaybackLauncher>().Prepare(path, fromStart);
             if (launch is LaunchResult.Ready ready)
             {
@@ -332,11 +350,30 @@ internal sealed class AppServices : IDisposable
             }
             else if (launch is LaunchResult.Unavailable unavailable)
             {
-                var expired = unavailable.Availability.Kind == AvailabilityKind.ServerExpired;
-                var name = unavailable.Availability.ServerName;
-                ShowPlaybackNotice(activity, expired ? "登录已失效" : "服务器离线",
-                    expired ? $"服务器“{name}”的登录已失效" : $"服务器“{name}”现在连不上",
-                    expired ? openLibrarySettings : null);
+                switch (unavailable.Availability.Kind)
+                {
+                    case AvailabilityKind.ServerExpired:
+                        ShowPlaybackNotice(activity, "登录已失效",
+                            $"服务器“{unavailable.Availability.ServerName}”的登录已失效",
+                            openLibrarySettings, "去重新登录");
+                        break;
+                    case AvailabilityKind.ServerOffline:
+                        ShowPlaybackNotice(activity, "服务器离线",
+                            $"服务器“{unavailable.Availability.ServerName}”现在连不上");
+                        break;
+                    case AvailabilityKind.FolderUnavailable:
+                        ShowPlaybackNotice(activity, "文件夹无法访问",
+                            "请在设置 → 媒体库里重新选择或添加这个文件夹。",
+                            openLibrarySettings, "去设置");
+                        break;
+                    case AvailabilityKind.NeedsRepick:
+                        ShowPlaybackNotice(activity, "需要重新选择这个文件",
+                            "安卓只允许临时读取从其他应用打开的文件。重新选择同一个文件后，从上次的位置继续，以后不用再选。");
+                        break;
+                    default:
+                        ShowPlaybackNotice(activity, "找不到源文件", string.Empty);
+                        break;
+                }
             }
             else
             {
@@ -403,7 +440,8 @@ internal sealed class AppServices : IDisposable
     }
 #endif
 
-    private static void ShowPlaybackNotice(Activity activity, string title, string message, Action? signIn = null)
+    private static void ShowPlaybackNotice(Activity activity, string title, string message,
+        Action? action = null, string actionLabel = "去重新登录")
     {
         var overlay = new Ui.Controls.Dialog(activity);
         overlay.SetContent(title, message);
@@ -415,11 +453,11 @@ internal sealed class AppServices : IDisposable
         var ok = new Ui.Controls.PillButton(activity) { Label = "确定" };
         ok.Click += (_, _) => window.Dismiss();
         overlay.AddAction(ok);
-        if (signIn is not null)
+        if (action is not null)
         {
-            var login = new Ui.Controls.PillButton(activity) { Label = "去重新登录" };
-            login.Click += (_, _) => { window.Dismiss(); signIn(); };
-            overlay.AddAction(login);
+            var button = new Ui.Controls.PillButton(activity) { Label = actionLabel };
+            button.Click += (_, _) => { window.Dismiss(); action(); };
+            overlay.AddAction(button);
         }
         window.Show();
         window.Window?.SetLayout(-1, -1);

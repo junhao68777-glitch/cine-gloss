@@ -44,7 +44,7 @@ public sealed class MainActivity : Activity
             pendingPickCode = savedInstanceState.GetInt("pending_pick_code", 0);
             pendingPickTarget = savedInstanceState.GetString("pending_pick_target");
         }
-        host = new PageHost(this, MainApplication.Services, IsTablet, StartOpenFilePicker, StartAddFolderPicker);
+        host = new PageHost(this, MainApplication.Services, IsTablet, StartOpenFilePicker, StartAddFolderPicker, StartRepickFolderPicker);
         host.BackStateChanged += BackStateChanged;
         SetContentView(host);
         UpdateBackCallback();
@@ -91,6 +91,15 @@ public sealed class MainActivity : Activity
                 host.ShowToast,
                 () => host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
         }
+        else if (requestCode == DocumentPicks.AddFolder)
+        {
+            _ = MainApplication.Services.Get<LocalMediaActions>().AddFolderAsync(this, uri, host.ShowToast);
+        }
+        else if (requestCode == DocumentPicks.RepickFolder &&
+            long.TryParse(target, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var grantId))
+        {
+            _ = MainApplication.Services.Get<LocalMediaActions>().RepickFolderAsync(this, grantId, uri, host.ShowToast);
+        }
     }
 
     internal void StartOpenFilePicker()
@@ -111,6 +120,18 @@ public sealed class MainActivity : Activity
         if (!DocumentPicks.PickFolder(this))
         {
             pendingPickCode = 0;
+            host.ShowToast("打不开系统的文件选择界面");
+        }
+    }
+
+    internal void StartRepickFolderPicker(long grantId)
+    {
+        pendingPickCode = DocumentPicks.RepickFolder;
+        pendingPickTarget = grantId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!DocumentPicks.PickFolder(this, DocumentPicks.RepickFolder))
+        {
+            pendingPickCode = 0;
+            pendingPickTarget = null;
             host.ShowToast("打不开系统的文件选择界面");
         }
     }
@@ -231,6 +252,8 @@ public sealed class MainActivity : Activity
             _ = TranslationSelfTest.RunTranslateCommandAsync(MainApplication.Services, translateAction, token);
         if (string.Equals(intent?.GetStringExtra("cg_dict"), "slow", StringComparison.OrdinalIgnoreCase))
             MainApplication.Services.Get<Lexicon.AndroidLexicon>().RestartSlow();
+        if (intent?.GetStringExtra("cg_local") is { Length: > 0 } localAction)
+            ApplyLocalSelfTest(localAction);
 
         if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
         {
@@ -283,6 +306,32 @@ public sealed class MainActivity : Activity
                     StartAddFolderPicker,
                     StartOpenFilePicker));
                 break;
+        }
+    }
+
+    private void ApplyLocalSelfTest(string action)
+    {
+        var log = MainApplication.Services.Get<IAppLog>();
+        if (string.Equals(action, "age", StringComparison.OrdinalIgnoreCase))
+        {
+            MainApplication.Services.Get<SyncCoordinator>().AgeLastCompleted(TimeSpan.FromMinutes(11));
+            log.Write("local.selftest", "action=age");
+            return;
+        }
+
+        if (string.Equals(action, "release", StringComparison.OrdinalIgnoreCase))
+        {
+            var grants = MainApplication.Services.Get<ILocalGrantStore>();
+            foreach (var grant in grants.List())
+            {
+                if (string.Equals(grant.DisplayName, "CgA4", StringComparison.OrdinalIgnoreCase) ||
+                    grant.DocumentKey?.Contains("CgA4", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    DocumentPicks.TryReleasePersistablePermission(this, grant.SystemUri);
+                    log.Write("local.selftest", $"action=release grant={grant.Id}");
+                }
+            }
+            _ = MainApplication.Services.Get<LocalGrantStates>().RefreshAsync();
         }
     }
 #endif

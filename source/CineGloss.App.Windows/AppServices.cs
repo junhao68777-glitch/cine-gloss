@@ -141,7 +141,8 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISecretStore>(),
                 services.GetRequiredService<MediaServerHttp>()))
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
-                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
+                services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(),
+                path => File.Exists(path) ? AvailabilityKind.Available : AvailabilityKind.MissingFile))
             .AddSingleton<IAudioDeviceCatalog, MpvAudioDeviceCatalog>()
             .AddSingleton<IDisplayCatalog>(_ => new WindowsDisplayCatalog(() =>
                 WinRT.Interop.WindowNative.GetWindowHandle(((App)Microsoft.UI.Xaml.Application.Current).MainWindow)))

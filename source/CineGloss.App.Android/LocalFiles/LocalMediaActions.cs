@@ -12,7 +12,9 @@ namespace CineGloss.App.Android.LocalFiles;
 internal sealed class LocalMediaActions(
     Context context,
     LocalFileOpener opener,
+    LocalFolders folders,
     ILocalGrantStore grants,
+    LocalGrantStates grantStates,
     IWatchHistoryRepository history,
     AddedSubtitles addedSubtitles,
     IAppLog log)
@@ -144,6 +146,80 @@ internal sealed class LocalMediaActions(
             DocumentPicks.TryReleasePersistablePermission(context, victim.SystemUri);
             grants.Update(victim.Id, null, victim.DocumentKey, victim.DisplayName);
             log.Write("local.grant_trim", $"grant={victim.Id}");
+        }
+    }
+
+    public async Task AddFolderAsync(Activity activity, Uri treeUri, Action<string> showMessage)
+    {
+        AddFolderOutcome? outcome;
+        try
+        {
+            outcome = await Task.Run(() =>
+            {
+                var picked = DocumentPicks.ReadFolder(context, treeUri);
+                if (picked is null)
+                    return (AddFolderOutcome?)null;
+                DocumentPicks.TryTakePersistablePermission(context, treeUri);
+                return folders.Add(picked.SystemUri, picked.DocumentKey, picked.DisplayName);
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            log.Write("local.add_folder", $"failed={ex.GetType().Name}");
+            outcome = null;
+        }
+
+        await grantStates.RefreshAsync().ConfigureAwait(false);
+        activity.RunOnUiThread(() =>
+        {
+            if (activity.IsFinishing || activity.IsDestroyed)
+                return;
+            if (outcome == AddFolderOutcome.AlreadyAdded)
+                showMessage("这个文件夹已经在媒体库里");
+        });
+    }
+
+    public async Task RepickFolderAsync(Activity activity, long grantId, Uri treeUri, Action<string> showMessage)
+    {
+        bool ok;
+        try
+        {
+            ok = await Task.Run(() =>
+            {
+                var picked = DocumentPicks.ReadFolder(context, treeUri);
+                if (picked is null)
+                    return false;
+                DocumentPicks.TryTakePersistablePermission(context, treeUri);
+                return folders.Repick(grantId, picked.SystemUri, picked.DocumentKey, picked.DisplayName);
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            log.Write("local.repick_folder", $"grant={grantId} failed={ex.GetType().Name}");
+            ok = false;
+        }
+
+        await grantStates.RefreshAsync().ConfigureAwait(false);
+        activity.RunOnUiThread(() =>
+        {
+            if (!activity.IsFinishing && !activity.IsDestroyed && !ok)
+                showMessage("这个文件夹已经在媒体库里");
+        });
+    }
+
+    public void RemoveFolder(long rootId)
+    {
+        var oldUri = folders.Remove(rootId);
+        DocumentPicks.TryReleasePersistablePermission(context, oldUri);
+        _ = grantStates.RefreshAsync();
+    }
+
+    public void ReleaseUnusedFileGrants()
+    {
+        foreach (var unused in grants.DeleteUnusedFileGrants())
+        {
+            DocumentPicks.TryReleasePersistablePermission(context, unused.SystemUri);
+            log.Write("local.grant_cleanup", $"grant={unused.Id}");
         }
     }
 }
