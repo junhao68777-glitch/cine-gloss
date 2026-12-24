@@ -302,7 +302,7 @@ public enum TranslationWait { None, Network, WiFi }
 - [x] **步骤 3：状态文案**。`TranslationPanelViewModel`、`TranslationTasksViewModel` 按 UX-TRN-21 和 UX-AND-39 显示；Wi-Fi 的写法把“等待网络”换成“等待 Wi-Fi”。各加一个测试：`Waiting_for_network_shows_amber_status`（标题、说明、`ControlButtonText == "等待网络 50%"`、`Dot == Waiting`、`StatusStyle == "warn"`、主按钮仍是“停止翻译”），`Waiting_job_changes_badge_and_row`（`BadgeText == "等待网络"`，行为“等待网络 · 50%”）。
 - [x] **步骤 4：安卓来源**。`AndroidNetworkStatus` 用 `RegisterDefaultNetworkCallback`，处理 `OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`，判断规则见 B 节；初始值同步读一次。`TranslationServiceController` 在当前任务等待时释放唤醒锁，恢复时重新持有，服务不停。
 - [x] **步骤 5：Windows 来源**。`WindowsNetworkStatus` 按 B 节判断；状态变化时写日志 `network.state value=none|other`。圆点 `Waiting` 用 `CgWarningBrush`，不闪烁；顶栏任务标记等待时不闪烁。
-- [ ] **步骤 6：检查并提交**。解决方案和安卓两种包编译 0 警告；`CineGloss.Core.Tests`、`CineGloss.Presentation.Tests` 全部通过。
+- [x] **步骤 6：检查并提交**。解决方案和安卓两种包编译 0 警告；`CineGloss.Core.Tests`、`CineGloss.Presentation.Tests` 全部通过。
 
 ## T03：设置“AI 翻译”组
 
@@ -359,15 +359,15 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`0ee6954`）。`TranslationLineView`、横竖屏译文显示、模糊遮挡与按需“译”按钮、字幕组译文设置已完成，`Presentation.Tests`（535/535）与安卓两种包 0 警告通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：共享部分**。先写两个测试：`Current_list_line_keeps_blurred_translation_between_cues`（两句之间 `CurrentLines` 为空，`CurrentListLine.TranslationBlurred` 为真），`Toggling_a_cue_reveals_only_that_cue_until_it_ends`（点开后变清楚，进入下一句后下一句是模糊的）。再实现上面三个成员；现有的 `ToggleLineTranslation()` 行为不变。
-- [ ] **步骤 2：`TranslationLineView`**。模糊用 `RenderEffect.CreateBlurEffect`，半径取原型数值：画面上 7，列表里 6。无障碍描述为“译文已遮挡，点一下显示”，不读出内容。“译”按钮的样式照原型，点击范围 48×48。
-- [ ] **步骤 3：横屏**。`SubtitleOverlay` 用 `TranslationLineView` 画译文，`UsesOnDemandButton` 为真时在原文右侧放“译”按钮，两行原文时垂直居中，按钮不改变原文的居中位置。点击按 B 节优先级处理。
-- [ ] **步骤 4：竖屏列表**。当前行用 `CurrentListLine`，其他行照旧只列原文；点译文行或“译”按钮不跳句、不查词。画面上的竖屏字幕仍只显示原文。
-- [ ] **步骤 5：字幕组设置**：加“译文字号”“原文模式下的译文”（模糊遮挡 / 按需显示，说明用安卓的写法）、“手动暂停时自动显示译文”，顺序和说明照原型。
+- [x] **步骤 1：共享部分**。先写两个测试：`Current_list_line_keeps_blurred_translation_between_cues`（两句之间 `CurrentLines` 为空，`CurrentListLine.TranslationBlurred` 为真），`Toggling_a_cue_reveals_only_that_cue_until_it_ends`（点开后变清楚，进入下一句后下一句是模糊的）。再实现上面三个成员；现有的 `ToggleLineTranslation()` 行为不变。
+- [x] **步骤 2：`TranslationLineView`**。模糊用 `RenderEffect.CreateBlurEffect`，半径取原型数值：画面上 7，列表里 6。无障碍描述为“译文已遮挡，点一下显示”，不读出内容。“译”按钮的样式照原型，点击范围 48×48。
+- [x] **步骤 3：横屏**。`SubtitleOverlay` 用 `TranslationLineView` 画译文，`UsesOnDemandButton` 为真时在原文右侧放“译”按钮，两行原文时垂直居中，按钮不改变原文的居中位置。点击按 B 节优先级处理。
+- [x] **步骤 4：竖屏列表**。当前行用 `CurrentListLine`，其他行照旧只列原文；点译文行或“译”按钮不跳句、不查词。画面上的竖屏字幕仍只显示原文。
+- [x] **步骤 5：字幕组设置**：加“译文字号”“原文模式下的译文”（模糊遮挡 / 按需显示，说明用安卓的写法）、“手动暂停时自动显示译文”，顺序和说明照原型。
 - [x] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
 
 ## T05：“翻译”页
@@ -395,14 +395,14 @@ public enum TranslationWait { None, Network, WiFi }
 
 ### 实施步骤
 
-- [ ] **步骤 1：入口和容器**。
+- [x] **步骤 1：入口和容器**。
   - `TranslateButton` 显示 `ControlButtonText` 和圆点：进行中闪烁，等待为琥珀色不闪烁。横屏放在控制栏原型所示的位置，竖屏放在底部按钮行右侧现在的空位；字幕没读完时不可点（UX-AND-20）。
   - `SubtitlePanel` 改为“字幕”“翻译”两个标签页，各自保留滚动位置。横屏点翻译按钮打开面板并切到“翻译”。
   - 竖屏用 `TranslateSheet`，高度为屏幕的 88%，可下划、点遮罩或返回关闭，打开时继续播放。横竖切换时，打开着的“翻译”页在另一种布局里继续打开。
-- [ ] **步骤 2：页面内容**。顺序照原型：未配置提示、字幕轨、参考译文和说明、模型和思考强度、状态和百分比、分段进度条（含播放位置）、四格数字、剧集背景、批次和筛选、后台任务。ViewModel 一次刷新会连发多个通知，合并到下一帧只画一次；批次行按编号复用，不整表重建。剧情背景默认模糊，点一下显示。
-- [ ] **步骤 3：操作**。主按钮和“更多”固定在底部。开始、继续先查 `NeedsSearchConsent`，需要时弹确认，文案同 Windows；拒绝时照常翻译但不搜索。重新翻译先弹 `RetranslateConfirmText`。所有开始都走 `PlayerTranslationSession.StartAsync`。换模型、换参考和停止后的提示用播放页现有的提示条。
-- [ ] **步骤 4：“去设置”**。`AiSettingsActivity` 只显示“AI 翻译”组，不导出；手机竖屏，平板跟随系统。关闭后“翻译”页仍打开，在 `OnStart` 调用 `Panel.Refresh()`，主按钮立即可用。
-- [ ] **步骤 5：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。
+- [x] **步骤 2：页面内容**。顺序照原型：未配置提示、字幕轨、参考译文和说明、模型和思考强度、状态和百分比、分段进度条（含播放位置）、四格数字、剧集背景、批次和筛选、后台任务。ViewModel 一次刷新会连发多个通知，合并到下一帧只画一次；批次行按编号复用，不整表重建。剧情背景默认模糊，点一下显示。
+- [x] **步骤 3：操作**。主按钮和“更多”固定在底部。开始、继续先查 `NeedsSearchConsent`，需要时弹确认，文案同 Windows；拒绝时照常翻译但不搜索。重新翻译先弹 `RetranslateConfirmText`。所有开始都走 `PlayerTranslationSession.StartAsync`。换模型、换参考和停止后的提示用播放页现有的提示条。
+- [x] **步骤 4：“去设置”**。`AiSettingsActivity` 只显示“AI 翻译”组，不导出；手机竖屏，平板跟随系统。关闭后“翻译”页仍打开，在 `OnStart` 调用 `Panel.Refresh()`，主按钮立即可用。
+- [x] **步骤 5：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。
 
 ## T06：集成检查与文档登记
 
