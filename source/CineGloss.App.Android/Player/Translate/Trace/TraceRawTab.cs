@@ -104,6 +104,8 @@ internal sealed class TraceRawTab : LinearLayout
         Action onCopy)
     {
         var pane = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        pane.SetClipChildren(true);
+        pane.SetClipToPadding(true);
         var head = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         head.SetGravity(GravityFlags.CenterVertical);
         var label = ControlHelpers.Text(context, defaultTitle, TextRole.BodyStrong);

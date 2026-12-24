@@ -1,4 +1,3 @@
-using System.Text;
 using Android.Content;
 using Android.Graphics;
 using Android.Text;
@@ -20,11 +19,13 @@ internal sealed class CodeBlockView : FrameLayout
 
     public CodeBlockView(Context context) : base(context)
     {
-        Background = ControlHelpers.Shape(context, Palette.CodeBackground, 12);
         var stroke = ControlHelpers.Shape(context, Palette.CodeBackground, 12);
         stroke.SetStroke(Dimens.Dp(context, Dimens.Hairline), Palette.Divider);
         Background = stroke;
+        OutlineProvider = ViewOutlineProvider.Background;
         ClipToOutline = true;
+        SetClipChildren(true);
+        SetClipToPadding(true);
 
         var screenH = context.Resources?.DisplayMetrics?.HeightPixels ?? Dimens.Dp(context, 800);
         maxBlockHeightPx = (int)(screenH * 0.6f);
@@ -36,19 +37,14 @@ internal sealed class CodeBlockView : FrameLayout
             NestedScrollingEnabled = true
         };
         recycler.SetClipToPadding(false);
+        recycler.SetClipChildren(true);
         recycler.SetPadding(Dimens.Dp(context, 12), Dimens.Dp(context, 10), Dimens.Dp(context, 12), Dimens.Dp(context, 10));
         recycler.SetLayoutManager(new LinearLayoutManager(context));
         recycler.SetAdapter(adapter);
         recycler.SetItemAnimator(null);
         recycler.AddOnItemTouchListener(new NestedScrollInterceptListener());
 
-        var hScroll = new HorizontalScrollView(context)
-        {
-            FillViewport = true,
-            HorizontalScrollBarEnabled = true
-        };
-        hScroll.AddView(recycler, new LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
-        AddView(hScroll, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        AddView(recycler, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
     }
 
     public void SetLines(IReadOnlyList<CodeLine> lines)
@@ -100,10 +96,11 @@ internal sealed class CodeBlockView : FrameLayout
                 Typeface = Typeface.Monospace
             };
             TextStyles.ApplyFont(tv, 11.5f, 400);
-            tv.SetSingleLine(true);
+            tv.SetSingleLine(false);
+            tv.SetHorizontallyScrolling(false);
             tv.SetLineSpacing(0, 1.35f);
             tv.LayoutParameters = new RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.WrapContent,
+                ViewGroup.LayoutParams.MatchParent,
                 ViewGroup.LayoutParams.WrapContent);
             return new LineHolder(tv);
         }
@@ -139,7 +136,7 @@ internal sealed class CodeBlockView : FrameLayout
         public bool OnInterceptTouchEvent(RecyclerView rv, MotionEvent e)
         {
             if (e.ActionMasked is MotionEventActions.Down or MotionEventActions.Move)
-                rv.Parent?.Parent?.RequestDisallowInterceptTouchEvent(true);
+                rv.Parent?.RequestDisallowInterceptTouchEvent(true);
             return false;
         }
 

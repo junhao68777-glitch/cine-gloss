@@ -113,7 +113,7 @@ internal sealed class RequestTraceView : LinearLayout
 
         // 3 tabs
         tabSwitch = new SegmentedControl(context);
-        tabSwitch.SetOptions(["过程", "原文与译文", "原始数据"], 0);
+        tabSwitch.SetOptions(["过程", "原文与译文", "原始数据"], 0, fillWidth: true);
         tabSwitch.SelectionChanged += (_, idx) =>
         {
             if (syncingTab)
@@ -425,7 +425,7 @@ internal sealed class RequestTraceView : LinearLayout
                 TraceTab.Compare => 1,
                 TraceTab.Raw => 2,
                 _ => 0
-            });
+            }, fillWidth: true);
         }
         finally { syncingTab = false; }
 

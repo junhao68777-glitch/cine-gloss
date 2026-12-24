@@ -213,7 +213,7 @@ public sealed class SegmentedControl : LinearLayout
 
     public int SelectedIndex => selectedIndex;
 
-    public void SetOptions(IReadOnlyList<string> labels, int initialIndex = 0)
+    public void SetOptions(IReadOnlyList<string> labels, int initialIndex = 0, bool fillWidth = false)
     {
         RemoveAllViews();
         options.Clear();
@@ -231,7 +231,10 @@ public sealed class SegmentedControl : LinearLayout
             option.Click += (_, _) => Select(optionIndex);
             ControlHelpers.AddPressFeedback(option);
             options.Add(option);
-            AddView(option, new LinearLayout.LayoutParams(LayoutParams.WrapContent, Dimens.Dp(Context!, Dimens.SegmentedHeight)));
+            var height = Dimens.Dp(Context!, Dimens.SegmentedHeight);
+            AddView(option, fillWidth
+                ? new LinearLayout.LayoutParams(0, height, 1f)
+                : new LinearLayout.LayoutParams(LayoutParams.WrapContent, height));
         }
 
         UpdateSelection();

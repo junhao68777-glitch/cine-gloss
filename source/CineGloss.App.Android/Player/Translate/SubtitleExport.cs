@@ -59,7 +59,12 @@ internal sealed class SubtitleExport(Activity activity, IAppLog log, Action<stri
         var ok = false;
         try
         {
-            var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(file.Content);
+            var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            var preamble = encoding.GetPreamble();
+            var contentBytes = encoding.GetBytes(file.Content);
+            var bytes = new byte[preamble.Length + contentBytes.Length];
+            Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+            Buffer.BlockCopy(contentBytes, 0, bytes, preamble.Length, contentBytes.Length);
             await Task.Run(() =>
             {
                 using var stream = activity.ContentResolver?.OpenOutputStream(uri, "wt")
