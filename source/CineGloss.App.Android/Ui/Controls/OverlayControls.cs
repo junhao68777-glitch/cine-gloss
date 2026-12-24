@@ -73,6 +73,14 @@ public sealed class Dialog : FrameLayout
         return item;
     }
 
+    public void AddBodyView(View view, float topMarginDp = Dimens.Space12)
+    {
+        card.AddView(view, card.IndexOfChild(actions), new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(Context!, topMarginDp)
+        });
+    }
+
     public void AddAction(PillButton button)
     {
         actions.AddView(button, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)

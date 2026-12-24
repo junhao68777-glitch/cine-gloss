@@ -367,8 +367,18 @@ internal sealed class AppServices : IDisposable
                             openLibrarySettings, "去设置");
                         break;
                     case AvailabilityKind.NeedsRepick:
-                        ShowPlaybackNotice(activity, "需要重新选择这个文件",
-                            "安卓只允许临时读取从其他应用打开的文件。重新选择同一个文件后，从上次的位置继续，以后不用再选。");
+                        RepickPrompt.Show(
+                            activity,
+                            path,
+                            Get<IMediaItemRepository>(),
+                            Get<IWatchHistoryRepository>(),
+                            () =>
+                            {
+                                if (activity is Home.MainActivity main)
+                                    main.StartRepickFilePicker(path);
+                                else
+                                    DocumentPicks.PickVideo(activity, DocumentPicks.RepickFile);
+                            });
                         break;
                     default:
                         ShowPlaybackNotice(activity, "找不到源文件", string.Empty);

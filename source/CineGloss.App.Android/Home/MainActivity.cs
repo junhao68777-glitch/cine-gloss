@@ -100,6 +100,28 @@ public sealed class MainActivity : Activity
         {
             _ = MainApplication.Services.Get<LocalMediaActions>().RepickFolderAsync(this, grantId, uri, host.ShowToast);
         }
+        else if (requestCode == DocumentPicks.RepickFile && !string.IsNullOrEmpty(target))
+        {
+            _ = MainApplication.Services.Get<LocalMediaActions>().RepickFileAsync(
+                this,
+                target,
+                uri,
+                MainApplication.Services,
+                host.ShowToast,
+                () => host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
+        }
+    }
+
+    internal void StartRepickFilePicker(string path)
+    {
+        pendingPickCode = DocumentPicks.RepickFile;
+        pendingPickTarget = path;
+        if (!DocumentPicks.PickVideo(this, DocumentPicks.RepickFile))
+        {
+            pendingPickCode = 0;
+            pendingPickTarget = null;
+            host.ShowToast("打不开系统的文件选择界面");
+        }
     }
 
     internal void StartOpenFilePicker()

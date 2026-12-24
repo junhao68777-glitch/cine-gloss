@@ -107,6 +107,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private bool errorShown;
     private bool isServerMedia;
     private bool isSingleLocalFile;
+    private bool fromOpenWith;
     private bool isTablet;
 
     /// <summary>Space the landscape control card takes above the picture's bottom edge, with a gap, in dp.</summary>
@@ -147,6 +148,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
         model = current;
         engine = playback;
+        fromOpenWith = Intent?.GetBooleanExtra("from_open_with", false) == true;
 #if CINEGLOSS_SELFTEST
         CurrentInstance = this;
 #endif
@@ -382,6 +384,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         base.OnNewIntent(intent);
         Intent = intent;
+        if (intent?.GetBooleanExtra("switch_open_with", false) == true && intent.Data is { } openWithUri)
+        {
+            _ = SwitchToOpenWithAsync(openWithUri);
+            return;
+        }
         if (!TranslationLink.TryRead(intent, out var linkMediaId, out var linkTrackId))
             return;
         TranslationLink.MarkHandled(intent);
@@ -398,9 +405,19 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         }
     }
 
+    private async Task SwitchToOpenWithAsync(global::Android.Net.Uri uri)
+    {
+        await CloseAsync(moveToBack: false);
+        using var reopen = new Intent(this, typeof(OpenWithActivity));
+        reopen.SetAction(global::Android.Content.Intent.ActionView);
+        reopen.SetData(uri);
+        reopen.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
+        StartActivity(reopen);
+    }
+
     private async Task SwitchToTranslationAsync(string mediaId, string? trackId)
     {
-        await CloseAsync();
+        await CloseAsync(moveToBack: false);
         using var intent = TranslationLink.For(this, typeof(MainActivity), mediaId, trackId);
         StartActivity(intent);
     }
@@ -630,7 +647,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (!opening && orientation.BackLeavesFullScreen(landscape))
             orientation.Force(landscape: false);
         else
-            _ = CloseAsync();
+            _ = CloseAsync(moveToBack: fromOpenWith);
     }
 
     public void ToggleFullScreen()
@@ -1170,7 +1187,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             var dialog = new Ui.Controls.Dialog(this);
             dialog.SetContent("服务器连接中断", $"连不上“{serverName}”。已记下播放位置 {TimeText.Format(current.ReconnectPosition)}，下次可以从这里继续。");
             var exit = new PillButton(this) { Label = "退出播放", Tone = ButtonTone.Secondary };
-            exit.Click += (_, _) => _ = CloseAsync();
+            exit.Click += (_, _) => _ = CloseAsync(moveToBack: fromOpenWith);
             dialog.AddAction(exit);
             var retry = new PillButton(this) { Label = "重试" };
             retry.Click += (_, _) => current.RetryConnection();
@@ -1223,21 +1240,21 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         var dialog = new Ui.Controls.Dialog(this);
         dialog.SetContent(message, string.Empty);
         var ok = new PillButton(this) { Label = "确定" };
-        ok.Click += (_, _) => _ = CloseAsync();
+        ok.Click += (_, _) => _ = CloseAsync(moveToBack: fromOpenWith);
         dialog.AddAction(ok);
         root.AddView(dialog, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private async Task GoToLibrarySettingsAsync()
     {
-        await CloseAsync();
+        await CloseAsync(moveToBack: false);
         using var intent = new Intent(this, typeof(MainActivity));
         intent.AddFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
         intent.PutExtra("open_media_settings", true);
         StartActivity(intent);
     }
 
-    private async Task CloseAsync()
+    private async Task CloseAsync(bool moveToBack = false)
     {
         if (closing)
             return;
@@ -1248,7 +1265,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             if (host.Engine == engine)
                 await host.CloseAsync();
         }
-        finally { Finish(); }
+        finally
+        {
+            if (moveToBack)
+                MoveTaskToBack(true);
+            Finish();
+        }
     }
 
     private IEnumerable<WordTextView> VisibleWordViews()

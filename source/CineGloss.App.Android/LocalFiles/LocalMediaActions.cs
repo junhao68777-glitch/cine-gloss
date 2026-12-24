@@ -222,4 +222,47 @@ internal sealed class LocalMediaActions(
             log.Write("local.grant_cleanup", $"grant={unused.Id}");
         }
     }
+
+    public async Task RepickFileAsync(
+        Activity activity,
+        string path,
+        Uri uri,
+        AppServices services,
+        Action<string> showMessage,
+        Action? openLibrarySettings = null)
+    {
+        bool ok;
+        try
+        {
+            ok = await Task.Run(() =>
+            {
+                var candidate = DocumentPicks.ReadFile(context, uri);
+                if (candidate is null)
+                    return false;
+                if (!opener.Repick(path, candidate))
+                    return false;
+                TrimSingleFileGrantsIfNeeded();
+                DocumentPicks.TryTakePersistablePermission(context, uri);
+                return true;
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            log.Write("local.repick_file", $"failed={ex.GetType().Name}");
+            ok = false;
+        }
+
+        await grantStates.RefreshAsync().ConfigureAwait(false);
+        activity.RunOnUiThread(() =>
+        {
+            if (activity.IsFinishing || activity.IsDestroyed)
+                return;
+            if (!ok)
+            {
+                showMessage("选的不是同一个文件");
+                return;
+            }
+            _ = services.OpenPlaybackAsync(activity, path, fromStart: false, showMessage, openLibrarySettings);
+        });
+    }
 }

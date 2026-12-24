@@ -418,7 +418,7 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`fbccec7`；Infra 355/355；Presentation 561/561；Windows 和 Android 两种包均 0 警告）
 
 ### 实施步骤
 
@@ -456,15 +456,15 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 ### 实施步骤
 
-- [ ] **步骤 1：入口**。`OpenWithActivity`：`Exported = true`、`TaskAffinity = ""`、`ExcludeFromRecents = true`、透明主题（不能用 `NoDisplay`，它要求立即结束）。过滤条件：`ACTION_VIEW`、`CATEGORY_DEFAULT`、`content`，类型 `video/mp4`、`video/x-matroska`、`video/matroska`、`application/x-matroska`。
-- [ ] **步骤 2：处理**。
+- [x] **步骤 1：入口**。`OpenWithActivity`：`Exported = true`、`TaskAffinity = ""`、`ExcludeFromRecents = true`、透明主题（不能用 `NoDisplay`，它要求立即结束）。过滤条件：`ACTION_VIEW`、`CATEGORY_DEFAULT`、`content`，类型 `video/mp4`、`video/x-matroska`、`video/matroska`、`application/x-matroska`。
+- [x] **步骤 2：处理**。
   - 在后台读名称和大小；提供程序不给修改时间时，用打开的描述符 `Os.Fstat` 取。扩展名不是 mkv、mp4，读不到大小，或 `Os.Lseek` 失败时，用系统提示显示“这个文件打不开，请在应用里用‘打开文件’选择它”，然后结束。
   - 地址带 `FLAG_GRANT_PERSISTABLE_URI_PERMISSION` 时申请长期授权，失败不提示。
   - `Resolve` 后播放。启动 `PlayerActivity` 的 Intent 带原系统地址和 `FLAG_GRANT_READ_URI_PERMISSION`，把授权转给播放页；`StartActivity` 之后入口才结束。
   - 已有视频在播放时，把 Intent（同样带授权）交给 `PlayerActivity.OnNewIntent`；它先 `await CloseAsync()` 保存进度，再重新启动 `OpenWithActivity`。
-- [ ] **步骤 3：返回**。从“打开方式”开始的播放，退出时调用 `MoveTaskToBack(true)` 再结束，不显示浏览页。
-- [ ] **步骤 4：重新选择**。`NeedsRepick` 时弹出 UX-AND-59 的对话框，下面一行照原型写文件名和“看到 18:20”。点“选择文件”打开系统界面，选完调用 `Repick`：成功就申请长期授权并从上次的位置播放；大小不同时提示“选的不是同一个文件”。从通知和任务浮层打开时走同一流程。
-- [ ] **步骤 5：检查并提交**：安卓两种包编译 0 警告。
+- [x] **步骤 3：返回**。从“打开方式”开始的播放，退出时调用 `MoveTaskToBack(true)` 再结束，不显示浏览页。
+- [x] **步骤 4：重新选择**。`NeedsRepick` 时弹出 UX-AND-59 的对话框，下面一行照原型写文件名和“看到 18:20”。点“选择文件”打开系统界面，选完调用 `Repick`：成功就申请长期授权并从上次的位置播放；大小不同时提示“选的不是同一个文件”。从通知和任务浮层打开时走同一流程。
+- [x] **步骤 5：检查并提交**：安卓两种包编译 0 警告。
 
 ## T05：重新翻译停下后能继续
 
@@ -486,7 +486,7 @@ public sealed class LocalFolderListViewModel { public IReadOnlyList<LocalFolderR
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`fbccec7`；Infra 355/355；Presentation 561/561；Windows 和 Android 两种包均 0 警告）
 
 ### 实施步骤
 
@@ -513,7 +513,7 @@ Assert.True(vm.CreateMainRequest()!.Retranslate);
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`fbccec7`；Infra 355/355；Presentation 561/561；Windows 和 Android 两种包均 0 警告）
 
 ### 实施步骤
 
