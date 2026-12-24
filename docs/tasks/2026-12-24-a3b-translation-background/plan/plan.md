@@ -329,7 +329,7 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`8dd0586`）。`Presentation.Tests` 含新增测试通过（`TranslationResultNotifierTests` 5/5），安卓双包 0 警告。
 
 ### 实施步骤
 
@@ -396,13 +396,13 @@ Assert.Null(TranslationNotices.Result(stopped, "x"));
 
 ### 实施步骤
 
-- [ ] **步骤 1：入口**。`PendingIntent` 不可变，每个任务用不同的 `Data`（ID 要转义），避免两条通知互相覆盖。`TranslationEntryActivity` 不导出，主题 `Theme.NoDisplay`，在 `OnCreate` 里分流后立即 `Finish()`；不设 `ExcludeFromRecents`，它可能是任务栈的第一个。
-- [ ] **步骤 2：打开视频**。`OpenTranslationAsync` 按媒体 ID 找到路径，走 `OpenPlaybackAsync` 现有的流程（离线提示、移动数据询问都照常），会话设 `OpenTranslationPanel = true`，字幕轨 ID 随 Intent 传给 `PlayerActivity`；找不到媒体时提示“找不到源文件”。`MainActivity` 在 `OnCreate`（只在 `savedInstanceState` 为空时）和 `OnNewIntent` 里处理，处理过的 Intent 不再处理第二次。
-- [ ] **步骤 3：播放页**。
+- [x] **步骤 1：入口**。`PendingIntent` 不可变，每个任务用不同的 `Data`（ID 要转义），避免两条通知互相覆盖。`TranslationEntryActivity` 不导出，主题 `Theme.NoDisplay`，在 `OnCreate` 里分流后立即 `Finish()`；不设 `ExcludeFromRecents`，它可能是任务栈的第一个。
+- [x] **步骤 2：打开视频**。`OpenTranslationAsync` 按媒体 ID 找到路径，走 `OpenPlaybackAsync` 现有的流程（离线提示、移动数据询问都照常），会话设 `OpenTranslationPanel = true`，字幕轨 ID 随 Intent 传给 `PlayerActivity`；找不到媒体时提示“找不到源文件”。`MainActivity` 在 `OnCreate`（只在 `savedInstanceState` 为空时）和 `OnNewIntent` 里处理，处理过的 Intent 不再处理第二次。
+- [x] **步骤 3：播放页**。
   - 会话的 `OpenTranslationPanel` 为真时不自动播放；影片打开完成后显示“翻译”页。打开期间收到的请求也等到完成后再显示。
   - `OnNewIntent`：同一个视频直接打开“翻译”页，不改播放状态；另一个视频先 `await` 现有的关闭流程，再启动 `MainActivity`。`OnCreate` 时会话不是目标视频的，同样处理。
   - 需要换字幕轨时，等字幕读完（`SubtitleLoadStatus.Ready`）且该轨可选，再调用 `SelectTrack`。
-- [ ] **步骤 4：检查并提交**：安卓两种包编译 0 警告。
+- [x] **步骤 4：检查并提交**：安卓两种包编译 0 警告。
 
 ## T06：浏览页状态和任务标记
 

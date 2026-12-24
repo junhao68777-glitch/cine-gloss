@@ -152,6 +152,8 @@ internal sealed class PageHost : FrameLayout
 
     public void OnForeground() => sync.OnForeground();
 
+    public void ShowToast(string message) => toast.Show(message);
+
     public void Back()
     {
         if (progressDialog is not null)

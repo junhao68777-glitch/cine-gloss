@@ -2,7 +2,6 @@ using Android.App;
 using Android.Content;
 using Android.OS;
 using AndroidX.Core.App;
-using CineGloss.App.Android.Home;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Shell;
 
@@ -51,10 +50,7 @@ internal sealed class TranslationNotifications(Context context) : ITranslationRe
     public Notification BuildProgress(TranslationProgressNotice notice)
     {
         EnsureChannels();
-        using var openIntent = new Intent(context, typeof(MainActivity));
-        openIntent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
-        var contentPending = PendingIntent.GetActivity(
-            context, 0, openIntent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        var contentPending = TranslationLink.Pending(context, notice.Key);
 
         using var stopIntent = new Intent(context, typeof(TranslationForegroundService));
         stopIntent.SetAction(ActionStop);
@@ -85,10 +81,7 @@ internal sealed class TranslationNotifications(Context context) : ITranslationRe
     public Notification BuildFallbackProgress(string? title)
     {
         EnsureChannels();
-        using var openIntent = new Intent(context, typeof(MainActivity));
-        openIntent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
-        var contentPending = PendingIntent.GetActivity(
-            context, 0, openIntent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        var contentPending = TranslationLink.Pending(context, new TranslationJobKey("fallback", string.Empty));
 
         using var builder = new NotificationCompat.Builder(context, ProgressChannelId);
         builder.SetSmallIcon(Resource.Drawable.ic_spark)!
@@ -123,10 +116,7 @@ internal sealed class TranslationNotifications(Context context) : ITranslationRe
         if (context.GetSystemService(Context.NotificationService) is not NotificationManager manager)
             return;
 
-        using var openIntent = new Intent(context, typeof(MainActivity));
-        openIntent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
-        var contentPending = PendingIntent.GetActivity(
-            context, 0, openIntent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        var contentPending = TranslationLink.Pending(context, notice.Key);
 
         using var builder = new NotificationCompat.Builder(context, ResultChannelId);
         builder.SetSmallIcon(Resource.Drawable.ic_spark)!

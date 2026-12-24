@@ -94,6 +94,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private RequestTraceView? traceView;
     private bool pausedByTrace;
     private bool translatePageOpen;
+    private bool pendingTranslateOpen;
+    private string? pendingTrackId;
     private WordTapResolver wordTapResolver = null!;
     private LookupCardHost lookupCardHost = null!;
     private ISettingsStore settingsStore = null!;
@@ -123,12 +125,29 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             return;
         }
 
+        if (TranslationLink.TryRead(Intent, out var linkMediaId, out var linkTrackId))
+        {
+            TranslationLink.MarkHandled(Intent);
+            if (!string.Equals(session.MediaId, linkMediaId, StringComparison.Ordinal))
+            {
+                engine = playback;
+                _ = SwitchToTranslationAsync(linkMediaId, linkTrackId);
+                return;
+            }
+            pendingTranslateOpen = true;
+            pendingTrackId = linkTrackId;
+        }
+        else if (session.OpenTranslationPanel)
+        {
+            pendingTranslateOpen = true;
+        }
+
         model = current;
         engine = playback;
 #if CINEGLOSS_SELFTEST
         CurrentInstance = this;
 #endif
-        startPlayback = savedInstanceState is null;
+        startPlayback = savedInstanceState is null && !session.OpenTranslationPanel && !pendingTranslateOpen;
         var log = services.Get<IAppLog>();
         log.Write("player.activity_created", string.Empty);
         pausePolicy = new PausePolicy(this, engine, log);
@@ -347,6 +366,64 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         else
         {
             ApplyOpening(false);
+            FlushPendingTranslation();
+        }
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Intent = intent;
+        if (!TranslationLink.TryRead(intent, out var linkMediaId, out var linkTrackId))
+            return;
+        TranslationLink.MarkHandled(intent);
+        if (host.Session is { } currentSession &&
+            string.Equals(currentSession.MediaId, linkMediaId, StringComparison.Ordinal))
+        {
+            pendingTranslateOpen = true;
+            pendingTrackId = linkTrackId;
+            FlushPendingTranslation();
+        }
+        else
+        {
+            _ = SwitchToTranslationAsync(linkMediaId, linkTrackId);
+        }
+    }
+
+    private async Task SwitchToTranslationAsync(string mediaId, string? trackId)
+    {
+        await CloseAsync();
+        using var intent = TranslationLink.For(this, typeof(MainActivity), mediaId, trackId);
+        StartActivity(intent);
+    }
+
+    private void FlushPendingTranslation()
+    {
+        if (closing || IsDestroyed || model is null || opening)
+            return;
+        if (pendingTranslateOpen)
+        {
+            pendingTranslateOpen = false;
+            ShowTranslatePage();
+        }
+        TrySelectPendingTrack();
+    }
+
+    private void TrySelectPendingTrack()
+    {
+        if (string.IsNullOrEmpty(pendingTrackId) || model?.Subtitles is not { Status: SubtitleLoadStatus.Ready } subs)
+            return;
+        var match = subs.TrackItems.FirstOrDefault(t => t.Id == pendingTrackId && t.IsEnabled && !t.IsDisplayOnly);
+        if (match is not null)
+        {
+            var id = pendingTrackId;
+            pendingTrackId = null;
+            if (!match.IsSelected)
+                subs.SelectTrack(id);
+        }
+        else
+        {
+            pendingTrackId = null;
         }
     }
 
@@ -387,6 +464,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             ApplyOpening(false);
             Render();
             ShowControls();
+            FlushPendingTranslation();
         }
         catch (PlaybackOpenException error)
         {
@@ -607,8 +685,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void ShowTranslatePage()
     {
-        if (model is null || opening || translatePanelView is null)
+        if (model is null || translatePanelView is null)
             return;
+        if (opening)
+        {
+            pendingTranslateOpen = true;
+            return;
+        }
         model.Lookup?.CloseCard();
         translatePageOpen = true;
         if (landscape)
@@ -831,7 +914,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         if (args.PropertyName is nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.LoadProgress)
             or nameof(PlayerSubtitles.FailureReason))
+        {
             UpdateSubtitleStatus();
+            if (args.PropertyName == nameof(PlayerSubtitles.Status))
+                TrySelectPendingTrack();
+        }
         if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
             or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
             or nameof(PlayerSubtitles.IsLooping) or nameof(PlayerSubtitles.UsesOnDemandButton))
@@ -1147,7 +1234,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (closing)
             return;
         closing = true;
-        pausePolicy.Stop();
+        pausePolicy?.Stop();
         try
         {
             if (host.Engine == engine)
