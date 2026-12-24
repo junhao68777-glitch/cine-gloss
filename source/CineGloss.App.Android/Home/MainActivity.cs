@@ -162,6 +162,7 @@ public sealed class MainActivity : Activity
     {
         base.OnStart();
         host.OnForeground();
+        _ = Task.Run(() => MainApplication.Services.Get<Playback.Probe.ProbeSchedule>().Start());
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -276,6 +277,8 @@ public sealed class MainActivity : Activity
             MainApplication.Services.Get<Lexicon.AndroidLexicon>().RestartSlow();
         if (intent?.GetStringExtra("cg_local") is { Length: > 0 } localAction)
             ApplyLocalSelfTest(localAction);
+        if (intent?.GetStringExtra("cg_probe") is { Length: > 0 } probeAction)
+            _ = ProbeSelfTest.RunAsync(this, MainApplication.Services, probeAction, token);
 
         if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
         {

@@ -221,7 +221,7 @@ public static class ContainerTracks
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`2f08673`）。解决方案编译 0 警告；`ContainerTracksTests` 19 项、`MediaProbeWorkerTests` 7 项通过。
 
 ### 实施步骤
 
@@ -305,18 +305,18 @@ internal sealed class ProbeSchedule(MediaProbeWorker worker, PlayerHost player, 
 
 ### 实施步骤
 
-- [ ] **步骤 1：引入模块**。csproj 加两条 `AndroidMavenLibrary`（`Version="1.11.1"`、`Repository="Google"`、`Bind="false"`）和 `AndroidJavaSource`。两种包都编译 0 警告。
-- [ ] **步骤 2：桥接类**。
+- [x] **步骤 1：引入模块**。csproj 加两条 `AndroidMavenLibrary`（`Version="1.11.1"`、`Repository="Google"`、`Bind="false"`）和 `AndroidJavaSource`。两种包都编译 0 警告。
+- [x] **步骤 2：桥接类**。
   - `tracks`：`new MetadataRetriever.Builder(context, item).build()`，取 `retrieveTrackGroups()` 和 `retrieveDurationUs()`；每个轨道组取第一个 `Format`，类型用 `MimeTypes.getTrackType(format.sampleMimeType)`，颜色传递取 `format.colorInfo.colorTransfer`，没有的值为 -1。
   - `frame`：`new FrameExtractor.Builder(context, item).setSeekParameters(SeekParameters.CLOSEST_SYNC).setEffects(Presentation.createForHeight(height))`，不调用 `setExtractHdrFrames`，默认把 HDR 转成 SDR；取 `getFrame(positionMs)` 的 `bitmap` 存成 JPEG。
   - 等待结果时每 100 ms 查一次取消标记和时限；两个对象都用 try-with-resources，在创建它们的线程上关闭。
-- [ ] **步骤 3：`Media3MediaProber`**。在 `Task.Run` 里依次：解析系统地址并试开一次，失败抛 `MediaUnavailableException`；读轨道，用 `ContainerTracks` 换算；以“540 和片源高度中较小的一个”为高度截帧到临时文件，再移到 `frameFile`。规则见 B 节“截帧”。`ct` 取消时调用 `cancel()` 并抛 `OperationCanceledException`，临时文件一律删除。
-- [ ] **步骤 4：暂停和重试**。
+- [x] **步骤 3：`Media3MediaProber`**。在 `Task.Run` 里依次：解析系统地址并试开一次，失败抛 `MediaUnavailableException`；读轨道，用 `ContainerTracks` 换算；以“540 和片源高度中较小的一个”为高度截帧到临时文件，再移到 `frameFile`。规则见 B 节“截帧”。`ct` 取消时调用 `cancel()` 并抛 `OperationCanceledException`，临时文件一律删除。
+- [x] **步骤 4：暂停和重试**。
   - `PlayerHost.BeginAsync` 一开始就置 `IsOpen = true`，在关闭上一个视频之前；`CloseAsync` 完成后和 `BeginAsync` 失败时置 `false`。连续切换视频时不会中途变 `false`。
   - `ProbeSchedule` 把 `OpenChanged` 接到 `SetPaused`，把 `LocalGrantStates.Changed` 接到 `RetryUnavailable`，然后 `worker.Start()`。
   - `MainActivity.OnStart` 在后台线程调用 `ProbeSchedule.Start()`。只从“打开方式”进入播放时不启动。
-- [ ] **步骤 5：自检参数**。`cg_probe` 只处理 `CgA4b` 文件夹里的视频：`reset` 清空探测结果并触发一轮；`export` 把截帧复制到应用的外部文件目录，文件名用媒体 ID；`resume` 把观看位置设成截帧的时间点（重新读一次，不存库），用来和播放画面对照。
-- [ ] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告。
+- [x] **步骤 5：自检参数**。`cg_probe` 只处理 `CgA4b` 文件夹里的视频：`reset` 清空探测结果并触发一轮；`export` 把截帧复制到应用的外部文件目录，文件名用媒体 ID；`resume` 把观看位置设成截帧的时间点（重新读一次，不存库），用来和播放画面对照。
+- [x] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告。
 
 ## T03：TMDB 资料和 Key 设置
 

@@ -5,6 +5,7 @@ using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Player;
 using CineGloss.App.Android.Playback;
+using CineGloss.App.Android.Playback.Probe;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
 using CineGloss.App.Android.Updates;
@@ -242,6 +243,12 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<LibraryChanges>()
             .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))
             .AddSingleton<LibraryScanner>()
+            .AddSingleton(services => new Media3MediaProber(
+                global::Android.App.Application.Context,
+                services.GetRequiredService<SafLocalFileAccess>()))
+            .AddSingleton<IMediaProber>(services => services.GetRequiredService<Media3MediaProber>())
+            .AddSingleton<MediaProbeWorker>()
+            .AddSingleton<ProbeSchedule>()
             .AddSingleton<ILibraryService>(services => new LibraryService(
                 services.GetRequiredService<ILibraryRepository>(),
                 services.GetRequiredService<LibraryScanner>(),
