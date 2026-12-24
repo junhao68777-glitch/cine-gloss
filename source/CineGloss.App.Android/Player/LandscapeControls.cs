@@ -1,11 +1,13 @@
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using CineGloss.App.Android.Player.Translate;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Translation;
 using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Player;
@@ -19,6 +21,7 @@ internal sealed class LandscapeControls : LinearLayout
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
+    private readonly TranslateButton translateButton;
     private readonly PlaybackIconButton listButton;
     private readonly ControlBarRow row;
     private bool opening;
@@ -77,16 +80,26 @@ internal sealed class LandscapeControls : LinearLayout
         var right = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         right.SetGravity(GravityFlags.CenterVertical);
         right.AddView(cueButtons.Loop);
+        translateButton = new TranslateButton(context);
+        translateButton.Click += (_, _) =>
+        {
+            if (!opening)
+                activity.ToggleTranslatePage();
+        };
+        right.AddView(translateButton, new LayoutParams(LayoutParams.WrapContent, Dimens.Dp(context, 48))
+        {
+            LeftMargin = Dimens.Dp(context, 4)
+        });
         listButton = new PlaybackIconButton(context, 48, 22);
         listButton.SetIcon(Resource.Drawable.ic_list, "字幕列表");
         listButton.Click += (_, _) =>
         {
             if (!opening)
-                activity.ToggleSidePanel();
+                activity.ToggleSubtitleTab();
         };
         right.AddView(listButton, new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48))
         {
-            LeftMargin = Dimens.Dp(context, 4)
+            LeftMargin = Dimens.Dp(context, 2)
         });
 
         row = new ControlBarRow(context, options, center, right, Dimens.Dp(context, 6));
@@ -102,6 +115,7 @@ internal sealed class LandscapeControls : LinearLayout
         play.Enabled = !value;
         speed.Enabled = !value;
         audio.Enabled = !value;
+        translateButton.Enabled = !value;
         listButton.Enabled = !value;
         mode.SetEnabledState(!value);
         cueButtons.SetOpening(value);
@@ -114,15 +128,20 @@ internal sealed class LandscapeControls : LinearLayout
         if (tablet)
         {
             mode.Visibility = ViewStates.Visible;
+            translateButton.Visibility = ViewStates.Visible;
             listButton.Visibility = ViewStates.Visible;
         }
         else
         {
             mode.Visibility = open ? ViewStates.Gone : ViewStates.Visible;
+            translateButton.Visibility = open ? ViewStates.Gone : ViewStates.Visible;
             listButton.Visibility = open ? ViewStates.Gone : ViewStates.Visible;
         }
         row.RequestLayout();
     }
+
+    public void UpdateTranslation(string text, ControlDot dot, bool enabled) =>
+        translateButton.Update(text, dot, !opening && enabled);
 
     public void Update(PlayerViewModel model, SubtitleSettings settings)
     {

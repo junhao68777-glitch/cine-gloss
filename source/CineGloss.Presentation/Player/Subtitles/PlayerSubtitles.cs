@@ -57,6 +57,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     public partial bool IsDisplayOnly { get; private set; }
     [ObservableProperty] public partial SubtitleSettings Style { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<SubtitleLine> CurrentLines { get; private set; } = [];
+    [ObservableProperty] public partial SubtitleLine? CurrentListLine { get; private set; }
     [ObservableProperty] public partial string? StatusText { get; private set; }
     [ObservableProperty] public partial bool IsOriginalAssStyle { get; private set; }
     [ObservableProperty] public partial bool CanUseOriginalAssStyle { get; private set; }
@@ -65,6 +66,8 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial bool IsLooping { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<SubtitleListItem> ListItems { get; private set; } = [];
     [ObservableProperty] public partial int? CurrentListIndex { get; private set; }
+    private bool lastUsesOnDemandButton;
+    private int? lastListLineIndex;
 
     public PlayerSubtitles(
         PlayerSession session,
@@ -106,6 +109,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
     public bool HasCues => Timeline is { Cues.Count: > 0 };
     public SubtitleDisplayMode EffectiveMode => IsDisplayOnly ? SubtitleDisplayMode.Original : Mode;
 
+    public bool UsesOnDemandButton =>
+        !IsDisplayOnly &&
+        EffectiveMode == SubtitleDisplayMode.Original &&
+        settings.Current.Subtitle.OriginalModeTranslation == OriginalModeTranslation.OnDemand;
+
     public string? ToggleLineTranslation()
     {
         if (IsDisplayOnly)
@@ -114,6 +122,17 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             return null;
         var hint = reveal.Toggle(EffectiveMode, ActiveCueIndex());
         RefreshCurrentLines(force: true);
+        return hint;
+    }
+
+    public string? ToggleTranslation(int cueIndex)
+    {
+        if (IsDisplayOnly)
+            return "中文字幕没有译文";
+        if (reveal is null)
+            return null;
+        var hint = reveal.Toggle(EffectiveMode, cueIndex);
+        RefreshCurrentLines(force: true, updateReveal: false);
         return hint;
     }
 
@@ -515,9 +534,15 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             tickTimer.Stop();
     }
 
-    private void RefreshCurrentLines(bool force)
+    private void RefreshCurrentLines(bool force, bool updateReveal = true)
     {
         CurrentListIndex = Timeline?.ReferenceIndex(clock.Now);
+        var usesButton = UsesOnDemandButton;
+        if (usesButton != lastUsesOnDemandButton)
+        {
+            lastUsesOnDemandButton = usesButton;
+            OnPropertyChanged(nameof(UsesOnDemandButton));
+        }
 
         if (IsOriginalAssStyle || Timeline is null)
         {
@@ -527,12 +552,17 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
                 lastLinesOriginalAss = IsOriginalAssStyle;
                 CurrentLines = [];
             }
+            if (CurrentListLine is not null)
+            {
+                lastListLineIndex = null;
+                CurrentListLine = null;
+            }
             return;
         }
 
         var active = Timeline.ActiveAt(clock.Now);
         int? activeCue = active.Count > 0 ? active[0].Index : null;
-        if (!IsDisplayOnly)
+        if (updateReveal && !IsDisplayOnly)
             reveal?.OnCurrentCueChanged(activeCue, lastState?.IsPaused == true);
         var currentRevealed = IsDisplayOnly ? null : reveal?.RevealedCue;
 
@@ -541,6 +571,7 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
             lastLinesOriginalAss == IsOriginalAssStyle &&
             lastOriginalModeTranslation == settings.Current.Subtitle.OriginalModeTranslation &&
             lastRevealedCue == currentRevealed &&
+            lastListLineIndex == CurrentListIndex &&
             SameIndices(lastActiveIndices, active))
             return;
 
@@ -549,7 +580,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
         lastLinesOriginalAss = IsOriginalAssStyle;
         lastOriginalModeTranslation = settings.Current.Subtitle.OriginalModeTranslation;
         lastRevealedCue = currentRevealed;
+        lastListLineIndex = CurrentListIndex;
         CurrentLines = active.Select(c => PresentCue(c, allowReveal: true)).ToArray();
+        CurrentListLine = CurrentListIndex is { } listIdx && listIdx >= 0 && listIdx < Timeline.Cues.Count
+            ? PresentCue(Timeline.Cues[listIdx], allowReveal: true)
+            : null;
     }
 
     private SubtitleLine PresentCue(Cue cue, bool allowReveal)

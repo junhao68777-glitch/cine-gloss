@@ -27,10 +27,15 @@ internal sealed class SubtitleList : FrameLayout
     private readonly bool panelMode;
     private IReadOnlyList<SubtitleListItem> items = [];
     private int currentIndex = -1;
+    private SubtitleLine? currentListLine;
+    private bool usesOnDemandButton;
+    private bool allowTranslationToggle;
     private SubtitleTextSize textSize = SubtitleTextSize.Medium;
+    private SubtitleTextSize translationSize = SubtitleTextSize.Medium;
     private bool following = true;
     private bool sheetPinned;
     private WordTapPending? pendingTap;
+    private int? pendingTranslationCue;
 
     public SubtitleList(
         Context context,
@@ -38,7 +43,8 @@ internal sealed class SubtitleList : FrameLayout
         Func<bool> tryJump,
         Func<PlayerLookup?>? getLookup = null,
         Action<WordRef, long>? onWordTap = null,
-        bool panelMode = false) : base(context)
+        bool panelMode = false,
+        Action<int>? onTranslationTap = null) : base(context)
     {
         this.panelMode = panelMode;
         layoutManager = new LinearLayoutManager(context);
@@ -63,6 +69,7 @@ internal sealed class SubtitleList : FrameLayout
             },
             getLookup,
             onWordTap,
+            onTranslationTap,
             this,
             panelMode);
         recycler.SetAdapter(adapter);
@@ -126,34 +133,52 @@ internal sealed class SubtitleList : FrameLayout
             ScrollToCurrent(animate: true);
     }
 
-    public void Update(IReadOnlyList<SubtitleListItem> nextItems, int? nextCurrent, SubtitleTextSize nextSize, bool visible)
+    public void Update(
+        IReadOnlyList<SubtitleListItem> nextItems,
+        int? nextCurrent,
+        SubtitleTextSize nextSize,
+        bool visible,
+        SubtitleTextSize nextTranslationSize = SubtitleTextSize.Medium,
+        SubtitleLine? nextCurrentLine = null,
+        bool nextUsesOnDemand = false,
+        bool nextAllowTranslationToggle = false)
     {
         Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
         if (!visible)
             return;
 
         var listChanged = !ReferenceEquals(items, nextItems);
-        var sizeChanged = textSize != nextSize;
+        var sizeChanged = textSize != nextSize || translationSize != nextTranslationSize;
         var resolvedCurrent = nextCurrent ?? -1;
         var currentChanged = currentIndex != resolvedCurrent;
+        var currentLineChanged = !ReferenceEquals(currentListLine, nextCurrentLine) ||
+            usesOnDemandButton != nextUsesOnDemand ||
+            allowTranslationToggle != nextAllowTranslationToggle;
 
         if (listChanged || sizeChanged)
         {
             items = nextItems;
             textSize = nextSize;
+            translationSize = nextTranslationSize;
             currentIndex = resolvedCurrent;
-            adapter.Reset(items, currentIndex, textSize);
+            currentListLine = nextCurrentLine;
+            usesOnDemandButton = nextUsesOnDemand;
+            allowTranslationToggle = nextAllowTranslationToggle;
+            adapter.Reset(items, currentIndex, textSize, translationSize, currentListLine, usesOnDemandButton, allowTranslationToggle);
             if (following && currentIndex >= 0)
                 recycler.Post(() => ScrollToCurrent(animate: false));
             return;
         }
 
-        if (currentChanged)
+        if (currentChanged || currentLineChanged)
         {
             var previous = currentIndex;
             currentIndex = resolvedCurrent;
-            adapter.SetCurrent(previous, currentIndex);
-            if (following && currentIndex >= 0)
+            currentListLine = nextCurrentLine;
+            usesOnDemandButton = nextUsesOnDemand;
+            allowTranslationToggle = nextAllowTranslationToggle;
+            adapter.SetCurrent(previous, currentIndex, currentListLine, usesOnDemandButton, allowTranslationToggle);
+            if (currentChanged && following && currentIndex >= 0)
                 ScrollToCurrent(animate: true);
         }
     }
@@ -229,13 +254,20 @@ internal sealed class SubtitleList : FrameLayout
             Math.Clamp(base.CalculateTimeForScrolling(dx), 120, 220);
     }
 
-    internal sealed class RowHolder(View root, TextView time, WordTextView original, TextView translation, TextView status)
+    internal sealed class RowHolder(
+        View root,
+        TextView time,
+        WordTextView original,
+        RevealTranslationButton revealButton,
+        TranslationLineView translation,
+        TextView status)
         : RecyclerView.ViewHolder(root)
     {
         public View Root { get; } = root;
         public TextView Time { get; } = time;
         public WordTextView Original { get; } = original;
-        public TextView Translation { get; } = translation;
+        public RevealTranslationButton RevealButton { get; } = revealButton;
+        public TranslationLineView Translation { get; } = translation;
         public TextView Status { get; } = status;
     }
 
@@ -244,6 +276,7 @@ internal sealed class SubtitleList : FrameLayout
         Action<int> jumpToCue,
         Func<PlayerLookup?>? getLookup,
         Action<WordRef, long>? onWordTap,
+        Action<int>? onTranslationTap,
         SubtitleList owner,
         bool panelMode) : RecyclerView.Adapter
     {
@@ -252,25 +285,37 @@ internal sealed class SubtitleList : FrameLayout
 
         private IReadOnlyList<SubtitleListItem> items = [];
         private int currentIndex = -1;
+        private SubtitleLine? currentListLine;
+        private bool usesOnDemandButton;
+        private bool allowTranslationToggle;
         private SubtitleTextSize textSize = SubtitleTextSize.Medium;
+        private SubtitleTextSize translationSize = SubtitleTextSize.Medium;
 
         public Func<PlayerLookup?>? GetLookup => getLookup;
         public override int ItemCount => items.Count;
 
-        public void Reset(IReadOnlyList<SubtitleListItem> nextItems, int nextCurrent, SubtitleTextSize nextSize)
+        public void Reset(IReadOnlyList<SubtitleListItem> nextItems, int nextCurrent, SubtitleTextSize nextSize,
+            SubtitleTextSize nextTranslationSize, SubtitleLine? nextCurrentLine, bool nextUsesOnDemand, bool nextAllowTranslationToggle)
         {
             items = nextItems;
             currentIndex = nextCurrent;
             textSize = nextSize;
+            translationSize = nextTranslationSize;
+            currentListLine = nextCurrentLine;
+            usesOnDemandButton = nextUsesOnDemand;
+            allowTranslationToggle = nextAllowTranslationToggle;
             NotifyDataSetChanged();
         }
 
-        public void SetCurrent(int previous, int next)
+        public void SetCurrent(int previous, int next, SubtitleLine? nextCurrentLine, bool nextUsesOnDemand, bool nextAllowTranslationToggle)
         {
             currentIndex = next;
+            currentListLine = nextCurrentLine;
+            usesOnDemandButton = nextUsesOnDemand;
+            allowTranslationToggle = nextAllowTranslationToggle;
             if (previous >= 0 && previous < items.Count)
                 NotifyItemChanged(previous);
-            if (next >= 0 && next < items.Count)
+            if (next >= 0 && next < items.Count && next != previous)
                 NotifyItemChanged(next);
         }
 
@@ -294,12 +339,21 @@ internal sealed class SubtitleList : FrameLayout
             var column = new LinearLayout(context) { Orientation = Orientation.Vertical };
             column.SetClipChildren(false);
             column.SetClipToPadding(false);
+
+            var origRow = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+            origRow.SetGravity(GravityFlags.CenterVertical);
+            origRow.SetClipChildren(false);
+            origRow.SetClipToPadding(false);
             var original = new WordTextView(context) { Outlined = false };
             original.SetIncludeFontPadding(false);
-            var translation = new TextView(context);
-            translation.SetIncludeFontPadding(false);
+            var revealButton = new RevealTranslationButton(context) { Visibility = ViewStates.Gone };
+            origRow.AddView(original, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+            origRow.AddView(revealButton, new LinearLayout.LayoutParams(Dp(48), Dp(48)));
+
+            var translation = new TranslationLineView(context, blurRadiusDp: 6f, outlined: false);
+            translation.SetPadding(0, Dp(4), 0, Dp(4));
             var status = ControlHelpers.Text(context, string.Empty, TextRole.FaintCaption);
-            column.AddView(original, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+            column.AddView(origRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
             column.AddView(translation, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
             {
                 TopMargin = Dp(2)
@@ -313,7 +367,7 @@ internal sealed class SubtitleList : FrameLayout
                 LeftMargin = Dp(12)
             });
 
-            return new RowHolder(row, ts, original, translation, status);
+            return new RowHolder(row, ts, original, revealButton, translation, status);
         }
 
         public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
@@ -324,18 +378,29 @@ internal sealed class SubtitleList : FrameLayout
             var (origSp, transSp) = panelMode
                 ? (15f, 14f)
                 : isCurrent
-                    ? SubtitleSizes.ListCurrent(textSize)
-                    : SubtitleSizes.ListOther(textSize);
+                    ? SubtitleSizes.ListCurrent(textSize, translationSize)
+                    : SubtitleSizes.ListOther(textSize, translationSize);
 
             row.Time.Text = item.StartText;
+
+            var line = !panelMode && isCurrent && currentListLine is { } active && active.CueIndex == item.CueIndex
+                ? active
+                : item.Line;
+
+            var showButton = !panelMode && isCurrent && usesOnDemandButton &&
+                line.Words is { Count: > 0 } &&
+                string.IsNullOrEmpty(line.Translation) &&
+                string.IsNullOrEmpty(line.StatusText);
+            row.RevealButton.Visibility = showButton ? ViewStates.Visible : ViewStates.Gone;
+            row.RevealButton.TranslationCueIndex = showButton ? line.CueIndex : null;
 
             if (isCurrent)
             {
                 row.Root.Background = ControlHelpers.Shape(context, Palette.AccentSoft, 14);
                 row.Root.Clickable = false;
                 row.Root.SetOnClickListener(null);
-                row.Root.SetOnTouchListener(!panelMode && onWordTap is not null
-                    ? new WordTouchListener(owner, row.Original, onWordTap, Dp(12), context.Resources?.DisplayMetrics?.Density ?? 1)
+                row.Root.SetOnTouchListener(!panelMode && (onWordTap is not null || onTranslationTap is not null)
+                    ? new WordTouchListener(owner, row.Original, row.Translation, row.RevealButton, onWordTap, onTranslationTap, Dp(12), context.Resources?.DisplayMetrics?.Density ?? 1)
                     : null);
             }
             else
@@ -351,7 +416,6 @@ internal sealed class SubtitleList : FrameLayout
                 row.Root.SetOnClickListener(new ClickListener(() => jumpToCue(cueIndex)));
             }
 
-            var line = item.Line;
             if (item.OriginalText is { Length: > 0 } origText)
             {
                 row.Original.Visibility = ViewStates.Visible;
@@ -394,12 +458,14 @@ internal sealed class SubtitleList : FrameLayout
                 TextStyles.ApplyFont(row.Translation, line.TranslationUsesOriginalSize ? origSp : transSp,
                     line.TranslationUsesOriginalSize && isCurrent ? 600 : 400);
                 row.Translation.SetTextColor(isCurrent ? Palette.Translation : DimTranslation);
-                row.Translation.SetLineSpacing(0, 1.25f);
-                row.Translation.Text = line.Translation;
+                row.Translation.TranslationCueIndex = !panelMode && isCurrent && allowTranslationToggle ? line.CueIndex : null;
+                row.Translation.SetTranslation(line.Translation, !panelMode && isCurrent && line.TranslationBlurred, isCurrent);
             }
             else
             {
                 row.Translation.Visibility = ViewStates.Gone;
+                row.Translation.TranslationCueIndex = null;
+                row.Translation.SetRenderEffect(null);
             }
 
             if (string.IsNullOrEmpty(line.Translation) && !string.IsNullOrEmpty(line.StatusText))
@@ -418,10 +484,23 @@ internal sealed class SubtitleList : FrameLayout
         private sealed class WordTouchListener(
             SubtitleList owner,
             WordTextView wordView,
-            Action<WordRef, long> onWordTap,
+            TranslationLineView translationView,
+            RevealTranslationButton revealButton,
+            Action<WordRef, long>? onWordTap,
+            Action<int>? onTranslationTap,
             float tolerancePx,
             float density) : Java.Lang.Object, IOnTouchListener
         {
+            private static bool Hits(View target, float winX, float winY)
+            {
+                if (!target.IsShown || target.Width <= 0 || target.Height <= 0)
+                    return false;
+                var loc = new int[2];
+                target.GetLocationInWindow(loc);
+                return winX >= loc[0] && winX <= loc[0] + target.Width &&
+                    winY >= loc[1] && winY <= loc[1] + target.Height;
+            }
+
             public bool OnTouch(View? v, MotionEvent? e)
             {
                 if (v is null || e is null)
@@ -435,17 +514,26 @@ internal sealed class SubtitleList : FrameLayout
                 switch (e.ActionMasked)
                 {
                     case MotionEventActions.Down:
-                        if (!wordView.IsShown || wordView.CueIndex is not { } cueIndex)
+                        owner.pendingTranslationCue = null;
+                        owner.pendingTap = null;
+                        if (onTranslationTap is not null)
                         {
-                            owner.pendingTap = null;
-                            return false;
+                            if (revealButton.TranslationCueIndex is { } btnCue && Hits(revealButton, winX, winY))
+                            {
+                                owner.pendingTranslationCue = btnCue;
+                                return true;
+                            }
+                            if (translationView.TranslationCueIndex is { } trCue && Hits(translationView, winX, winY))
+                            {
+                                owner.pendingTranslationCue = trCue;
+                                return true;
+                            }
                         }
+                        if (onWordTap is null || !wordView.IsShown || wordView.CueIndex is not { } cueIndex)
+                            return false;
                         var boxes = wordView.WordBoxesInWindow();
                         if (WordHitAreas.FindNearest(winX, winY, boxes, tolerancePx) is not { } wordIndex)
-                        {
-                            owner.pendingTap = null;
                             return true;
-                        }
                         owner.pendingTap = new WordTapPending(new WordRef(cueIndex, wordIndex), winX, winY, e.EventTime);
                         return true;
                     case MotionEventActions.Move:
@@ -456,18 +544,27 @@ internal sealed class SubtitleList : FrameLayout
                             if (dx * dx + dy * dy > GestureOptions.DirectionLockDp * GestureOptions.DirectionLockDp)
                                 owner.pendingTap = null;
                         }
+                        if (owner.pendingTranslationCue is not null && v.Parent is not null)
+                            return true;
                         return true;
                     case MotionEventActions.Up:
+                        if (owner.pendingTranslationCue is { } cueToToggle)
+                        {
+                            owner.pendingTranslationCue = null;
+                            onTranslationTap?.Invoke(cueToToggle);
+                            return true;
+                        }
                         if (owner.pendingTap is { } tap && e.EventTime - tap.TimeMs < GestureOptions.HoldMs)
                         {
                             var dx = (winX - tap.WindowX) / density;
                             var dy = (winY - tap.WindowY) / density;
                             if (dx * dx + dy * dy <= GestureOptions.DirectionLockDp * GestureOptions.DirectionLockDp)
-                                onWordTap(tap.Word, e.EventTime);
+                                onWordTap?.Invoke(tap.Word, e.EventTime);
                         }
                         owner.pendingTap = null;
                         return true;
                     case MotionEventActions.Cancel:
+                        owner.pendingTranslationCue = null;
                         owner.pendingTap = null;
                         return false;
                 }

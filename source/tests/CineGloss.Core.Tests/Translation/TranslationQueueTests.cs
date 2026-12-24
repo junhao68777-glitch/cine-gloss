@@ -161,6 +161,79 @@ public sealed class TranslationQueueTests
     }
 
     [Fact]
+    public async Task StopAll_stops_running_and_queued_jobs_without_starting_the_next()
+    {
+        var (queue, transport, _, _, _, _) = Create();
+        using (queue)
+        {
+            transport.EnqueueHang();
+            var first = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(10), "hash1", 0, false);
+            var second = new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(10), "hash2", 0, false);
+            queue.Start(first);
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Running, timeoutMs: 2000);
+            queue.Start(second);
+            Assert.Equal(JobState.Queued, queue.Snapshot(second.Key)?.State);
+
+            queue.StopAll();
+
+            await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped, timeoutMs: 2000);
+            Assert.Equal(JobState.Stopped, queue.Snapshot(first.Key)?.State);
+            Assert.Equal(JobState.Stopped, queue.Snapshot(second.Key)?.State);
+            Assert.Empty(queue.ActiveJobs);
+            Assert.Single(transport.Requests);
+        }
+    }
+
+    [Fact]
+    public async Task SaveResults_exception_stops_job_and_starts_next()
+    {
+        var innerStore = new MemoryTranslationStore();
+        var store = new ThrowingOnFirstSaveStore(innerStore);
+        var transport = new FakeChatTransport { Fallback = req => AnswerAll(req) };
+        var settings = new TestSettings(new AppSettings
+        {
+            Translation = new TranslationSettings { FirstBatchSize = 2, BatchSize = 2 }
+        });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var log = new MemoryLog();
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(T0), log, () => 0.5);
+
+        var first = new TranslationJobRequest("m1", "Ep1", "t1", MakeCues(2), "hash1", 0, false);
+        var second = new TranslationJobRequest("m2", "Ep2", "t1", MakeCues(2), "hash2", 0, false);
+        queue.Start(first);
+        queue.Start(second);
+
+        var firstSnap = await WaitForStateAsync(queue, "m1", s => s?.State == JobState.Stopped);
+        var secondSnap = await WaitForStateAsync(queue, "m2", s => s?.State == JobState.Completed);
+
+        Assert.Equal(JobState.Stopped, firstSnap.State);
+        Assert.Equal(JobState.Completed, secondSnap.State);
+        Assert.Empty(queue.ActiveJobs);
+        Assert.Contains(log.Entries, e => e.EventName == "translation.worker" && e.Fields.Contains("InvalidOperationException"));
+    }
+
+    private sealed class ThrowingOnFirstSaveStore(ITranslationStore inner) : ITranslationStore
+    {
+        private int threw;
+        public TranslationRevision? Find(string cacheKey, RevisionState state) => inner.Find(cacheKey, state);
+        public TranslationRevision? LatestReadyForSource(string sourceHash, string excludeCacheKey) => inner.LatestReadyForSource(sourceHash, excludeCacheKey);
+        public TranslationRevision CreateBuilding(string sourceHash, string fingerprint, string cacheKey, GlossaryLock? glossary, int cueCount, DateTimeOffset now, RevisionReference? reference) =>
+            inner.CreateBuilding(sourceHash, fingerprint, cacheKey, glossary, cueCount, now, reference);
+        public void SaveResults(long revisionId, IReadOnlyList<CueResult> results)
+        {
+            if (Interlocked.Exchange(ref threw, 1) == 0)
+                throw new InvalidOperationException("Simulated storage failure");
+            inner.SaveResults(revisionId, results);
+        }
+        public IReadOnlyDictionary<int, CueResult> LoadResults(long revisionId) => inner.LoadResults(revisionId);
+        public int CountResults(long revisionId) => inner.CountResults(revisionId);
+        public void Promote(long revisionId) => inner.Promote(revisionId);
+        public void LinkMedia(TrackLink link) => inner.LinkMedia(link);
+        public IReadOnlyList<TrackLink> LinkedTracks(string mediaId) => inner.LinkedTracks(mediaId);
+    }
+
+    [Fact]
     public async Task StopAndWait_returns_after_running_job_stops()
     {
         var (queue, transport, _, _, _, _) = Create();

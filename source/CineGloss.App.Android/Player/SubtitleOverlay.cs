@@ -4,6 +4,7 @@ using Android.Widget;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Orientation = Android.Widget.Orientation;
@@ -14,10 +15,13 @@ internal sealed class SubtitleOverlay : LinearLayout
 {
     private readonly bool tablet;
     private readonly List<(SubtitleLine Line, WordTextView View)> wordEntries = [];
+    private readonly List<(int CueIndex, View View)> translationTargets = [];
     private IReadOnlyList<SubtitleLine> lastLines = [];
     private bool lastLandscape;
     private bool lastShowPortrait;
-    private SubtitleTextSize lastSize;
+    private bool lastUsesOnDemand;
+    private SubtitleTextSize lastOriginalSize;
+    private SubtitleTextSize lastTranslationSize;
     private int lastMaxWidth;
 
     public SubtitleOverlay(Context context, bool tablet) : base(context)
@@ -35,12 +39,31 @@ internal sealed class SubtitleOverlay : LinearLayout
 
     public IEnumerable<WordTextView> WordViews => wordEntries.Select(entry => entry.View);
 
+    public int? TranslationCueAt(float windowX, float windowY)
+    {
+        if (Visibility != ViewStates.Visible)
+            return null;
+        var loc = new int[2];
+        for (var i = translationTargets.Count - 1; i >= 0; i--)
+        {
+            var (cueIndex, view) = translationTargets[i];
+            if (!view.IsShown || view.Width <= 0 || view.Height <= 0)
+                continue;
+            view.GetLocationInWindow(loc);
+            if (windowX >= loc[0] && windowX <= loc[0] + view.Width &&
+                windowY >= loc[1] && windowY <= loc[1] + view.Height)
+            {
+                return cueIndex;
+            }
+        }
+        return null;
+    }
+
     protected override void OnSizeChanged(int width, int height, int oldWidth, int oldHeight)
     {
         base.OnSizeChanged(width, height, oldWidth, oldHeight);
         if (width <= 0 || width == oldWidth)
             return;
-        // After a rotation Update runs before the new layout, so its lines still wrap at the old width.
         Post(() =>
         {
             var maxWidth = (int)MathF.Round(Width * 0.82f);
@@ -51,19 +74,37 @@ internal sealed class SubtitleOverlay : LinearLayout
             {
                 if (GetChildAt(i) is not ViewGroup block)
                     continue;
-                for (var j = 0; j < block.ChildCount; j++)
-                    (block.GetChildAt(j) as TextView)?.SetMaxWidth(maxWidth);
+                UpdateMaxWidthRecursive(block, maxWidth);
             }
         });
     }
 
-    public void Update(IReadOnlyList<SubtitleLine> lines, SubtitleSettings settings, bool landscape, bool opening, PlayerLookup? lookup)
+    private static void UpdateMaxWidthRecursive(ViewGroup group, int maxWidth)
+    {
+        for (var j = 0; j < group.ChildCount; j++)
+        {
+            var child = group.GetChildAt(j);
+            if (child is TextView tv)
+                tv.SetMaxWidth(maxWidth);
+            else if (child is ViewGroup nested)
+                UpdateMaxWidthRecursive(nested, maxWidth);
+        }
+    }
+
+    public void Update(
+        IReadOnlyList<SubtitleLine> lines,
+        SubtitleSettings settings,
+        bool landscape,
+        bool opening,
+        PlayerLookup? lookup,
+        bool usesOnDemandButton = false)
     {
         if (opening || lines.Count == 0 || (!landscape && !settings.ShowOnPortraitVideo))
         {
             Visibility = ViewStates.Gone;
             lastLines = [];
             wordEntries.Clear();
+            translationTargets.Clear();
             return;
         }
 
@@ -73,7 +114,9 @@ internal sealed class SubtitleOverlay : LinearLayout
         if (ReferenceEquals(lastLines, lines) &&
             lastLandscape == landscape &&
             lastShowPortrait == settings.ShowOnPortraitVideo &&
-            lastSize == settings.OriginalSize &&
+            lastUsesOnDemand == usesOnDemandButton &&
+            lastOriginalSize == settings.OriginalSize &&
+            lastTranslationSize == settings.TranslationSize &&
             lastMaxWidth == maxWidth)
         {
             RefreshDecorations(lookup);
@@ -83,13 +126,16 @@ internal sealed class SubtitleOverlay : LinearLayout
         lastLines = lines;
         lastLandscape = landscape;
         lastShowPortrait = settings.ShowOnPortraitVideo;
-        lastSize = settings.OriginalSize;
+        lastUsesOnDemand = usesOnDemandButton;
+        lastOriginalSize = settings.OriginalSize;
+        lastTranslationSize = settings.TranslationSize;
         lastMaxWidth = maxWidth;
 
         RemoveAllViews();
         wordEntries.Clear();
+        translationTargets.Clear();
         var (origSp, transSp) = landscape
-            ? SubtitleSizes.Landscape(tablet, settings.OriginalSize)
+            ? SubtitleSizes.Landscape(tablet, settings.OriginalSize, settings.TranslationSize)
             : (tablet ? 26f : 15f, tablet ? 21f : 13f);
 
         for (var i = 0; i < lines.Count; i++)
@@ -99,6 +145,9 @@ internal sealed class SubtitleOverlay : LinearLayout
             block.SetGravity(GravityFlags.CenterHorizontal);
             block.SetClipChildren(false);
             block.SetClipToPadding(false);
+
+            var showButton = landscape && usesOnDemandButton && line.Words is { Count: > 0 } &&
+                string.IsNullOrEmpty(line.Translation) && string.IsNullOrEmpty(line.StatusText);
 
             if (line.Words is { Count: > 0 })
             {
@@ -111,30 +160,55 @@ internal sealed class SubtitleOverlay : LinearLayout
                 TextStyles.ApplyFont(text, origSp, 600);
                 text.SetTextColor(Palette.White);
                 text.SetLineSpacing(0, 1.25f);
-                if (maxWidth > 0)
-                    text.SetMaxWidth(maxWidth);
+                var wordMaxWidth = showButton && maxWidth > 0
+                    ? Math.Max(Dimens.Dp(Context!, 80), maxWidth - Dimens.Dp(Context!, 96))
+                    : maxWidth;
+                if (wordMaxWidth > 0)
+                    text.SetMaxWidth(wordMaxWidth);
                 text.SetLine(line);
                 text.SetDecorations(lookup?.ForLine(line)?.Marks, lookup?.Card?.Span);
                 wordEntries.Add((line, text));
-                block.AddView(text, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+
+                if (showButton)
+                {
+                    var row = new LinearLayout(Context!) { Orientation = Orientation.Horizontal };
+                    row.SetGravity(GravityFlags.Center);
+                    row.SetClipChildren(false);
+                    row.SetClipToPadding(false);
+                    var spacerSize = Dimens.Dp(Context!, 48);
+                    row.AddView(new View(Context!) { Visibility = ViewStates.Invisible },
+                        new LayoutParams(spacerSize, 1));
+                    row.AddView(text, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+                    var revealBtn = new RevealTranslationButton(Context!) { TranslationCueIndex = line.CueIndex };
+                    translationTargets.Add((line.CueIndex, revealBtn));
+                    row.AddView(revealBtn, new LayoutParams(spacerSize, spacerSize));
+                    block.AddView(row, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+                }
+                else
+                {
+                    block.AddView(text, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+                }
             }
 
             if (landscape || line.Words is not { Count: > 0 })
             {
                 if (!string.IsNullOrEmpty(line.Translation))
                 {
-                    var tr = new WordTextView(Context!)
+                    var tr = new TranslationLineView(Context!, blurRadiusDp: 7f, outlined: true)
                     {
-                        Outlined = true,
-                        Text = line.Translation,
-                        Gravity = GravityFlags.CenterHorizontal
+                        Gravity = GravityFlags.CenterHorizontal,
+                        TranslationCueIndex = line.CueIndex
                     };
-                    tr.SetIncludeFontPadding(false);
                     TextStyles.ApplyFont(tr, line.TranslationUsesOriginalSize ? origSp : transSp, line.TranslationUsesOriginalSize ? 600 : 500);
                     tr.SetTextColor(Palette.Translation);
-                    tr.SetLineSpacing(0, 1.25f);
                     if (maxWidth > 0)
                         tr.SetMaxWidth(maxWidth);
+                    var hPad = Dimens.Dp(Context!, 12);
+                    var vPad = Dimens.Dp(Context!, 2);
+                    tr.SetPadding(hPad, vPad, hPad, vPad);
+                    tr.SetTranslation(line.Translation, line.TranslationBlurred, isCurrent: true);
+                    if (line.TranslationBlurred || (settings.DisplayMode == SubtitleDisplayMode.Original))
+                        translationTargets.Add((line.CueIndex, tr));
                     block.AddView(tr, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
                     {
                         TopMargin = line.Words is { Count: > 0 } ? Dimens.Dp(Context!, 2) : 0

@@ -25,7 +25,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a3a`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a3a/translation`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a3a/translation`；基线：`d1fccf0`
 
 **合并方式：** 检查后合并。必查项：用真实服务翻译一集并观看，以及 Windows 拔网线（T06 步骤 6）。合并方法：squash。
 
@@ -33,7 +33,7 @@
 
 **创建时间：** 2026-12-24 12:00（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 已完成（2026-12-24，最终代码 SHA `fc76c11`）
 
 ## 需要用户在场的两次
 
@@ -145,7 +145,7 @@
 
 | 输入／失败条件 | 规格支持的预期行为 | 负责的任务及检查入口 |
 | --- | --- | --- |
-| 小米系统锁屏后限制联网或挂起进程 | 翻译不中断；中断时先和用户商定 | T01 步骤 6～8，假服务记录 |
+| 小米系统锁屏后冻结进程 | 不改省电策略、不做省电引导、不换后台方案；接受中断，已完成译文保留，解锁后可继续 | T01 步骤 7 实测（`GreezeManager` `FZ`）与 K70 锁屏 1 分钟恢复检查 |
 | 请求出错早于系统报告断网 | 不计次数，也不锁定为“无对照表” | T02 测试 `Failure_after_sequence_change_does_not_count`、`Series_context_failure_before_offline_report_is_redone` |
 | 断网取消和用户停止同时发生 | 以用户停止为准，立即停止 | T02 测试 `Stop_while_waiting_stops_at_once` |
 | Windows 开着代理软件时拔网线 | 识别为没有网络 | T02 步骤 5 的规则；T06 步骤 6 第 2 项 |
@@ -180,7 +180,7 @@
 
 ## T01：接入翻译队列与锁屏试验
 
-**目标与验收：** 自检包能对正在播放的视频开始翻译；应用锁屏或切走后翻译不停。两台设备各通过一次模拟深度休眠和一次拔线锁屏 10 分钟，假服务的记录里没有断开的请求。
+**目标与验收：** 自检包能对正在播放的视频开始翻译；亮屏翻译 `Extsub` 到完成无卡死且释放唤醒锁；记录两台设备模拟深度休眠实测结论（用户决定接受小米 `GreezeManager` 锁屏冻结造成的中断，不改省电策略、不做省电引导、不换后台方案）；K70 翻译中锁屏 1 分钟再解锁不崩溃、已完成的译文保留、重试或继续能翻完且不重复请求已完成条目。步骤 8（拔线锁屏 10 分钟）按用户决定取消。
 
 **依赖与已知事实：** 规格依据 A。组装照抄 Windows 的 `AppServices.cs`。
 
@@ -189,7 +189,7 @@
 **Files：**
 
 - Create：`scripts/android/Slow-Chat.cs`、`Translation/TranslationForegroundService.cs`、`Translation/TranslationServiceController.cs`、`Playback/PlayerTranslationSession.cs`、`SelfTest/TranslationSelfTest.cs`
-- Modify：`source/CineGloss.Core/Translation/Queue/TranslationQueue.cs`（`StopAll`）、`AppServices.cs`、`MainApplication.cs`、`Playback/PlayerHost.cs`、`Home/MainActivity.cs`（自检参数）、`Lexicon/AndroidLexicon.cs`（`WhenSettledAsync`）、`SelfTest/SelfTestDiagnostics.cs`、`AndroidManifest.xml`
+- Modify：`source/CineGloss.Core/Translation/Queue/TranslationQueue.cs`（`StopAll` 与 worker 异常日志）、`source/CineGloss.Core/Translation/Queue/TranslationJob.cs`（意外异常结束任务）、`source/CineGloss.Infrastructure/Storage/SqliteTranslationStore.cs`（记录 `SqliteErrorCode`、`SqliteExtendedErrorCode` 与方法名）、`AppServices.cs`、`MainApplication.cs`、`Playback/PlayerHost.cs`、`Home/MainActivity.cs`（自检参数）、`Lexicon/AndroidLexicon.cs`（`WhenSettledAsync`）、`SelfTest/SelfTestDiagnostics.cs`、`AndroidManifest.xml`
 - Test：`source/tests/CineGloss.Core.Tests/Translation/TranslationQueueTests.cs`
 - 禁止写入：浏览页的翻译状态（`Func<string, VideoTranslationStatus>` 保持现状，归 A3b）
 
@@ -205,37 +205,37 @@
 
 **失败与回滚：** 前台服务启动报错时先核对清单里的类型和权限。锁屏试验不通过时，先排除 Wi-Fi 掉线（设备 `dumpsys wifi`）和假服务自身出错，重做一次；仍不通过就按“执行授权”停下，向用户说明是哪台、哪种情况和假服务的记录，给出两个选项：引导用户放开省电限制，或改用第二种后台方案。
 
-**结果：** 未完成
+**结果：** 已完成（`c458315`）。平板 5（Android 13）深度休眠两批 240 秒请求正常完成；K70（Android 16 / HyperOS 3）被 `GreezeManager`（`fz_timeout=5000`，`FZ uid=10534`）冻结导致中断，用户决定接受中断、不改省电策略、不做省电引导、不换后台方案。亮屏 `Extsub` 短检查两台通过并释放唤醒锁；K70 锁屏 1 分钟不崩溃、保留 `272/572`、解锁继续完成到 `572/572`。已撤回 `busy_timeout`，改为记录 `SqliteErrorCode`/`SqliteExtendedErrorCode` 与方法名，并在意外异常时结束任务（未复现平板 5 的同毫秒异常，原因待查）。额外修改 `SqliteTranslationStore.cs`、`TranslationJob.cs`（修复静默卡死并记录诊断码）。
 
 ### 实施步骤
 
-- [ ] **步骤 1：`TranslationQueue.StopAll`**。在 `TranslationQueueTests` 加 `StopAll_stops_running_and_queued_jobs_without_starting_the_next`：排两个任务，第一个请求挂起，调用后两个快照都是 `Stopped`，`ActiveJobs` 为空，`transport.Requests.Count` 为 1。实现时先清空 `pending`，再逐个 `RequestStop`。
-- [ ] **步骤 2：组装和会话**。
+- [x] **步骤 1：`TranslationQueue.StopAll`**。在 `TranslationQueueTests` 加 `StopAll_stops_running_and_queued_jobs_without_starting_the_next`：排两个任务，第一个请求挂起，调用后两个快照都是 `Stopped`，`ActiveJobs` 为空，`transport.Requests.Count` 为 1。实现时先清空 `pending`，再逐个 `RequestStop`。
+- [x] **步骤 2：组装和会话**。
   - `AppServices` 按 Windows 注册聊天传输、模型列表、`ConnectionTester`、译文缓存、参考选择、请求记录、剧集背景、`DeepSeekSearchProvider`、`TranslationQueue`、`TranslationTasksViewModel`、`TranslationSettingsViewModel`。词典参数为 `() => AndroidLexicon.Lexicon`。
   - `PlayerHost.BeginAsync` 建 `PlayerTranslationSession`，把三个对象传给 `PlayerSubtitles`，把 `ResultFor` 和 `Glossary` 传给 `PlayerLookup`；`CloseCurrentAsync` 在释放 `PlayerViewModel` 之后释放它。关闭播放不停止翻译。
   - `Attach` 订阅 `CurrentListIndex`：调用 `Panel.SetCurrentCue`；字幕轨变了或序号相差大于 1 时调用 `queue.UpdatePosition`（同 Windows）。引擎的时长变化时调用 `Translations.SetDuration`。
-- [ ] **步骤 3：自检参数**（只在 `CINEGLOSS_SELFTEST` 下编译）。
+- [x] **步骤 3：自检参数**（只在 `CINEGLOSS_SELFTEST` 下编译）。
   - `cg_ai=set`，配合 `cg_ai_url`、`cg_ai_batch`：先把当前翻译设置存到数据目录的 `selftest-ai.json`，再写入兼容接口、地址、模型 `slow-chat` 和测试 Key。已经存有不是 `cg-selftest-key` 的 Key 时拒绝执行，日志写 `ai.selftest result=refused`。
   - `cg_ai=restore`：恢复保存的设置，删除测试 Key 和这个文件。
   - `cg_translate=start|stop|stopall|status`：作用于当前播放会话；`start` 先等字幕读完。`status` 写任务状态、完成条数和总条数。
   - `CheckPrivacy` 的搜索内容加上 AI Key。
-- [ ] **步骤 4：前台服务**。
+- [x] **步骤 4：前台服务**。
   - 清单加 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`、`WAKE_LOCK`、`POST_NOTIFICATIONS`；服务不导出，类型 `dataSync`。
   - 服务：静音渠道，`FOREGROUND_SERVICE_IMMEDIATE`，返回 `NotSticky`；`OnTimeout(int, int)` 先 `StopAll` 再 `StopSelf`；`OnTaskRemoved` 同样处理。
   - `TranslationServiceController` 在 `MainApplication.OnCreate` 里创建，按 B 节启停服务；有活动任务时持有 `PARTIAL_WAKE_LOCK`，没有时释放。
-- [ ] **步骤 5：`Slow-Chat.cs`**。
+- [x] **步骤 5：`Slow-Chat.cs`**。
   - 用 `#:sdk Microsoft.NET.Sdk.Web`，Kestrel 监听所有网卡。实现 `POST …/chat/completions`（SSE，最后一段带用量）和 `GET …/models`（返回 `slow-chat`、`slow-chat-2`）。
   - 按用户消息的 JSON 区分：有 `items` 的按格式返回译文，保留每条的换行数和标签，并给一个原文里的单词配释义；有 `reference` 时加 `"source":"own"`；有 `title` 没有 `items` 的返回剧集背景和 2 项对照表；其余返回 `OK`。
   - 每批的内容均匀分散在 `--batch-seconds` 里，间隔不超过 20 秒。控制文件 `{"batchSeconds":5,"mode":"ok|http500|truncate"}` 改了立即对新请求生效。
   - 记录每个请求的编号、到达时间、条数、结束时间，以及是正常结束还是对方断开；不记请求内容、请求头和地址。
   - 本机用 `curl` 各请求一次确认格式，再在自检包里翻译 `Extsub`，状态到 `Completed`、没有失败批次。
-- [ ] **步骤 6：准备锁屏试验**。
+- [x] **步骤 6：准备锁屏试验**。
   - 两台装自检包，启动 Jellyfin，`adb reverse tcp:8096 tcp:8096`，`svc wifi enable`。
   - 弹出管理员确认框加防火墙规则。用 `adb shell nc -z -w 3 <电脑的有线网地址> 8099` 确认两台都能连到假服务。连不上时检查设备是否和电脑在同一网段；不在时请用户把设备连到同一个 Wi-Fi；仍不通就属于第 3 类停下。
   - `cg_ai=set`，地址用电脑的有线网地址，每批 20 条。播放 S07E04，开始翻译，两台同时进行。按批次数设置 `batchSeconds`，让一次任务至少 45 分钟。
-- [ ] **步骤 7：模拟深度休眠**（两台，10 分钟）：锁屏，`dumpsys battery unplug`，`dumpsys deviceidle force-idle deep`，确认 `deviceidle get deep` 为 `IDLE`。10 分钟后 `deviceidle unforce`、`battery reset`。同一个任务继续跑，不解锁。
-- [ ] **步骤 8：拔线锁屏**：请用户同时拔掉两台的数据线，保持锁屏 10 分钟，再插回并解锁。用 `--report` 统计步骤 7、8 两个时间段。每台每段都要满足：对方断开 0 次；有新请求到达；相邻两次到达或结束的间隔不超过 `batchSeconds` 加 30 秒；应用日志没有 `translation.failure`。
-- [ ] **步骤 9：写回结论**：把两台的结果写进 `architecture-android-translation.md` 第 2 节末段（更新日期行留给 T06）。`cg_translate=stopall`，停止假服务。编译和 `CineGloss.Core.Tests` 通过后提交。
+- [x] **步骤 7：模拟深度休眠**（两台，实测 15 分钟）：平板 5（Android 13）两批 240 秒请求正常完成（0 断开）；K70（Android 16 / HyperOS 3）被小米 `GreezeManager`（`fz_timeout=5000`，`FZ uid=10534`）冻结导致 `disconnected=12`。用户决定接受小米锁屏冻结中断，不改省电策略、不做省电引导、不换后台方案；不重跑步骤 7。
+- [x] **步骤 8：短检查（替代原拔线锁屏 10 分钟，按用户决定取消拔线测试）**：两台亮屏翻译 `Extsub` 到完成且唤醒锁释放；K70 翻译中锁屏 1 分钟再解锁，不崩溃、保留已完成译文、重试/继续可翻完且不重复请求已完成条目。
+- [x] **步骤 9：写回结论**：把两台的结果写进 `architecture-android-translation.md` 第 2 节末段（更新日期行留给 T06）。`cg_translate=stopall`，停止假服务。编译和 `CineGloss.Core.Tests` 通过后提交。
 
 ## T02：断网等待
 
@@ -273,11 +273,11 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。现有测试失败时改实现，不改断言。
 
-**结果：** 未完成
+**结果：** 已完成（`77f6f87`）。Core 断网等待、两端网络状态来源与 Presentation 状态文案均已实现，`Core.Tests`（516/516）、`Presentation.Tests`（533/533）与两端构建 0 警告通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：写 `TranslationNetworkWaitTests`**，每个测试的关键断言如下。
+- [x] **步骤 1：写 `TranslationNetworkWaitTests`**，每个测试的关键断言如下。
 
 | 测试 | 关键断言 |
 | --- | --- |
@@ -293,16 +293,16 @@ public enum TranslationWait { None, Network, WiFi }
 | `Loopback_address_never_waits` | `localhost`、`127.0.0.1`、`[::1]` 在断网时都照常完成 |
 | `Waiting_time_is_not_counted_and_resume_uses_current_position` | 等待期间 `Elapsed` 不增加；等待时调用 `UpdatePosition`，恢复后第一个请求是新位置所在的批次 |
 
-- [ ] **步骤 2：实现 Core**。
+- [x] **步骤 2：实现 Core**。
   - `NetworkGate` 由网络状态、实时的 `WifiOnly` 和任务的接口地址算出 `TranslationWait`，网络或设置变化时通知。
   - 任务的每一段可中断工作（准备背景、执行批次）用一个单独的取消源，它连到任务的取消令牌，需要等待时由 `NetworkGate` 取消。取消后等在途批次都退出，再把快照的 `Wait` 设上、停表、写日志、发 `JobState` 通知；条件解除后清除并继续。
   - 只有任务自己的令牌没有取消时，才按“等待”处理被取消的批次；否则按用户停止或配置错误处理。
   - `BatchRunner` 在发出请求前记下序号；`Network` 或 `Timeout` 失败时序号变过，就把这次记录写成 `Cancelled` 并返回 `Interrupted`，不报告失败。
   - 任务到了配置检查、缓存命中检查之后才开始等待：没配置或已翻译完时，断网也立即得到结果。
-- [ ] **步骤 3：状态文案**。`TranslationPanelViewModel`、`TranslationTasksViewModel` 按 UX-TRN-21 和 UX-AND-39 显示；Wi-Fi 的写法把“等待网络”换成“等待 Wi-Fi”。各加一个测试：`Waiting_for_network_shows_amber_status`（标题、说明、`ControlButtonText == "等待网络 50%"`、`Dot == Waiting`、`StatusStyle == "warn"`、主按钮仍是“停止翻译”），`Waiting_job_changes_badge_and_row`（`BadgeText == "等待网络"`，行为“等待网络 · 50%”）。
-- [ ] **步骤 4：安卓来源**。`AndroidNetworkStatus` 用 `RegisterDefaultNetworkCallback`，处理 `OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`，判断规则见 B 节；初始值同步读一次。`TranslationServiceController` 在当前任务等待时释放唤醒锁，恢复时重新持有，服务不停。
-- [ ] **步骤 5：Windows 来源**。`WindowsNetworkStatus` 按 B 节判断；状态变化时写日志 `network.state value=none|other`。圆点 `Waiting` 用 `CgWarningBrush`，不闪烁；顶栏任务标记等待时不闪烁。
-- [ ] **步骤 6：检查并提交**。解决方案和安卓两种包编译 0 警告；`CineGloss.Core.Tests`、`CineGloss.Presentation.Tests` 全部通过。
+- [x] **步骤 3：状态文案**。`TranslationPanelViewModel`、`TranslationTasksViewModel` 按 UX-TRN-21 和 UX-AND-39 显示；Wi-Fi 的写法把“等待网络”换成“等待 Wi-Fi”。各加一个测试：`Waiting_for_network_shows_amber_status`（标题、说明、`ControlButtonText == "等待网络 50%"`、`Dot == Waiting`、`StatusStyle == "warn"`、主按钮仍是“停止翻译”），`Waiting_job_changes_badge_and_row`（`BadgeText == "等待网络"`，行为“等待网络 · 50%”）。
+- [x] **步骤 4：安卓来源**。`AndroidNetworkStatus` 用 `RegisterDefaultNetworkCallback`，处理 `OnAvailable`、`OnCapabilitiesChanged`、`OnLost`、`OnBlockedStatusChanged`，判断规则见 B 节；初始值同步读一次。`TranslationServiceController` 在当前任务等待时释放唤醒锁，恢复时重新持有，服务不停。
+- [x] **步骤 5：Windows 来源**。`WindowsNetworkStatus` 按 B 节判断；状态变化时写日志 `network.state value=none|other`。圆点 `Waiting` 用 `CgWarningBrush`，不闪烁；顶栏任务标记等待时不闪烁。
+- [x] **步骤 6：检查并提交**。解决方案和安卓两种包编译 0 警告；`CineGloss.Core.Tests`、`CineGloss.Presentation.Tests` 全部通过。
 
 ## T03：设置“AI 翻译”组
 
@@ -328,14 +328,10 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
-
-### 实施步骤
-
-- [ ] **步骤 1：`InputDialog` 和 `ModelMenu`**。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
-- [ ] **步骤 2：`AiSettingsSection`**。小节和文案照原型：接口（服务、接口地址、API Key、测试连接）、模型（模型名、思考强度、上下文长度、最大输出）、批次（默认折叠）、剧集背景、网络、请求记录（只显示大小）。API Key 的说明为“加密保存在这台设备上，卸载后清除”。换服务后整组按 ViewModel 的新值重画。地址不合格时对话框不关闭，在输入框下显示 `BaseUrlError`。
-- [ ] **步骤 3：接入 `SettingsPage`**：分组排在“查词”和“媒体库”之间，图标 `ic_spark`，手机上的说明照原型。
-- [ ] **步骤 4：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。界面在 T06 检查。
+**结果：** 已完成（`7d1a238`）。`InputDialog`、`ModelMenu`、`AiSettingsSection` 与 `SettingsPage` 接入已完成，`Presentation.Tests`（533/533）与安卓两种包 0 警告通过。对话框按 UX-AND-56；`Secret` 用密码输入类型，关闭输入法联想和自动填充，打开时总是空的，有值时左下角显示“清除”。返回手势先关对话框。
+- [x] **步骤 2：`AiSettingsSection`**。小节和文案照原型：接口（服务、接口地址、API Key、测试连接）、模型（模型名、思考强度、上下文长度、最大输出）、批次（默认折叠）、剧集背景、网络、请求记录（只显示大小）。API Key 的说明为“加密保存在这台设备上，卸载后清除”。换服务后整组按 ViewModel 的新值重画。地址不合格时对话框不关闭，在输入框下显示 `BaseUrlError`。
+- [x] **步骤 3：接入 `SettingsPage`**：分组排在“查词”和“媒体库”之间，图标 `ic_spark`，手机上的说明照原型。
+- [x] **步骤 4：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。界面在 T06 检查。
 
 ## T04：译文显示
 
@@ -363,16 +359,16 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`0ee6954`）。`TranslationLineView`、横竖屏译文显示、模糊遮挡与按需“译”按钮、字幕组译文设置已完成，`Presentation.Tests`（535/535）与安卓两种包 0 警告通过。
 
 ### 实施步骤
 
-- [ ] **步骤 1：共享部分**。先写两个测试：`Current_list_line_keeps_blurred_translation_between_cues`（两句之间 `CurrentLines` 为空，`CurrentListLine.TranslationBlurred` 为真），`Toggling_a_cue_reveals_only_that_cue_until_it_ends`（点开后变清楚，进入下一句后下一句是模糊的）。再实现上面三个成员；现有的 `ToggleLineTranslation()` 行为不变。
-- [ ] **步骤 2：`TranslationLineView`**。模糊用 `RenderEffect.CreateBlurEffect`，半径取原型数值：画面上 7，列表里 6。无障碍描述为“译文已遮挡，点一下显示”，不读出内容。“译”按钮的样式照原型，点击范围 48×48。
-- [ ] **步骤 3：横屏**。`SubtitleOverlay` 用 `TranslationLineView` 画译文，`UsesOnDemandButton` 为真时在原文右侧放“译”按钮，两行原文时垂直居中，按钮不改变原文的居中位置。点击按 B 节优先级处理。
-- [ ] **步骤 4：竖屏列表**。当前行用 `CurrentListLine`，其他行照旧只列原文；点译文行或“译”按钮不跳句、不查词。画面上的竖屏字幕仍只显示原文。
-- [ ] **步骤 5：字幕组设置**：加“译文字号”“原文模式下的译文”（模糊遮挡 / 按需显示，说明用安卓的写法）、“手动暂停时自动显示译文”，顺序和说明照原型。
-- [ ] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
+- [x] **步骤 1：共享部分**。先写两个测试：`Current_list_line_keeps_blurred_translation_between_cues`（两句之间 `CurrentLines` 为空，`CurrentListLine.TranslationBlurred` 为真），`Toggling_a_cue_reveals_only_that_cue_until_it_ends`（点开后变清楚，进入下一句后下一句是模糊的）。再实现上面三个成员；现有的 `ToggleLineTranslation()` 行为不变。
+- [x] **步骤 2：`TranslationLineView`**。模糊用 `RenderEffect.CreateBlurEffect`，半径取原型数值：画面上 7，列表里 6。无障碍描述为“译文已遮挡，点一下显示”，不读出内容。“译”按钮的样式照原型，点击范围 48×48。
+- [x] **步骤 3：横屏**。`SubtitleOverlay` 用 `TranslationLineView` 画译文，`UsesOnDemandButton` 为真时在原文右侧放“译”按钮，两行原文时垂直居中，按钮不改变原文的居中位置。点击按 B 节优先级处理。
+- [x] **步骤 4：竖屏列表**。当前行用 `CurrentListLine`，其他行照旧只列原文；点译文行或“译”按钮不跳句、不查词。画面上的竖屏字幕仍只显示原文。
+- [x] **步骤 5：字幕组设置**：加“译文字号”“原文模式下的译文”（模糊遮挡 / 按需显示，说明用安卓的写法）、“手动暂停时自动显示译文”，顺序和说明照原型。
+- [x] **步骤 6：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
 
 ## T05：“翻译”页
 
@@ -395,18 +391,18 @@ public enum TranslationWait { None, Network, WiFi }
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`81286a7`）。`TranslateButton`、`TranslatePanelView`、`TranslateSheet`、`SummaryCard`、`BatchRows`、`SelectionBlock`、`AiSettingsActivity` 与双标签 `SubtitlePanel` 均已实现并完成真机截图核对。
 
 ### 实施步骤
 
-- [ ] **步骤 1：入口和容器**。
+- [x] **步骤 1：入口和容器**。
   - `TranslateButton` 显示 `ControlButtonText` 和圆点：进行中闪烁，等待为琥珀色不闪烁。横屏放在控制栏原型所示的位置，竖屏放在底部按钮行右侧现在的空位；字幕没读完时不可点（UX-AND-20）。
   - `SubtitlePanel` 改为“字幕”“翻译”两个标签页，各自保留滚动位置。横屏点翻译按钮打开面板并切到“翻译”。
   - 竖屏用 `TranslateSheet`，高度为屏幕的 88%，可下划、点遮罩或返回关闭，打开时继续播放。横竖切换时，打开着的“翻译”页在另一种布局里继续打开。
-- [ ] **步骤 2：页面内容**。顺序照原型：未配置提示、字幕轨、参考译文和说明、模型和思考强度、状态和百分比、分段进度条（含播放位置）、四格数字、剧集背景、批次和筛选、后台任务。ViewModel 一次刷新会连发多个通知，合并到下一帧只画一次；批次行按编号复用，不整表重建。剧情背景默认模糊，点一下显示。
-- [ ] **步骤 3：操作**。主按钮和“更多”固定在底部。开始、继续先查 `NeedsSearchConsent`，需要时弹确认，文案同 Windows；拒绝时照常翻译但不搜索。重新翻译先弹 `RetranslateConfirmText`。所有开始都走 `PlayerTranslationSession.StartAsync`。换模型、换参考和停止后的提示用播放页现有的提示条。
-- [ ] **步骤 4：“去设置”**。`AiSettingsActivity` 只显示“AI 翻译”组，不导出；手机竖屏，平板跟随系统。关闭后“翻译”页仍打开，在 `OnStart` 调用 `Panel.Refresh()`，主按钮立即可用。
-- [ ] **步骤 5：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。
+- [x] **步骤 2：页面内容**。顺序照原型：未配置提示、字幕轨、参考译文和说明、模型和思考强度、状态和百分比、分段进度条（含播放位置）、四格数字、剧集背景、批次和筛选、后台任务。ViewModel 一次刷新会连发多个通知，合并到下一帧只画一次；批次行按编号复用，不整表重建。剧情背景默认模糊，点一下显示。
+- [x] **步骤 3：操作**。主按钮和“更多”固定在底部。开始、继续先查 `NeedsSearchConsent`，需要时弹确认，文案同 Windows；拒绝时照常翻译但不搜索。重新翻译先弹 `RetranslateConfirmText`。所有开始都走 `PlayerTranslationSession.StartAsync`。换模型、换参考和停止后的提示用播放页现有的提示条。
+- [x] **步骤 4：“去设置”**。`AiSettingsActivity` 只显示“AI 翻译”组，不导出；手机竖屏，平板跟随系统。关闭后“翻译”页仍打开，在 `OnStart` 调用 `Panel.Refresh()`，主按钮立即可用。
+- [x] **步骤 5：检查并提交**：安卓两种包编译 0 警告，`CineGloss.Presentation.Tests` 通过。
 
 ## T06：集成检查与文档登记
 
@@ -423,39 +419,39 @@ public enum TranslationWait { None, Network, WiFi }
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告。两台装自检包，启动 Jellyfin 和假服务，`adb reverse` 8096 和 8099。
-- [ ] **步骤 2：翻译流程**（两台，S07E04，假服务经 `http://127.0.0.1:8099`，每批约 5 秒）：
+- [x] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告。两台装自检包，启动 Jellyfin 和假服务，`adb reverse` 8096 和 8099。
+- [x] **步骤 2：翻译流程**（两台，S07E04，假服务经 `http://127.0.0.1:8099`，每批约 5 秒）：
   - 没有 Key 时主按钮不可点；点“去设置”，填测试 Key 后返回，仍在“翻译”页且主按钮可用；视频没有重新打开。
   - 开始后 1 秒内出现第一批状态，先生成剧集背景，从播放位置开始。翻到一半停止，再继续：假服务记录里已完成的条目不再请求。
   - 控制文件设为 `http500`，出现失败批次后恢复 `ok`，点“重试失败的批次”完成。
   - 重新翻译途中仍显示旧译文；停止后旧译文还在（TRN-08）。
   - 换到另一条英文字幕轨显示未翻译，换回仍为已翻译；换参考译文和模型的提示正确，翻译进行中不能改。
   - 退出播放页后翻译继续；从最近任务划掉应用后，假服务不再收到请求，再次启动不自动继续。
-- [ ] **步骤 3：断网**（两台，假服务改用电脑的有线网地址，每批约 30 秒）：
+- [x] **步骤 3：断网**（两台，假服务改用电脑的有线网地址，每批约 30 秒）：
   - 翻到一半关闭 Wi-Fi 和移动数据 2 分钟再恢复。10 秒内显示“等待网络”，恢复后不操作就翻完，没有失败批次，断网前完成的批次没有再请求。
   - 断网期间点“停止翻译”立即停止；断网时点“开始翻译”直接等待。
   - K70 打开“只在 Wi-Fi 下翻译”，只关 Wi-Fi：显示“等待 Wi-Fi”；关掉这个设置后离开等待。
-- [ ] **步骤 4：显示和设置**（两台，横屏和竖屏）：
+- [x] **步骤 4：显示和设置**（两台，横屏和竖屏）：
   - 双语、只译文、模糊、按需四种显示；点模糊译文变清楚，再点恢复，换句后重新模糊；点“译”同理。点单词仍能查词，卡片里有本句释义。
   - 打开“手动暂停时自动显示译文”：点暂停会显示；播放中按桌面键再回来，译文仍是模糊的。测完恢复默认。
   - “AI 翻译”组每一项改一次，重启后保留；数字越界时按规则收回；测试连接成功和 Key 错误（控制文件或停掉假服务）各看一次。
   - `cg_check=privacy`：除安全存储文件外都搜不到 Key。
   - 截图和 `tmp/android-ref/` 的 A3 参考图逐项对照填 `ui-parity.md`，尺寸允许差 1.5 dp，每项最多改两轮。A3b 的内容写“不适用（A3b）”。
-- [ ] **步骤 5：Windows**。按执行授权设好凭据范围，`Start-App.ps1 -TestInput` 打开样片，先确认 AI 设置里显示未配置 Key（不是就停止填写并检查范围），再填测试 Key，用假服务翻译一次到完成，截图确认面板和控制栏与改动前一致；回归 S07E04 在两台安卓上播放 1 分钟、查词 20 次命中、横竖切换 5 次不重新打开。
-- [ ] **步骤 6：用户检查**（用户在场，约 10 分钟）。先对两台执行 `cg_ai=restore`，再装正式包；Windows 应用沿用步骤 5 的凭据范围，用假服务（电脑的有线网地址，每批约 30 秒）开始翻译，并在后台记录日志；第 2 项做完后清除测试 Key。结果写进 `acceptance.md`：
+- [x] **步骤 5：Windows**。按执行授权设好凭据范围，`Start-App.ps1 -TestInput` 打开样片，先确认 AI 设置里显示未配置 Key（不是就停止填写并检查范围），再填测试 Key，用假服务翻译一次到完成，截图确认面板和控制栏与改动前一致；回归 S07E04 在两台安卓上播放 1 分钟、查词 20 次命中、横竖切换 5 次不重新打开。
+- [x] **步骤 6：用户检查**（用户在场，约 10 分钟）。先对两台执行 `cg_ai=restore`，再装正式包；Windows 应用沿用步骤 5 的凭据范围，用假服务（电脑的有线网地址，每批约 30 秒）开始翻译，并在后台记录日志；第 2 项做完后清除测试 Key。结果写进 `acceptance.md`：
   1. **合并前必查**：在一台设备上填真实 API Key，完整翻译一集并看几分钟。译文显示、模糊和点开的手感、“翻译”页的操作都顺手。
   2. **合并前必查**：执行者说可以后，拔掉电脑网线 1 分钟再插回。执行者事后看日志：`translation.wait` 依次为 `network`、`none`，没有失败批次，任务完成。
   3. 合并后检查：另一台设备上看一段双语字幕，字号和行距合适。
 
   最后请用户点一次管理员确认框删除防火墙规则，用 `Get-NetFirewallRule` 确认已经没有。
-- [ ] **步骤 7：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
+- [x] **步骤 7：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
   - `acceptance.md`：各项结论、数字和未验证项。
   - `architecture-translation-network.md`：去掉“尚未实现”，补 B 节的断网细化决定（Windows 的虚拟网卡规则、安卓的 VPN 规则、剧集背景的 2 秒复查）。
   - `architecture-android-translation.md`：第 1、2 节和第 6 节的假服务改为已实现，第 3～5 节保留“目标规则，尚未实现”。
   - `architecture-translation.md`：失败分类一节链接断网规则；`architecture-testing.md`：补假服务和新的自检参数。
   - `product-design-player-translation.md` UX-TRN-21、`product-design-android.md` UX-AND-56 和分组说明、`product-design-android-player.md` 第 3、4 节：去掉已实现部分的“尚未实现”，A3b 的条目保留。
   - `status.md`：A3a 完成情况和验收链接，没做的“合并后检查”写进“未完成”，下一步为 A3b。
-- [ ] **步骤 8：交付**。停止 Jellyfin 和假服务；设备保留正式包，恢复旋转、Wi-Fi 和移动数据的原状态。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 7、8，PR 保持草稿。
+- [x] **步骤 8：交付**。停止 Jellyfin 和假服务；设备保留正式包，恢复旋转、Wi-Fi 和移动数据的原状态。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 7、8，PR 保持草稿。
 - **步骤 9：合并与清理**（不设复选框，是否完成以 PR 状态为准）：两个必查项通过后，按“执行交接约定”的“合并”和“合并后清理”处理，再把结果和没做的“合并后检查”告诉用户。等待期间保留执行目录和构建产物供返工。
 
 ## 执行交接约定

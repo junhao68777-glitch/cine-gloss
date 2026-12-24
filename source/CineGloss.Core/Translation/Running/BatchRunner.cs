@@ -20,7 +20,9 @@ public sealed class BatchRunner(
     Func<double> random,
     IAppLog log,
     IRequestTraceStore? traces = null,
-    IClock? clock = null)
+    IClock? clock = null,
+    INetworkStatus? network = null,
+    bool ignoreNetwork = false)
 {
     public const int MaxRetries = 3;
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(60);
@@ -56,6 +58,7 @@ public sealed class BatchRunner(
             var estOut = (int)Math.Ceiling(1.5 * pending.Count * work.Limits.OutputPerCue);
             var maxTokens = TokenEstimator.MaxTokens(pending.Count, work.Limits);
             var recorder = shouldTrace ? new TraceRecorder(clock!.UtcNow) : null;
+            var requestNetworkSeq = network?.Current.Sequence ?? 0;
             var request = new ChatRequest(work.Profile, system, userJson, maxTokens, JsonObject: true)
             {
                 Trace = recorder
@@ -135,6 +138,14 @@ public sealed class BatchRunner(
             catch (ChatTransportException ex)
             {
                 sw.Stop();
+                if (!ignoreNetwork && network is not null &&
+                    ex.Kind is ChatErrorKind.Network or ChatErrorKind.Timeout &&
+                    network.Current.Sequence != requestNetworkSeq)
+                {
+                    RecordAttempt(TraceOutcome.Cancelled);
+                    return new BatchOutcome.Interrupted();
+                }
+
                 observer.Usage(new BatchAttemptUsage(attempt, isRepair, estIn, estOut, null, sw.Elapsed));
 
                 if (ex.IsConfigurationError)

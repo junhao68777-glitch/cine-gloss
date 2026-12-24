@@ -20,7 +20,7 @@ public enum BatchFilter { All, Active, Failed, Done }
 
 public enum SegmentKind { Done, Active, Failed }
 
-public enum ControlDot { None, Running, Done, Failed }
+public enum ControlDot { None, Running, Waiting, Done, Failed }
 
 public sealed record ProgressSegment(double Start, double Width, SegmentKind Kind);
 
@@ -264,7 +264,18 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         }
 
         // Title & description
-        if (snap is { State: JobState.PreparingContext })
+        var wait = snap is { State: JobState.Queued or JobState.PreparingContext or JobState.Running } ? snap.Wait : TranslationWait.None;
+        if (wait == TranslationWait.Network)
+        {
+            Title = "等待网络";
+            Description = "没有网络，翻译已暂停，恢复后自动继续";
+        }
+        else if (wait == TranslationWait.WiFi)
+        {
+            Title = "等待 Wi-Fi";
+            Description = "等待 Wi-Fi，翻译已暂停，恢复后自动继续";
+        }
+        else if (snap is { State: JobState.PreparingContext })
         {
             Title = "正在准备剧集背景…";
             Description = "正在整理剧集背景与人名术语对照表";
@@ -323,7 +334,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         ProgressText = $"{doneCues} / {totalCues} 条 · {pct}%";
         Percent = pct;
         CountText = $"{doneCues} / {totalCues} 条";
-        StatusStyle = isActive ? "run"
+        StatusStyle = wait != TranslationWait.None ? "warn"
+            : isActive ? "run"
             : snap is not null && failedBatches > 0 ? "bad"
             : isReady ? "ok"
             : display.Source == DisplaySource.Partial || snap?.State == JobState.Stopped ? "warn"
@@ -345,7 +357,17 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         IsMainEnabled = nextMainEnabled;
         MainAction = nextAction;
 
-        if (isActive)
+        if (wait == TranslationWait.Network)
+        {
+            ControlButtonText = $"等待网络 {pct}%";
+            Dot = ControlDot.Waiting;
+        }
+        else if (wait == TranslationWait.WiFi)
+        {
+            ControlButtonText = $"等待 Wi-Fi {pct}%";
+            Dot = ControlDot.Waiting;
+        }
+        else if (isActive)
         {
             ControlButtonText = $"翻译中 {pct}%";
             Dot = ControlDot.Running;

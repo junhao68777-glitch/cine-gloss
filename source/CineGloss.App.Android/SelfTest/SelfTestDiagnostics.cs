@@ -5,6 +5,8 @@ using Android.Util;
 using CineGloss.App.Android.Diagnostics;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
+using CineGloss.Core.Translation;
+using CineGloss.Core.Translation.Chat;
 using CineGloss.Infrastructure.Storage;
 
 namespace CineGloss.App.Android.SelfTest;
@@ -42,6 +44,7 @@ internal static class SelfTestDiagnostics
         var secrets = services.Get<ISecretStore>();
         var tokens = services.Get<IMediaServerRepository>().List()
             .Select(server => secrets.Read(MediaServerSecrets.TokenKey(server.ServerId)))
+            .Append(secrets.Read(TranslationSecrets.ApiKey))
             .OfType<string>()
             .Where(token => token.Length > 0)
             .Distinct(StringComparer.Ordinal)

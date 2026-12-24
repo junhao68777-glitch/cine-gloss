@@ -32,6 +32,30 @@ internal sealed class AndroidLexicon(
     public string? UnavailableText { get; private set; } = PreparingText;
     public event EventHandler? Changed;
 
+    public Task WhenSettledAsync()
+    {
+        if (State != LexiconState.Preparing)
+            return Task.CompletedTask;
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            if (State != LexiconState.Preparing)
+            {
+                Changed -= handler;
+                tcs.TrySetResult();
+            }
+        };
+        Changed += handler;
+        if (State != LexiconState.Preparing)
+        {
+            Changed -= handler;
+            tcs.TrySetResult();
+        }
+        return tcs.Task;
+    }
+
     public void Start()
     {
         CancellationToken token;

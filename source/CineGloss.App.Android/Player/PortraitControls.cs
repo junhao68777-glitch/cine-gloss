@@ -1,11 +1,13 @@
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using CineGloss.App.Android.Player.Translate;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Subtitles;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Translation;
 using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Player;
@@ -19,6 +21,7 @@ internal sealed class PortraitControls : LinearLayout
     private readonly PlaybackIconButton play;
     private readonly PillButton speed;
     private readonly PlaybackIconButton audio;
+    private readonly TranslateButton translateButton;
     private readonly LinearLayout options;
     private readonly LinearLayout bar;
     private bool opening;
@@ -84,7 +87,13 @@ internal sealed class PortraitControls : LinearLayout
         bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
         bar.AddView(cueButtons.Next);
         bar.AddView(new View(context), new LayoutParams(0, 0, 1f));
-        bar.AddView(new Space(context), new LayoutParams(Dimens.Dp(context, 48), Dimens.Dp(context, 48)));
+        translateButton = new TranslateButton(context, compactPortrait: true);
+        translateButton.Click += (_, _) =>
+        {
+            if (!opening)
+                activity.ToggleTranslatePage();
+        };
+        bar.AddView(translateButton, new LayoutParams(LayoutParams.WrapContent, Dimens.Dp(context, 48)));
         AddView(bar, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
     }
 
@@ -105,6 +114,7 @@ internal sealed class PortraitControls : LinearLayout
         play.Enabled = !value;
         speed.Enabled = !value;
         audio.Enabled = !value;
+        translateButton.Enabled = !value;
         mode.SetEnabledState(!value);
         cueButtons.SetOpening(value);
     }
@@ -125,4 +135,7 @@ internal sealed class PortraitControls : LinearLayout
         cueStrip.Visibility = settings.ShowCueStrip ? ViewStates.Visible : ViewStates.Gone;
         cueStrip.Refresh(!opening && !model.IsPaused);
     }
+
+    public void UpdateTranslation(string text, ControlDot dot, bool enabled) =>
+        translateButton.Update(text, dot, !opening && enabled);
 }

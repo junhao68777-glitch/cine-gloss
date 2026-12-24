@@ -14,10 +14,12 @@ using Android.Window;
 using CineGloss.App.Android.Home;
 using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.Playback;
+using CineGloss.App.Android.Player.Translate;
 using CineGloss.App.Android.Shell;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Subtitles;
 using CineGloss.Core.Input;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
@@ -25,6 +27,7 @@ using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Player.Translation;
 using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
@@ -82,6 +85,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitleStatusView portraitStatus = null!;
     private SubtitleList portraitList = null!;
     private SubtitlePanel subtitlePanel = null!;
+    private TranslatePanelView? translatePanelView;
+    private TranslateSheet? translateSheet;
+    private bool translatePageOpen;
     private WordTapResolver wordTapResolver = null!;
     private LookupCardHost lookupCardHost = null!;
     private ISettingsStore settingsStore = null!;
@@ -159,10 +165,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         subtitleOverlay = new SubtitleOverlay(this, isTablet);
         video.AddView(subtitleOverlay, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal));
         wordTapResolver = new WordTapResolver(VisibleWordViews, Dp(12));
-        gestures = new GestureLayer(this, model, timers, ToggleControls, TogglePlay, ShowSeekPreview, ShowLevel,
+        gestures = new GestureLayer(this, model, timers, ToggleControls, () => TogglePlay(showControls: false), ShowSeekPreview, ShowLevel,
             OnDoubleTapSide, () => playbackSettings.SwipeAdjustsLevels, TryJump,
             (wx, wy) => opening ? null : wordTapResolver.WordAt(wx, wy),
-            (word, time) => OpenWord(word, time));
+            (word, time) => OpenWord(word, time),
+            (wx, wy) => opening ? null : subtitleOverlay.TranslationCueAt(wx, wy),
+            cueIndex => model?.ToggleTranslation(cueIndex));
         video.AddView(gestures, new FrameLayout.LayoutParams(-1, -1));
         persistentCueStrip = new CueStripView(this, model, TryJump, ShowControls) { Visibility = ViewStates.Gone };
         video.AddView(persistentCueStrip, new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom)
@@ -214,7 +222,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         });
         portraitControls = new PortraitControls(this, this, model, title, episode, orientation.HasFullScreenButton);
         portraitStatus = new SubtitleStatusView(this, pill: false, RetrySubtitles);
-        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time)) { Visibility = ViewStates.Gone };
+        portraitList = new SubtitleList(this, model, TryJump, () => model?.Lookup, (word, time) => OpenWord(word, time),
+            onTranslationTap: cueIndex => model?.ToggleTranslation(cueIndex)) { Visibility = ViewStates.Gone };
         portraitControls.SubtitleArea.AddView(portraitList, new FrameLayout.LayoutParams(-1, -1));
         portraitControls.SubtitleArea.AddView(portraitStatus, new FrameLayout.LayoutParams(-1, -1));
         content.AddView(portraitControls, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -228,12 +237,37 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         notice.Action.Click += (_, _) => _ = GoToLibrarySettingsAsync();
         subtitlePanel = new SubtitlePanel(
             this, model, isTablet, TryJump, RetrySubtitles,
-            () => { if (model is { IsSidePanelOpen: true }) ToggleSidePanel(); });
+            () =>
+            {
+                translatePageOpen = false;
+                if (model is { IsSidePanelOpen: true })
+                    ToggleSidePanel();
+            },
+            tab => translatePageOpen = tab == SubtitlePanel.PanelTab.Translation);
         var panelMargin = Dp(10);
         root.AddView(subtitlePanel, new FrameLayout.LayoutParams(subtitlePanel.PanelWidthPx, -1, GravityFlags.Right)
         {
             TopMargin = panelMargin, BottomMargin = panelMargin, RightMargin = panelMargin
         });
+        if (host.Translation is { } translation && model.Subtitles is { } playerSubtitles)
+        {
+            translatePanelView = new TranslatePanelView(this, translation, playerSubtitles, isTablet)
+            {
+                DialogHost = () => root,
+                PlayheadProvider = () => engine.CurrentState.Duration is { TotalSeconds: > 0 } dur
+                    ? engine.CurrentState.Position.TotalSeconds / dur.TotalSeconds
+                    : null,
+                ToastRequested = msg => model?.ShowToastMessage(msg),
+                TranslationIndicatorChanged = UpdateTranslateButtons
+            };
+            translateSheet = new TranslateSheet(this, translatePanelView, () =>
+            {
+                translatePageOpen = false;
+                translateSheet?.Hide();
+                ShowControls();
+            });
+            root.AddView(translateSheet, new FrameLayout.LayoutParams(-1, -1));
+        }
         lookupCardHost = new LookupCardHost(
             this,
             span => wordTapResolver.BoxOf(span),
@@ -295,6 +329,10 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             UpdateBufferingSpinner(false);
             openingView.Show();
             hideTimer.Stop();
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Visibility = ViewStates.Gone;
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Visibility = ViewStates.Gone;
             SetControlsVisible(true);
         }
         else
@@ -341,6 +379,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             orientation.Start();
             pausePolicy.Start();
             Render();
+            translatePanelView?.Refresh();
             UpdateSubtitleOverlay(animate: false);
             UpdatePortraitList();
             ShowControls();
@@ -388,11 +427,41 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
         if (model is not null)
             model.LookupIncludesReferenceCue = !landscape;
-        if (!landscape && model is { IsSidePanelOpen: true })
-            model.ToggleSidePanel();
+        var keepTranslate = translatePageOpen ||
+            (landscape ? translateSheet is { IsOpen: true } : model is { IsSidePanelOpen: true } && subtitlePanel.IsTranslateTab);
+        if (!landscape)
+        {
+            if (model is { IsSidePanelOpen: true })
+                model.ToggleSidePanel();
+            if (keepTranslate && translatePanelView is not null && translateSheet is not null)
+            {
+                translateSheet.SetContent(translatePanelView);
+                translateSheet.Show(animate: false);
+                translatePageOpen = true;
+            }
+        }
+        else
+        {
+            translateSheet?.Hide();
+            if (keepTranslate && translatePanelView is not null)
+            {
+                subtitlePanel.AttachTranslateView(translatePanelView);
+                subtitlePanel.SelectTab(SubtitlePanel.PanelTab.Translation);
+                translatePageOpen = true;
+            }
+        }
         video.Landscape = landscape;
         video.LayoutParameters = new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1 : 0);
         portraitControls.Visibility = landscape ? ViewStates.Gone : ViewStates.Visible;
+        if (!landscape)
+        {
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Alpha = 0;
+            landscapeControls.Visibility = ViewStates.Gone;
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Alpha = 0;
+            bottomShade.Visibility = ViewStates.Gone;
+        }
         if (Window?.InsetsController is { } bars)
         {
             bars.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
@@ -409,14 +478,28 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             portraitList.FollowCurrent(animate: false);
         ShowControls();
         if (startedOnce && !opening)
-            RestoreSidePanel();
+        {
+            if (landscape && keepTranslate && model is { IsSidePanelOpen: false })
+                model.OpenSidePanel();
+            else
+                RestoreSidePanel();
+        }
     }
 
     private void GoBack()
     {
+        if (translatePanelView?.DismissOverlay() == true)
+            return;
         if (menu is { IsShowing: true } popup)
         {
             popup.Dismiss();
+            return;
+        }
+        if (translateSheet is { IsOpen: true } sheet)
+        {
+            translatePageOpen = false;
+            sheet.Hide();
+            ShowControls();
             return;
         }
         if (model?.Back(false) != PlayerViewAction.ExitPlayer)
@@ -439,10 +522,72 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is null)
             return;
         model.ToggleSidePanel();
+        if (!model.IsSidePanelOpen)
+            translatePageOpen = false;
         if (!isTablet)
             return;
         var open = model.IsSidePanelOpen;
         settingsStore.Update(s => s with { Playback = s.Playback with { KeepSidePanelOpen = open } });
+    }
+
+    public void ToggleSubtitleTab()
+    {
+        if (model is null || opening)
+            return;
+        if (model.IsSidePanelOpen && !subtitlePanel.IsTranslateTab)
+        {
+            ToggleSidePanel();
+            return;
+        }
+        translatePageOpen = false;
+        subtitlePanel.SelectTab(SubtitlePanel.PanelTab.Subtitles);
+        if (!model.IsSidePanelOpen)
+        {
+            model.OpenSidePanel();
+            if (isTablet)
+                settingsStore.Update(s => s with { Playback = s.Playback with { KeepSidePanelOpen = true } });
+        }
+    }
+
+    public void ToggleTranslatePage()
+    {
+        if (model is null || opening)
+            return;
+        if (landscape && model.IsSidePanelOpen && subtitlePanel.IsTranslateTab)
+        {
+            ToggleSidePanel();
+            return;
+        }
+        if (!landscape && translateSheet is { IsOpen: true })
+        {
+            translatePageOpen = false;
+            translateSheet.Hide();
+            ShowControls();
+            return;
+        }
+        ShowTranslatePage();
+    }
+
+    public void ShowTranslatePage()
+    {
+        if (model is null || opening || translatePanelView is null)
+            return;
+        model.Lookup?.CloseCard();
+        translatePageOpen = true;
+        if (landscape)
+        {
+            subtitlePanel.AttachTranslateView(translatePanelView);
+            subtitlePanel.SelectTab(SubtitlePanel.PanelTab.Translation);
+            translatePanelView.Refresh();
+            if (!model.IsSidePanelOpen)
+                model.OpenSidePanel();
+        }
+        else if (translateSheet is not null)
+        {
+            translateSheet.SetContent(translatePanelView);
+            translatePanelView.Refresh();
+            translateSheet.Show(animate: true);
+        }
     }
 
     private void RestoreSidePanel()
@@ -500,8 +645,20 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         controlsVisible = visible;
         ShowOverlay(top, visible);
         ShowOverlay(topShade, visible);
-        ShowOverlay(bottomShade, visible && landscape);
-        ShowOverlay(landscapeControls, visible && landscape);
+        if (landscape && !opening)
+        {
+            ShowOverlay(bottomShade, visible);
+            ShowOverlay(landscapeControls, visible);
+        }
+        else
+        {
+            bottomShade.Animate()?.Cancel();
+            bottomShade.Alpha = 0;
+            bottomShade.Visibility = ViewStates.Gone;
+            landscapeControls.Animate()?.Cancel();
+            landscapeControls.Alpha = 0;
+            landscapeControls.Visibility = ViewStates.Gone;
+        }
         UpdateSubtitleOverlay(animate: true);
         UpdateSubtitleStatus();
     }
@@ -545,7 +702,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void OnCueJumped()
     {
-        ShowControls();
+        if (controlsVisible)
+            ShowControls();
         if (!landscape)
             portraitList.FollowCurrent(animate: true);
         else if (model?.IsSidePanelOpen == true)
@@ -566,11 +724,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         else
         {
             model.Handle(new InputCommand(right ? InputAction.SeekForward : InputAction.SeekBack, Amount: 10));
-            ShowControls();
+            if (controlsVisible)
+                ShowControls();
         }
     }
 
-    public void TogglePlay()
+    public void TogglePlay(bool showControls = true)
     {
         if (opening || model is not { ConnectionPhase: ReconnectPhase.Connected } current)
             return;
@@ -587,7 +746,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         {
             current.Handle(new InputCommand(InputAction.TogglePlay));
         }
-        ShowControls();
+        if (showControls && controlsVisible)
+            ShowControls();
     }
 
     public PillButton NewSpeedButton(bool above)
@@ -637,12 +797,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             UpdateSubtitleStatus();
         if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
             or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
-            or nameof(PlayerSubtitles.IsLooping))
+            or nameof(PlayerSubtitles.IsLooping) or nameof(PlayerSubtitles.UsesOnDemandButton))
         {
             Render();
             UpdateSubtitleOverlay(animate: false);
         }
         if (args.PropertyName is nameof(PlayerSubtitles.ListItems) or nameof(PlayerSubtitles.CurrentListIndex)
+            or nameof(PlayerSubtitles.CurrentListLine) or nameof(PlayerSubtitles.UsesOnDemandButton)
             or nameof(PlayerSubtitles.Status))
             UpdatePortraitList();
     }
@@ -653,7 +814,9 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             return;
         var subs = model.Subtitles;
         var visible = !landscape && !opening && subs is { Status: SubtitleLoadStatus.Ready, ListItems.Count: > 0 };
-        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible);
+        portraitList.Update(subs?.ListItems ?? [], subs?.CurrentListIndex, subtitleSettings.OriginalSize, visible,
+            subtitleSettings.TranslationSize, subs?.CurrentListLine, subs?.UsesOnDemandButton == true,
+            subs is { IsDisplayOnly: false, EffectiveMode: SubtitleDisplayMode.Original });
         if (landscape && model.IsSidePanelOpen)
             subtitlePanel.Update(subs, isServerMedia, opening);
     }
@@ -663,7 +826,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (model is null)
             return;
         var subs = model.Subtitles;
-        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening, model.Lookup);
+        subtitleOverlay.Update(subs?.CurrentLines ?? [], subtitleSettings, landscape, opening, model.Lookup,
+            subs?.UsesOnDemandButton == true);
         var showPersistentStrip = landscape && !opening && !controlsVisible &&
             subtitleSettings.ShowCueStrip &&
             subtitleSettings.CueStripPlacement == CueStripPlacement.Always &&
@@ -797,6 +961,17 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         landscapeControls.Update(model!, subtitleSettings);
         portraitControls.Update(model!, subtitleSettings);
+        UpdateTranslateButtons();
+    }
+
+    private void UpdateTranslateButtons()
+    {
+        var panel = host.Translation?.Panel;
+        var ready = !opening && model?.Subtitles is { Status: SubtitleLoadStatus.Ready };
+        var text = panel?.ControlButtonText ?? "翻译 · 0%";
+        var dot = panel?.Dot ?? ControlDot.None;
+        landscapeControls.UpdateTranslation(text, dot, ready);
+        portraitControls.UpdateTranslation(text, dot, ready);
     }
 
     private TextView GestureText(TextRole role, float radius)
@@ -877,6 +1052,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         pausePolicy.Update(state);
         UpdateBufferingSpinner(!opening && state.IsBuffering && model?.ConnectionPhase == ReconnectPhase.Connected);
+        if (translatePageOpen)
+            translatePanelView?.UpdatePlayhead();
     }
 
     private void UpdateBufferingSpinner(bool active)
@@ -963,6 +1140,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 : lookup.UnavailableText);
             return true;
         }
+        if (lookup.IsCardFor(word))
+        {
+            lookup.CloseCard();
+            return true;
+        }
         if (eventTimeMs > 0)
             lookupCardHost.RecordTapTime(eventTimeMs);
         return lookup.OpenAt(word);
@@ -1033,6 +1215,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             brightness.Release();
             volume.Release();
             openingView.Release();
+            translatePanelView?.Release();
             if (model.Lookup is { } lookup)
             {
                 lookup.PropertyChanged -= LookupChanged;

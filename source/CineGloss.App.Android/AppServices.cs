@@ -7,13 +7,17 @@ using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
 using CineGloss.App.Android.Updates;
+using CineGloss.App.Android.Translation;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
+using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Subtitles;
 using CineGloss.Core.Translation.Cache;
+using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Library;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
@@ -21,6 +25,7 @@ using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Infrastructure.Threading;
+using CineGloss.Infrastructure.Translation;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Library;
 using CineGloss.Presentation.Playback;
@@ -73,7 +78,12 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISubtitleSourceFactory>(),
                 services.GetRequiredService<SubtitleLoader>(),
                 services.GetRequiredService<ISubtitleChoiceRepository>(),
-                services.GetRequiredService<AndroidLexicon>()))
+                services.GetRequiredService<AndroidLexicon>(),
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<IMediaItemRepository>(),
+                services.GetRequiredService<IReferenceChoiceRepository>(),
+                services.GetRequiredService<IModelCatalog>(),
+                services.GetRequiredService<IRequestTraceStore>()))
 #if CINEGLOSS_SELFTEST
             .AddSingleton(services => new SelfTest.BypassSubtitleCache(
                 new SqliteSubtitleTrackCache(services.GetRequiredService<SqliteDatabase>())))
@@ -82,6 +92,60 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<ISubtitleTrackCache, SqliteSubtitleTrackCache>()
 #endif
             .AddSingleton<ISubtitleChoiceRepository, SqliteSubtitleChoiceRepository>()
+            .AddSingleton<IReferenceChoiceRepository, SqliteReferenceChoiceRepository>()
+            .AddSingleton<ITranslationStore, SqliteTranslationStore>()
+            .AddSingleton(services => new SqliteRequestTraceStore(
+                services.GetRequiredService<SqliteDatabase>(),
+                paths.RequestTracesDirectory,
+                services.GetRequiredService<IAppLog>()))
+            .AddSingleton<IRequestTraceStore>(services => services.GetRequiredService<SqliteRequestTraceStore>())
+            .AddSingleton<ITranslationCacheMaintenance>(services => new SqliteTranslationCacheMaintenance(
+                services.GetRequiredService<SqliteDatabase>(),
+                services.GetRequiredService<SqliteRequestTraceStore>()))
+            .AddSingleton<ISeriesContextStore, SqliteSeriesContextStore>()
+            .AddSingleton(services => new HttpChatTransport(
+                HttpChatTransport.CreateHandler(),
+                services.GetRequiredService<ISecretStore>(),
+                HttpChatTransportOptions.Default))
+            .AddSingleton<IChatTransport>(services => services.GetRequiredService<HttpChatTransport>())
+            .AddSingleton<IModelCatalog>(services => services.GetRequiredService<HttpChatTransport>())
+            .AddSingleton(services => new ConnectionTester(
+                services.GetRequiredService<IChatTransport>(),
+                () => System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency))
+            .AddSingleton<ISearchProvider>(services => new DeepSeekSearchProvider(
+                HttpChatTransport.CreateHandler(),
+                services.GetRequiredService<ISecretStore>(),
+                HttpChatTransportOptions.Default))
+            .AddSingleton(services => new SeriesContextPreparer(
+                services.GetRequiredService<IChatTransport>(),
+                services.GetRequiredService<ISearchProvider>(),
+                services.GetRequiredService<ISeriesContextStore>(),
+                services.GetRequiredService<ISettingsStore>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IClock>(),
+                services.GetRequiredService<IAppLog>(),
+                services.GetRequiredService<IRequestTraceStore>()))
+            .AddSingleton<INetworkStatus>(_ => new AndroidNetworkStatus(global::Android.App.Application.Context))
+            .AddSingleton(services => new TranslationQueue(
+                services.GetRequiredService<IChatTransport>(),
+                services.GetRequiredService<ITranslationStore>(),
+                () => services.GetRequiredService<AndroidLexicon>().Lexicon,
+                services.GetRequiredService<ISettingsStore>(),
+                services.GetRequiredService<ISecretStore>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IClock>(),
+                services.GetRequiredService<IAppLog>(),
+                () => Random.Shared.NextDouble(),
+                services.GetRequiredService<SeriesContextPreparer>(),
+                services.GetRequiredService<ISeriesContextStore>(),
+                services.GetRequiredService<IRequestTraceStore>(),
+                services.GetRequiredService<INetworkStatus>()))
+            .AddSingleton(services => new TranslationServiceController(
+                global::Android.App.Application.Context,
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<IAppLog>()))
+            .AddSingleton<TranslationTasksViewModel>()
+            .AddTransient<TranslationSettingsViewModel>()
             .AddSingleton<ISubtitleSourceFactory>(_ =>
                 new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
             .AddSingleton<SubtitleLoader>()

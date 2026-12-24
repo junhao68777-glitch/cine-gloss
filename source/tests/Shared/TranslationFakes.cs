@@ -377,3 +377,18 @@ public sealed class MemoryRequestTraceStore : IRequestTraceStore
 
     public long TotalBytes() => TotalBytesValue;
 }
+
+public sealed class FakeNetworkStatus(NetworkConnection initial = NetworkConnection.Other) : INetworkStatus
+{
+    private readonly NetworkStatusTracker tracker = new(initial);
+
+    public NetworkState Current => tracker.Current;
+
+    public event EventHandler? Changed
+    {
+        add => tracker.Changed += value;
+        remove => tracker.Changed -= value;
+    }
+
+    public void Set(NetworkConnection connection) => tracker.Report(connection);
+}

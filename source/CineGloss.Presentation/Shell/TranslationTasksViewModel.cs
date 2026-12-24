@@ -33,9 +33,15 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
 
         var active = queue.ActiveJobs;
         IsVisible = active.Count > 0;
-        var running = active.Count(job => job.State != JobState.Queued);
+        var running = active.Count(job => job.State != JobState.Queued && job.Wait == TranslationWait.None);
+        var waitingWifi = active.Any(job => job.Wait == TranslationWait.WiFi);
+        var waitingNetwork = active.Any(job => job.Wait == TranslationWait.Network);
         IsRunning = running > 0;
-        BadgeText = active.Count == 0 ? "" : running > 0 ? $"翻译中 {running}" : $"排队 {active.Count}";
+        BadgeText = active.Count == 0 ? ""
+            : running > 0 ? $"翻译中 {running}"
+            : waitingNetwork ? "等待网络"
+            : waitingWifi ? "等待 Wi-Fi"
+            : $"排队 {active.Count}";
         var rows = new QueueRowItem[active.Count];
         for (var i = 0; i < active.Count; i++)
         {
@@ -61,10 +67,15 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
     }
 
     /// <summary>"状态 · 百分比" for the tasks popover (UX-BRW-08).</summary>
-    private static string FormatStatus(JobSnapshot job, double progress) => job.State switch
+    private static string FormatStatus(JobSnapshot job, double progress) => job.Wait switch
     {
-        JobState.Queued => "排队中",
-        JobState.PreparingContext => "正在准备剧集背景",
-        _ => $"翻译中 · {(int)Math.Floor(progress * 100)}%"
+        TranslationWait.Network => $"等待网络 · {(int)Math.Floor(progress * 100)}%",
+        TranslationWait.WiFi => $"等待 Wi-Fi · {(int)Math.Floor(progress * 100)}%",
+        _ => job.State switch
+        {
+            JobState.Queued => "排队中",
+            JobState.PreparingContext => "正在准备剧集背景",
+            _ => $"翻译中 · {(int)Math.Floor(progress * 100)}%"
+        }
     };
 }

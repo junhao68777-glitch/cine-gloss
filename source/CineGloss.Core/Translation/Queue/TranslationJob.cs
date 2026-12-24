@@ -32,6 +32,7 @@ internal sealed class TranslationJob
     private readonly SeriesContextPreparer? preparer;
     private readonly ISeriesContextStore? contexts;
     private readonly IRequestTraceStore? traces;
+    private readonly INetworkStatus? network;
 
     private readonly object gate = new();
     private readonly List<MutableRow> rows = [];
@@ -41,6 +42,7 @@ internal sealed class TranslationJob
     private CancellationTokenSource? runCts;
     private JobState state = JobState.Queued;
     private ContextState contextState;
+    private TranslationWait waitReason;
     private SeriesContextRecord? contextRecord;
     private SeriesGlossary? glossary;
     private ChatUsage? contextUsage;
@@ -68,7 +70,8 @@ internal sealed class TranslationJob
         Action<TranslationChanged> notify,
         SeriesContextPreparer? preparer,
         ISeriesContextStore? contexts,
-        IRequestTraceStore? traces = null)
+        IRequestTraceStore? traces = null,
+        INetworkStatus? network = null)
     {
         this.request = request;
         this.transport = transport;
@@ -85,6 +88,7 @@ internal sealed class TranslationJob
         this.preparer = preparer;
         this.contexts = contexts;
         this.traces = traces;
+        this.network = network;
         contextState = request.Series is null ? ContextState.NotNeeded : ContextState.NotGenerated;
         positionCue = request.StartCueIndex;
         cachedSnapshot = BuildSnapshotLocked();
@@ -125,6 +129,7 @@ internal sealed class TranslationJob
             if (state == JobState.Queued)
             {
                 state = JobState.Stopped;
+                waitReason = TranslationWait.None;
                 foreach (var r in rows)
                 {
                     if (r.State is BatchState.Waiting or BatchState.Requesting or BatchState.Retrying)
@@ -174,6 +179,7 @@ internal sealed class TranslationJob
 
             configError = null;
             configStatus = null;
+            waitReason = TranslationWait.None;
             state = JobState.Queued;
             cachedSnapshot = BuildSnapshotLocked();
         }
@@ -193,24 +199,40 @@ internal sealed class TranslationJob
             runCts = linked;
         }
 
-        elapsed.Start();
         try
         {
             var isRetryRun = activeRevisionId is not null && rows.Count > 0;
-            if (!isRetryRun)
+            NetworkGate? networkGate = null;
+            try
             {
-                if (!await InitializeFirstRunAsync(linked.Token).ConfigureAwait(false))
-                    return;
-            }
-            else
-            {
-                SetState(JobState.Running);
-            }
+                if (!isRetryRun)
+                {
+                    var init = await InitializeFirstRunAsync(linked.Token).ConfigureAwait(false);
+                    if (!init.ShouldRun || init.Gate is null)
+                        return;
+                    networkGate = init.Gate;
+                }
+                else
+                {
+                    var baseUrl = activeProfile?.BaseUrl.AbsoluteUri ?? settingsStore.Current.Translation.BaseUrl;
+                    networkGate = new NetworkGate(network, settingsStore, () => baseUrl);
+                    SetState(JobState.Running);
+                }
 
-            await ExecuteWaitingBatchesAsync(linked.Token).ConfigureAwait(false);
+                await ExecuteWaitingBatchesAsync(networkGate, linked.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                networkGate?.Dispose();
+            }
         }
         catch (OperationCanceledException)
         {
+            MarkStopped();
+        }
+        catch (Exception ex)
+        {
+            log.Write("translation.worker", $"error={ex.GetType().Name}");
             MarkStopped();
         }
         finally
@@ -225,7 +247,7 @@ internal sealed class TranslationJob
         }
     }
 
-    private async Task<bool> InitializeFirstRunAsync(CancellationToken ct)
+    private async Task<(bool ShouldRun, NetworkGate? Gate)> InitializeFirstRunAsync(CancellationToken ct)
     {
         var translationSettings = settingsStore.Current.Translation;
         var profile = ModelProfile.TryCreate(translationSettings);
@@ -241,7 +263,7 @@ internal sealed class TranslationJob
             }
             LogJobState();
             Notify(TranslationChangeKind.JobState, null, null);
-            return false;
+            return (false, null);
         }
 
         var fingerprint = CacheIdentity.Fingerprint(profile, LexiconSchema.Version);
@@ -261,114 +283,142 @@ internal sealed class TranslationJob
             }
             LogJobState();
             Notify(TranslationChangeKind.JobState, null, null);
-            return false;
+            return (false, null);
         }
 
-        var revision = store.Find(cacheKey, RevisionState.Building);
-        if (revision is not null)
+        var networkGate = new NetworkGate(network, settingsStore, () => profile.BaseUrl.AbsoluteUri);
+        var handOffGate = false;
+        try
         {
-            lock (gate)
-                LoadLockedContext(revision);
-        }
-        else
-        {
-            GlossaryLock? glossaryLock = null;
-            if (request.Series is { } series && preparer is not null)
+            elapsed.Start();
+            var revision = store.Find(cacheKey, RevisionState.Building);
+            if (revision is not null)
             {
                 lock (gate)
-                    contextState = ContextState.Generating;
-                SetState(JobState.PreparingContext);
-                var prepared = await preparer.PrepareWithUsageAsync(series, profile, request.AllowSearch, ct).ConfigureAwait(false);
-                lock (gate)
+                    LoadLockedContext(revision);
+            }
+            else
+            {
+                GlossaryLock? glossaryLock = null;
+                if (request.Series is { } series && preparer is not null)
                 {
-                    contextUsage = prepared.Usage;
-                    SetContext(prepared.Record);
-                    if (contextRecord is { } record)
-                        glossaryLock = new(record.SeriesKey, record.Revision);
+                    lock (gate)
+                        contextState = ContextState.Generating;
+                    SetState(JobState.PreparingContext);
+                    while (true)
+                    {
+                        await WaitIfNeededAsync(networkGate, ct).ConfigureAwait(false);
+                        using var segment = new SegmentCancellation(networkGate, ct);
+                        try
+                        {
+                            var prepared = await preparer.PrepareWithUsageInternalAsync(
+                                series, profile, request.AllowSearch, networkGate.IsLoopback ? null : network, segment.Token).ConfigureAwait(false);
+                            if (prepared.Interrupted && !ct.IsCancellationRequested)
+                                continue;
+                            lock (gate)
+                            {
+                                contextUsage = prepared.Usage;
+                                SetContext(prepared.Record);
+                                if (contextRecord is { } record)
+                                    glossaryLock = new(record.SeriesKey, record.Revision);
+                            }
+                            break;
+                        }
+                        catch (OperationCanceledException) when (!ct.IsCancellationRequested && segment.IsNetworkInterrupted)
+                        {
+                            // Retry preparation after network recovers.
+                        }
+                    }
+                }
+                ct.ThrowIfCancellationRequested();
+                var revisionReference = reference is null ? null : new RevisionReference(reference.Fingerprint, reference.TrackLabel);
+                revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow,
+                    revisionReference);
+            }
+
+            var existing = store.LoadResults(revision.Id);
+            var passthroughToSave = new List<CueResult>();
+            foreach (var cue in request.Cues)
+            {
+                if (existing.ContainsKey(cue.Index))
+                    continue;
+                if (TranslationItems.IsPassthrough(cue.Text))
+                    passthroughToSave.Add(new CueResult(cue.Index, cue.Text, []));
+            }
+
+            if (passthroughToSave.Count > 0)
+                store.SaveResults(revision.Id, passthroughToSave);
+
+            var allDone = new HashSet<int>(existing.Keys);
+            foreach (var pt in passthroughToSave)
+                allDone.Add(pt.CueIndex);
+
+            var limits = new BatchLimits(
+                translationSettings.FirstBatchSize,
+                translationSettings.BatchSize,
+                translationSettings.ContextCues,
+                profile.ContextTokens,
+                profile.MaxOutputTokens,
+                ReasoningEfforts.ReserveTokens(profile.ReasoningEffort),
+                outputEstimator.PerCue(fingerprint))
+            {
+                ReferencePerCue = reference is null ? 0 : TokenEstimator.ReferencePerCue(reference.CharsPerCue),
+            };
+
+            var fixedInputTokens = (TranslationPrompt.SystemFor(reference is not null).Length + 3) / 4 + 64;
+            var planned = BatchPlanner.Plan(request.Cues, allDone, positionCue, limits, fixedInputTokens);
+            var batchRows = planned.Where(r => r.Kind == TranslationRowKind.Batch).ToArray();
+            var priorityFirstLabel = batchRows.Length > 0
+                ? BatchPlanner.PriorityOrder(batchRows, positionCue).FirstOrDefault()?.Label
+                : null;
+
+            lock (gate)
+            {
+                activeRevisionId = revision.Id;
+                activeProfile = profile;
+                activeFingerprint = fingerprint;
+                activeLimits = limits;
+                doneCues.Clear();
+                foreach (var id in allDone)
+                    doneCues.Add(id);
+
+                rows.Clear();
+                foreach (var row in planned)
+                {
+                    var origin = row.Label == priorityFirstLabel
+                        ? BatchOrigin.FirstFromPosition
+                        : (row.FirstCue >= positionCue ? BatchOrigin.Forward : BatchOrigin.Backfill);
+                    rows.Add(new MutableRow(row)
+                    {
+                        State = row.Kind == TranslationRowKind.Cached ? BatchState.Cached : BatchState.Waiting,
+                        Origin = origin
+                    });
                 }
             }
-            ct.ThrowIfCancellationRequested();
-            var revisionReference = reference is null ? null : new RevisionReference(reference.Fingerprint, reference.TrackLabel);
-            revision = store.CreateBuilding(request.SourceHash, fingerprint, cacheKey, glossaryLock, request.Cues.Count, clock.UtcNow,
-                revisionReference);
-        }
 
-        var existing = store.LoadResults(revision.Id);
-        var passthroughToSave = new List<CueResult>();
-        foreach (var cue in request.Cues)
-        {
-            if (existing.ContainsKey(cue.Index))
-                continue;
-            if (TranslationItems.IsPassthrough(cue.Text))
-                passthroughToSave.Add(new CueResult(cue.Index, cue.Text, []));
-        }
-
-        if (passthroughToSave.Count > 0)
-            store.SaveResults(revision.Id, passthroughToSave);
-
-        var allDone = new HashSet<int>(existing.Keys);
-        foreach (var pt in passthroughToSave)
-            allDone.Add(pt.CueIndex);
-
-        var limits = new BatchLimits(
-            translationSettings.FirstBatchSize,
-            translationSettings.BatchSize,
-            translationSettings.ContextCues,
-            profile.ContextTokens,
-            profile.MaxOutputTokens,
-            ReasoningEfforts.ReserveTokens(profile.ReasoningEffort),
-            outputEstimator.PerCue(fingerprint))
-        {
-            ReferencePerCue = reference is null ? 0 : TokenEstimator.ReferencePerCue(reference.CharsPerCue),
-        };
-
-        var fixedInputTokens = (TranslationPrompt.SystemFor(reference is not null).Length + 3) / 4 + 64;
-        var planned = BatchPlanner.Plan(request.Cues, allDone, positionCue, limits, fixedInputTokens);
-        var batchRows = planned.Where(r => r.Kind == TranslationRowKind.Batch).ToArray();
-        var priorityFirstLabel = batchRows.Length > 0
-            ? BatchPlanner.PriorityOrder(batchRows, positionCue).FirstOrDefault()?.Label
-            : null;
-
-        lock (gate)
-        {
-            activeRevisionId = revision.Id;
-            activeProfile = profile;
-            activeFingerprint = fingerprint;
-            activeLimits = limits;
-            doneCues.Clear();
-            foreach (var id in allDone)
-                doneCues.Add(id);
-
-            rows.Clear();
-            foreach (var row in planned)
+            if (passthroughToSave.Count > 0)
             {
-                var origin = row.Label == priorityFirstLabel
-                    ? BatchOrigin.FirstFromPosition
-                    : (row.FirstCue >= positionCue ? BatchOrigin.Forward : BatchOrigin.Backfill);
-                rows.Add(new MutableRow(row)
-                {
-                    State = row.Kind == TranslationRowKind.Cached ? BatchState.Cached : BatchState.Waiting,
-                    Origin = origin
-                });
+                RebuildSnapshot();
+                Notify(TranslationChangeKind.Results, null, passthroughToSave.Select(p => p.CueIndex).ToArray());
             }
-        }
 
-        if (passthroughToSave.Count > 0)
+            if (!planned.Any(r => r.Kind == TranslationRowKind.Batch))
+            {
+                store.Promote(revision.Id);
+                traces?.PruneAfterPromote(revision.Id);
+                SetState(JobState.Completed);
+                return (false, null);
+            }
+
+            SetState(JobState.Running);
+            handOffGate = true;
+            return (true, networkGate);
+        }
+        finally
         {
-            RebuildSnapshot();
-            Notify(TranslationChangeKind.Results, null, passthroughToSave.Select(p => p.CueIndex).ToArray());
+            if (!handOffGate)
+                networkGate.Dispose();
         }
-
-        if (!planned.Any(r => r.Kind == TranslationRowKind.Batch))
-        {
-            store.Promote(revision.Id);
-            traces?.PruneAfterPromote(revision.Id);
-            SetState(JobState.Completed);
-            return false;
-        }
-
-        SetState(JobState.Running);
-        return true;
     }
 
     private void LoadLockedContext(TranslationRevision revision) =>
@@ -382,94 +432,137 @@ internal sealed class TranslationJob
             ? ContextState.NotNeeded : ContextState.FailedSkipped;
     }
 
-    private async Task ExecuteWaitingBatchesAsync(CancellationToken ct)
+    private async Task WaitIfNeededAsync(NetworkGate networkGate, CancellationToken ct)
+    {
+        while (networkGate.CurrentWait is var current && current != TranslationWait.None)
+        {
+            elapsed.Stop();
+            var reasonName = current == TranslationWait.WiFi ? "wifi" : "network";
+            lock (gate)
+            {
+                waitReason = current;
+                cachedSnapshot = BuildSnapshotLocked();
+            }
+            log.Write("translation.wait", FormattableString.Invariant($"media={request.MediaId} reason={reasonName}"));
+            Notify(TranslationChangeKind.JobState, null, null);
+
+            await networkGate.WaitUntilReadyAsync(ct).ConfigureAwait(false);
+
+            lock (gate)
+            {
+                waitReason = TranslationWait.None;
+                cachedSnapshot = BuildSnapshotLocked();
+            }
+            log.Write("translation.wait", FormattableString.Invariant($"media={request.MediaId} reason=none"));
+            Notify(TranslationChangeKind.JobState, null, null);
+            elapsed.Start();
+        }
+    }
+
+    private async Task ExecuteWaitingBatchesAsync(NetworkGate networkGate, CancellationToken ct)
     {
         var lexicon = lexiconProvider();
         var validator = new BatchResponseValidator(new GlossFilter(lexicon));
-        var runner = new BatchRunner(transport, validator, outputEstimator, delay, random, log, traces, clock);
+        var runner = new BatchRunner(transport, validator, outputEstimator, delay, random, log, traces, clock, network, networkGate.IsLoopback);
         var cueByIndex = request.Cues.ToDictionary(c => c.Index);
-
-        var inFlight = new List<Task>();
-        var configErrorTriggered = false;
 
         while (true)
         {
-            if (!configErrorTriggered)
-                ct.ThrowIfCancellationRequested();
+            ct.ThrowIfCancellationRequested();
+            await WaitIfNeededAsync(networkGate, ct).ConfigureAwait(false);
 
-            while (inFlight.Count < MaxConcurrentBatches && !configErrorTriggered && !ct.IsCancellationRequested)
+            using var segment = new SegmentCancellation(networkGate, ct);
+            var inFlight = new List<Task>();
+            var configErrorTriggered = false;
+            var batchInterrupted = false;
+
+            while (true)
             {
-                var next = TakeNextWaitingRow();
-                if (next is null)
+                if (!configErrorTriggered && !segment.IsNetworkInterrupted)
+                    segment.Token.ThrowIfCancellationRequested();
+
+                while (inFlight.Count < MaxConcurrentBatches && !configErrorTriggered && !segment.IsNetworkInterrupted && !segment.Token.IsCancellationRequested)
+                {
+                    var next = TakeNextWaitingRow();
+                    if (next is null)
+                        break;
+
+                    var batchTask = RunSingleBatchAsync(next, runner, cueByIndex, lexicon, segment.Token,
+                        () =>
+                        {
+                            configErrorTriggered = true;
+                            segment.Cancel();
+                        },
+                        () => segment.IsNetworkInterrupted && !ct.IsCancellationRequested,
+                        () => batchInterrupted = true);
+                    inFlight.Add(batchTask);
+                }
+
+                if (inFlight.Count == 0)
                     break;
 
-                var batchTask = RunSingleBatchAsync(next, runner, cueByIndex, lexicon, ct, () =>
+                var finished = await Task.WhenAny(inFlight).ConfigureAwait(false);
+                inFlight.Remove(finished);
+                try
                 {
-                    configErrorTriggered = true;
-                    try { runCts?.Cancel(); } catch (ObjectDisposedException) { }
-                });
-                inFlight.Add(batchTask);
+                    await finished.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (configErrorTriggered || (segment.IsNetworkInterrupted && !ct.IsCancellationRequested))
+                {
+                    // Expected when config error or network wait cancels sibling in-flight batch.
+                }
             }
 
-            if (inFlight.Count == 0)
-                break;
-
-            var finished = await Task.WhenAny(inFlight).ConfigureAwait(false);
-            inFlight.Remove(finished);
-            try
+            if (configErrorTriggered)
             {
-                await finished.ConfigureAwait(false);
+                lock (gate)
+                {
+                    waitReason = TranslationWait.None;
+                    foreach (var r in rows)
+                    {
+                        if (r.State is BatchState.Waiting or BatchState.Requesting or BatchState.Retrying)
+                            r.State = BatchState.Cancelled;
+                    }
+                    state = JobState.ConfigurationError;
+                    cachedSnapshot = BuildSnapshotLocked();
+                }
+                LogJobState();
+                Notify(TranslationChangeKind.JobState, null, null);
+                return;
             }
-            catch (OperationCanceledException) when (configErrorTriggered)
-            {
-                // Expected when config error cancels sibling in-flight batch.
-            }
-        }
 
-        if (configErrorTriggered)
-        {
+            if (ct.IsCancellationRequested)
+            {
+                MarkStopped();
+                return;
+            }
+
+            if (segment.IsNetworkInterrupted || batchInterrupted)
+                continue;
+
+            var hasFailures = false;
+            var allComplete = false;
             lock (gate)
             {
-                foreach (var r in rows)
-                {
-                    if (r.State is BatchState.Waiting or BatchState.Requesting or BatchState.Retrying)
-                        r.State = BatchState.Cancelled;
-                }
-                state = JobState.ConfigurationError;
-                cachedSnapshot = BuildSnapshotLocked();
+                hasFailures = rows.Any(r => r.State == BatchState.Failed);
+                allComplete = !hasFailures && doneCues.Count >= request.Cues.Count;
             }
-            LogJobState();
-            Notify(TranslationChangeKind.JobState, null, null);
+
+            if (allComplete && activeRevisionId.HasValue)
+            {
+                store.Promote(activeRevisionId.Value);
+                traces?.PruneAfterPromote(activeRevisionId.Value);
+                SetState(JobState.Completed);
+            }
+            else if (hasFailures)
+            {
+                SetState(JobState.CompletedWithFailures);
+            }
+            else
+            {
+                SetState(JobState.Completed);
+            }
             return;
-        }
-
-        if (ct.IsCancellationRequested)
-        {
-            MarkStopped();
-            return;
-        }
-
-        var hasFailures = false;
-        var allComplete = false;
-        lock (gate)
-        {
-            hasFailures = rows.Any(r => r.State == BatchState.Failed);
-            allComplete = !hasFailures && doneCues.Count >= request.Cues.Count;
-        }
-
-        if (allComplete && activeRevisionId.HasValue)
-        {
-            store.Promote(activeRevisionId.Value);
-            traces?.PruneAfterPromote(activeRevisionId.Value);
-            SetState(JobState.Completed);
-        }
-        else if (hasFailures)
-        {
-            SetState(JobState.CompletedWithFailures);
-        }
-        else
-        {
-            SetState(JobState.Completed);
         }
     }
 
@@ -499,7 +592,9 @@ internal sealed class TranslationJob
         Dictionary<int, Cue> cueByIndex,
         ILexicon? lexicon,
         CancellationToken ct,
-        Action onConfigError)
+        Action onConfigError,
+        Func<bool> isNetworkInterrupted,
+        Action onInterrupted)
     {
         Notify(TranslationChangeKind.Batch, target.Row.Label, null);
 
@@ -554,6 +649,11 @@ internal sealed class TranslationJob
         }
         catch (OperationCanceledException)
         {
+            if (isNetworkInterrupted())
+            {
+                ResetRowToWaiting(target);
+                return;
+            }
             lock (gate)
             {
                 if (target.State is BatchState.Requesting or BatchState.Retrying)
@@ -566,6 +666,11 @@ internal sealed class TranslationJob
 
         switch (outcome)
         {
+            case BatchOutcome.Interrupted:
+                ResetRowToWaiting(target);
+                onInterrupted();
+                break;
+
             case BatchOutcome.Succeeded:
                 lock (gate)
                 {
@@ -616,12 +721,26 @@ internal sealed class TranslationJob
         }
     }
 
+    private void ResetRowToWaiting(MutableRow target)
+    {
+        lock (gate)
+        {
+            target.State = BatchState.Waiting;
+            target.Attempt = 0;
+            target.Received = 0;
+            target.Failures.Clear();
+            cachedSnapshot = BuildSnapshotLocked();
+        }
+        Notify(TranslationChangeKind.Batch, target.Row.Label, null);
+    }
+
     private void MarkStopped()
     {
         lock (gate)
         {
             if (state == JobState.ConfigurationError)
                 return;
+            waitReason = TranslationWait.None;
             foreach (var r in rows)
             {
                 if (r.State is BatchState.Waiting or BatchState.Requesting or BatchState.Retrying)
@@ -722,8 +841,51 @@ internal sealed class TranslationJob
             TrackLabel = request.TrackLabel,
             ContextRecord = contextRecord,
             ContextUsage = contextUsage,
-            RevisionId = activeRevisionId
+            RevisionId = activeRevisionId,
+            Wait = waitReason
         };
+    }
+
+    private sealed class SegmentCancellation : IDisposable
+    {
+        private readonly NetworkGate networkGate;
+        private readonly CancellationTokenSource cts;
+        private int networkInterrupted;
+
+        public SegmentCancellation(NetworkGate networkGate, CancellationToken parent)
+        {
+            this.networkGate = networkGate;
+            cts = CancellationTokenSource.CreateLinkedTokenSource(parent);
+            networkGate.Changed += OnNetworkChanged;
+            if (networkGate.CurrentWait != TranslationWait.None)
+                TripNetwork();
+        }
+
+        public CancellationToken Token => cts.Token;
+        public bool IsNetworkInterrupted => Volatile.Read(ref networkInterrupted) != 0;
+
+        public void Cancel()
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+
+        public void Dispose()
+        {
+            networkGate.Changed -= OnNetworkChanged;
+            cts.Dispose();
+        }
+
+        private void OnNetworkChanged(object? sender, EventArgs e)
+        {
+            if (networkGate.CurrentWait != TranslationWait.None)
+                TripNetwork();
+        }
+
+        private void TripNetwork()
+        {
+            Interlocked.Exchange(ref networkInterrupted, 1);
+            Cancel();
+        }
     }
 
     private sealed class MutableRow(TranslationRow row)

@@ -59,6 +59,7 @@ public abstract record BatchOutcome
     public sealed record Succeeded : BatchOutcome;
     public sealed record Failed(bool IsConfigurationError) : BatchOutcome;
     public sealed record Split(TranslationRow A, TranslationRow B) : BatchOutcome;
+    public sealed record Interrupted : BatchOutcome;
 }
 
 public interface IBatchObserver

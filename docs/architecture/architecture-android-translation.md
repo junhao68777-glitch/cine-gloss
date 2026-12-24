@@ -1,9 +1,9 @@
 # 架构：安卓翻译与后台运行
 
 用途：安卓版翻译的宿主部分：后台运行、通知、从通知打开、导出和测试方法；翻译规则两端共用，见 [architecture-translation.md](architecture-translation.md)，断网等待见 [architecture-translation-network.md](architecture-translation-network.md)，总览见 [architecture-android.md](architecture-android.md)，界面见 [product-design-android-player.md](../product-design/product-design-android-player.md) 第 4 节。
-更新：2026-12-24，v1.0。
+更新：2026-12-24，v1.1（A3a 已实现第 1、2、6 节；第 3～5 节随 A3b 实现；补充 `SqliteLexiconStore` 并发锁修复结论）。
 
-目标规则，尚未实现。
+第 1、2、6 节已实现（A3a）；第 3～5 节为目标规则，尚未实现（A3b）。
 
 ## 1. 接入
 
@@ -29,7 +29,11 @@
 - **从最近任务划掉**：`OnTaskRemoved` 里停止全部任务并停止服务（AND-05）。
 - **进程被系统结束**：队列不落盘，下次启动不自动继续，已完成的条目在缓存里，由用户点“继续翻译”。
 
-在小米系统上锁屏后是否还有额外限制，由 a3/background-spike 实测，结论写回本节。仍被中断时先和用户商定，再决定是否加第二种方案或引导用户放开省电限制。
+在小米系统上实测结论（T01，2026-12-24）：
+
+- **平板 5（Android 13）**：模拟深度休眠下两批 240 秒请求均正常完成（`status=200`、0 断开）。同时暴露出并发完成时的 `SqliteException`：在 T06 集成验证中复现并定位根因为 `SqliteLexiconStore` 在 UI 线程查词与后台翻译线程之间无锁共用同一个 `SqliteConnection` 和预编译 `SqliteCommand`（触发 `SQLite Error 21`）；已加锁保护全部查询与释放，并在 `SqliteTranslationStore` 记录 `SqliteErrorCode`、`SqliteExtendedErrorCode` 与方法名，任何意外异常都会让任务结束、释放唤醒锁、停止服务并保留已存译文供继续翻译。
+- **K70（Android 16 / HyperOS 3）**：未放开省电限制时，锁屏后被小米 `GreezeManager`（`fz_timeout=5000`，`dumpsys greezer` 与 `logcat` 记录 `FZ uid … reason : from system`）每约 5 秒冻结一次，网络请求持续断开并失败。
+- **决定**：不改 K70 省电策略，不做省电引导，也不换后台方案；接受小米锁屏冻结造成的中断，已完成的译文保留在缓存里，解锁后由用户继续翻译。
 
 ## 3. 通知
 

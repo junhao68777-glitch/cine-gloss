@@ -34,6 +34,13 @@ public sealed record TranslationJobRequest(
     public int? Episode { get; init; }
 }
 
+public enum TranslationWait
+{
+    None,
+    Network,
+    WiFi
+}
+
 public enum JobState
 {
     Queued,
@@ -105,6 +112,7 @@ public sealed record JobSnapshot(
     public SeriesContextRecord? ContextRecord { get; init; }
     public ChatUsage? ContextUsage { get; init; }
     public long? RevisionId { get; init; }
+    public TranslationWait Wait { get; init; }
 }
 
 public enum TranslationChangeKind

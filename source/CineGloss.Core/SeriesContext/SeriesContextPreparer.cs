@@ -31,14 +31,22 @@ public sealed class SeriesContextPreparer(
     internal async Task<(SeriesContextRecord? Record, ChatUsage? Usage)> PrepareWithUsageAsync(
         SeriesRequest request, ModelProfile profile, bool allowSearch, CancellationToken ct)
     {
+        var result = await PrepareWithUsageInternalAsync(request, profile, allowSearch, network: null, ct).ConfigureAwait(false);
+        return (result.Record, result.Usage);
+    }
+
+    internal async Task<(SeriesContextRecord? Record, ChatUsage? Usage, bool Interrupted)> PrepareWithUsageInternalAsync(
+        SeriesRequest request, ModelProfile profile, bool allowSearch, INetworkStatus? network, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         var start = clock.UtcNow;
         if (SeriesRequests.LatestReady(store, request) is { } existing)
         {
             LogContext(request.SeriesKey, "reused", start, 0, existing.Glossary.Count);
-            return (existing, null);
+            return (existing, null, false);
         }
 
+        var startNetworkSeq = network?.Current.Sequence ?? 0;
         using var workCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         using var timerCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var useSearch = allowSearch && settings.Current.Translation.WebSearch && profile.Provider == ChatProvider.DeepSeek;
@@ -91,10 +99,21 @@ public sealed class SeriesContextPreparer(
                 ct.ThrowIfCancellationRequested();
             }
 
+            if (content is null && network is not null && transportError is ChatErrorKind.Network or ChatErrorKind.Timeout)
+            {
+                if (network.Current.Sequence == startNetworkSeq)
+                    await delay.DelayAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                if (network.Current.Sequence != startNetworkSeq)
+                {
+                    cancelled = true;
+                    return (null, Volatile.Read(ref progress.Usage), true);
+                }
+            }
+
             savedRecord = store.Save(request.SeriesKey, content is not null, content?.Background ?? "", content?.Glossary ?? [],
                 new(useSearch, Volatile.Read(ref progress.SearchResults)), clock.UtcNow);
             LogContext(request.SeriesKey, content is null ? "failed" : "ready", start, progress.Searches, savedRecord.Glossary.Count);
-            return (content is null ? null : savedRecord, Volatile.Read(ref progress.Usage));
+            return (content is null ? null : savedRecord, Volatile.Read(ref progress.Usage), false);
         }
         finally
         {
