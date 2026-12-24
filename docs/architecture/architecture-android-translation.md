@@ -1,9 +1,9 @@
 # 架构：安卓翻译与后台运行
 
 用途：安卓版翻译的宿主部分：后台运行、通知、从通知打开、导出和测试方法；翻译规则两端共用，见 [architecture-translation.md](architecture-translation.md)，断网等待见 [architecture-translation-network.md](architecture-translation-network.md)，总览见 [architecture-android.md](architecture-android.md)，界面见 [product-design-android-player.md](../product-design/product-design-android-player.md) 第 4 节。
-更新：2026-12-24，v1.1（A3a 已实现第 1、2、6 节；第 3～5 节随 A3b 实现；补充 `SqliteLexiconStore` 并发锁修复结论）。
+更新：2026-12-24，v1.2（A3a/A3b 全部实现；补通知与打开入口细化、导出编码、`TranslationStatusCache`、`dataSync` 60 秒真实超时实测结论与自检 Key 暂存）。
 
-第 1、2、6 节已实现（A3a）；第 3～5 节为目标规则，尚未实现（A3b）。
+第 1～6 节均已实现（第 1、2、6 节为 A3a，第 3～5 节为 A3b）。
 
 ## 1. 接入
 
@@ -25,7 +25,7 @@
 - **启动**：用户点“开始翻译”“继续翻译”“重试”时启动，这时应用一定在前台。应用在后台时系统一般不允许启动前台服务，所以等待网络期间不停止服务。
 - **停止**：队列里没有活动任务时停止服务。用 `StartCommandResult.NotSticky`，进程被系统结束后不自动重建。
 - **唤醒锁**：有请求在途或在退避时持有 `PARTIAL_WAKE_LOCK`，等待网络时释放。
-- **时限**：安卓 15 起，`dataSync` 前台服务在 24 小时内累计最多运行 6 小时，应用回到前台时重新计算。收到 `onTimeout` 后立即停止全部任务并 `StopSelf`，超过几秒不停会被系统判为崩溃。
+- **时限**：安卓 15 起，`dataSync` 前台服务在 24 小时内累计最多运行 6 小时，应用回到前台时重新计算。收到 `OnTimeout` 后在回调里同步执行 `TranslationResultNotifier.StopForTimeLimit()`（为每个活动/排队任务各发一条“翻译已暂停”）、`StopForeground`、`StopSelf`。K70（Android 16）已通过 `device_config put activity_manager data_sync_fgs_timeout_duration 60000` 实测真机触发：进程号不变无崩溃，日志记录 `translation.service timeout type=1`，已完成条目保留并留下“翻译已暂停”通知，再次启动跳过已完成条目。
 - **从最近任务划掉**：`OnTaskRemoved` 里停止全部任务并停止服务（AND-05）。
 - **进程被系统结束**：队列不落盘，下次启动不自动继续，已完成的条目在缓存里，由用户点“继续翻译”。
 
@@ -37,26 +37,30 @@
 
 ## 3. 通知
 
-- 两个静音渠道：进行中、结果。进行中的通知由前台服务持有，用 `FOREGROUND_SERVICE_IMMEDIATE` 立即显示；不设的话系统可能延后约 10 秒，而一集常常不到 1 分钟就翻完。
-- 内容取自队列快照，最多每秒更新一次。“停止翻译”用 `PendingIntent` 发给服务，只停当前显示的任务，排队的下一个接着开始。
-- 结果通知按“视频 + 字幕轨”各一条，再次开始翻译时撤掉旧的。
+- 两个静音渠道：`translation_progress`（进行中，编号 `4101`，小图标 `ic_spark`）和 `translation_result`（翻译结果，编号 `4102`，tag 为“媒体 ID|字幕轨 ID”，静音可划掉、点开自动消失）。
+- 通知文案与发送规则放在共享 `Presentation`：`VideoNameText` 统一生成“片名 第 x 季 第 y 集”（电影只写片名）；`TranslationNotices` 生成进度与结果文案（停止原因短写：`API Key 无效`、`余额不足`、`没有访问权限`、`模型不存在`、`服务不支持当前的思考强度或参数`、`还没有填写 API Key`、`AI 接口配置有误`）；`TranslationResultNotifier` 在 `MainApplication.OnCreate` 中创建，前台正在观看该视频、用户主动停止时不发结果通知，重新开始/重试时撤掉旧通知。
+- 前台服务在主线程订阅队列并用 `ReloadThrottle` 每秒最多刷新一次；“停止翻译”按钮通过 `PendingIntent.GetService` 携带当前任务的媒体 ID 与字幕轨 ID，只停当前这一个，排队任务自动接上。
+- 首次点开始类按钮时经 `NotificationPermission.RequestOnce` 请求权限（记录于 `SharedPreferences("cinegloss_notifications")`），不等用户回答即开始翻译；同意后立即刷新一次通知。
 
 ## 4. 从通知和任务列表打开
 
-通知和浏览页任务列表走同一个入口，带媒体 ID 和字幕轨 ID（UX-AND-53）：
+通知、浏览页任务浮层和详情页状态按钮共用 `TranslationLink` / `AppServices.OpenTranslationAsync` 入口（UX-AND-53）：
 
-- 播放会话就是这个视频：回到已有的播放页，打开“翻译”页，不重建播放器。
-- 不是：经 `PlaybackLauncher` 打开，`PlayerSession.OpenTranslationPanel` 为真，并以暂停状态开始。原来的会话按平常的关闭流程保存进度。
-- 移动数据询问（UX-AND-11）照常出现。
+- 通知点击打开无界面 `TranslationEntryActivity`（`Exported=false`、`Theme.NoDisplay`、`NoHistory=true`），按 `PlayerHost.Current` 分流到 `PlayerActivity` 或 `MainActivity`；每个任务用唯一转义的 `cinegloss://translation/<media>/<track>` Data URI 避免 `PendingIntent` 互相覆盖。
+- 播放会话就是这个视频：直接打开“翻译”页，不重建播放器，不改变播放状态。
+- 不是：先走关闭流程保存旧进度，再经 `OpenPlaybackAsync` 打开目标视频，`PlayerSession.OpenTranslationPanel` 为真、保持暂停；字幕读取完成后若目标字幕轨不是当前选中轨则切换并记住；移动数据询问（UX-AND-11）照常出现。
+- **浏览页状态缓存**：`TranslationStatusCache` 按视频缓存翻译状态，队列事件只令对应视频失效，设置变更或回到前台时全部失效；`PageHost` 用 `ReloadThrottle` 每秒最多刷新一次可见浏览页的徽标与文字（不重载图片、不重置滚动与轮播）。
 
 ## 5. 导出
 
-导出内容由共享的 `BilingualExporter` 生成，用 `ACTION_CREATE_DOCUMENT` 让用户选位置，写入返回的 URI。不申请存储权限。
+导出内容由共享 `BilingualExporter` 生成（UTF-8 带 BOM，写入时显式附加 `encoding.GetPreamble()`），选好格式即在内存生成内容，用 `ACTION_CREATE_DOCUMENT`（MIME 固定 `application/octet-stream` 防止系统为 `.ass` 追加扩展名）让用户选位置后于后台线程写入 URI；写入失败时尽量删除刚建的空文件，取消时不提示。不申请存储权限。
 
 ## 6. 测试
 
-- 自动检查用假 AI 服务，不用真实 Key，也不产生费用。脚本 `scripts/android/Slow-Chat.cs` 按 OpenAI 流式格式返回合格的译文，每批的耗时可调，并记下每个请求到达和断开的时间。把一集拖到 15 分钟以上，才能测出锁屏后的限制：真实服务翻完一集通常不到 1 分钟。
-- 锁屏测试经 Wi-Fi 访问电脑上的假服务。`adb reverse` 走设备的本机地址，测不出系统对应用联网的限制。电脑的防火墙要临时放行这个端口，写进计划的“执行授权”，测完删除规则。
+- 自动检查用假 AI 服务，不用真实 Key，也不产生费用。脚本 `scripts/android/Slow-Chat.cs` 按 OpenAI 流式格式返回合格的译文，每批耗时可调，支持运行时控制文件切换 `ok`、`http500`、`http401`、`http402` 并记下请求到达与断开时间。
+- **自检 Key 暂存与清理**：设备已有真实 Key 时，`cg_ai=set` 先用 `ISecretStore` 备份为 `ai.key.selftest-backup` 并读回校验通过后再写测试 Key（日志 `key_backup=1`），同时将测试指纹追加到 `selftest-ai.json`；`cg_ai=restore` 恢复设置与原 Key（校验通过后才删备份）并清理记录指纹对应的修订、译文和请求记录目录（日志 `key_restored=0|1 revisions=<n>`）。
+- **系统时限测试**：K70（Android 16）可通过 `device_config put activity_manager data_sync_fgs_timeout_duration 60000` 触发真实 `OnTimeout`，测完立即 `delete` 还原为 `null`；不可用时可改用自检 `cg_translate=timelimit` 直接走时限处理。
+- 锁屏测试经 Wi-Fi 访问电脑上的假服务。`adb reverse` 走设备的本机地址，`NetworkGate` 会跳过回环地址的网络限制（因此测试“等待网络”“等待 Wi-Fi”需将接口指向非回环地址）。
 - 充电时系统不进入深度休眠，分两步测：
   1. 用 `adb shell dumpsys battery unplug` 和 `adb shell dumpsys deviceidle force-idle` 模拟，测完用 `deviceidle unforce` 和 `battery reset` 还原。
   2. 拔掉数据线真实锁屏 10 分钟，之后对照假服务的记录和应用日志。
