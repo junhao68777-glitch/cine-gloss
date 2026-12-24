@@ -20,6 +20,7 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership transfer) 
     {
         base.OnCreate();
         Services = new AppServices(FilesDir!.AbsolutePath);
+        _ = Services.Get<CineGloss.Presentation.Shell.TranslationResultNotifier>();
         _ = Services.Get<TranslationServiceController>();
         Services.Get<AndroidLexicon>().Start();
         var log = Services.Get<IAppLog>();

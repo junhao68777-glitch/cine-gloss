@@ -15,7 +15,9 @@ using CineGloss.App.Android.Home;
 using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Player.Translate;
+using CineGloss.App.Android.Player.Translate.Trace;
 using CineGloss.App.Android.Shell;
+using CineGloss.App.Android.Translation;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
@@ -23,6 +25,7 @@ using CineGloss.Core.Subtitles;
 using CineGloss.Core.Input;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
+using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Presentation.Player;
 using CineGloss.Presentation.Player.Lookup;
@@ -87,7 +90,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitlePanel subtitlePanel = null!;
     private TranslatePanelView? translatePanelView;
     private TranslateSheet? translateSheet;
+    private SubtitleExport? subtitleExport;
+    private RequestTraceView? traceView;
+    private bool pausedByTrace;
     private bool translatePageOpen;
+    private bool pendingTranslateOpen;
+    private string? pendingTrackId;
     private WordTapResolver wordTapResolver = null!;
     private LookupCardHost lookupCardHost = null!;
     private ISettingsStore settingsStore = null!;
@@ -117,12 +125,29 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             return;
         }
 
+        if (TranslationLink.TryRead(Intent, out var linkMediaId, out var linkTrackId))
+        {
+            TranslationLink.MarkHandled(Intent);
+            if (!string.Equals(session.MediaId, linkMediaId, StringComparison.Ordinal))
+            {
+                engine = playback;
+                _ = SwitchToTranslationAsync(linkMediaId, linkTrackId);
+                return;
+            }
+            pendingTranslateOpen = true;
+            pendingTrackId = linkTrackId;
+        }
+        else if (session.OpenTranslationPanel)
+        {
+            pendingTranslateOpen = true;
+        }
+
         model = current;
         engine = playback;
 #if CINEGLOSS_SELFTEST
         CurrentInstance = this;
 #endif
-        startPlayback = savedInstanceState is null;
+        startPlayback = savedInstanceState is null && !session.OpenTranslationPanel && !pendingTranslateOpen;
         var log = services.Get<IAppLog>();
         log.Write("player.activity_created", string.Empty);
         pausePolicy = new PausePolicy(this, engine, log);
@@ -267,6 +292,32 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 ShowControls();
             });
             root.AddView(translateSheet, new FrameLayout.LayoutParams(-1, -1));
+            traceView = new RequestTraceView(this, services.Get<IRequestTraceStore>(), isTablet)
+            {
+                Elevation = Dp(28)
+            };
+            traceView.Closed += () =>
+            {
+                if (pausedByTrace)
+                {
+                    model?.ResumeAfterOverlay(pausedByTrace);
+                    pausedByTrace = false;
+                }
+            };
+            traceView.ToastRequested += msg => model?.ShowToastMessage(msg);
+            translatePanelView.TraceRequested += target =>
+            {
+                if (traceView is null || model is null)
+                    return;
+                pausedByTrace = model.PauseForOverlay();
+                _ = traceView.OpenAsync(target);
+            };
+            subtitleExport = new SubtitleExport(this, log, msg => model?.ShowToastMessage(msg));
+            translatePanelView.ExportRequested += file => subtitleExport.Begin(file);
+            translatePanelView.PermissionRequested += () => NotificationPermission.RequestOnce(this);
+            root.AddView(traceView, new FrameLayout.LayoutParams(-1, -1));
+            playerToast.Elevation = Dp(36);
+            playerToast.BringToFront();
         }
         lookupCardHost = new LookupCardHost(
             this,
@@ -315,6 +366,64 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         else
         {
             ApplyOpening(false);
+            FlushPendingTranslation();
+        }
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Intent = intent;
+        if (!TranslationLink.TryRead(intent, out var linkMediaId, out var linkTrackId))
+            return;
+        TranslationLink.MarkHandled(intent);
+        if (host.Session is { } currentSession &&
+            string.Equals(currentSession.MediaId, linkMediaId, StringComparison.Ordinal))
+        {
+            pendingTranslateOpen = true;
+            pendingTrackId = linkTrackId;
+            FlushPendingTranslation();
+        }
+        else
+        {
+            _ = SwitchToTranslationAsync(linkMediaId, linkTrackId);
+        }
+    }
+
+    private async Task SwitchToTranslationAsync(string mediaId, string? trackId)
+    {
+        await CloseAsync();
+        using var intent = TranslationLink.For(this, typeof(MainActivity), mediaId, trackId);
+        StartActivity(intent);
+    }
+
+    private void FlushPendingTranslation()
+    {
+        if (closing || IsDestroyed || model is null || opening)
+            return;
+        if (pendingTranslateOpen)
+        {
+            pendingTranslateOpen = false;
+            ShowTranslatePage();
+        }
+        TrySelectPendingTrack();
+    }
+
+    private void TrySelectPendingTrack()
+    {
+        if (string.IsNullOrEmpty(pendingTrackId) || model?.Subtitles is not { Status: SubtitleLoadStatus.Ready } subs)
+            return;
+        var match = subs.TrackItems.FirstOrDefault(t => t.Id == pendingTrackId && t.IsEnabled && !t.IsDisplayOnly);
+        if (match is not null)
+        {
+            var id = pendingTrackId;
+            pendingTrackId = null;
+            if (!match.IsSelected)
+                subs.SelectTrack(id);
+        }
+        else
+        {
+            pendingTrackId = null;
         }
     }
 
@@ -355,6 +464,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             ApplyOpening(false);
             Render();
             ShowControls();
+            FlushPendingTranslation();
         }
         catch (PlaybackOpenException error)
         {
@@ -371,6 +481,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         base.OnStart();
         if (model is not null)
         {
+            host.WatchingMediaId = host.Session?.MediaId;
             subtitleSettings = settingsStore.Current.Subtitle;
             playbackSettings = settingsStore.Current.Playback;
             if (startedOnce)
@@ -399,6 +510,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     protected override void OnStop()
     {
+        host.WatchingMediaId = null;
         if (model is not null)
         {
             model.Lookup?.NotifyManualPlayToggle();
@@ -425,6 +537,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         menu?.Dismiss();
         model?.Lookup?.CloseCard();
         landscape = value == global::Android.Content.Res.Orientation.Landscape;
+        traceView?.SetLandscape(landscape);
         if (model is not null)
             model.LookupIncludesReferenceCue = !landscape;
         var keepTranslate = translatePageOpen ||
@@ -488,6 +601,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     private void GoBack()
     {
+        if (traceView?.Close() == true)
+            return;
         if (translatePanelView?.DismissOverlay() == true)
             return;
         if (menu is { IsShowing: true } popup)
@@ -570,8 +685,13 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     public void ShowTranslatePage()
     {
-        if (model is null || opening || translatePanelView is null)
+        if (model is null || translatePanelView is null)
             return;
+        if (opening)
+        {
+            pendingTranslateOpen = true;
+            return;
+        }
         model.Lookup?.CloseCard();
         translatePageOpen = true;
         if (landscape)
@@ -794,7 +914,11 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         if (args.PropertyName is nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.LoadProgress)
             or nameof(PlayerSubtitles.FailureReason))
+        {
             UpdateSubtitleStatus();
+            if (args.PropertyName == nameof(PlayerSubtitles.Status))
+                TrySelectPendingTrack();
+        }
         if (args.PropertyName is nameof(PlayerSubtitles.CurrentLines) or nameof(PlayerSubtitles.EffectiveMode)
             or nameof(PlayerSubtitles.IsDisplayOnly) or nameof(PlayerSubtitles.Status) or nameof(PlayerSubtitles.Timeline)
             or nameof(PlayerSubtitles.IsLooping) or nameof(PlayerSubtitles.UsesOnDemandButton))
@@ -1110,7 +1234,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         if (closing)
             return;
         closing = true;
-        pausePolicy.Stop();
+        pausePolicy?.Stop();
         try
         {
             if (host.Engine == engine)
@@ -1200,6 +1324,20 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         portraitList.RefreshDecorations();
     }
 
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        NotificationPermission.OnResult(this, requestCode, permissions, grantResults);
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+#pragma warning disable CS0618
+        base.OnActivityResult(requestCode, resultCode, data);
+#pragma warning restore CS0618
+        subtitleExport?.HandleResult(requestCode, resultCode, data);
+    }
+
     protected override void OnDestroy()
     {
         closing = true;
@@ -1215,6 +1353,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             brightness.Release();
             volume.Release();
             openingView.Release();
+            traceView?.Release();
             translatePanelView?.Release();
             if (model.Lookup is { } lookup)
             {

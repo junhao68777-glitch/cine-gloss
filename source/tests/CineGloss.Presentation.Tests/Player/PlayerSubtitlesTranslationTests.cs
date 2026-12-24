@@ -254,6 +254,44 @@ public sealed class PlayerSubtitlesTranslationTests
         Assert.True(subs.CurrentLines[0].TranslationBlurred);
     }
 
+    [Fact]
+    public async Task Toggling_current_list_cue_in_gap_stays_revealed_until_next_cue()
+    {
+        var (subs, translations, queue, transport) = await CreateAsync(SubtitleDisplayMode.Original);
+        await using var _s = subs;
+        using var _t = translations;
+        using var _q = queue;
+
+        transport.EnqueueContent("""{"items":[{"id":0,"translation":"<i>你好</i>","glosses":[]},{"id":1,"translation":"第二行","glosses":[]}]}""");
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        translations.Changed += (_, _) =>
+        {
+            if (translations.ResultFor(0) is not null)
+                done.TrySetResult();
+        };
+        var track = subs.SelectedTrack!;
+        queue.Start(new TranslationJobRequest("m1", "Sample", track.Track.Id, track.Cues, track.SourceHash, 0, false));
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // Gap between cue 0 (1..3s) and cue 1 (4..6s) while playing.
+        subs.OnPlaybackState(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(3.2), Duration = TimeSpan.FromSeconds(20) });
+        Assert.Empty(subs.CurrentLines);
+        Assert.Equal(0, subs.CurrentListLine!.CueIndex);
+        Assert.True(subs.CurrentListLine.TranslationBlurred);
+
+        subs.ToggleTranslation(0);
+        Assert.False(subs.CurrentListLine.TranslationBlurred);
+
+        // Subsequent playback ticks inside the same gap must keep cue 0 revealed.
+        subs.OnPlaybackState(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(3.5), Duration = TimeSpan.FromSeconds(20) });
+        Assert.False(subs.CurrentListLine.TranslationBlurred);
+
+        // Advancing to the next cue resets reveal back to blurred.
+        subs.OnPlaybackState(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(4.5), Duration = TimeSpan.FromSeconds(20) });
+        Assert.Equal(1, subs.CurrentListLine.CueIndex);
+        Assert.True(subs.CurrentListLine.TranslationBlurred);
+    }
+
     private sealed class TestSource : IVideoSource
     {
         public string PlaybackUri => "sample.mkv";

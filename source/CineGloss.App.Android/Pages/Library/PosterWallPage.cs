@@ -10,6 +10,7 @@ using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Shell;
 
 namespace CineGloss.App.Android.Pages.Library;
 
@@ -30,6 +31,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly LinearLayout tools;
     private readonly SegmentedControl sortSegments;
     private readonly PillButton scanning;
+    private readonly TranslationTasksBadge tasksBadge;
     private readonly PosterAdapter adapter;
     private readonly FrameLayout viewport;
     private View? empty;
@@ -37,7 +39,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
 
     public PosterWallPage(Context context, PosterWallViewModel model, MediaKind kind, MediaServerStates servers,
         BitmapLoader images, SyncCoordinator sync, Action connect, Action<long> detail, Action<MediaKind> selectKind,
-        Action showProgress)
+        Action showProgress, Action showTasks)
         : base(context)
     {
         this.model = model;
@@ -56,6 +58,8 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Sort, Visibility = ViewStates.Gone };
         scanning.SetIcon(Resource.Drawable.ic_refresh);
         scanning.Click += (_, _) => showProgress();
+        tasksBadge = new TranslationTasksBadge(context);
+        tasksBadge.Click += (_, _) => showTasks();
 
         tools = new LinearLayout(context);
         tools.SetGravity(GravityFlags.CenterVertical);
@@ -127,6 +131,10 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             {
                 headingRow.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
                 headingRow.AddView(scanning);
+                headingRow.AddView(tasksBadge, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+                {
+                    LeftMargin = Dimens.Dp(context, Dimens.Space8)
+                });
                 tools.AddView(segments);
                 AddCount(tools);
                 tools.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
@@ -154,6 +162,13 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
 
     public void SetScanning(bool active) => scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
 
+    public void SetTasks(TranslationTasksViewModel vm, bool show)
+    {
+        tasksBadge.Bind(vm);
+        if (!show)
+            tasksBadge.Visibility = ViewStates.Gone;
+    }
+
     private void ChangeSort(int index)
     {
         model.Sort = (PosterSort)index;
@@ -166,6 +181,13 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     {
         model.Reload();
         UpdateItems();
+    }
+
+    public void RefreshStatus()
+    {
+        model.Reload();
+        if (model.Items.Count == 0 || !adapter.UpdateBadges(model.Items))
+            UpdateItems();
     }
 
     public void Release()
@@ -221,6 +243,41 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             NotifyDataSetChanged();
         }
 
+        public bool UpdateBadges(IReadOnlyList<PosterCardItem> next)
+        {
+            if (items.Count != next.Count)
+                return false;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (items[i].TitleId != next[i].TitleId)
+                    return false;
+            }
+            var changedRows = new HashSet<int>();
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (items[i].Status != next[i].Status)
+                    changedRows.Add(i / layout.Columns);
+            }
+            items = next;
+            foreach (var row in changedRows)
+                NotifyItemChanged(row, BadgePayload);
+            return true;
+        }
+
+        private static readonly Java.Lang.String BadgePayload = new("badge");
+
+        public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position, IList<Java.Lang.Object> payloads)
+        {
+            if (payloads.Count > 0 && holder is RowHolder row)
+            {
+                var start = position * layout.Columns;
+                var end = Math.Min(start + layout.Columns, items.Count);
+                row.UpdateBadges(items, start, end);
+                return;
+            }
+            base.OnBindViewHolder(holder, position, payloads);
+        }
+
         public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType) =>
             new RowHolder(new LinearLayout(parent.Context!) { Orientation = Orientation.Horizontal });
 
@@ -262,6 +319,15 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             card.Click += (_, _) => open(item.TitleId);
             row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent) { LeftMargin = gap });
             _ = images.BindAsync(item.ImagePath, width, BrowseViews.PosterHeight(width), card.SetPoster, imageRequest!.Token);
+        }
+
+        public void UpdateBadges(IReadOnlyList<PosterCardItem> items, int start, int end)
+        {
+            for (var i = 0; i < row.ChildCount && start + i < end; i++)
+            {
+                if (row.GetChildAt(i) is PosterCard card)
+                    card.SetBadge(items[start + i].Status);
+            }
         }
 
         public void Clear()

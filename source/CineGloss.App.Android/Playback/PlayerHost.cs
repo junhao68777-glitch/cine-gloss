@@ -33,6 +33,7 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
     public PlayerSession? Session { get; private set; }
     public PlayerTranslationSession? Translation { get; private set; }
     public SubtitleAutoRetry? SubtitleRetry { get; private set; }
+    public string? WatchingMediaId { get; set; }
     public Task Opening { get; private set; } = Task.CompletedTask;
 
     public Task BeginAsync(PlayerSession session) => OnMainThreadAsync(async () =>

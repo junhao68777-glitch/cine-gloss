@@ -120,4 +120,23 @@ public sealed class TranslationTasksViewModelTests
         Assert.False(vm.IsRunning);
         Assert.Equal("等待网络 · 50%", Assert.Single(vm.Items).StatusText);
     }
+
+    [Fact]
+    public async Task Uses_the_supplied_video_name()
+    {
+        var transport = new FakeChatTransport();
+        transport.EnqueueHang();
+        using var queue = CreateQueue(transport);
+        using var vm = new TranslationTasksViewModel(queue, new ImmediateDispatcher(), job => $"{job.Title} 第 1 季 第 3 集");
+
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Items.Count == 1) ready.TrySetResult(); };
+
+        var req = new TranslationJobRequest("m1", "最后的守灯人", "t1", MakeCues(2), "h1", 0, false);
+        queue.Start(req);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("最后的守灯人 第 1 季 第 3 集", Assert.Single(vm.Items).Title);
+        await queue.StopAndWaitAsync(req.Key, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
 }

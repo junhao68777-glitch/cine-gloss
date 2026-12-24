@@ -132,9 +132,11 @@ public sealed class FullPageSheet : FrameLayout
     }
 }
 
+public sealed record PopupMenuEntry(string Label, bool Enabled = true, bool SeparatorBefore = false);
+
 public sealed class PopupMenu : LinearLayout
 {
-    private readonly List<(FrameLayout Row, View Indicator, TextView Label)> items = [];
+    private readonly List<(FrameLayout Row, View Indicator, TextView Label, bool Enabled)> items = [];
     private int selectedIndex;
 
     public PopupMenu(Context context) : base(context)
@@ -151,21 +153,48 @@ public sealed class PopupMenu : LinearLayout
 
     public void SetItems(IReadOnlyList<string> labels, int selected = 0)
     {
+        var entries = new PopupMenuEntry[labels.Count];
+        for (var i = 0; i < labels.Count; i++)
+            entries[i] = new PopupMenuEntry(labels[i]);
+        SetEntries(entries, labels.Count == 0 ? -1 : Math.Clamp(selected, 0, labels.Count - 1));
+    }
+
+    public void SetEntries(IReadOnlyList<PopupMenuEntry> entries, int selected = -1)
+    {
         RemoveAllViews();
         items.Clear();
-        selectedIndex = labels.Count == 0 ? 0 : Math.Clamp(selected, 0, labels.Count - 1);
-        for (var index = 0; index < labels.Count; index++)
+        selectedIndex = selected >= 0 && selected < entries.Count ? selected : -1;
+        for (var index = 0; index < entries.Count; index++)
         {
+            var entry = entries[index];
+            if (entry.SeparatorBefore && index > 0)
+            {
+                var divider = new View(Context!);
+                divider.SetBackgroundColor(Palette.Divider);
+                AddView(divider, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.Hairline))
+                {
+                    LeftMargin = Dimens.Dp(Context!, Dimens.Space10),
+                    RightMargin = Dimens.Dp(Context!, Dimens.Space10),
+                    TopMargin = Dimens.Dp(Context!, Dimens.Space4),
+                    BottomMargin = Dimens.Dp(Context!, Dimens.Space4)
+                });
+            }
+
             var itemIndex = index;
             var row = new FrameLayout(Context!)
             {
-                Clickable = true,
-                Focusable = true,
-                ContentDescription = labels[index]
+                Clickable = entry.Enabled,
+                Focusable = entry.Enabled,
+                Enabled = entry.Enabled,
+                Alpha = entry.Enabled ? 1f : 0.45f,
+                ContentDescription = entry.Label
             };
             var press = new StateListDrawable();
-            press.AddState([global::Android.Resource.Attribute.StatePressed],
-                ControlHelpers.Shape(Context!, Palette.Fill, 9));
+            if (entry.Enabled)
+            {
+                press.AddState([global::Android.Resource.Attribute.StatePressed],
+                    ControlHelpers.Shape(Context!, Palette.Fill, 9));
+            }
             press.AddState([], new ColorDrawable(Color.Transparent));
             row.Background = press;
 
@@ -176,17 +205,21 @@ public sealed class PopupMenu : LinearLayout
             row.AddView(indicator, new FrameLayout.LayoutParams(
                 Dimens.Dp(Context!, 3), Dimens.Dp(Context!, 18), GravityFlags.Left | GravityFlags.CenterVertical));
 
-            var label = ControlHelpers.Text(Context!, labels[index], TextRole.Body);
+            var label = ControlHelpers.Text(Context!, entry.Label, TextRole.Body);
             label.Gravity = GravityFlags.Left | GravityFlags.CenterVertical;
             label.SetPadding(Dimens.Dp(Context!, Dimens.Space12), 0, Dimens.Dp(Context!, Dimens.Space12), 0);
             row.AddView(label, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
-            row.Click += (_, _) =>
+            if (entry.Enabled)
             {
-                selectedIndex = itemIndex;
-                ItemSelected?.Invoke(this, itemIndex);
-            };
-            items.Add((row, indicator, label));
+                row.Click += (_, _) =>
+                {
+                    if (selectedIndex >= 0)
+                        selectedIndex = itemIndex;
+                    ItemSelected?.Invoke(this, itemIndex);
+                };
+            }
+            items.Add((row, indicator, label, entry.Enabled));
             AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(Context!, Dimens.Space48)));
         }
         UpdateSelection();
@@ -196,11 +229,11 @@ public sealed class PopupMenu : LinearLayout
     {
         for (var index = 0; index < items.Count; index++)
         {
-            var (row, indicator, label) = items[index];
-            var selected = index == selectedIndex;
+            var (row, indicator, label, enabled) = items[index];
+            var selected = selectedIndex >= 0 && index == selectedIndex;
             indicator.Visibility = selected ? ViewStates.Visible : ViewStates.Invisible;
             TextStyles.ApplyFont(label, 14, selected ? 600 : 400);
-            label.SetTextColor(selected ? Palette.White : Palette.SecondaryText);
+            label.SetTextColor(!enabled ? Palette.FaintText : selected ? Palette.White : selectedIndex < 0 ? Palette.Text : Palette.SecondaryText);
             row.ContentDescription = selected ? $"{label.Text}，已选中" : label.Text;
         }
     }

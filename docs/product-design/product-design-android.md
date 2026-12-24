@@ -1,7 +1,7 @@
 # 产品设计：安卓版
 
 用途：安卓手机和平板上浏览、添加视频和设置的界面与交互，规则 UX-AND；只写和 Windows 版不同的部分，没写到的沿用对应文档。播放页（布局、手势、字幕与查词、离开与后台）见 [product-design-android-player.md](product-design-android-player.md)，两份共用一套编号。需求和验收见 [requirements-android.md](../requirements/requirements-android.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.7（加设置里文字和数字的输入方式；v1.6 竖屏画面字幕默认开）。
+更新：2026-12-24，v1.8（A3b 已实现后台翻译标记与浮层及四处浏览页翻译状态；v1.7 加设置里文字和数字的输入方式；v1.6 竖屏画面字幕默认开）。
 
 原型：[android.html](prototypes/android.html)（播放、首页、媒体库、详情、搜索、最近观看、连接媒体服务器、请求与回复、首次使用、设置；可切换手机 / 平板、横屏 / 竖屏、本集翻译状态、页面状态和中文字体）。参考图用 `scripts/android/Export-PrototypeShots.ps1` 按设备的 dp 尺寸导出。原型与这两份文档不一致时以文档为准。
 
@@ -16,7 +16,7 @@
 
 ## 1. 整体结构
 
-目标规则，尚未实现的部分包括搜索、后台翻译标记、打开文件和本机文件夹入口、最近观看的删除和清空，以及详情页的演员、资料和文件区。
+目标规则，尚未实现的部分包括搜索、打开文件和本机文件夹入口、最近观看的删除和清空，以及详情页的演员、资料和文件区。后台翻译标记、任务浮层与四处浏览页翻译状态已随 A3b 实现。
 
 | ID | 规则 |
 | --- | --- |

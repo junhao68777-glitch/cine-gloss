@@ -170,6 +170,28 @@ async Task HandleChatAsync(HttpContext ctx)
         return;
     }
 
+    if (string.Equals(control.Mode, "http401", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        ctx.Response.ContentType = "application/json";
+        await ctx.Response.WriteAsync("""{"error":{"message":"injected http401","type":"authentication_error"}}""");
+        var ended = DateTimeOffset.UtcNow;
+        WriteLog(new LogEntry(id, reqKind, itemCount, arrivedAt, ended, "http401"));
+        Console.WriteLine($"req={id} kind={reqKind} items={itemCount} outcome=http401");
+        return;
+    }
+
+    if (string.Equals(control.Mode, "http402", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status402PaymentRequired;
+        ctx.Response.ContentType = "application/json";
+        await ctx.Response.WriteAsync("""{"error":{"message":"injected http402","type":"insufficient_quota"}}""");
+        var ended = DateTimeOffset.UtcNow;
+        WriteLog(new LogEntry(id, reqKind, itemCount, arrivedAt, ended, "http402"));
+        Console.WriteLine($"req={id} kind={reqKind} items={itemCount} outcome=http402");
+        return;
+    }
+
     if (!stream)
     {
         ctx.Response.StatusCode = StatusCodes.Status200OK;
@@ -452,6 +474,8 @@ static void PrintReport(string path, DateTimeOffset? from, DateTimeOffset? to)
     var ok = entries.Count(e => e.Outcome == "ok");
     var disconnected = entries.Count(e => e.Outcome == "disconnected");
     var http500 = entries.Count(e => e.Outcome == "http500");
+    var http401 = entries.Count(e => e.Outcome == "http401");
+    var http402 = entries.Count(e => e.Outcome == "http402");
     var truncate = entries.Count(e => e.Outcome == "truncate");
 
     var events = new List<DateTimeOffset>();
@@ -467,7 +491,7 @@ static void PrintReport(string path, DateTimeOffset? from, DateTimeOffset? to)
     for (var i = 1; i < events.Count; i++)
         maxGapSec = Math.Max(maxGapSec, (events[i] - events[i - 1]).TotalSeconds);
 
-    Console.WriteLine($"total={entries.Count} arrived={arrivedInRange} ok={ok} disconnected={disconnected} http500={http500} truncate={truncate} maxGapSec={maxGapSec.ToString("F1", CultureInfo.InvariantCulture)}");
+    Console.WriteLine($"total={entries.Count} arrived={arrivedInRange} ok={ok} disconnected={disconnected} http500={http500} http401={http401} http402={http402} truncate={truncate} maxGapSec={maxGapSec.ToString("F1", CultureInfo.InvariantCulture)}");
 }
 
 sealed record ControlConfig(double BatchSeconds, string Mode);

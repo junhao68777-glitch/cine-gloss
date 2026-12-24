@@ -32,6 +32,7 @@ using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -140,11 +141,29 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISeriesContextStore>(),
                 services.GetRequiredService<IRequestTraceStore>(),
                 services.GetRequiredService<INetworkStatus>()))
+            .AddSingleton<TranslationNotifications>(_ => new TranslationNotifications(global::Android.App.Application.Context))
+            .AddSingleton<ITranslationResultSink>(services => services.GetRequiredService<TranslationNotifications>())
+            .AddSingleton(services => new TranslationResultNotifier(
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<ITranslationResultSink>(),
+                job => VideoNameText.For(services.GetRequiredService<IMediaItemRepository>().Find(job.MediaId), job.Title),
+                mediaId => string.Equals(services.GetRequiredService<PlayerHost>().WatchingMediaId, mediaId, StringComparison.Ordinal)))
             .AddSingleton(services => new TranslationServiceController(
                 global::Android.App.Application.Context,
                 services.GetRequiredService<TranslationQueue>(),
                 services.GetRequiredService<IAppLog>()))
-            .AddSingleton<TranslationTasksViewModel>()
+            .AddSingleton(services => new TranslationTasksViewModel(
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<IUiDispatcher>(),
+                job => VideoNameText.For(services.GetRequiredService<IMediaItemRepository>().Find(job.MediaId), job.Title)))
+            .AddSingleton(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                var choices = services.GetRequiredService<ISubtitleChoiceRepository>();
+                var cache = new TranslationStatusCache(queue, id => queue.StatusOf(id, choices.Find(id)?.TrackId));
+                services.GetRequiredService<ISettingsStore>().Changed += (_, _) => cache.Clear();
+                return cache;
+            })
             .AddTransient<TranslationSettingsViewModel>()
             .AddSingleton<ISubtitleSourceFactory>(_ =>
                 new MediaSubtitleSourceFactory(Path.Combine(paths.Root, "Cache", "server-subtitles")))
@@ -196,8 +215,8 @@ internal sealed class AppServices : IDisposable
             .AddSingleton(new ConnectServerTexts("页面顶部的“同步中”标记会显示进度", "这台设备"))
             .AddTransient<ConnectServerViewModel>()
             .AddSingleton(new LibraryImages(paths.PostersDirectory, paths.FramesDirectory, File.Exists))
-            .AddSingleton<Func<string, VideoTranslationStatus>>(_ => path =>
-                new VideoTranslationStatus(VideoTranslationState.NotTranslated, 0, 0, false))
+            .AddSingleton<Func<string, VideoTranslationStatus>>(services =>
+                id => services.GetRequiredService<TranslationStatusCache>().Of(id))
             .AddSingleton(TimeZoneInfo.Local)
             .AddSingleton<IMediaAvailability>(services => new MediaAvailabilityService(
                 services.GetRequiredService<IMediaServerRepository>(), services.GetRequiredService<MediaServerStates>(), File.Exists))
@@ -206,9 +225,12 @@ internal sealed class AppServices : IDisposable
             {
                 var images = services.GetRequiredService<LibraryImages>();
                 var items = services.GetRequiredService<IMediaItemRepository>();
+                var statuses = services.GetRequiredService<TranslationStatusCache>();
                 return new RecentViewModel(
                     services.GetRequiredService<IWatchHistoryRepository>(), services.GetRequiredService<IMediaAvailability>(),
-                    TimeZoneInfo.Local, frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
+                    TimeZoneInfo.Local,
+                    translationStatus: id => TranslationText.VideoStatus(statuses.Of(id)),
+                    frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     states: services.GetRequiredService<MediaServerStates>(), clock: services.GetRequiredService<IClock>());
             })
             .AddSingleton<ScanIndicatorViewModel>()
@@ -225,8 +247,23 @@ internal sealed class AppServices : IDisposable
     public TitleDetailViewModel CreateDetail(long id) => new(id, Get<ILibraryRepository>(),
         Get<IWatchHistoryRepository>(), Get<LibraryImages>(), Get<Func<string, VideoTranslationStatus>>(),
         Get<IMediaAvailability>(), Get<MediaServerStates>(), File.Exists);
+    public Task OpenTranslationAsync(Activity activity, string mediaId, string? trackId, Action<string> showMessage,
+        Action? openLibrarySettings = null)
+    {
+        var item = Get<IMediaItemRepository>().Find(mediaId);
+        if (item is null)
+        {
+            if (!activity.IsFinishing && !activity.IsDestroyed)
+                ShowPlaybackNotice(activity, "找不到源文件", string.Empty);
+            return Task.CompletedTask;
+        }
+        return OpenPlaybackAsync(activity, item.Path, fromStart: false, showMessage, openLibrarySettings,
+            openTranslation: true, translationTrackId: trackId);
+    }
+
     public async Task OpenPlaybackAsync(Activity activity, string path, bool fromStart, Action<string> showMessage,
-        Action? openLibrarySettings = null, int? audioIndex = null)
+        Action? openLibrarySettings = null, int? audioIndex = null,
+        bool openTranslation = false, string? translationTrackId = null)
     {
         if (openingPlayback || activity.IsFinishing || activity.IsDestroyed)
             return;
@@ -244,7 +281,10 @@ internal sealed class AppServices : IDisposable
                 if (activity.IsFinishing || activity.IsDestroyed)
                     return;
 
-                await host.BeginAsync(ready.Session);
+                var session = openTranslation
+                    ? ready.Session with { OpenTranslationPanel = true }
+                    : ready.Session;
+                await host.BeginAsync(session);
                 if (activity.IsFinishing || activity.IsDestroyed)
                 {
                     await host.CloseAsync();
@@ -254,7 +294,9 @@ internal sealed class AppServices : IDisposable
                 if (audioIndex is { } index && index >= 0 && host.Current is { } model)
                     _ = SelectAudioAfterOpenAsync(host, model, index);
 
-                using var intent = new Intent(activity, typeof(PlayerActivity));
+                using var intent = openTranslation
+                    ? TranslationLink.For(activity, typeof(PlayerActivity), session.MediaId, translationTrackId)
+                    : new Intent(activity, typeof(PlayerActivity));
                 intent.PutExtra("media_path", path);
                 intent.PutExtra("from_start", fromStart);
                 activity.StartActivity(intent);

@@ -9,6 +9,7 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
 {
     private readonly TranslationQueue queue;
     private readonly IUiDispatcher dispatcher;
+    private readonly Func<JobSnapshot, string>? videoName;
     private bool disposed;
 
     [ObservableProperty] public partial bool IsVisible { get; private set; }
@@ -18,10 +19,14 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
     [ObservableProperty] public partial bool IsRunning { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<QueueRowItem> Items { get; private set; } = [];
 
-    public TranslationTasksViewModel(TranslationQueue queue, IUiDispatcher dispatcher)
+    public TranslationTasksViewModel(
+        TranslationQueue queue,
+        IUiDispatcher dispatcher,
+        Func<JobSnapshot, string>? videoName = null)
     {
         this.queue = queue;
         this.dispatcher = dispatcher;
+        this.videoName = videoName;
         queue.Changed += OnQueueChanged;
         Refresh();
     }
@@ -47,7 +52,7 @@ public sealed partial class TranslationTasksViewModel : ObservableObject, IDispo
         {
             var job = active[i];
             var progress = job.TotalCues > 0 ? Math.Clamp((double)job.DoneCues / job.TotalCues, 0, 1) : 0;
-            rows[i] = new QueueRowItem(job.Key, job.Title, job.TrackLabel, FormatStatus(job, progress), progress, false);
+            rows[i] = new QueueRowItem(job.Key, videoName?.Invoke(job) ?? job.Title, job.TrackLabel, FormatStatus(job, progress), progress, false);
         }
         Items = rows;
     }

@@ -394,6 +394,12 @@ public sealed class EpisodeRow : LinearLayout
         ContentDescription = string.Join("，", new[] { title, meta, overview }.Where(text => !string.IsNullOrEmpty(text)));
     }
 
+    public void SetText(string title, string? meta, string? overview)
+    {
+        copy.SetText(title, meta, overview);
+        ContentDescription = string.Join("，", new[] { title, meta, overview }.Where(text => !string.IsNullOrEmpty(text)));
+    }
+
     public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
     public void SetOffline(bool value) => artwork.SetOffline(value);
 
@@ -438,6 +444,12 @@ public sealed class EpisodeCard : LinearLayout
 
     public void Resize(int width) =>
         artwork.LayoutParameters = new LayoutParams(LayoutParams.MatchParent, (int)MathF.Round(width / Dimens.WideCardRatio));
+
+    public void SetText(string title, string? meta, string? overview)
+    {
+        copy.SetText(title, meta, overview);
+        ContentDescription = string.Join("，", new[] { title, meta, overview }.Where(text => !string.IsNullOrEmpty(text)));
+    }
 
     public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
     public void SetOffline(bool value) => artwork.SetOffline(value);
@@ -514,6 +526,12 @@ public sealed class HeroBanner : FrameLayout
     public PillButton PrimaryAction { get; }
     public PillButton SecondaryAction { get; }
     public void SetBackdrop(Drawable? drawable) => backdrop.SetImage(drawable);
+
+    public void SetMetaText(string? metaText)
+    {
+        metadata = metaText;
+        UpdateMeta();
+    }
 
     public void SetTablet(bool tablet)
     {

@@ -16,6 +16,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
     private readonly BitmapLoader images;
     private readonly Action<string, bool> play;
     private readonly LinearLayout content;
+    private readonly List<(string MediaId, EpisodeRow Row)> rowBindings = [];
     private CancellationTokenSource? imageRequests;
     private bool tablet;
     private int topInset;
@@ -47,9 +48,32 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         Render();
     }
 
+    public void RefreshStatus()
+    {
+        var oldIds = model.Items.Select(i => i.MediaId).ToArray();
+        model.Reload();
+        if (!oldIds.SequenceEqual(model.Items.Select(i => i.MediaId)))
+        {
+            Render();
+            return;
+        }
+        var map = model.Items.ToDictionary(i => i.MediaId, StringComparer.Ordinal);
+        foreach (var (id, row) in rowBindings)
+        {
+            if (!map.TryGetValue(id, out var item))
+                continue;
+            ApplyBadge(row, item);
+            row.SetText(item.Title, string.Join(" · ", new[] { item.ServerName, item.Detail }.OfType<string>()),
+                item.IsSourceMissing ? "源文件已移动或删除" : null);
+            if (item.IsOffline)
+                row.SetMetaSuffix("服务器离线");
+        }
+    }
+
     private void Render()
     {
         Release();
+        rowBindings.Clear();
         imageRequests = new CancellationTokenSource();
         var context = Context!;
         content.RemoveAllViews();
@@ -83,10 +107,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         var thumbnail = tablet ? Dimens.TabletRecentWidth : Dimens.PhoneRecentWidth;
         var row = new EpisodeRow(context, thumbnail, recent: true, tablet) { Alpha = item.IsOffline ? 0.58f : 1f };
         row.SetPadding(left, row.PaddingTop, Dimens.Dp(context, tablet ? Dimens.Space30 : Dimens.Space4), row.PaddingBottom);
-        if (item.TranslationText == "已翻译")
-            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Success));
-        else if (item.TranslationText.StartsWith("翻译中", StringComparison.Ordinal))
-            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Accent));
+        ApplyBadge(row, item);
         void Bind(global::Android.Graphics.Drawables.Drawable? image)
         {
             row.SetContent(image, item.Title, string.Join(" · ", new[] { item.ServerName, item.Detail }.OfType<string>()),
@@ -96,9 +117,22 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         }
         Bind(null);
         row.Click += (_, _) => play(item.Path, false);
+        rowBindings.Add((item.MediaId, row));
         content.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         var width = Dimens.Dp(context, thumbnail);
         _ = images.BindAsync(item.ImagePath, width, (int)MathF.Round(width / Dimens.WideCardRatio), Bind, imageRequests!.Token);
+    }
+
+    private static void ApplyBadge(EpisodeRow row, RecentItem item)
+    {
+        if (item.TranslationText == "已翻译")
+            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Success));
+        else if (item.TranslationText == "部分翻译")
+            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Warning));
+        else if (item.TranslationText.StartsWith("翻译中", StringComparison.Ordinal))
+            row.SetBadge(new StatusTag(item.TranslationText, StatusTone.Accent));
+        else
+            row.SetBadge(null);
     }
 
     public void Release()

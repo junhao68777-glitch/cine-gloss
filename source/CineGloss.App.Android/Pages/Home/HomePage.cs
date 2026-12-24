@@ -30,6 +30,9 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private FrameLayout? heroFrame;
     private FrameLayout? heroSlides;
     private LinearLayout? heroChoices;
+    private HeroBanner? activeHeroBanner;
+    private readonly List<(string MediaId, WideCard Card)> continueBindings = [];
+    private readonly List<(long TitleId, PosterCard Card)> posterBindings = [];
     private int heroIndex;
     private bool selectedHeroManually;
     private bool released;
@@ -85,6 +88,50 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         Render();
     }
 
+    public void RefreshStatus()
+    {
+        var oldHero = model.Hero.Select(h => h.Path ?? h.TitleId?.ToString() ?? h.BigTitle).ToArray();
+        var oldContinue = model.ContinueWatching.Select(c => c.MediaId).ToArray();
+        var oldShows = model.RecentShows.Select(s => s.TitleId).ToArray();
+        var oldMovies = model.RecentMovies.Select(m => m.TitleId).ToArray();
+        model.Reload();
+
+        if (!oldHero.SequenceEqual(model.Hero.Select(h => h.Path ?? h.TitleId?.ToString() ?? h.BigTitle)) ||
+            !oldContinue.SequenceEqual(model.ContinueWatching.Select(c => c.MediaId)) ||
+            !oldShows.SequenceEqual(model.RecentShows.Select(s => s.TitleId)) ||
+            !oldMovies.SequenceEqual(model.RecentMovies.Select(m => m.TitleId)))
+        {
+            Render();
+            return;
+        }
+
+        if (activeHeroBanner is not null && heroIndex >= 0 && heroIndex < model.Hero.Count)
+        {
+            var fixture = model.Hero[heroIndex];
+            var summary = model.RecentMovies.Concat(model.RecentShows).FirstOrDefault(item => item.TitleId == fixture.TitleId);
+            var offline = fixture.Remaining == "服务器离线" || summary?.IsOffline == true;
+            var metadata = fixture.CanPlay
+                ? new[] { fixture.LocalTitle, fixture.Meta.FirstOrDefault(text => text.StartsWith("第 ", StringComparison.Ordinal)),
+                    offline ? null : fixture.Remaining }.OfType<string>()
+                : new[] { fixture.LocalTitle }.Concat(fixture.Meta).OfType<string>();
+            activeHeroBanner.SetMetaText(string.Join(" · ", metadata));
+        }
+
+        var continueMap = model.ContinueWatching.ToDictionary(c => c.MediaId, StringComparer.Ordinal);
+        foreach (var (id, card) in continueBindings)
+        {
+            if (continueMap.TryGetValue(id, out var item))
+                card.SetBadge(item.Status);
+        }
+
+        var posterMap = model.RecentShows.Concat(model.RecentMovies).ToDictionary(p => p.TitleId);
+        foreach (var (id, card) in posterBindings)
+        {
+            if (posterMap.TryGetValue(id, out var item))
+                card.SetBadge(item.Status);
+        }
+    }
+
     public void Release()
     {
         released = true;
@@ -128,6 +175,9 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     {
         heroTimer.Stop();
         CancelImages();
+        continueBindings.Clear();
+        posterBindings.Clear();
+        activeHeroBanner = null;
         imageRequests = new CancellationTokenSource();
         column.RemoveAllViews();
         column.SetPadding(0, 0, 0, Dimens.Dp(Context!, Dimens.Space28));
@@ -240,6 +290,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             }, Motion.HeroTransition);
         }
         var height = heroFrame!.LayoutParameters!.Height;
+        activeHeroBanner = hero;
         _ = images.BindAsync(fixture.ImagePath, BrowseViews.Width(context, viewportWidth), height,
             hero.SetBackdrop, heroImageRequest.Token);
         RenderHeroChoices();
@@ -294,6 +345,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var subtitle = string.Join(" · ", new[] { item.Detail.Split(" · ").LastOrDefault(), item.Footer }.Where(value => !string.IsNullOrEmpty(value)));
         card.SetContent(null, item.Title, subtitle, (float)item.Progress);
         card.Click += (_, _) => Play(item.Path);
+        continueBindings.Add((item.MediaId, card));
         row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
         {
             RightMargin = hasNext ? Dimens.Dp(context, tablet ? Dimens.Space18 : Dimens.Space12) : 0
@@ -317,6 +369,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             card.SetImageWidth(width);
             BrowseViews.BindPoster(card, item);
             card.Click += (_, _) => detail(item.TitleId);
+            posterBindings.Add((item.TitleId, card));
             row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
             {
                 RightMargin = item != posters[^1] ? Dimens.Dp(context, tablet ? Dimens.Space18 : Dimens.Space12) : 0

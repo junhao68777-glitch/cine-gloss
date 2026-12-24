@@ -14,6 +14,8 @@ using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
+using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Library;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Recent;
@@ -27,6 +29,7 @@ internal interface IBrowserPage
 {
     void SetViewport(int width, bool tablet, int topInset);
     void Reload();
+    void RefreshStatus();
     void Release();
 }
 
@@ -41,6 +44,10 @@ internal sealed class PageHost : FrameLayout
     private readonly ServerNoticeViewModel notice;
     private readonly MediaServerStates servers;
     private readonly LibraryChanges changes;
+    private readonly TranslationQueue queue;
+    private readonly TranslationStatusCache statusCache;
+    private readonly TranslationTasksViewModel tasks;
+    private readonly ReloadThrottle statusThrottle;
     private readonly IUiDispatcher dispatcher;
     private readonly BitmapLoader images;
     private readonly LinearLayout layout;
@@ -50,6 +57,8 @@ internal sealed class PageHost : FrameLayout
     private readonly NavBar bottomNav;
     private readonly IconButton detailBack;
     private readonly PillButton scanning;
+    private readonly TranslationTasksBadge tasksBadge;
+    private readonly TranslationTasksPopover tasksPopover;
     private readonly Banner expiredBanner;
     private readonly Ui.Controls.Toast toast;
     private View? current;
@@ -72,7 +81,11 @@ internal sealed class PageHost : FrameLayout
         notice = services.Get<ServerNoticeViewModel>();
         servers = services.Get<MediaServerStates>();
         changes = services.Get<LibraryChanges>();
+        queue = services.Get<TranslationQueue>();
+        statusCache = services.Get<TranslationStatusCache>();
+        tasks = services.Get<TranslationTasksViewModel>();
         dispatcher = services.Get<IUiDispatcher>();
+        statusThrottle = new ReloadThrottle(services.Get<ITimerFactory>(), TimeSpan.FromSeconds(1), RefreshCurrentStatus);
         images = new BitmapLoader(context);
         SetBackgroundColor(Palette.Background);
 
@@ -102,6 +115,13 @@ internal sealed class PageHost : FrameLayout
         scanning.SetIcon(Resource.Drawable.ic_refresh);
         topNav.SetStatus(scanning);
         scanning.Click += (_, _) => ShowProgress();
+        tasksBadge = new TranslationTasksBadge(context);
+        tasksBadge.Click += (_, _) => ToggleTasksPopover();
+        topNav.SetStatus(tasksBadge);
+        tasksPopover = new TranslationTasksPopover(
+            context,
+            key => OpenTranslation(key.MediaId, key.TrackId),
+            DismissTasksPopover);
         expiredBanner = new Banner(context);
         expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
@@ -121,6 +141,7 @@ internal sealed class PageHost : FrameLayout
         AddView(toast);
         overlay = new FrameLayout(context) { Visibility = ViewStates.Gone };
         AddView(overlay, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        AddView(tasksPopover, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
         changes.Changed += OnLibraryChanged;
         servers.Changed += OnLibraryChanged;
@@ -128,16 +149,19 @@ internal sealed class PageHost : FrameLayout
         sync.Completed += OnSyncCompleted;
         scan.PropertyChanged += OnIndicatorsChanged;
         notice.PropertyChanged += OnIndicatorsChanged;
+        tasks.PropertyChanged += OnTasksChanged;
+        queue.Changed += OnQueueChanged;
         ShowCurrent();
     }
 
     public event EventHandler? BackStateChanged;
 
-    public bool CanHandleBack => connection is not null || progressDialog is not null || navigation.CanGoBack ||
-        current is SettingsPage { HasBackAction: true };
+    public bool CanHandleBack => tasksPopover.IsOpen || connection is not null || progressDialog is not null ||
+        navigation.CanGoBack || current is SettingsPage { HasBackAction: true };
 
     public void Navigate(PageRequest request, bool fromMenu = false)
     {
+        DismissTasksPopover();
         CloseConnection();
         DismissProgress();
         navigation.Navigate(request, fromMenu);
@@ -150,10 +174,22 @@ internal sealed class PageHost : FrameLayout
         PlaceContent();
     }
 
-    public void OnForeground() => sync.OnForeground();
+    public void OnForeground()
+    {
+        statusCache.Clear();
+        RefreshCurrentStatus();
+        sync.OnForeground();
+    }
+
+    public void ShowToast(string message) => toast.Show(message);
 
     public void Back()
     {
+        if (tasksPopover.IsOpen)
+        {
+            DismissTasksPopover();
+            return;
+        }
         if (progressDialog is not null)
         {
             DismissProgress();
@@ -208,6 +244,13 @@ internal sealed class PageHost : FrameLayout
                 () => Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
     }
 
+    private async void OpenTranslation(string mediaId, string? trackId)
+    {
+        if (Context is global::Android.App.Activity activity)
+            await services.OpenTranslationAsync(activity, mediaId, trackId, toast.Show,
+                () => Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
+    }
+
     private void ReconnectExpiredServer()
     {
         var expired = servers.All.Where(server => server.State == ServerState.Expired).ToArray();
@@ -227,7 +270,7 @@ internal sealed class PageHost : FrameLayout
                 servers, sync, services.Get<ITimerFactory>(), Connect, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
             PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
-            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play),
+            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection, request.OpenLibrarySettings ? "media" : null),
             _ => new EmptyState(context)
         });
@@ -237,7 +280,7 @@ internal sealed class PageHost : FrameLayout
     {
         phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
         return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
-            images, sync, Connect, OpenDetail, SelectKind, ShowProgress);
+            images, sync, Connect, OpenDetail, SelectKind, ShowProgress, ToggleTasksPopover);
     }
 
     public void ReplacePage(View next)
@@ -299,8 +342,14 @@ internal sealed class PageHost : FrameLayout
         topNav.Select(Array.IndexOf(TabletTabs, page));
         scanning.Visibility = scan.IsScanning && (page == PageKey.Home || (tablet && page is PageKey.Movies or PageKey.Tv))
             ? ViewStates.Visible : ViewStates.Gone;
+        tasksBadge.Bind(tasks);
+        tasksBadge.Visibility = tasks.IsVisible && (tablet || page == PageKey.Home)
+            ? ViewStates.Visible : ViewStates.Gone;
         if (current is PosterWallPage wall)
+        {
             wall.SetScanning(scan.IsScanning && !tablet);
+            wall.SetTasks(tasks, show: !tablet);
+        }
 
         bottomNav.Visibility = tablet || page == PageKey.Detail ? ViewStates.Gone : ViewStates.Visible;
         bottomNav.SetBottomInset(bottomInset);
@@ -336,6 +385,70 @@ internal sealed class PageHost : FrameLayout
         var lowerInset = Math.Max(bottomInset, keyboardInset);
         overlay.SetPadding(0, topInset, 0, lowerInset);
         connection?.LayoutFor(tablet, Height - topInset - lowerInset);
+        tasksPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));
+    }
+
+    protected override void OnWindowVisibilityChanged(ViewStates visibility)
+    {
+        base.OnWindowVisibilityChanged(visibility);
+        if (visibility == ViewStates.Visible && !released)
+            RefreshCurrentStatus();
+    }
+
+    private void OnQueueChanged(object? sender, TranslationChanged e)
+    {
+        if (released || WindowVisibility != ViewStates.Visible)
+            return;
+        dispatcher.Post(() =>
+        {
+            if (!released && WindowVisibility == ViewStates.Visible)
+                statusThrottle.Request();
+        });
+    }
+
+    private void RefreshCurrentStatus()
+    {
+        if (released || WindowVisibility != ViewStates.Visible)
+            return;
+        (current as IBrowserPage)?.RefreshStatus();
+    }
+
+    private void OnTasksChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (released)
+            return;
+        dispatcher.Post(() =>
+        {
+            if (released)
+                return;
+            tasksBadge.Bind(tasks);
+            var page = navigation.Current.Page;
+            tasksBadge.Visibility = tasks.IsVisible && (tablet || page == PageKey.Home)
+                ? ViewStates.Visible : ViewStates.Gone;
+            if (current is PosterWallPage wall)
+                wall.SetTasks(tasks, show: !tablet);
+            if (tasksPopover.IsOpen)
+                tasksPopover.Update(tasks.Items);
+        });
+    }
+
+    private void ToggleTasksPopover()
+    {
+        if (tasksPopover.IsOpen)
+            DismissTasksPopover();
+        else if (tasks.IsVisible)
+        {
+            tasksPopover.Show(tasks.Items);
+            BackStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void DismissTasksPopover()
+    {
+        if (!tasksPopover.IsOpen)
+            return;
+        tasksPopover.Hide();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnLibraryChanged(object? sender, EventArgs args) => dispatcher.Post(() =>
@@ -408,8 +521,10 @@ internal sealed class PageHost : FrameLayout
     public void Release()
     {
         released = true;
+        DismissTasksPopover();
         CloseConnection();
         DismissProgress();
+        statusThrottle.Dispose();
         (current as IBrowserPage)?.Release();
         changes.Changed -= OnLibraryChanged;
         servers.Changed -= OnLibraryChanged;
@@ -419,6 +534,8 @@ internal sealed class PageHost : FrameLayout
             settings.BackStateChanged -= OnBackStateChanged;
         scan.PropertyChanged -= OnIndicatorsChanged;
         notice.PropertyChanged -= OnIndicatorsChanged;
+        tasks.PropertyChanged -= OnTasksChanged;
+        queue.Changed -= OnQueueChanged;
     }
 }
 

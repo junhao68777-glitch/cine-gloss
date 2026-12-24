@@ -732,4 +732,63 @@ public sealed class TranslationPanelViewModelTests
         Assert.Equal("warn", vm.StatusStyle);
         Assert.Equal("停止翻译", vm.MainButtonText);
     }
+
+    [Fact]
+    public async Task Wifi_wait_uses_mobile_data_description()
+    {
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Translation = s.Translation with { WifiOnly = true } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var network = new FakeNetworkStatus(NetworkConnection.Cellular);
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5, network: network);
+        var dispatcher = new ImmediateDispatcher();
+        using var pt = new PlayerTranslations("m1", queue, dispatcher);
+        pt.SetTrack(MakeTrack(2));
+        using var vm = new TranslationPanelViewModel(queue, pt, retranslate => pt.CreateRequest("Sample", 0, retranslate), dispatcher);
+
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) => { if (vm.Title == "等待 Wi-Fi") waiting.TrySetResult(); };
+
+        vm.ExecuteMain();
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("等待 Wi-Fi", vm.Title);
+        Assert.Equal("正在使用移动数据，翻译已暂停，连上 Wi-Fi 后自动继续", vm.Description);
+        Assert.Equal("等待 Wi-Fi 0%", vm.ControlButtonText);
+        Assert.Equal(ControlDot.Waiting, vm.Dot);
+    }
+
+    [Theory]
+    [InlineData(NetworkConnection.None, false, "等待网络")]
+    [InlineData(NetworkConnection.Cellular, true, "等待 Wi-Fi")]
+    public async Task Queue_row_shows_network_wait(NetworkConnection connection, bool wifiOnly, string expectedStatus)
+    {
+        var settings = new MemorySettings();
+        settings.Update(s => s with { Translation = s.Translation with { WifiOnly = wifiOnly } });
+        var secrets = new MemorySecretStore();
+        secrets.Write(TranslationSecrets.ApiKey, "sk-test");
+        var transport = new FakeChatTransport();
+        var store = new MemoryTranslationStore();
+        var network = new FakeNetworkStatus(connection);
+        using var queue = new TranslationQueue(transport, store, () => null, settings, secrets, new ManualDelay(), new FixedClock(), new RecordingLog(), () => 0.5, network: network);
+        var dispatcher = new ImmediateDispatcher();
+        using var pt = new PlayerTranslations("m1", queue, dispatcher);
+        pt.SetTrack(MakeTrack(2));
+        using var vm = new TranslationPanelViewModel(queue, pt, retranslate => pt.CreateRequest("Sample", 0, retranslate), dispatcher);
+
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.PropertyChanged += (_, _) =>
+        {
+            if (vm.Queue.Any(q => q.StatusText == expectedStatus))
+                waiting.TrySetResult();
+        };
+
+        vm.ExecuteMain();
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedStatus, Assert.Single(vm.Queue).StatusText);
+    }
 }

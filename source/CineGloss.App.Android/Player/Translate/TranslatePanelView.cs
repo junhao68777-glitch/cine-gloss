@@ -10,9 +10,11 @@ using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.SeriesContext;
+using CineGloss.Core.Translation.Export;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Player.Translation.Trace;
 using Orientation = Android.Widget.Orientation;
 using PopupMenuControl = CineGloss.App.Android.Ui.Controls.PopupMenu;
 
@@ -32,6 +34,7 @@ internal sealed class TranslatePanelView : LinearLayout
     private readonly TextView contextSources;
     private readonly GlossaryWrapLayout glossaryWrap;
     private readonly TextView backgroundText;
+    private readonly PillButton contextTraceButton;
     private readonly BatchRows batchRows;
     private readonly TextView emptyBatchText;
     private readonly LinearLayout queueList;
@@ -41,6 +44,7 @@ internal sealed class TranslatePanelView : LinearLayout
     private readonly PlaybackIconButton moreButton;
 
     private SeriesContextRecord? renderedContext;
+    private string? lastTrackId;
     private bool contextExpanded;
     private bool spoilerRevealed;
     private bool renderPending;
@@ -53,6 +57,9 @@ internal sealed class TranslatePanelView : LinearLayout
     public Func<double?>? PlayheadProvider { get; set; }
     public Action<string>? ToastRequested { get; set; }
     public Action? TranslationIndicatorChanged { get; set; }
+    public event Action<TraceTarget>? TraceRequested;
+    public event Action<ExportFile>? ExportRequested;
+    public event Action? PermissionRequested;
 
     public bool HasActivePopup => popup is { IsShowing: true };
     public bool HasActiveDialog => activeDialog is not null;
@@ -156,6 +163,22 @@ internal sealed class TranslatePanelView : LinearLayout
         {
             TopMargin = Dp(8)
         });
+        contextTraceButton = new PillButton(context)
+        {
+            Label = "查看请求与回复",
+            Tone = ButtonTone.Secondary,
+            Compact = true,
+            Visibility = ViewStates.Gone
+        };
+        contextTraceButton.Click += (_, _) =>
+        {
+            if (session.Panel.ContextTraceId is { } id)
+                TraceRequested?.Invoke(new TraceTarget([id]));
+        };
+        contextBody.AddView(contextTraceButton, new LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(34))
+        {
+            TopMargin = Dp(10)
+        });
         contextCard.AddView(contextBody);
         body.AddView(contextCard, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
@@ -164,6 +187,12 @@ internal sealed class TranslatePanelView : LinearLayout
 
         // 4. Batches
         batchRows = new BatchRows(context, filter => session.Panel.Filter = filter);
+        batchRows.TraceRequested += target => TraceRequested?.Invoke(target);
+        batchRows.RetryRequested += label =>
+        {
+            PermissionRequested?.Invoke();
+            session.Panel.RetryBatch(label);
+        };
         body.AddView(batchRows, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         emptyBatchText = ControlHelpers.Text(context, "没有符合筛选条件的批次", TextRole.FaintCaption);
         emptyBatchText.SetPadding(Dp(4), Dp(8), Dp(4), Dp(8));
@@ -178,7 +207,7 @@ internal sealed class TranslatePanelView : LinearLayout
         TextStyles.ApplyFont(queueHeader, 15, 700);
         queueHeader.SetTextColor(Palette.White);
         queueCard.AddView(queueHeader);
-        var queueHint = ControlHelpers.Text(context, "退出播放页后继续翻译；关闭软件时停止，下次启动不自动继续", TextRole.FaintCaption);
+        var queueHint = ControlHelpers.Text(context, "退出播放页、锁屏或切到别的应用后继续翻译；从最近任务里划掉时停止，下次启动不自动继续", TextRole.FaintCaption);
         TextStyles.ApplyFont(queueHint, 11.5f, 400);
         queueCard.AddView(queueHint, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
@@ -318,8 +347,16 @@ internal sealed class TranslatePanelView : LinearLayout
             trackIsAuto,
             PlayheadProvider?.Invoke());
 
+        var currentTrackId = session.Translations.Key?.TrackId;
+        if (!string.Equals(lastTrackId, currentTrackId, StringComparison.Ordinal))
+        {
+            if (lastTrackId is not null)
+                batchRows.CollapseAll();
+            lastTrackId = currentTrackId;
+        }
+
         RenderContext();
-        batchRows.Update(panel.Rows);
+        batchRows.Update(panel.Rows, panel.MainAction == MainActionKind.Stop);
         emptyBatchText.Visibility = panel.Rows.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
         RenderQueue(panel.Queue);
 
@@ -332,8 +369,9 @@ internal sealed class TranslatePanelView : LinearLayout
             MainActionKind.Translated => ButtonTone.Secondary,
             _ => ButtonTone.Accent
         };
-        moreButton.Enabled = panel.CanRetranslate;
-        moreButton.Alpha = panel.CanRetranslate ? 1f : 0.35f;
+        var canMore = panel.CanRetranslate || panel.CanExport;
+        moreButton.Enabled = canMore;
+        moreButton.Alpha = canMore ? 1f : 0.35f;
         TranslationIndicatorChanged?.Invoke();
     }
 
@@ -357,6 +395,7 @@ internal sealed class TranslatePanelView : LinearLayout
         contextChip.Background = ControlHelpers.Shape(Context!, bg, 999);
         contextSources.Text = panel.ContextSourcesText ?? string.Empty;
         contextBody.Visibility = contextExpanded && panel.ContextRecord is not null ? ViewStates.Visible : ViewStates.Gone;
+        contextTraceButton.Visibility = contextExpanded && panel.ContextTraceId.HasValue ? ViewStates.Visible : ViewStates.Gone;
 
         if (ReferenceEquals(renderedContext, panel.ContextRecord))
             return;
@@ -463,9 +502,16 @@ internal sealed class TranslatePanelView : LinearLayout
                 if (disposed)
                     return;
             }
+            PermissionRequested?.Invoke();
             var hint = await session.StartAsync(request, searchDecision);
             if (!disposed && !string.IsNullOrEmpty(hint))
                 ToastRequested?.Invoke(hint);
+        }
+        else if (panel.MainAction == MainActionKind.RetryFailed)
+        {
+            PermissionRequested?.Invoke();
+            if (panel.ExecuteMain() is { } retryToast && !string.IsNullOrEmpty(retryToast))
+                ToastRequested?.Invoke(retryToast);
         }
         else if (panel.ExecuteMain() is { } toast && !string.IsNullOrEmpty(toast))
         {
@@ -524,6 +570,7 @@ internal sealed class TranslatePanelView : LinearLayout
             CloseDialog(dialog);
             if (session.Panel.CreateRetranslateRequest() is { } req)
             {
+                PermissionRequested?.Invoke();
                 var hint = await session.StartAsync(req, searchDecision: null);
                 if (!disposed && !string.IsNullOrEmpty(hint))
                     ToastRequested?.Invoke(hint);
@@ -612,26 +659,52 @@ internal sealed class TranslatePanelView : LinearLayout
 
     private void ShowMoreMenu()
     {
-        if (!session.Panel.CanRetranslate)
+        var panel = session.Panel;
+        if (!panel.CanRetranslate && !panel.CanExport)
             return;
-        ShowPopupList(moreButton, ["重新翻译这条字幕轨"], 0, _ => ConfirmRetranslate(), above: true);
+
+        PopupMenuEntry[] entries =
+        [
+            new("重新翻译这条字幕轨", Enabled: panel.CanRetranslate),
+            new("导出双语字幕（srt）", Enabled: panel.CanExport, SeparatorBefore: true),
+            new("导出双语字幕（ass）", Enabled: panel.CanExport)
+        ];
+        ShowPopupEntries(moreButton, entries, -1, index =>
+        {
+            if (index == 0)
+            {
+                ConfirmRetranslate();
+                return;
+            }
+            var ext = index == 1 ? "srt" : "ass";
+            if (panel.Export(ext) is { } file)
+                ExportRequested?.Invoke(file);
+        }, above: true, separatorCount: 1);
     }
 
     private void ShowPopupList(View anchor, IReadOnlyList<string> labels, int selected, Action<int> onPick, bool above = false)
     {
         if (labels.Count == 0)
             return;
+        var entries = labels.Select(l => new PopupMenuEntry(l)).ToArray();
+        ShowPopupEntries(anchor, entries, selected, onPick, above, separatorCount: 0);
+    }
+
+    private void ShowPopupEntries(View anchor, IReadOnlyList<PopupMenuEntry> entries, int selected, Action<int> onPick, bool above, int separatorCount)
+    {
+        if (entries.Count == 0)
+            return;
         popup?.Dismiss();
 
         var menu = new PopupMenuControl(Context!);
-        menu.SetItems(labels, selected);
+        menu.SetEntries(entries, selected);
         var menuScroll = new ScrollView(Context!) { FillViewport = true, VerticalScrollBarEnabled = false };
         menuScroll.AddView(menu);
 
         var maxWidth = Context!.Resources?.DisplayMetrics?.WidthPixels ?? Dp(360);
         var width = Math.Clamp(Math.Max(anchor.Width, Dp(220)), Dp(200), Math.Max(Dp(200), maxWidth - Dp(24)));
         var maxHeight = (Context.Resources?.DisplayMetrics?.HeightPixels ?? Dp(640)) / 2;
-        var height = Math.Min(maxHeight, Dp(12 + 48 * labels.Count));
+        var height = Math.Min(maxHeight, Dp(12 + 48 * entries.Count + 9 * separatorCount));
 
         var window = new PopupWindow(menuScroll, width, height, true)
         {

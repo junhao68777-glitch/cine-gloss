@@ -16,18 +16,22 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private readonly TitleDetailViewModel model;
     private readonly BitmapLoader images;
     private readonly Action<string, bool> play;
+    private readonly Action<string, string?> openTranslation;
     private readonly LinearLayout content;
+    private DotLabel? statusPill;
+    private readonly List<(string MediaId, View Card)> episodeBindings = [];
     private CancellationTokenSource? imageRequests;
     private int width;
     private int safeTop;
     private bool tablet;
 
     public TitleDetailPage(Context context, TitleDetailViewModel model, BitmapLoader images,
-        Action<string, bool> play) : base(context)
+        Action<string, bool> play, Action<string, string?> openTranslation) : base(context)
     {
         this.model = model;
         this.images = images;
         this.play = play;
+        this.openTranslation = openTranslation;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         FillViewport = true;
         VerticalScrollBarEnabled = false;
@@ -56,6 +60,48 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         Render();
     }
 
+    public void RefreshStatus()
+    {
+        var oldEpisodes = model.Episodes.Select(e => e.MediaId).ToArray();
+        var oldPrimary = model.Primary?.MediaId;
+        model.Reload();
+
+        if (!oldEpisodes.SequenceEqual(model.Episodes.Select(e => e.MediaId)) ||
+            !string.Equals(oldPrimary, model.Primary?.MediaId, StringComparison.Ordinal))
+        {
+            Render();
+            return;
+        }
+
+        if (statusPill is not null)
+        {
+            statusPill.Update(model.TranslationLabel, ToneColor(model.TranslationTone));
+            var canOpen = model.Primary is not null && !Offline;
+            statusPill.Enabled = canOpen;
+            statusPill.Clickable = canOpen;
+            statusPill.Alpha = canOpen ? 1f : 0.45f;
+        }
+
+        var map = model.Episodes.ToDictionary(e => e.MediaId, StringComparer.Ordinal);
+        foreach (var (id, view) in episodeBindings)
+        {
+            if (!map.TryGetValue(id, out var ep))
+                continue;
+            if (view is EpisodeRow row)
+                row.SetBadge(ep.Status);
+            else if (view is EpisodeCard card)
+                card.SetBadge(ep.Status);
+        }
+    }
+
+    private static global::Android.Graphics.Color ToneColor(StatusTone tone) => tone switch
+    {
+        StatusTone.Success => Palette.Success,
+        StatusTone.Accent => Palette.Accent,
+        StatusTone.Warning => Palette.Warning,
+        _ => Palette.FaintText
+    };
+
     public void Release()
     {
         imageRequests?.Cancel();
@@ -66,6 +112,8 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private void Render()
     {
         Release();
+        episodeBindings.Clear();
+        statusPill = null;
         imageRequests = new CancellationTokenSource();
         var scrollPosition = ScrollY;
         content.RemoveAllViews();
@@ -126,14 +174,21 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         else
             AddSpaced(copy, main, Dimens.Space16);
         actions.AddView(PlayButton("从头播放", model.FromStart, ButtonTone.Secondary));
-        var status = new DotLabel(context, model.TranslationLabel, model.TranslationTone switch
-        {
-            StatusTone.Success => Palette.Success,
-            StatusTone.Accent => Palette.Accent,
-            StatusTone.Warning => Palette.Warning,
-            _ => Palette.FaintText
-        }, TextRole.Button);
+        var status = new DotLabel(context, model.TranslationLabel, ToneColor(model.TranslationTone), TextRole.Button);
         status.SetPill();
+        var canOpenTranslation = model.Primary is not null && !Offline;
+        status.Clickable = canOpenTranslation;
+        status.Focusable = canOpenTranslation;
+        status.Enabled = canOpenTranslation;
+        status.Alpha = canOpenTranslation ? 1f : 0.45f;
+        if (canOpenTranslation)
+            ControlHelpers.AddPressFeedback(status);
+        status.Click += (_, _) =>
+        {
+            if (model.Primary is { } primary && !Offline)
+                openTranslation(primary.MediaId, null);
+        };
+        statusPill = status;
         actions.AddView(status);
         AddSpaced(copy, actions, tablet ? Dimens.Space16 : Dimens.Space10);
         if (!string.IsNullOrWhiteSpace(model.ServerMetadataNote))
@@ -181,6 +236,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 row.SetBadge(episode.Status);
                 row.SetOffline(episode.IsOffline);
                 AttachEpisodeAction(row, episode);
+                episodeBindings.Add((episode.MediaId, row));
                 body.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
                 row.SetContent(null, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress);
                 _ = images.BindAsync(episode.ImagePath, thumbnail, (int)MathF.Round(thumbnail / Dimens.WideCardRatio),
@@ -208,6 +264,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 card.SetOffline(episode.IsOffline);
                 card.SetBadge(episode.Status);
                 AttachEpisodeAction(card, episode);
+                episodeBindings.Add((episode.MediaId, card));
                 row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.WrapContent)
                 {
                     LeftMargin = row.ChildCount == 0 ? 0 : gap

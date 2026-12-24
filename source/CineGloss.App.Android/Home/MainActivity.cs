@@ -41,6 +41,8 @@ public sealed class MainActivity : Activity
         SetContentView(host);
         UpdateBackCallback();
         OpenMediaSettings(Intent);
+        if (savedInstanceState is null)
+            HandleTranslationLink(Intent);
 #if CINEGLOSS_SELFTEST
         _ = AppSelfTest.RunAsync(MainApplication.Services);
         _ = RunSelfTestCommandAsync(Intent);
@@ -57,6 +59,7 @@ public sealed class MainActivity : Activity
     {
         base.OnNewIntent(intent);
         OpenMediaSettings(intent);
+        HandleTranslationLink(intent);
 #if CINEGLOSS_SELFTEST
         _ = RunSelfTestCommandAsync(intent);
 #endif
@@ -88,6 +91,19 @@ public sealed class MainActivity : Activity
     {
         if (intent?.GetBooleanExtra("open_media_settings", false) == true)
             host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true });
+    }
+
+    private void HandleTranslationLink(Intent? intent)
+    {
+        if (!Translation.TranslationLink.TryRead(intent, out var mediaId, out var trackId))
+            return;
+        Translation.TranslationLink.MarkHandled(intent);
+        _ = MainApplication.Services.OpenTranslationAsync(
+            this,
+            mediaId,
+            trackId,
+            host.ShowToast,
+            () => host.Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
     }
 
     private bool IsTablet => (Resources?.Configuration?.SmallestScreenWidthDp ?? 0) >= Ui.Theme.Dimens.TabletBreakpoint;
@@ -140,6 +156,11 @@ public sealed class MainActivity : Activity
         if (intent?.GetStringExtra("cg_ai") is { Length: > 0 } aiAction)
             TranslationSelfTest.ApplyAiCommand(MainApplication.Services, aiAction,
                 intent.GetStringExtra("cg_ai_url"), intent.GetStringExtra("cg_ai_batch"));
+        if (string.Equals(intent?.GetStringExtra("cg_notify"), "reset", StringComparison.OrdinalIgnoreCase))
+        {
+            Translation.NotificationPermission.Reset(this);
+            MainApplication.Services.Get<IAppLog>().Write("notify.selftest", "action=reset");
+        }
         if (intent?.GetStringExtra("cg_translate") is { Length: > 0 } translateAction)
             _ = TranslationSelfTest.RunTranslateCommandAsync(MainApplication.Services, translateAction, token);
         if (string.Equals(intent?.GetStringExtra("cg_dict"), "slow", StringComparison.OrdinalIgnoreCase))
