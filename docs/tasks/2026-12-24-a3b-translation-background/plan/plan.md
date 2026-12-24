@@ -258,7 +258,7 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`1447034`）。安卓双包 0 警告，`tablet-trace-land` 原型参考图导出成功。
 
 ### 实施步骤
 
@@ -294,9 +294,9 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 ### 实施步骤
 
-- [ ] **步骤 1：菜单**。三项和分隔线照 B 节。任一项可用时“更多”按钮就可点；现有的弹出列表用法不变。
-- [ ] **步骤 2：保存**。`PlayerActivity` 用 `StartActivityForResult` 打开 `ACTION_CREATE_DOCUMENT`，在 `OnActivityResult` 里于后台线程写入返回的 URI。成功提示“已导出”，失败提示“导出失败，请换一个位置再试”。日志只写 `subtitle.export result=ok|failed|cancelled ext=<扩展名>`。
-- [ ] **步骤 3：检查并提交**：安卓两种包编译 0 警告。
+- [x] **步骤 1：菜单**。三项和分隔线照 B 节。任一项可用时“更多”按钮就可点；现有的弹出列表用法不变。
+- [x] **步骤 2：保存**。`PlayerActivity` 用 `StartActivityForResult` 打开 `ACTION_CREATE_DOCUMENT`，在 `OnActivityResult` 里于后台线程写入返回的 URI。成功提示“已导出”，失败提示“导出失败，请换一个位置再试”。日志只写 `subtitle.export result=ok|failed|cancelled ext=<扩展名>`。
+- [x] **步骤 3：检查并提交**：安卓两种包编译 0 警告。
 
 ## T04：通知、停止和系统时限
 

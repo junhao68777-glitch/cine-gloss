@@ -10,6 +10,7 @@ using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.SeriesContext;
+using CineGloss.Core.Translation.Export;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Player.Translation;
@@ -57,6 +58,7 @@ internal sealed class TranslatePanelView : LinearLayout
     public Action<string>? ToastRequested { get; set; }
     public Action? TranslationIndicatorChanged { get; set; }
     public event Action<TraceTarget>? TraceRequested;
+    public event Action<ExportFile>? ExportRequested;
 
     public bool HasActivePopup => popup is { IsShowing: true };
     public bool HasActiveDialog => activeDialog is not null;
@@ -362,8 +364,9 @@ internal sealed class TranslatePanelView : LinearLayout
             MainActionKind.Translated => ButtonTone.Secondary,
             _ => ButtonTone.Accent
         };
-        moreButton.Enabled = panel.CanRetranslate;
-        moreButton.Alpha = panel.CanRetranslate ? 1f : 0.35f;
+        var canMore = panel.CanRetranslate || panel.CanExport;
+        moreButton.Enabled = canMore;
+        moreButton.Alpha = canMore ? 1f : 0.35f;
         TranslationIndicatorChanged?.Invoke();
     }
 
@@ -643,26 +646,52 @@ internal sealed class TranslatePanelView : LinearLayout
 
     private void ShowMoreMenu()
     {
-        if (!session.Panel.CanRetranslate)
+        var panel = session.Panel;
+        if (!panel.CanRetranslate && !panel.CanExport)
             return;
-        ShowPopupList(moreButton, ["重新翻译这条字幕轨"], 0, _ => ConfirmRetranslate(), above: true);
+
+        PopupMenuEntry[] entries =
+        [
+            new("重新翻译这条字幕轨", Enabled: panel.CanRetranslate),
+            new("导出双语字幕（srt）", Enabled: panel.CanExport, SeparatorBefore: true),
+            new("导出双语字幕（ass）", Enabled: panel.CanExport)
+        ];
+        ShowPopupEntries(moreButton, entries, -1, index =>
+        {
+            if (index == 0)
+            {
+                ConfirmRetranslate();
+                return;
+            }
+            var ext = index == 1 ? "srt" : "ass";
+            if (panel.Export(ext) is { } file)
+                ExportRequested?.Invoke(file);
+        }, above: true, separatorCount: 1);
     }
 
     private void ShowPopupList(View anchor, IReadOnlyList<string> labels, int selected, Action<int> onPick, bool above = false)
     {
         if (labels.Count == 0)
             return;
+        var entries = labels.Select(l => new PopupMenuEntry(l)).ToArray();
+        ShowPopupEntries(anchor, entries, selected, onPick, above, separatorCount: 0);
+    }
+
+    private void ShowPopupEntries(View anchor, IReadOnlyList<PopupMenuEntry> entries, int selected, Action<int> onPick, bool above, int separatorCount)
+    {
+        if (entries.Count == 0)
+            return;
         popup?.Dismiss();
 
         var menu = new PopupMenuControl(Context!);
-        menu.SetItems(labels, selected);
+        menu.SetEntries(entries, selected);
         var menuScroll = new ScrollView(Context!) { FillViewport = true, VerticalScrollBarEnabled = false };
         menuScroll.AddView(menu);
 
         var maxWidth = Context!.Resources?.DisplayMetrics?.WidthPixels ?? Dp(360);
         var width = Math.Clamp(Math.Max(anchor.Width, Dp(220)), Dp(200), Math.Max(Dp(200), maxWidth - Dp(24)));
         var maxHeight = (Context.Resources?.DisplayMetrics?.HeightPixels ?? Dp(640)) / 2;
-        var height = Math.Min(maxHeight, Dp(12 + 48 * labels.Count));
+        var height = Math.Min(maxHeight, Dp(12 + 48 * entries.Count + 9 * separatorCount));
 
         var window = new PopupWindow(menuScroll, width, height, true)
         {

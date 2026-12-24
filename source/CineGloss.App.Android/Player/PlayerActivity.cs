@@ -89,6 +89,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     private SubtitlePanel subtitlePanel = null!;
     private TranslatePanelView? translatePanelView;
     private TranslateSheet? translateSheet;
+    private SubtitleExport? subtitleExport;
     private RequestTraceView? traceView;
     private bool pausedByTrace;
     private bool translatePageOpen;
@@ -291,6 +292,8 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
                 pausedByTrace = model.PauseForOverlay();
                 _ = traceView.OpenAsync(target);
             };
+            subtitleExport = new SubtitleExport(this, log, msg => model?.ShowToastMessage(msg));
+            translatePanelView.ExportRequested += file => subtitleExport.Begin(file);
             root.AddView(traceView, new FrameLayout.LayoutParams(-1, -1));
             playerToast.Elevation = Dp(36);
             playerToast.BringToFront();
@@ -1228,6 +1231,14 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         subtitleOverlay.RefreshDecorations(model?.Lookup);
         portraitList.RefreshDecorations();
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+#pragma warning disable CS0618
+        base.OnActivityResult(requestCode, resultCode, data);
+#pragma warning restore CS0618
+        subtitleExport?.HandleResult(requestCode, resultCode, data);
     }
 
     protected override void OnDestroy()
