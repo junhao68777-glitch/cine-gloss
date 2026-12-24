@@ -273,7 +273,7 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
         else if (wait == TranslationWait.WiFi)
         {
             Title = "等待 Wi-Fi";
-            Description = "等待 Wi-Fi，翻译已暂停，恢复后自动继续";
+            Description = "正在使用移动数据，翻译已暂停，连上 Wi-Fi 后自动继续";
         }
         else if (snap is { State: JobState.PreparingContext })
         {
@@ -669,6 +669,8 @@ public sealed partial class TranslationPanelViewModel : ObservableObject, IDispo
             var title = isCurrent ? $"{job.Title}（本集）" : job.Title;
             var status = job.State switch
             {
+                JobState.Queued or JobState.PreparingContext or JobState.Running when job.Wait == TranslationWait.Network => "等待网络",
+                JobState.Queued or JobState.PreparingContext or JobState.Running when job.Wait == TranslationWait.WiFi => "等待 Wi-Fi",
                 JobState.Queued => "排队中",
                 JobState.PreparingContext or JobState.Running => "进行中",
                 JobState.Completed => "已完成",

@@ -25,7 +25,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a3b`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a3b/translation-background`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a3b/translation-background`；基线：`4423caf`
 
 **合并方式：** 检查后合并。必查项：用真实服务翻译一集时通知的样子和操作（T07 步骤 7 第 1 项）。合并方法：squash。
 
@@ -33,7 +33,7 @@
 
 **创建时间：** 2026-12-24 18:00（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 需要用户在场的一次
 
@@ -224,19 +224,19 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 ### 实施步骤
 
-- [ ] **步骤 1：等待文案**。写两个测试：`Wifi_wait_uses_mobile_data_description`，等待 Wi-Fi 时 `Description` 为 `正在使用移动数据，翻译已暂停，连上 Wi-Fi 后自动继续`；`Queue_row_shows_network_wait`，等待网络时 `Queue` 里这一行的 `StatusText` 为 `等待网络`，等待 Wi-Fi 时为 `等待 Wi-Fi`。再改 `TranslationPanelViewModel`，其余状态不变。
-- [ ] **步骤 2：自检工具**（只在 `CINEGLOSS_SELFTEST` 下编译）。
+- [x] **步骤 1：等待文案**。写两个测试：`Wifi_wait_uses_mobile_data_description`，等待 Wi-Fi 时 `Description` 为 `正在使用移动数据，翻译已暂停，连上 Wi-Fi 后自动继续`；`Queue_row_shows_network_wait`，等待网络时 `Queue` 里这一行的 `StatusText` 为 `等待网络`，等待 Wi-Fi 时为 `等待 Wi-Fi`。再改 `TranslationPanelViewModel`，其余状态不变。
+- [x] **步骤 2：自检工具**（只在 `CINEGLOSS_SELFTEST` 下编译）。
   - `cg_ai=set` 遇到真实 Key 时不再拒绝：先用 `ISecretStore` 以 `ai.key.selftest-backup` 为名写一份，读回一致后才写测试 Key，日志写 `ai.selftest result=set key_backup=1`。已有暂存时不覆盖。
   - 同时把当时的 `CacheIdentity.Fingerprint` 追加到 `selftest-ai.json`。
   - `cg_ai=restore`：恢复设置；有暂存就写回原名，读回一致后才删暂存；再删除 `selftest-ai.json` 里各指纹对应的译文修订、译文和请求记录（含记录文件）。日志写 `result=restored key_restored=0|1 revisions=<n>`。
   - `cg_translate=retryfailed` 对当前视频调用 `TranslationQueue.RetryFailed`。
   - `Slow-Chat.cs` 的 `http401`、`http402` 对聊天请求返回对应状态码，写法同 `http500`。
-- [ ] **步骤 3：展开内容**。
+- [x] **步骤 3：展开内容**。
   - 点一行展开，再点收起，箭头随之转向。内容依次为：步骤标签（完成绿、修补琥珀、进行中蓝、失败红）、三行“标签 + 值”、失败记录、按钮。没有步骤的批次只写共享代码给出的那句说明。
   - 按钮规则同 Windows：状态为“缓存”或有多条记录时逐行列出链接；否则一个“查看请求与回复”，失败的批次加“重试此批”。整个任务还在进行时队列不接受单批重试，这个按钮变淡、不可点，任务结束后可用。
   - 刷新进度时只更新变化的文字，不重建已展开的行。
   - 后台任务下方的说明改为：“退出播放页、锁屏或切到别的应用后继续翻译；从最近任务里划掉时停止，下次启动不自动继续”。
-- [ ] **步骤 4：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告；本机启动 `Slow-Chat.cs`，用 `curl` 确认 `http401` 和 `http402` 返回对应状态码。
+- [x] **步骤 4：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告；本机启动 `Slow-Chat.cs`，用 `curl` 确认 `http401` 和 `http402` 返回对应状态码。
 
 ## T02：“请求与回复”页
 

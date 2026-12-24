@@ -13,6 +13,7 @@ using CineGloss.Core.SeriesContext;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Player.Translation;
+using CineGloss.Presentation.Player.Translation.Trace;
 using Orientation = Android.Widget.Orientation;
 using PopupMenuControl = CineGloss.App.Android.Ui.Controls.PopupMenu;
 
@@ -41,6 +42,7 @@ internal sealed class TranslatePanelView : LinearLayout
     private readonly PlaybackIconButton moreButton;
 
     private SeriesContextRecord? renderedContext;
+    private string? lastTrackId;
     private bool contextExpanded;
     private bool spoilerRevealed;
     private bool renderPending;
@@ -53,6 +55,7 @@ internal sealed class TranslatePanelView : LinearLayout
     public Func<double?>? PlayheadProvider { get; set; }
     public Action<string>? ToastRequested { get; set; }
     public Action? TranslationIndicatorChanged { get; set; }
+    public event Action<TraceTarget>? TraceRequested;
 
     public bool HasActivePopup => popup is { IsShowing: true };
     public bool HasActiveDialog => activeDialog is not null;
@@ -164,6 +167,8 @@ internal sealed class TranslatePanelView : LinearLayout
 
         // 4. Batches
         batchRows = new BatchRows(context, filter => session.Panel.Filter = filter);
+        batchRows.TraceRequested += target => TraceRequested?.Invoke(target);
+        batchRows.RetryRequested += label => session.Panel.RetryBatch(label);
         body.AddView(batchRows, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         emptyBatchText = ControlHelpers.Text(context, "没有符合筛选条件的批次", TextRole.FaintCaption);
         emptyBatchText.SetPadding(Dp(4), Dp(8), Dp(4), Dp(8));
@@ -178,7 +183,7 @@ internal sealed class TranslatePanelView : LinearLayout
         TextStyles.ApplyFont(queueHeader, 15, 700);
         queueHeader.SetTextColor(Palette.White);
         queueCard.AddView(queueHeader);
-        var queueHint = ControlHelpers.Text(context, "退出播放页后继续翻译；关闭软件时停止，下次启动不自动继续", TextRole.FaintCaption);
+        var queueHint = ControlHelpers.Text(context, "退出播放页、锁屏或切到别的应用后继续翻译；从最近任务里划掉时停止，下次启动不自动继续", TextRole.FaintCaption);
         TextStyles.ApplyFont(queueHint, 11.5f, 400);
         queueCard.AddView(queueHint, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
@@ -318,8 +323,16 @@ internal sealed class TranslatePanelView : LinearLayout
             trackIsAuto,
             PlayheadProvider?.Invoke());
 
+        var currentTrackId = session.Translations.Key?.TrackId;
+        if (!string.Equals(lastTrackId, currentTrackId, StringComparison.Ordinal))
+        {
+            if (lastTrackId is not null)
+                batchRows.CollapseAll();
+            lastTrackId = currentTrackId;
+        }
+
         RenderContext();
-        batchRows.Update(panel.Rows);
+        batchRows.Update(panel.Rows, panel.MainAction == MainActionKind.Stop);
         emptyBatchText.Visibility = panel.Rows.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
         RenderQueue(panel.Queue);
 
