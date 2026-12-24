@@ -59,6 +59,7 @@ internal sealed class TranslatePanelView : LinearLayout
     public Action? TranslationIndicatorChanged { get; set; }
     public event Action<TraceTarget>? TraceRequested;
     public event Action<ExportFile>? ExportRequested;
+    public event Action? PermissionRequested;
 
     public bool HasActivePopup => popup is { IsShowing: true };
     public bool HasActiveDialog => activeDialog is not null;
@@ -187,7 +188,11 @@ internal sealed class TranslatePanelView : LinearLayout
         // 4. Batches
         batchRows = new BatchRows(context, filter => session.Panel.Filter = filter);
         batchRows.TraceRequested += target => TraceRequested?.Invoke(target);
-        batchRows.RetryRequested += label => session.Panel.RetryBatch(label);
+        batchRows.RetryRequested += label =>
+        {
+            PermissionRequested?.Invoke();
+            session.Panel.RetryBatch(label);
+        };
         body.AddView(batchRows, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         emptyBatchText = ControlHelpers.Text(context, "没有符合筛选条件的批次", TextRole.FaintCaption);
         emptyBatchText.SetPadding(Dp(4), Dp(8), Dp(4), Dp(8));
@@ -497,9 +502,16 @@ internal sealed class TranslatePanelView : LinearLayout
                 if (disposed)
                     return;
             }
+            PermissionRequested?.Invoke();
             var hint = await session.StartAsync(request, searchDecision);
             if (!disposed && !string.IsNullOrEmpty(hint))
                 ToastRequested?.Invoke(hint);
+        }
+        else if (panel.MainAction == MainActionKind.RetryFailed)
+        {
+            PermissionRequested?.Invoke();
+            if (panel.ExecuteMain() is { } retryToast && !string.IsNullOrEmpty(retryToast))
+                ToastRequested?.Invoke(retryToast);
         }
         else if (panel.ExecuteMain() is { } toast && !string.IsNullOrEmpty(toast))
         {
@@ -558,6 +570,7 @@ internal sealed class TranslatePanelView : LinearLayout
             CloseDialog(dialog);
             if (session.Panel.CreateRetranslateRequest() is { } req)
             {
+                PermissionRequested?.Invoke();
                 var hint = await session.StartAsync(req, searchDecision: null);
                 if (!disposed && !string.IsNullOrEmpty(hint))
                     ToastRequested?.Invoke(hint);

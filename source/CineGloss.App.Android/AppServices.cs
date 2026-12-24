@@ -32,6 +32,7 @@ using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Recent;
 using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Text;
 using CineGloss.Presentation.Threading;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -140,6 +141,13 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<ISeriesContextStore>(),
                 services.GetRequiredService<IRequestTraceStore>(),
                 services.GetRequiredService<INetworkStatus>()))
+            .AddSingleton<TranslationNotifications>(_ => new TranslationNotifications(global::Android.App.Application.Context))
+            .AddSingleton<ITranslationResultSink>(services => services.GetRequiredService<TranslationNotifications>())
+            .AddSingleton(services => new TranslationResultNotifier(
+                services.GetRequiredService<TranslationQueue>(),
+                services.GetRequiredService<ITranslationResultSink>(),
+                job => VideoNameText.For(services.GetRequiredService<IMediaItemRepository>().Find(job.MediaId), job.Title),
+                mediaId => string.Equals(services.GetRequiredService<PlayerHost>().WatchingMediaId, mediaId, StringComparison.Ordinal)))
             .AddSingleton(services => new TranslationServiceController(
                 global::Android.App.Application.Context,
                 services.GetRequiredService<TranslationQueue>(),

@@ -215,6 +215,13 @@ internal static class TranslationSelfTest
         var queue = services.Get<TranslationQueue>();
         var host = services.Get<PlayerHost>();
 
+        if (string.Equals(action, "timelimit", StringComparison.OrdinalIgnoreCase))
+        {
+            services.Get<CineGloss.Presentation.Shell.TranslationResultNotifier>().StopForTimeLimit();
+            log.Write("translation.selftest", "action=timelimit");
+            return;
+        }
+
         if (string.Equals(action, "stopall", StringComparison.OrdinalIgnoreCase))
         {
             queue.StopAll();

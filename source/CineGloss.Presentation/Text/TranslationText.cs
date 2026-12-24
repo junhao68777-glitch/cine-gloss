@@ -27,6 +27,17 @@ public static class TranslationText
         _ => "请求失败：响应格式不正确"
     };
 
+    public static string StopReason(ChatErrorKind? error) => error switch
+    {
+        ChatErrorKind.Unauthorized => "API Key 无效",
+        ChatErrorKind.InsufficientBalance => "余额不足",
+        ChatErrorKind.Forbidden => "没有访问权限",
+        ChatErrorKind.ModelNotFound => "模型不存在",
+        ChatErrorKind.UnsupportedParameter => "服务不支持当前的思考强度或参数",
+        ChatErrorKind.MissingKey => "还没有填写 API Key",
+        _ => "AI 接口配置有误"
+    };
+
     public static string ConnectionResult(ConnectionTestResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

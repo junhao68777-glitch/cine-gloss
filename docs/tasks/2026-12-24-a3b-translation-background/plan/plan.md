@@ -290,7 +290,7 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 **失败与回滚：** 修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 已完成（`ba2aa75`）。安卓双包 0 警告。
 
 ### 实施步骤
 
@@ -333,7 +333,7 @@ T07 步骤 7，约 8 分钟，在 K70 上看通知。之前的检查都由执行
 
 ### 实施步骤
 
-- [ ] **步骤 1：文字规则**。`VideoNameTextTests`：剧集为 `最后的守灯人 第 1 季 第 3 集`；没有绑定时用识别出的标题；`item` 为空时用 `fallback`。`TranslationNoticesTests`：
+- [x] **步骤 1：文字规则**。`VideoNameTextTests`：剧集为 `最后的守灯人 第 1 季 第 3 集`；没有绑定时用识别出的标题；`item` 为空时用 `fallback`。`TranslationNoticesTests`：
 
 ```csharp
 // 一个在翻译（62/100），一个在排队
@@ -352,21 +352,21 @@ Assert.Null(TranslationNotices.Result(stopped, "x"));
 ```
 
   没有任务时 `Progress` 返回 `null`；只有一个任务时 `QueueText` 为 `null`。失败批数只数 `Kind` 为 `Batch`、状态为 `Failed` 的行。
-- [ ] **步骤 2：结果通知的规则**。`TranslationResultNotifierTests`：
+- [x] **步骤 2：结果通知的规则**。`TranslationResultNotifierTests`：
   - `Completed_job_posts_one_result`：后续事件不重复发。
   - `User_stop_posts_nothing`；`Watching_the_video_posts_nothing`。
   - `Starting_again_cancels_the_old_result`：重新开始和重试都会撤掉。
   - `Time_limit_posts_paused_for_each_active_job_and_survives_the_stop`：两个任务各一条“翻译已暂停”，说明为 `系统限制了后台运行时间，点开后可以继续`；随后的 `Stopped` 事件不撤掉它。
 
   实现时按 `Snapshot(key)` 的状态判断任务从“不在进行”变为“在进行”、或反过来，不依赖 `ActiveJobs`；结果在事件线程里直接发，因为任务一结束唤醒锁就会释放。
-- [ ] **步骤 3：进行中的通知**。
+- [x] **步骤 3：进行中的通知**。
   - 服务在主线程订阅队列，用 `ReloadThrottle` 每秒最多更新一次；`OnDestroy` 时取消订阅，之后不再更新，避免留下撤不掉的通知。没有通知权限时照常运行。
   - 按钮“停止翻译”用 `PendingIntent.GetService` 发回服务，带当前任务的媒体 ID 和字幕轨 ID，只调用 `queue.Stop(key)`；换到下一个任务时按钮跟着换。
   - 小图标用 `ic_spark`，不再用系统的下载图标。
-- [ ] **步骤 4：结果通知**。新渠道 `translation_result`，名称“翻译结果”，静音。通知编号 `4102`，用“媒体 ID|字幕轨 ID”作 tag，可划掉，点开后自动消失。收起时显示标题和视频名，展开后多一行说明。`TranslationResultNotifier` 在 `MainApplication.OnCreate` 里创建，早于任何翻译开始。
-- [ ] **步骤 5：时限和划掉**。`OnTimeout` 依次为：`StopForTimeLimit()`、`StopForeground`、`StopSelf`，都在回调里同步完成。`OnTaskRemoved` 保持现在的做法，不发通知。
-- [ ] **步骤 6：权限**。`NotificationPermission.RequestOnce(Activity)` 在每次开始翻译时调用，按 B 节只问一次；`OnRequestPermissionsResult` 里同意时刷新进行中的通知。
-- [ ] **步骤 7：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
+- [x] **步骤 4：结果通知**。新渠道 `translation_result`，名称“翻译结果”，静音。通知编号 `4102`，用“媒体 ID|字幕轨 ID”作 tag，可划掉，点开后自动消失。收起时显示标题和视频名，展开后多一行说明。`TranslationResultNotifier` 在 `MainApplication.OnCreate` 里创建，早于任何翻译开始。
+- [x] **步骤 5：时限和划掉**。`OnTimeout` 依次为：`StopForTimeLimit()`、`StopForeground`、`StopSelf`，都在回调里同步完成。`OnTaskRemoved` 保持现在的做法，不发通知。
+- [x] **步骤 6：权限**。`NotificationPermission.RequestOnce(Activity)` 在每次开始翻译时调用，按 B 节只问一次；`OnRequestPermissionsResult` 里同意时刷新进行中的通知。
+- [x] **步骤 7：检查并提交**：`CineGloss.Presentation.Tests` 通过，安卓两种包编译 0 警告。
 
 ## T05：从通知打开
 

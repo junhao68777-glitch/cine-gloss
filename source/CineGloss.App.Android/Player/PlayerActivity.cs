@@ -17,6 +17,7 @@ using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Player.Translate;
 using CineGloss.App.Android.Player.Translate.Trace;
 using CineGloss.App.Android.Shell;
+using CineGloss.App.Android.Translation;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
@@ -294,6 +295,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
             };
             subtitleExport = new SubtitleExport(this, log, msg => model?.ShowToastMessage(msg));
             translatePanelView.ExportRequested += file => subtitleExport.Begin(file);
+            translatePanelView.PermissionRequested += () => NotificationPermission.RequestOnce(this);
             root.AddView(traceView, new FrameLayout.LayoutParams(-1, -1));
             playerToast.Elevation = Dp(36);
             playerToast.BringToFront();
@@ -401,6 +403,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
         base.OnStart();
         if (model is not null)
         {
+            host.WatchingMediaId = host.Session?.MediaId;
             subtitleSettings = settingsStore.Current.Subtitle;
             playbackSettings = settingsStore.Current.Playback;
             if (startedOnce)
@@ -429,6 +432,7 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
 
     protected override void OnStop()
     {
+        host.WatchingMediaId = null;
         if (model is not null)
         {
             model.Lookup?.NotifyManualPlayToggle();
@@ -1231,6 +1235,12 @@ public sealed class PlayerActivity : Activity, IObserver<PlaybackState>
     {
         subtitleOverlay.RefreshDecorations(model?.Lookup);
         portraitList.RefreshDecorations();
+    }
+
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        NotificationPermission.OnResult(this, requestCode, permissions, grantResults);
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)

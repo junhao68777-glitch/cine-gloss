@@ -2,10 +2,12 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
-using AndroidX.Core.App;
-using CineGloss.App.Android.Home;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.Translation.Queue;
+using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Shell;
+using CineGloss.Presentation.Text;
+using CineGloss.Presentation.Threading;
 
 namespace CineGloss.App.Android.Translation;
 
@@ -13,25 +15,57 @@ namespace CineGloss.App.Android.Translation;
     ForegroundServiceType = ForegroundService.TypeDataSync)]
 public sealed class TranslationForegroundService : Service
 {
-    public const string ChannelId = "translation_progress";
-    public const int NotificationId = 4101;
+    public const string ChannelId = TranslationNotifications.ProgressChannelId;
+    public const int NotificationId = TranslationNotifications.ProgressNotificationId;
     public const string ExtraTitle = "translation_title";
 
+    private static TranslationForegroundService? running;
+
+    private TranslationQueue? queue;
+    private TranslationNotifications? notifications;
+    private IMediaItemRepository? mediaItems;
+    private IUiDispatcher? dispatcher;
+    private ReloadThrottle? throttle;
+    private bool destroyed;
+
     public override IBinder? OnBind(Intent? intent) => null;
+
+    public static void RefreshIfRunning()
+    {
+        if (running is { destroyed: false } service)
+            service.dispatcher?.Post(service.RefreshNotification);
+    }
 
     public override void OnCreate()
     {
         base.OnCreate();
-        EnsureChannel();
+        var services = MainApplication.Services;
+        queue = services.Get<TranslationQueue>();
+        notifications = services.Get<TranslationNotifications>();
+        mediaItems = services.Get<IMediaItemRepository>();
+        dispatcher = services.Get<IUiDispatcher>();
+        notifications.EnsureChannels();
+        throttle = new ReloadThrottle(services.Get<ITimerFactory>(), TimeSpan.FromSeconds(1), RefreshNotification);
+        queue.Changed += OnQueueChanged;
+        running = this;
     }
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        var title = intent?.GetStringExtra(ExtraTitle);
-        if (string.IsNullOrWhiteSpace(title))
-            title = "正在翻译字幕";
+        if (intent?.Action == TranslationNotifications.ActionStop)
+        {
+            var mediaId = intent.GetStringExtra(TranslationNotifications.ExtraMediaId);
+            var trackId = intent.GetStringExtra(TranslationNotifications.ExtraTrackId) ?? string.Empty;
+            if (!string.IsNullOrEmpty(mediaId))
+                queue?.Stop(new TranslationJobKey(mediaId, trackId));
+            RefreshNotification();
+            return StartCommandResult.NotSticky;
+        }
 
-        var notification = BuildNotification(title);
+        var notice = CurrentProgressNotice();
+        var notification = notice is not null
+            ? notifications!.BuildProgress(notice)
+            : notifications!.BuildFallbackProgress(intent?.GetStringExtra(ExtraTitle));
         try
         {
             StartForeground(NotificationId, notification, ForegroundService.TypeDataSync);
@@ -49,57 +83,57 @@ public sealed class TranslationForegroundService : Service
         if (OperatingSystem.IsAndroidVersionAtLeast(35))
             base.OnTimeout(startId, fgsType);
         MainApplication.Services.Get<IAppLog>().Write("translation.service", $"timeout type={(int)fgsType}");
-        StopAllAndSelf(startId);
+        MainApplication.Services.Get<TranslationResultNotifier>().StopForTimeLimit();
+        StopForeground(StopForegroundFlags.Remove);
+        StopSelf(startId);
     }
 
     public override void OnTaskRemoved(Intent? rootIntent)
     {
         MainApplication.Services.Get<IAppLog>().Write("translation.service", "task_removed");
-        StopAllAndSelf(startId: null);
+        queue?.StopAll();
+        StopForeground(StopForegroundFlags.Remove);
+        StopSelf();
         base.OnTaskRemoved(rootIntent);
     }
 
-    private void StopAllAndSelf(int? startId)
+    public override void OnDestroy()
     {
-        MainApplication.Services.Get<TranslationQueue>().StopAll();
-        StopForeground(StopForegroundFlags.Remove);
-        if (startId is { } id)
-            StopSelf(id);
-        else
-            StopSelf();
+        destroyed = true;
+        if (ReferenceEquals(running, this))
+            running = null;
+        if (queue is not null)
+            queue.Changed -= OnQueueChanged;
+        throttle?.Dispose();
+        throttle = null;
+        base.OnDestroy();
     }
 
-    private void EnsureChannel()
+    private void OnQueueChanged(object? sender, TranslationChanged e)
     {
-        if (GetSystemService(NotificationService) is not NotificationManager manager)
+        if (destroyed)
             return;
-        if (manager.GetNotificationChannel(ChannelId) is not null)
-            return;
-        using var channel = new NotificationChannel(ChannelId, "正在翻译", NotificationImportance.Low)
+        dispatcher?.Post(() =>
         {
-            Description = "翻译字幕时保持在后台运行"
-        };
-        channel.SetSound(null, null);
-        channel.EnableVibration(false);
-        channel.EnableLights(false);
-        manager.CreateNotificationChannel(channel);
+            if (!destroyed)
+                throttle?.Request();
+        });
     }
 
-    private Notification BuildNotification(string text)
+    private void RefreshNotification()
     {
-        using var openIntent = new Intent(this, typeof(MainActivity));
-        openIntent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
-        var pending = PendingIntent.GetActivity(this, 0, openIntent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        if (destroyed || notifications is null)
+            return;
+        if (CurrentProgressNotice() is { } notice)
+            notifications.UpdateProgress(notice);
+    }
 
-        using var builder = new NotificationCompat.Builder(this, ChannelId);
-        builder.SetSmallIcon(global::Android.Resource.Drawable.StatSysDownload)!
-            .SetContentTitle("CineGloss · 正在翻译")!
-            .SetContentText(text)!
-            .SetOngoing(true)!
-            .SetSilent(true)!
-            .SetOnlyAlertOnce(true)!
-            .SetForegroundServiceBehavior(NotificationCompat.ForegroundServiceImmediate)!
-            .SetContentIntent(pending);
-        return builder.Build()!;
+    private TranslationProgressNotice? CurrentProgressNotice()
+    {
+        if (queue is null || mediaItems is null)
+            return null;
+        return TranslationNotices.Progress(
+            queue.ActiveJobs,
+            job => VideoNameText.For(mediaItems.Find(job.MediaId), job.Title));
     }
 }
