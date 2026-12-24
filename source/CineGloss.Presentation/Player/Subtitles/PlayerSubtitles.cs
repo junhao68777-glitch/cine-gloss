@@ -562,8 +562,11 @@ public sealed partial class PlayerSubtitles : ObservableObject, IAsyncDisposable
 
         var active = Timeline.ActiveAt(clock.Now);
         int? activeCue = active.Count > 0 ? active[0].Index : null;
+        int? revealCue = activeCue ?? (CurrentListIndex is { } idx && idx >= 0 && idx < Timeline.Cues.Count
+            ? Timeline.Cues[idx].Index
+            : null);
         if (updateReveal && !IsDisplayOnly)
-            reveal?.OnCurrentCueChanged(activeCue, lastState?.IsPaused == true);
+            reveal?.OnCurrentCueChanged(revealCue, lastState?.IsPaused == true);
         var currentRevealed = IsDisplayOnly ? null : reveal?.RevealedCue;
 
         if (!force &&
