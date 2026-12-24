@@ -54,4 +54,22 @@ public sealed class WordHitAreasTests
         Assert.Null(WordHitAreas.Find(200, 15, areas));
         Assert.Null(WordHitAreas.Find(30, 31, areas));
     }
+
+    private static readonly CursorBox[] TwoLines = [new(0, 0, 40, 20), new(60, 0, 100, 20), new(0, 30, 50, 50)];
+
+    [Theory]
+    [InlineData(49, 10, 0)]     // gap split at its midpoint (50)
+    [InlineData(51, 10, 1)]
+    [InlineData(112, 10, 1)]    // 12 past the line end still hits
+    [InlineData(113, 10, null)]
+    [InlineData(20, -12, 0)]
+    [InlineData(20, -13, null)]
+    [InlineData(20, 24, 0)]     // between two lines: the nearer line wins
+    [InlineData(20, 27, 2)]
+    public void Touch_takes_nearest_word_on_nearest_line(double x, double y, int? expected) =>
+        Assert.Equal(expected, WordHitAreas.FindNearest(x, y, TwoLines, 12));
+
+    [Fact]
+    public void FindNearest_empty_returns_null() =>
+        Assert.Null(WordHitAreas.FindNearest(10, 10, [], 12));
 }

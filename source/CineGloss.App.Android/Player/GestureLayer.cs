@@ -5,6 +5,7 @@ using Android.OS;
 using Android.Views;
 using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Touch;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
@@ -24,6 +25,8 @@ internal sealed class GestureLayer : View
     private readonly Action<bool>? doubleTapSide;
     private readonly Func<bool>? swipeLevelsEnabled;
     private readonly Func<bool>? tryJump;
+    private readonly Func<float, float, WordRef?>? wordAt;
+    private readonly Action<WordRef, long>? onWordTap;
     private readonly PlayerGestureOptions options = new(0, 0);
     private readonly PlayerGestureClassifier classifier;
     private int pointer = -1;
@@ -33,10 +36,17 @@ internal sealed class GestureLayer : View
     private int volumeAtDown;
     private int maxVolume;
     private TimeSpan? seekOrigin;
+    private WordRef? downWord;
+    private float downWindowX;
+    private float downWindowY;
+    private long downTime;
+    private bool wordOnly;
+    private bool wordMovedTooFar;
 
     public GestureLayer(Activity activity, PlayerViewModel model, ITimerFactory timers, Action toggleControls,
         Action togglePlay, Action<TimeSpan?, TimeSpan> showSeek, Action<bool, double, bool> showLevel,
-        Action<bool>? doubleTapSide = null, Func<bool>? swipeLevelsEnabled = null, Func<bool>? tryJump = null) : base(activity)
+        Action<bool>? doubleTapSide = null, Func<bool>? swipeLevelsEnabled = null, Func<bool>? tryJump = null,
+        Func<float, float, WordRef?>? wordAt = null, Action<WordRef, long>? onWordTap = null) : base(activity)
     {
         this.activity = activity;
         this.model = model;
@@ -47,6 +57,8 @@ internal sealed class GestureLayer : View
         this.doubleTapSide = doubleTapSide;
         this.swipeLevelsEnabled = swipeLevelsEnabled;
         this.tryJump = tryJump;
+        this.wordAt = wordAt;
+        this.onWordTap = onWordTap;
         classifier = new PlayerGestureClassifier(options);
         audio = (AudioManager)activity.GetSystemService(Context.AudioService)!;
         timer = timers.Create(TimeSpan.FromMilliseconds(50), repeating: true);
@@ -71,11 +83,27 @@ internal sealed class GestureLayer : View
         {
             var x = motion.GetX() / density;
             var y = motion.GetY() / density;
-            if (x < options.EdgeXDp || x > Width / density - options.EdgeXDp ||
-                y < options.EdgeYDp || y > Height / density - options.EdgeYDp)
+            var loc = new int[2];
+            GetLocationInWindow(loc);
+            var winX = loc[0] + motion.GetX();
+            var winY = loc[1] + motion.GetY();
+            var hitWord = wordAt?.Invoke(winX, winY);
+            var inEdge = x < options.EdgeXDp || x > Width / density - options.EdgeXDp ||
+                y < options.EdgeYDp || y > Height / density - options.EdgeYDp;
+
+            if (inEdge && hitWord is null)
                 return false;
 
             pointer = motion.GetPointerId(0);
+            downWord = hitWord;
+            downWindowX = winX;
+            downWindowY = winY;
+            downTime = time;
+            wordMovedTooFar = false;
+            wordOnly = inEdge;
+            if (wordOnly)
+                return true;
+
             seekOrigin = null;
             brightnessAtDown = ReadBrightness();
             volumeAtDown = audio.GetStreamVolume(global::Android.Media.Stream.Music);
@@ -97,15 +125,40 @@ internal sealed class GestureLayer : View
 
         var px = motion.GetX(index) / density;
         var py = motion.GetY(index) / density;
+        var moveLoc = new int[2];
+        GetLocationInWindow(moveLoc);
+        var curWinX = moveLoc[0] + motion.GetX(index);
+        var curWinY = moveLoc[1] + motion.GetY(index);
+        var dxDp = (curWinX - downWindowX) / density;
+        var dyDp = (curWinY - downWindowY) / density;
+        if (dxDp * dxDp + dyDp * dyDp > options.DirectionLockDp * options.DirectionLockDp)
+            wordMovedTooFar = true;
+
         switch (motion.ActionMasked)
         {
             case MotionEventActions.Move:
-                Apply(classifier.Move(px, py, time));
+                if (!wordOnly)
+                    Apply(classifier.Move(px, py, time));
                 break;
             case MotionEventActions.Up:
-                Apply(classifier.Up(px, py, time));
-                pointer = -1;
-                lastUp = time;
+                if (downWord is { } word && !wordMovedTooFar && time - downTime < options.HoldMs)
+                {
+                    Cancel();
+                    onWordTap?.Invoke(word, time);
+                }
+                else if (wordOnly)
+                {
+                    downWord = null;
+                    wordOnly = false;
+                    pointer = -1;
+                }
+                else
+                {
+                    Apply(classifier.Up(px, py, time));
+                    pointer = -1;
+                    downWord = null;
+                    lastUp = time;
+                }
                 break;
         }
         return true;
@@ -215,6 +268,9 @@ internal sealed class GestureLayer : View
     {
         Apply(classifier.Cancel());
         pointer = -1;
+        downWord = null;
+        wordOnly = false;
+        wordMovedTooFar = false;
         lastUp = null;
         timer.Stop();
         showSeek(null, TimeSpan.Zero);

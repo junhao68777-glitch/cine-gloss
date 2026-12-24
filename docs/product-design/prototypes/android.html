@@ -83,7 +83,8 @@ svg.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stro
 .w.ky{text-decoration:underline;text-decoration-color:#ff9f43;text-decoration-thickness:2.5px;text-underline-offset:6px}
 .w.cet{text-decoration:underline;text-decoration-color:#4fb3ff;text-decoration-thickness:2.5px;text-underline-offset:6px}
 .hintline{font-size:13px;color:var(--faint)}
-.prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--sub)}
+.prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--sub);height:40px}
+.prog .ib{width:44px;height:40px;margin-left:-4px}
 .track{position:relative;flex:1;height:32px;touch-action:none;cursor:pointer}
 .track i{position:absolute;left:0;right:0;top:14px;height:4px;border-radius:4px;background:rgba(255,255,255,.22)}
 .track u{position:absolute;left:0;top:14px;height:4px;border-radius:4px;background:#fff}
@@ -442,13 +443,13 @@ pier:['pier','pɪr','','n. 码头；桥墩','停船的码头'],mentioned:['menti
 cracked:['crack','kræk','cet','v. 破裂|n. 裂缝','有裂纹的','cracked → crack（词形还原）'],fragile:['fragile','ˈfrædʒl','ky','adj. 易碎的；脆弱的','容易碎的'],certain:['certain','ˈsɜːrtn','','adj. 确定的；某个','有把握的'],horn:['horn','hɔːrn','','n. 号角；喇叭；角','船上的雾号'],beyond:['beyond','bɪˈjɑːnd','','prep. 在……那边；超出','在礁石的另一侧'],
 reef:['reef','riːf','','n. 礁；礁石','船容易触礁的地方'],beam:['beam','biːm','ky','n. 光束；横梁|v. 微笑','灯塔的光束'],marlow:['Marlow','','none','','马洛（人名）']};
 
-const S={scene:'play',dev:'phone',land:false,dbl:'sent',tap:'cur',onvid:false,
+const S={scene:'play',dev:'phone',land:false,dbl:'sent',tap:'cur',onvid:true,
  t:742,play:true,mode:'en',rev:-1,ctl:true,ctlT:0,card:null,resume:false,panel:null,menu:null,loop:false,speed:1,tr:'done',pct:100,lock:false,bright:.8,vol:.5,follow:true,first:'empty',tab:'home',
  sub:'ok',open:'no',ai:true,opt:null,
- font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0};
+ font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:''};
 const O={size:['原文字号','中',['小','中','大','特大']],zsize:['译文字号','中',['小','中','大','特大']],off:['字幕离底部的距离','标准',['标准','较高','更高']],
  dbl:['双击画面左右两侧','上一句 / 下一句',['上一句 / 下一句','后退 / 前进 10 秒']],seen:['播到多少算看完','最后 3%',['最后 3%','最后 5%','最后 10%']],zhm:['原文模式下的译文','模糊遮挡',['模糊遮挡','按需显示']],strip:['句子条位置','跟随控制栏',['跟随控制栏','常驻']]};
-const SW={slide:true,onvid:false,strip:true,ky:true,cet:true,pause:true};
+const SW={slide:true,onvid:true,strip:true,ky:true,cet:true,pause:true};
 const hasSub=()=>S.open==='no'&&['ok','zh','ass'].includes(S.sub);
 const DUR=2890;
 const size=()=>+S.vw?[+S.vw,+S.vh]:S.dev==='phone'?(S.land?[888,400]:[400,888]):(S.land?[1280,800]:[800,1280]);
@@ -518,7 +519,7 @@ function fit(){
 const title='最后的守灯人',ep='第 1 季 第 3 集 · 熄灯之夜';
 const trText=()=>S.sub==='zh'?'无需翻译':S.tr==='done'?'<span class="dot ok"></span>已翻译':S.tr==='run'?`<span class="dot run"></span>翻译中 ${S.pct}%`:'<span class="dot"></span>翻译 · '+S.pct+'%';
 const modeSeg=()=>`<div class="seg ${S.sub==='zh'?'dis':''}">${[['en','原文'],['bi','双语'],['zh','译文']].map(([v,l])=>`<button data-mode="${v}" class="${(S.sub==='zh'?'en':S.mode)===v?'on':''}">${l}</button>`).join('')}</div>`;
-const progress=()=>`<div class="prog num"><span id="tc"></span><div class="track" id="track"><i></i><u></u><s></s></div><span id="tl"></span></div><div class="sent" id="sent"></div>`;
+const progress=()=>`<div class="prog num"><span id="tc"></span><div class="track" id="track"><i></i><u></u><s></s></div><span id="tl"></span>${S.dev==='tablet'?'':`<button class="ib" data-a="rot" title="${S.land?'退出全屏':'全屏'}">${ic(S.land?'unfull':'full',20)}</button>`}</div><div class="sent" id="sent"></div>`;
 const overlays=()=>`<div class="flash" id="flash"></div><div class="level" id="lvB" style="left:24px"><i></i>${ic('sun',20)}</div><div class="level" id="lvV" style="right:24px"><i></i>${ic('vol',20)}</div>`;
 const opening=()=>S.open==='no'?'':`<div class="opening"><span class="spin">${ic('refresh',34)}</span>${S.open==='slow'?'服务器响应较慢，还在等待…':'正在打开…'}</div>`;
 const pic=()=>S.open==='no'?ART:'';
@@ -534,14 +535,14 @@ function drawPlay(){
     const tab=S.dev==='tablet',tight=S.panel&&!tab; // 手机横屏打开面板后控制栏变窄：去掉显示模式和列表按钮
     s.innerHTML=`<div class="stage hold" id="stage" style="${S.panel?`right:${tab?400:360}px`:''}"><div class="pic" style="${tab||S.panel?'':'width:auto;height:100%'}">${pic()}</div>${opening()}<div class="shade t"></div><div class="shade b"></div>
      <div class="subs" id="subs"></div>
-     <div class="ptop ctl"><button class="ib" data-a="exit">${ic('back')}</button><div class="ti"><b>${title}</b><span>${ep}</span></div><button class="ib" data-a="rot" title="退出全屏">${ic('unfull')}</button></div>
+     <div class="ptop ctl"><button class="ib" data-a="exit">${ic('back')}</button><div class="ti"><b>${title}</b><span>${ep}</span></div></div>
      <div class="card-ctl ctl low">${progress()}<div class="row3"><div class="row">${tight?'':modeSeg()}<button class="ib" data-menu="track">${ic('cc')}</button><button class="txt num" data-menu="speed">${S.speed.toFixed(1)}×</button></div><div class="row"><button class="ib needs" data-a="prev">${solid(PREV,24)}</button><button class="ib play" data-a="play" id="pp"></button><button class="ib needs" data-a="next">${solid(NEXT,24)}</button></div><div class="row end"><button class="ib needs ${S.loop?'on':''}" data-a="loop">${ic('loop')}</button>${trBtn()}${tight?'':`<button class="ib" data-a="list">${ic('list')}</button>`}</div></div></div>
      ${overlays()}</div><div class="toast" id="toast"></div><div id="over"></div>`;
   }else{
     s.innerHTML=`<div class="port"><div class="status"><span>9:41</span><span>100%</span></div>
      <div class="vid"><div class="stage hold" id="stage"><div class="pic">${pic()}</div>${opening()}<div class="shade t"></div>
       <div class="subs" id="subs"></div>
-      <div class="ptop ctl"><button class="ib" data-a="exit">${ic('back')}</button><div class="ti"><b>${title}</b><span>${ep}</span></div><button class="ib" data-a="rot" title="全屏">${ic('full')}</button></div>${overlays()}</div></div>
+      <div class="ptop ctl"><button class="ib" data-a="exit">${ic('back')}</button><div class="ti"><b>${title}</b><span>${ep}</span></div></div>${overlays()}</div></div>
      <div class="under">${progress()}<div class="row">${modeSeg()}<span class="sp"></span><button class="ib" data-menu="track">${ic('cc')}</button><button class="txt num" data-menu="speed">${S.speed.toFixed(1)}×</button></div></div>
      <div class="list" id="list"></div>
      <button class="back2cur" id="b2c" data-a="follow">回到当前句</button>
@@ -589,7 +590,7 @@ function tick(force){
   const key=[c?.i,n.i,S.mode,S.rev,S.pct,S.tr,S.tap,S.onvid,S.sub,S.open,S.sub==='ok'||S.ctl].join();
   if(force||key!==last){last=key;drawSubs(c);drawList(c);if(S.panel==='list'&&!S.card&&!S.menu)drawOver();if(S.card)mark()}
   const st=$('#stage');if(!st)return;
-  if(S.land){st.classList.toggle('hidectl',!S.ctl);if(!S.card)$('#subs').style.bottom=(S.ctl?142:S.dev==='tablet'?48:22)+'px'}
+  if(S.land){st.classList.toggle('hidectl',!S.ctl);if(!S.card)$('#subs').style.bottom=(S.ctl?150:S.dev==='tablet'?48:22)+'px'}
   else{st.classList.toggle('hidectl',!S.ctl);$('#subs').style.bottom='8px'}
   $('#pp').innerHTML=solid(S.play?PAUSE:PLAY,S.land?32:28);const tp=$('#tp');if(tp)tp.innerHTML=trText();
   const p=S.t/DUR*100;const op=S.open!=='no';$('#tc').textContent=op?'--:--':fmt(S.t);$('#tl').textContent=op?'--:--':'-'+fmt(DUR-S.t);
@@ -880,7 +881,7 @@ function groupBody(g){
   const row=(a,b,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><em>${b}</em></div>`,sec=h=>`<div class="seth">${h}</div>`,opt=(k,c)=>`<div><span>${O[k][0]}${c?`<small>${c}</small>`:''}</span><button class="val" data-opt="${k}">${O[k][1]}${ic('down',16)}</button></div>`,sw=(k,a,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><button class="sw ${SW[k]?'on':''}" data-sw="${k}" aria-label="${a}"></button></div>`;
   if(g==='gen')return `<div class="setg">${row('减少动画','跟随系统','系统设置里移除了动画时自动打开；焦点描边保留')}</div>`;
   if(g==='play')return `<div class="setg">${opt('dbl','双击中间始终是播放 / 暂停')}${sw('slide','用滑动调亮度和音量','亮度只影响播放页，退出后恢复系统亮度')}${opt('seen')}</div>`;
-  if(g==='sub')return `<div class="setg">${opt('size','横屏字幕和竖屏字幕列表一起变')}${opt('zsize')}${opt('off','只对横屏有效')}${sw('onvid','竖屏时画面上也显示字幕','列表里的当前句已经用大字显示')}${S.ai?opt('zhm','点模糊的译文变清楚'):''}${sw('strip','显示句子条','在进度条下方按句显示前后约 1 分钟的字幕，点一下跳到该句')}${opt('strip','“常驻”只对横屏有效')}</div>`;
+  if(g==='sub')return `<div class="setg">${opt('size','横屏字幕和竖屏字幕列表一起变')}${opt('zsize')}${opt('off','只对横屏有效')}${sw('onvid','竖屏时画面上也显示字幕','只显示原文，译文在下面的列表里')}${S.ai?opt('zhm','点模糊的译文变清楚'):''}${sw('strip','显示句子条','在进度条下方按句显示前后约 1 分钟的字幕，点一下跳到该句')}${opt('strip','“常驻”只对横屏有效')}</div>`;
   if(g==='dict')return `<div class="setg">${sw('ky','标出考研词汇（橙色下划线）')}${sw('cet','标出六级词汇（蓝色下划线）')}${sw('pause','查词时自动暂停')}</div>`;
   if(g==='ai')return `<div class="setg">${row('接口','DeepSeek','api.deepseek.com')}${row('API Key','已配置','加密保存在这台设备上，卸载后清除')}${row('模型','deepseek-chat')}${row('只在 Wi-Fi 下翻译','关','打开后，使用移动数据时翻译会暂停')}</div>`;
   if(g==='lib'){const s=S.st==='off'?'off':S.st==='expired'?'exp':'ok';
@@ -935,7 +936,7 @@ function render(){
 const ACT={
  closeopt(){S.opt=null;drawSet()},resub(){S.sub='load';render();setTimeout(()=>{if(S.sub==='load'){S.sub='ok';render()}},1800)},
  play(){S.play=!S.play;wake()},prev(){if(!hasSub())return toast('没有可用的字幕');step(-1);wake()},next(){if(!hasSub())return toast('没有可用的字幕');step(1);wake()},loop(){if(!hasSub())return toast('没有可用的字幕');S.loop=!S.loop;drawPlay();toast(S.loop?'单句循环：开':'单句循环：关')},
- rot(){S.land=!S.land;S.card=S.panel=S.menu=null;wake();render()},exit(){S.scene='home';if(S.dev==='phone')S.land=false;S.panel=S.menu=S.card=null;render()},
+ rot(){S.land=!S.land;S.card=S.panel=S.menu=null;wake();render()},exit(){if(S.land&&S.dev==='phone'&&S.open==='no'){ACT.rot();return}S.scene='home';if(S.dev==='phone')S.land=false;S.panel=S.menu=S.card=null;render()},
  list(){S.panel='list';S.ctl=false;drawPlay()},tr(){S.panel='tr';if(S.land)S.ctl=false;S.land?drawPlay():drawOver()},
  closepanel(){S.panel=null;drawPlay()},closemenu(){S.menu=null;drawOver()},closecard(){closeCard()},
  reveal(){const c=near();S.rev=S.rev===c.i?-1:c.i},follow(){S.follow=true;$('#b2c').classList.remove('on');follow()},
@@ -978,6 +979,7 @@ document.addEventListener('click',e=>{
 location.hash.slice(1).split('&').forEach(p=>{const [k,v]=p.split('=');if(v!==undefined&&k in S)S[k]=v==='true'?true:v==='false'?false:decodeURIComponent(v)});
 if(SHOT)document.body.classList.add('shot');
 addEventListener('resize',fit);wake();render();
+if(SHOT&&S.word){const w=$$('.w').find(e=>e.dataset.w.toLowerCase()===S.word.toLowerCase());if(w)lookup(w)}
 </script>
 </body>
 </html>

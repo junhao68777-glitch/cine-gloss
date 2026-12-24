@@ -77,6 +77,9 @@ public sealed record PlaybackSettings
     public int WatchedThresholdPercent { get; init; } = 3;
     public DoubleTapSides DoubleTapSides { get; init; } = DoubleTapSides.Cue;
     public bool SwipeAdjustsLevels { get; init; } = true;
+
+    /// <summary>Android tablets: whether the landscape subtitle panel was left open.</summary>
+    public bool KeepSidePanelOpen { get; init; }
     public string AudioDevice { get; init; } = "auto";
     public bool AudioPassthrough { get; init; }
 
@@ -93,7 +96,7 @@ public sealed record SubtitleSettings
     public SubtitleTextSize OriginalSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleTextSize TranslationSize { get; init; } = SubtitleTextSize.Medium;
     public SubtitleBottomOffset BottomOffset { get; init; } = SubtitleBottomOffset.Standard;
-    public bool ShowOnPortraitVideo { get; init; }
+    public bool ShowOnPortraitVideo { get; init; } = true;
     public bool ShowTranslationOnManualPause { get; init; }
     public OriginalModeTranslation OriginalModeTranslation { get; init; } = OriginalModeTranslation.Blur;
     public bool ShowCueStrip { get; init; } = true;

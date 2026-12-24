@@ -49,6 +49,7 @@ internal sealed class PlaybackProgress : LinearLayout
     private readonly TextView time;
     private readonly TextView remaining;
     private readonly SeekBar seek;
+    private PlaybackIconButton? fullScreen;
     private bool dragging;
     private bool opening;
 
@@ -91,9 +92,22 @@ internal sealed class PlaybackProgress : LinearLayout
         AddView(remaining);
     }
 
+    public void AddFullScreenButton(int icon, string label, Action click)
+    {
+        fullScreen = new PlaybackIconButton(Context!, 40, 20);
+        fullScreen.SetIcon(icon, label);
+        fullScreen.Click += (_, _) => click();
+        AddView(fullScreen, new LayoutParams(Dimens.Dp(Context!, 44), Dimens.Dp(Context!, 40)) { LeftMargin = Dimens.Dp(Context!, 6) });
+    }
+
     public void SetOpening(bool value)
     {
         opening = value;
+        if (fullScreen is not null)
+        {
+            fullScreen.Enabled = !value;
+            fullScreen.Alpha = value ? 0.35f : 1f;
+        }
         if (opening)
         {
             time.Text = "--:--";

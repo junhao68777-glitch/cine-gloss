@@ -112,6 +112,9 @@ public static class Dimens
     public static int Dp(Context context, float value) =>
         (int)MathF.Round(TypedValue.ApplyDimension(ComplexUnitType.Dip, value, context.Resources!.DisplayMetrics));
 
+    public static float DpF(Context context, float value) =>
+        TypedValue.ApplyDimension(ComplexUnitType.Dip, value, context.Resources!.DisplayMetrics);
+
     public static int Sp(Context context, float value) =>
         (int)MathF.Round(TypedValue.ApplyDimension(ComplexUnitType.Sp, value, context.Resources!.DisplayMetrics));
 }

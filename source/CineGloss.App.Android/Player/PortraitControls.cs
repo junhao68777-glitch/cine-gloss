@@ -25,14 +25,17 @@ internal sealed class PortraitControls : LinearLayout
 
     public FrameLayout SubtitleArea { get; }
 
-    public PortraitControls(Context context, PlayerActivity activity, PlayerViewModel model, string title, string? episode) : base(context)
+    public PortraitControls(Context context, PlayerActivity activity, PlayerViewModel model, string title, string? episode,
+        bool fullScreenButton) : base(context)
     {
         Orientation = Orientation.Vertical;
         SetBackgroundColor(Palette.Background);
         var under = new LinearLayout(context) { Orientation = Orientation.Vertical };
         under.SetPadding(Dimens.Dp(context, 16), Dimens.Dp(context, 2), Dimens.Dp(context, 16), Dimens.Dp(context, 8));
         progress = new PlaybackProgress(context, model, activity.ShowControls, activity.TryJump);
-        under.AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 32)));
+        if (fullScreenButton)
+            progress.AddFullScreenButton(Resource.Drawable.ic_full, "全屏", activity.ToggleFullScreen);
+        under.AddView(progress, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 40)));
         cueStrip = new CueStripView(context, model, activity.TryJump, activity.ShowControls);
         under.AddView(cueStrip, new LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, 24)));
 

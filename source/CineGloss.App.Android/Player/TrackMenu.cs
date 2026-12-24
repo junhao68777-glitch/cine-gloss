@@ -229,6 +229,26 @@ internal sealed class TrackMenu
             parent.AddView(MakeHeader("字幕", null));
             parent.AddView(MakeEmpty("没有可用的字幕"));
         }
+
+        if (subs.CanUseOriginalAssStyle && subs.SelectedTrack is { Track.IsExternal: false })
+        {
+            var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+            row.SetGravity(GravityFlags.CenterVertical);
+            row.SetPadding(Dp(12), Dp(10), Dp(12), Dp(6));
+            var label = ControlHelpers.Text(context, "ASS 字幕样式", TextRole.Body);
+            label.SetTextColor(Palette.SecondaryText);
+            row.AddView(label, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+            var seg = new SegmentedControl(context);
+            seg.SetOptions(["学习", "原样"], subs.IsOriginalAssStyle ? 1 : 0);
+            seg.SelectionChanged += (_, index) =>
+            {
+                var wantOriginal = index == 1;
+                if (subs.IsOriginalAssStyle != wantOriginal)
+                    model.ToggleOriginalAssStyle();
+            };
+            row.AddView(seg, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
+            parent.AddView(row);
+        }
     }
 
     private static string FormatDetail(SubtitleTrackItem item) =>

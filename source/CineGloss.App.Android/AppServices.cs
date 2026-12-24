@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content;
 using Build = Android.OS.Build;
+using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.Player;
 using CineGloss.App.Android.Playback;
 using CineGloss.App.Android.Secrets;
@@ -59,6 +60,11 @@ internal sealed class AppServices : IDisposable
                 return log;
 #endif
             })
+            .AddSingleton(services => new AndroidLexicon(
+                global::Android.App.Application.Context,
+                Path.Combine(paths.Root, "Lexicon"),
+                services.GetRequiredService<IUiDispatcher>(),
+                services.GetRequiredService<IAppLog>()))
             .AddSingleton(services => new PlayerHost(global::Android.App.Application.Context,
                 services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(),
                 services.GetRequiredService<IAppLog>(), services.GetRequiredService<IWatchHistoryRepository>(),
@@ -66,7 +72,8 @@ internal sealed class AppServices : IDisposable
                 services.GetRequiredService<IPlaybackReporter>(),
                 services.GetRequiredService<ISubtitleSourceFactory>(),
                 services.GetRequiredService<SubtitleLoader>(),
-                services.GetRequiredService<ISubtitleChoiceRepository>()))
+                services.GetRequiredService<ISubtitleChoiceRepository>(),
+                services.GetRequiredService<AndroidLexicon>()))
 #if CINEGLOSS_SELFTEST
             .AddSingleton(services => new SelfTest.BypassSubtitleCache(
                 new SqliteSubtitleTrackCache(services.GetRequiredService<SqliteDatabase>())))
@@ -251,6 +258,12 @@ internal sealed class AppServices : IDisposable
             var cts = new CancellationTokenSource();
             playerScriptCts = cts;
             _ = SelfTest.PlayerScript.RunNavAsync(Get<PlayerHost>(), Get<IUiDispatcher>(), log, cts.Token);
+        }
+        else if (playerScript == "lookup")
+        {
+            var cts = new CancellationTokenSource();
+            playerScriptCts = cts;
+            _ = SelfTest.PlayerScript.RunLookupAsync(Get<PlayerHost>(), Get<IUiDispatcher>(), log, cts.Token);
         }
     }
 #endif

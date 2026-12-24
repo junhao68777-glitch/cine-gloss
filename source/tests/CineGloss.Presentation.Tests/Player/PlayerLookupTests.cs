@@ -398,6 +398,71 @@ public sealed class PlayerLookupTests
         Assert.Equal([ExamMark.None, ExamMark.Cet6, ExamMark.Cet6, ExamMark.None], result.Marks);
     }
 
+    [Fact]
+    public void Reference_line_answers_between_cues()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+
+        lookup.OnReferenceLineChanged(Line0);
+        lookup.OnLinesChanged([]);
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.NotNull(lookup.Card);
+
+        lookup.OnLinesChanged([]);
+        Assert.NotNull(lookup.Card);
+
+        lookup.OnReferenceLineChanged(Line1);
+        Assert.Null(lookup.Card);
+    }
+
+    [Fact]
+    public void Reference_line_change_keeps_card_of_visible_cue()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        lookup.OnReferenceLineChanged(Line1);
+        Assert.NotNull(lookup.Card);
+    }
+
+    [Fact]
+    public void Reference_line_on_new_track_drops_cached_analysis()
+    {
+        var (lookup, _, _, _) = Create();
+        using var _ = lookup;
+
+        lookup.OnReferenceLineChanged(Line0, "a");
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.Equal("look", lookup.Card?.Headword);
+
+        lookup.OnReferenceLineChanged(Present(0, "The throne"), "b");
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.Equal("throne", lookup.Card?.Headword);
+    }
+
+    [Fact]
+    public void Lexicon_arriving_later_enables_lookup()
+    {
+        var engine = new FakePlaybackEngine();
+        var timers = new ManualTimerFactory();
+        using var lookup = new PlayerLookup(null, new MemorySettings(), engine, timers, lexiconPending: true);
+        lookup.OnLinesChanged([Line0]);
+
+        Assert.Equal(LexiconAvailability.Preparing, lookup.Availability);
+        Assert.False(lookup.OpenAt(new WordRef(0, 1)));
+
+        var marksChanged = 0;
+        lookup.MarksChanged += (_, _) => marksChanged++;
+        lookup.SetLexicon(new StoreLexicon(LexiconFixture.Create()));
+
+        Assert.Equal(LexiconAvailability.Ready, lookup.Availability);
+        Assert.Equal(1, marksChanged);
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.NotNull(lookup.Card);
+    }
+
     private sealed class CountingLexicon(ILexicon inner) : ILexicon
     {
         public int AnalyzeCalls { get; private set; }

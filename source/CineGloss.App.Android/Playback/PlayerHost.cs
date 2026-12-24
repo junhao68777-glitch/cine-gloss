@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Android.Content;
+using CineGloss.App.Android.Lexicon;
 using CineGloss.Core.Abstractions;
 using CineGloss.Core.MediaServers;
 using CineGloss.Core.Subtitles;
@@ -7,6 +8,7 @@ using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Presentation.Playback;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using CineGloss.Presentation.Threading;
 
@@ -14,9 +16,11 @@ namespace CineGloss.App.Android.Playback;
 
 internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITimerFactory timers, IAppLog log,
     IWatchHistoryRepository history, ISettingsStore settings, IClock clock, IPlaybackReporter reporter,
-    ISubtitleSourceFactory subtitleSources, SubtitleLoader subtitleLoader, ISubtitleChoiceRepository subtitleChoices)
+    ISubtitleSourceFactory subtitleSources, SubtitleLoader subtitleLoader, ISubtitleChoiceRepository subtitleChoices,
+    AndroidLexicon lexicon)
 {
     private EventHandler<ServerNotice>? noticeHandler;
+    private EventHandler? lexiconHandler;
     private CancellationTokenSource? openCts;
     private CancellationTokenSource? originCts;
 
@@ -43,8 +47,16 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
             var watch = Stopwatch.StartNew();
             var subtitles = new PlayerSubtitles(session, subtitleSource, subtitleLoader, engine, dispatcher, log,
                 subtitleChoices, settings, timers, () => watch.Elapsed);
+            var lookup = new PlayerLookup(lexicon.Lexicon, settings, engine, timers,
+                lexiconPending: lexicon.State == LexiconState.Preparing);
             var retry = ping is null ? null : new SubtitleAutoRetry(subtitles, ping, timers);
-            var viewModel = new PlayerViewModel(session, engine, dispatcher, timers, tracker, subtitles, reconnect: reconnect);
+            var viewModel = new PlayerViewModel(session, engine, dispatcher, timers, tracker, subtitles, lookup, reconnect: reconnect);
+            lexiconHandler = (_, _) =>
+            {
+                if (Current == viewModel && lexicon.State != LexiconState.Preparing)
+                    lookup.SetLexicon(lexicon.Lexicon, lexicon.UnavailableText);
+            };
+            lexicon.Changed += lexiconHandler;
             if (remote is not null)
             {
                 noticeHandler = (_, notice) =>
@@ -156,6 +168,11 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         {
             reporter.Notice -= noticeHandler;
             noticeHandler = null;
+        }
+        if (lexiconHandler is not null)
+        {
+            lexicon.Changed -= lexiconHandler;
+            lexiconHandler = null;
         }
         Current = null;
         Engine = null;

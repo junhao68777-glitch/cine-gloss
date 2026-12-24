@@ -19,7 +19,7 @@ internal sealed class SubtitleSettingsSection : FrameLayout
             index => settings.Update(s => s with { Subtitle = s.Subtitle with { OriginalSize = (SubtitleTextSize)index } }));
         group.AddChoiceRow("字幕离底部的距离", "只对横屏有效", Offsets, (int)current.BottomOffset,
             index => settings.Update(s => s with { Subtitle = s.Subtitle with { BottomOffset = (SubtitleBottomOffset)index } }));
-        group.AddToggleRow("竖屏时画面上也显示字幕", "列表里的当前句已经用大字显示", current.ShowOnPortraitVideo,
+        group.AddToggleRow("竖屏时画面上也显示字幕", "只显示原文，译文在下面的列表里", current.ShowOnPortraitVideo,
             value => settings.Update(s => s with { Subtitle = s.Subtitle with { ShowOnPortraitVideo = value } }));
         group.AddToggleRow("显示句子条", "在进度条下方按句显示前后约 1 分钟的字幕，点一下跳到该句", current.ShowCueStrip,
             value => settings.Update(s => s with { Subtitle = s.Subtitle with { ShowCueStrip = value } }));

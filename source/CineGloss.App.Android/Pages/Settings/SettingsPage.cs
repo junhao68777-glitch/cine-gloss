@@ -81,6 +81,7 @@ internal sealed class SettingsPage : FrameLayout
             var groups = new SettingsGroup(context, Dimens.Space16);
             AddGroup(groups, "play", "播放", "双击、滑动手势、播到多少算看完", Resource.Drawable.ic_film);
             AddGroup(groups, "sub", "字幕", "字号、竖屏字幕、句子条", Resource.Drawable.ic_cc);
+            AddGroup(groups, "dict", "查词", "考研和六级标记、自动暂停", Resource.Drawable.ic_book);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
             AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
@@ -102,6 +103,7 @@ internal sealed class SettingsPage : FrameLayout
         {
             "play" => "播放",
             "sub" => "字幕",
+            "dict" => "查词",
             "media" => "媒体库",
             _ => "关于"
         };
@@ -131,6 +133,7 @@ internal sealed class SettingsPage : FrameLayout
             {
                 "play" => new PlaybackSettingsSection(context, services.Get<ISettingsStore>()),
                 "sub" => new SubtitleSettingsSection(context, services.Get<ISettingsStore>()),
+                "dict" => new LookupSettingsSection(context, services.Get<ISettingsStore>()),
                 "media" => new MediaSettingsSection(context, services.Get<MediaServerListViewModel>(), services.Get<ISettingsStore>(), connect, ShowDisconnect),
                 _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
             },

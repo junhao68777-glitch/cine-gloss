@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-23，v1.7（将第 6 节拆至 architecture-android-subtitles.md；更新 A2a 已实现的打开流程、时间起点、单句循环与不可跳转保护）。
+更新：2026-12-24，v1.9（补入播放页强制方向的判断）。
 
 安卓宿主已实现应用骨架。播放、触屏输入、字幕和 Android Keystore 的规则将在后续里程碑实现。技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -88,7 +88,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 - ExoPlayer 只能在创建它的线程上访问，统一用主线程；其他线程的调用经 `IUiDispatcher` 转过去。
 - 服务器影片用 `DefaultHttpDataSource`，认证信息取 `IVideoSource.HttpHeaders` 放进请求头，不放进 URL。
 - 释放播放器前先移除监听器。试做中没有移除，重新打开视频时回调到已释放的对象而闪退。
-- 默认音轨：先选第一条英语音轨（语言标记 `en` 或 `eng`），没有英语时选标了“默认”的第一条，再没有就选第一条。规则放在 Core，只做计算并写测试。Media3 默认按系统语言挑音轨，中文系统上会选中国语配音，所以打开后用这条规则算出音轨，再用 `TrackSelectionOverride` 显式选中；用户手动换轨后不再自动改。
+- 默认音轨：音频轨先按 `Format.Id` 末尾数字稳定排成文件顺序（`MediaTrackOrder.AudioInFileOrder`；任一音频轨无数字时保持原顺序），自动选择和音轨菜单共用该顺序。规则先选第一条英语音轨（语言标记 `en` 或 `eng`），没有英语时选标了“默认”的第一条，再没有就选第一条。规则放在 Core，只做计算并写测试。Media3 默认按系统语言挑音轨，中文系统上会选中国语配音，所以打开后用这条规则算出音轨，再用 `TrackSelectionOverride` 显式选中；用户手动换轨后不再自动改。
 - 打开影片时先建好 `PlayerHost` 的会话并进入播放页，再等引擎准备好（UX-AND-46）。准备期间离开播放页就取消打开并释放播放器。首次打开完成前，引擎不报告 `IsBuffering` 和 `StreamFailed`：`ServerReconnectMonitor` 把持续 5 秒的缓冲当成断线，否则服务器响应慢时会误入重连流程。
 - **不能跳转的文件**：没有 `Cues` 的 MKV，Media3 报告为不可跳转，任何跳转都会回到 0（1.11.1 的 `ProgressiveMediaPeriod`）。引擎用 `IsCurrentMediaItemSeekable` 判断，不可跳转时忽略跳转和循环（UX-AND-51）。
 - 单句循环（`SetLoop`）：在循环终点登记 ExoPlayer 的 `PlayerMessage`（`SetPosition`，不在送达后删除），送达时跳回起点。换循环区间、取消循环和释放播放器时先取消旧的消息；断线重连会重新设置媒体项，之后要重新登记。循环终点等于片尾时收不到消息，改在播放结束时跳回起点。位置计时器每 250 ms 一次，精度不够，不用它判断终点。
@@ -99,6 +99,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 - **画面比例**：`SurfaceView` 的大小由视频宽高比和容器算出，居中留黑边。直接铺满时，Media3 和 libmpv `embed` 会把画面拉伸到屏幕比例。
 - **播放器不跟着页面销毁**：播放器由比 Activity 活得久的对象持有；播放页自行处理方向和屏幕尺寸变化，不让系统重建页面。试做中日志显示 K70 解锁时页面重建、视频重新打开，解锁后的短闪很可能由此而来，按本条实现后复测。
 - **画面交接**：`Surface` 销毁的回调返回前，播放器必须已经放开它；重新创建后再接上，位置不变。若用 libmpv，顺序是 `vo=null`、`force-window=no`、`wid=0`，最后删除 JNI 全局引用。
+- **强制方向**：全屏按钮和返回的规则在 `PlayerOrientationPolicy`，只有手机强制转屏。平板不强制：小米平板 5 在自动旋转打开、没有竖起来时，把请求竖屏的页面显示成横屏中间的小窗；安卓 16 起系统对大屏忽略转屏请求。手机何时恢复跟随旋转由 `DeviceTiltDetector` 按重力判断：立起约 35° 以上并稳定半秒才算。它读未校准的加速度计，并忽略完全不变的读数，因为小米平板会给请求竖屏的应用发固定的“竖直”假数据，`OrientationEventListener` 也随之出错。
 - 锁屏、切到后台、来电和耳机断开时暂停（AND-04）；试做没有处理，锁屏后会继续出声。
 
 ## 6. 字幕与查词
@@ -107,7 +108,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 ## 7. 打包
 
-- `dict.db` 约 52.6 MB，占试做 APK（75 MB）的大部分。SQLite 不能直接打开 APK 里的文件，首次启动时复制到应用私有目录，版本变化时替换，所以安装后占两份空间。随包的是 gzip 压缩后的文件（约 21 MB），首次启动时在后台解压到临时文件，校验长度和 SHA-256 后改名；词典内容变化时按同样步骤替换。解压完成前点词提示“词典正在准备”。空间不足或校验失败时查词不可用，其余功能不受影响。CI 的安卓任务同样要先生成 `dict.db`。
+- `dict.db` 约 52.6 MB（压缩后 `dict.bin` 约 21.4 MB，扩展名用 `.bin` 且列入 `AndroidStoreUncompressedFileExtensions` 避免打包工具二次处理），由 `New-DictAsset.ps1` 生成连同 `dict.info`（长度与小写 SHA-256）。首次启动由 `AndroidLexicon` 在后台线程运行 `PackedLexiconInstaller` 解压到 `<数据目录>/Lexicon/dict-<前8位哈希>.db`：检查最终文件（在且长度正确即跳过）→ 删旧版本和 `*.part` → 校验空间（需解压后大小加 16 MB）→ 边解压边算 SHA-256 写入 `.part` → 校验长度与哈希、`Flush(true)` 后改名 → 用 `SqliteLexiconStore.TryOpen` 打开并预热。失败或取消删 `.part`，本次不再重试。准备期间点词提示“词典正在准备”，空间不足提示“存储空间不足，查词不可用”，其余失败提示“词典解压失败，查词不可用”；就绪后主线程通过 `PlayerLookup.SetLexicon` 刷新当前句下划线。CI 的安卓任务先生成 `dict.db` 和 `dict.bin`。
 - 签名：`New-SigningKey.ps1` 将发布用密钥库（PKCS12，别名 `cinegloss`）和口令文件放在仓库外的工具目录。工程在设置了 `CINEGLOSS_ANDROID_KEYSTORE` 和 `CINEGLOSS_ANDROID_KEYPASS_FILE` 时启用发布签名，口令用 `file:` 前缀传给 MSBuild。本机由 `Use-AndroidToolchain.ps1` 在文件存在时设好这两个变量。CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`）还原到 `$RUNNER_TEMP`，用完删除。缺少签名配置时使用调试密钥。本机、CI 和发布的 APK 使用同一发布密钥才能覆盖安装并保留数据。A0 装的调试签名包要先卸载一次。
 - 家用服务器多为 HTTP 地址，需要允许明文 HTTP。
 - 字体：只随包 Inter；中文用系统字体（小米上是 MiSans），不随包思源黑体，安装包因此少约 10 MB。原型里两种并排对照过，看不出明显区别。用 `Typeface.CustomFallbackBuilder` 以 Inter 为主字体、系统 `sans-serif` 为后备。
@@ -137,6 +138,5 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 
 | 项 | 什么时候定 |
 | --- | --- |
-| 首发是否有 ASS 原样模式（[architecture-android-subtitles.md](architecture-android-subtitles.md)） | A2b 重测 libass 之后 |
 | 本机文件怎么读取（AND-06：系统文件选择器返回的是 URI，不是路径；共享的扫描和字幕读取器按路径工作）、后台翻译怎么保活（AND-05） | 本机文件在 A4 开头，后台翻译在 A3 开头 |
 | WebDAV（两端共用） | 单独立项 |

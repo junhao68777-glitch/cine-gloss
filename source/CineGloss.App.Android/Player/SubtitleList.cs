@@ -9,25 +9,38 @@ using AndroidX.RecyclerView.Widget;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Input;
 using CineGloss.Presentation.Player;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
+using CineGloss.Presentation.Player.Touch;
 using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Player;
 
-internal sealed class PortraitSubtitleList : FrameLayout
+internal sealed class SubtitleList : FrameLayout
 {
     private readonly RecyclerView recycler;
     private readonly LinearLayoutManager layoutManager;
     private readonly CueAdapter adapter;
     private readonly PillButton backToCurrent;
+    private readonly bool panelMode;
     private IReadOnlyList<SubtitleListItem> items = [];
     private int currentIndex = -1;
     private SubtitleTextSize textSize = SubtitleTextSize.Medium;
     private bool following = true;
+    private bool sheetPinned;
+    private WordTapPending? pendingTap;
 
-    public PortraitSubtitleList(Context context, PlayerViewModel model, Func<bool> tryJump) : base(context)
+    public SubtitleList(
+        Context context,
+        PlayerViewModel model,
+        Func<bool> tryJump,
+        Func<PlayerLookup?>? getLookup = null,
+        Action<WordRef, long>? onWordTap = null,
+        bool panelMode = false) : base(context)
     {
+        this.panelMode = panelMode;
         layoutManager = new LinearLayoutManager(context);
         recycler = new RecyclerView(context)
         {
@@ -38,14 +51,20 @@ internal sealed class PortraitSubtitleList : FrameLayout
         recycler.SetClipToPadding(false);
         recycler.SetPadding(0, Dp(8), 0, Dp(260));
         recycler.AddOnScrollListener(new DragListener(this));
-        adapter = new CueAdapter(context, cueIndex =>
-        {
-            if (tryJump())
+        adapter = new CueAdapter(
+            context,
+            cueIndex =>
             {
-                model.JumpToCue(cueIndex);
-                FollowCurrent(animate: true);
-            }
-        });
+                if (tryJump())
+                {
+                    model.JumpToCue(cueIndex);
+                    FollowCurrent(animate: true);
+                }
+            },
+            getLookup,
+            onWordTap,
+            this,
+            panelMode);
         recycler.SetAdapter(adapter);
         AddView(recycler, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
@@ -63,6 +82,48 @@ internal sealed class PortraitSubtitleList : FrameLayout
         {
             BottomMargin = Dp(12)
         });
+    }
+
+    public WordTextView? CurrentWordView =>
+        !panelMode && currentIndex >= 0 && recycler.FindViewHolderForAdapterPosition(currentIndex) is RowHolder holder &&
+        holder.Original.Visibility == ViewStates.Visible && holder.Original.CueIndex is not null
+            ? holder.Original
+            : null;
+
+    public int CurrentRowHeightPx =>
+        currentIndex >= 0 && recycler.FindViewHolderForAdapterPosition(currentIndex) is RowHolder holder
+            ? holder.Root.Height
+            : 0;
+
+    public void EnsureCurrentVisibleAbove(int sheetHeightPx)
+    {
+        if (sheetHeightPx <= 0)
+        {
+            RestoreScrollOffset();
+            return;
+        }
+        if (currentIndex < 0 || recycler.FindViewHolderForAdapterPosition(currentIndex) is not RowHolder holder)
+            return;
+        var listLoc = new int[2];
+        recycler.GetLocationInWindow(listLoc);
+        var visibleBottom = listLoc[1] + Height - sheetHeightPx;
+        var rowLoc = new int[2];
+        holder.Root.GetLocationInWindow(rowLoc);
+        var rowBottom = rowLoc[1] + holder.Root.Height;
+        if (rowBottom > visibleBottom)
+        {
+            sheetPinned = true;
+            layoutManager.ScrollToPositionWithOffset(currentIndex, Dp(8));
+        }
+    }
+
+    public void RestoreScrollOffset()
+    {
+        if (!sheetPinned)
+            return;
+        sheetPinned = false;
+        if (following && currentIndex >= 0 && currentIndex < items.Count)
+            ScrollToCurrent(animate: true);
     }
 
     public void Update(IReadOnlyList<SubtitleListItem> nextItems, int? nextCurrent, SubtitleTextSize nextSize, bool visible)
@@ -97,6 +158,19 @@ internal sealed class PortraitSubtitleList : FrameLayout
         }
     }
 
+    public void RefreshDecorations()
+    {
+        if (panelMode)
+            return;
+        if (currentIndex < 0 || recycler.FindViewHolderForAdapterPosition(currentIndex) is not RowHolder holder)
+            return;
+        if (currentIndex >= items.Count)
+            return;
+        var lookup = adapter.GetLookup?.Invoke();
+        var line = items[currentIndex].Line;
+        holder.Original.SetDecorations(lookup?.ForLine(line)?.Marks, lookup?.Card?.Span);
+    }
+
     public void FollowCurrent(bool animate)
     {
         following = true;
@@ -107,6 +181,7 @@ internal sealed class PortraitSubtitleList : FrameLayout
 
     private void OnUserDrag()
     {
+        pendingTap = null;
         if (!following)
             return;
         following = false;
@@ -132,7 +207,9 @@ internal sealed class PortraitSubtitleList : FrameLayout
 
     private int Dp(float value) => Dimens.Dp(Context!, value);
 
-    private sealed class DragListener(PortraitSubtitleList owner) : RecyclerView.OnScrollListener
+    private readonly record struct WordTapPending(WordRef Word, float WindowX, float WindowY, long TimeMs);
+
+    private sealed class DragListener(SubtitleList owner) : RecyclerView.OnScrollListener
     {
         public override void OnScrollStateChanged(RecyclerView recyclerView, int newState)
         {
@@ -152,14 +229,32 @@ internal sealed class PortraitSubtitleList : FrameLayout
             Math.Clamp(base.CalculateTimeForScrolling(dx), 120, 220);
     }
 
-    private sealed class CueAdapter(Context context, Action<int> jumpToCue) : RecyclerView.Adapter
+    internal sealed class RowHolder(View root, TextView time, WordTextView original, TextView translation, TextView status)
+        : RecyclerView.ViewHolder(root)
+    {
+        public View Root { get; } = root;
+        public TextView Time { get; } = time;
+        public WordTextView Original { get; } = original;
+        public TextView Translation { get; } = translation;
+        public TextView Status { get; } = status;
+    }
+
+    private sealed class CueAdapter(
+        Context context,
+        Action<int> jumpToCue,
+        Func<PlayerLookup?>? getLookup,
+        Action<WordRef, long>? onWordTap,
+        SubtitleList owner,
+        bool panelMode) : RecyclerView.Adapter
     {
         private static readonly Color DimTranslation = Color.Argb(168, 255, 233, 168);
+        private static readonly PlayerGestureOptions GestureOptions = new(0, 0);
 
         private IReadOnlyList<SubtitleListItem> items = [];
         private int currentIndex = -1;
         private SubtitleTextSize textSize = SubtitleTextSize.Medium;
 
+        public Func<PlayerLookup?>? GetLookup => getLookup;
         public override int ItemCount => items.Count;
 
         public void Reset(IReadOnlyList<SubtitleListItem> nextItems, int nextCurrent, SubtitleTextSize nextSize)
@@ -182,6 +277,8 @@ internal sealed class PortraitSubtitleList : FrameLayout
         public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
         {
             var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+            row.SetClipChildren(false);
+            row.SetClipToPadding(false);
             var lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
             {
                 LeftMargin = Dp(8),
@@ -195,7 +292,9 @@ internal sealed class PortraitSubtitleList : FrameLayout
             row.AddView(ts, new LinearLayout.LayoutParams(Dp(40), ViewGroup.LayoutParams.WrapContent));
 
             var column = new LinearLayout(context) { Orientation = Orientation.Vertical };
-            var original = new TextView(context);
+            column.SetClipChildren(false);
+            column.SetClipToPadding(false);
+            var original = new WordTextView(context) { Outlined = false };
             original.SetIncludeFontPadding(false);
             var translation = new TextView(context);
             translation.SetIncludeFontPadding(false);
@@ -222,9 +321,11 @@ internal sealed class PortraitSubtitleList : FrameLayout
             var row = (RowHolder)holder;
             var item = items[position];
             var isCurrent = position == currentIndex;
-            var (origSp, transSp) = isCurrent
-                ? SubtitleSizes.ListCurrent(textSize)
-                : SubtitleSizes.ListOther(textSize);
+            var (origSp, transSp) = panelMode
+                ? (15f, 14f)
+                : isCurrent
+                    ? SubtitleSizes.ListCurrent(textSize)
+                    : SubtitleSizes.ListOther(textSize);
 
             row.Time.Text = item.StartText;
 
@@ -233,9 +334,13 @@ internal sealed class PortraitSubtitleList : FrameLayout
                 row.Root.Background = ControlHelpers.Shape(context, Palette.AccentSoft, 14);
                 row.Root.Clickable = false;
                 row.Root.SetOnClickListener(null);
+                row.Root.SetOnTouchListener(!panelMode && onWordTap is not null
+                    ? new WordTouchListener(owner, row.Original, onWordTap, Dp(12), context.Resources?.DisplayMetrics?.Density ?? 1)
+                    : null);
             }
             else
             {
+                row.Root.SetOnTouchListener(null);
                 var press = new StateListDrawable();
                 press.AddState([global::Android.Resource.Attribute.StatePressed],
                     ControlHelpers.Shape(context, Palette.Fill, 14));
@@ -253,23 +358,34 @@ internal sealed class PortraitSubtitleList : FrameLayout
                 TextStyles.ApplyFont(row.Original, origSp, isCurrent ? 600 : 400);
                 row.Original.SetTextColor(isCurrent ? Palette.White : Palette.SecondaryText);
                 row.Original.SetLineSpacing(0, isCurrent ? 1.35f : 1.25f);
-                if (line.ShowFallbackTag)
+                if (!panelMode && isCurrent && line.Words is { Count: > 0 })
                 {
-                    var builder = new SpannableStringBuilder(origText);
-                    var start = builder.Length();
-                    builder.Append("  未翻译，显示原文");
-                    builder.SetSpan(new ForegroundColorSpan(Palette.FaintText), start, builder.Length(), SpanTypes.ExclusiveExclusive);
-                    builder.SetSpan(new RelativeSizeSpan(0.65f), start, builder.Length(), SpanTypes.ExclusiveExclusive);
-                    row.Original.SetText(builder, TextView.BufferType.Spannable);
+                    row.Original.SetLine(line);
+                    var lookup = getLookup?.Invoke();
+                    row.Original.SetDecorations(lookup?.ForLine(line)?.Marks, lookup?.Card?.Span);
                 }
                 else
                 {
-                    row.Original.Text = origText;
+                    row.Original.SetDecorations(null, null);
+                    if (line.ShowFallbackTag)
+                    {
+                        var builder = new SpannableStringBuilder(origText);
+                        var start = builder.Length();
+                        builder.Append("  未翻译，显示原文");
+                        builder.SetSpan(new ForegroundColorSpan(Palette.FaintText), start, builder.Length(), SpanTypes.ExclusiveExclusive);
+                        builder.SetSpan(new RelativeSizeSpan(0.65f), start, builder.Length(), SpanTypes.ExclusiveExclusive);
+                        row.Original.SetText(builder, TextView.BufferType.Spannable);
+                    }
+                    else
+                    {
+                        row.Original.Text = origText;
+                    }
                 }
             }
             else
             {
                 row.Original.Visibility = ViewStates.Gone;
+                row.Original.SetDecorations(null, null);
             }
 
             if (!string.IsNullOrEmpty(line.Translation))
@@ -299,14 +415,64 @@ internal sealed class PortraitSubtitleList : FrameLayout
 
         private int Dp(float value) => Dimens.Dp(context, value);
 
-        private sealed class RowHolder(View root, TextView time, TextView original, TextView translation, TextView status)
-            : RecyclerView.ViewHolder(root)
+        private sealed class WordTouchListener(
+            SubtitleList owner,
+            WordTextView wordView,
+            Action<WordRef, long> onWordTap,
+            float tolerancePx,
+            float density) : Java.Lang.Object, IOnTouchListener
         {
-            public View Root { get; } = root;
-            public TextView Time { get; } = time;
-            public TextView Original { get; } = original;
-            public TextView Translation { get; } = translation;
-            public TextView Status { get; } = status;
+            public bool OnTouch(View? v, MotionEvent? e)
+            {
+                if (v is null || e is null)
+                    return false;
+
+                var loc = new int[2];
+                v.GetLocationInWindow(loc);
+                var winX = loc[0] + e.GetX();
+                var winY = loc[1] + e.GetY();
+
+                switch (e.ActionMasked)
+                {
+                    case MotionEventActions.Down:
+                        if (!wordView.IsShown || wordView.CueIndex is not { } cueIndex)
+                        {
+                            owner.pendingTap = null;
+                            return false;
+                        }
+                        var boxes = wordView.WordBoxesInWindow();
+                        if (WordHitAreas.FindNearest(winX, winY, boxes, tolerancePx) is not { } wordIndex)
+                        {
+                            owner.pendingTap = null;
+                            return true;
+                        }
+                        owner.pendingTap = new WordTapPending(new WordRef(cueIndex, wordIndex), winX, winY, e.EventTime);
+                        return true;
+                    case MotionEventActions.Move:
+                        if (owner.pendingTap is { } moved)
+                        {
+                            var dx = (winX - moved.WindowX) / density;
+                            var dy = (winY - moved.WindowY) / density;
+                            if (dx * dx + dy * dy > GestureOptions.DirectionLockDp * GestureOptions.DirectionLockDp)
+                                owner.pendingTap = null;
+                        }
+                        return true;
+                    case MotionEventActions.Up:
+                        if (owner.pendingTap is { } tap && e.EventTime - tap.TimeMs < GestureOptions.HoldMs)
+                        {
+                            var dx = (winX - tap.WindowX) / density;
+                            var dy = (winY - tap.WindowY) / density;
+                            if (dx * dx + dy * dy <= GestureOptions.DirectionLockDp * GestureOptions.DirectionLockDp)
+                                onWordTap(tap.Word, e.EventTime);
+                        }
+                        owner.pendingTap = null;
+                        return true;
+                    case MotionEventActions.Cancel:
+                        owner.pendingTap = null;
+                        return false;
+                }
+                return false;
+            }
         }
 
         private sealed class ClickListener(Action action) : Java.Lang.Object, IOnClickListener

@@ -10,6 +10,8 @@
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.bin</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
   <PropertyGroup Condition="'$(CINEGLOSS_ANDROID_KEYSTORE)' != '' and '$(CINEGLOSS_ANDROID_KEYPASS_FILE)' != ''">
     <AndroidKeyStore>true</AndroidKeyStore>
@@ -24,17 +26,27 @@
   <ItemGroup>
     <AndroidEnvironment Include="Environment.txt" />
     <AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />
+    <AndroidMavenLibrary Include="io.github.peerless2012:ass-media" Version="0.6.0-rc01" Bind="false" />
+    <AndroidMavenLibrary Include="io.github.peerless2012:ass-kt" Version="0.6.0-rc01" Bind="false" />
+    <AndroidJavaSource Include="Playback\Ass\AssBridge.java" />
     <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
+    <AndroidAsset Include="$(DepsDir)dict\android\dict.bin" Link="Assets\dict\dict.bin" />
+    <AndroidAsset Include="$(DepsDir)dict\android\dict.info" Link="Assets\dict\dict.info" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
     <AndroidResource Include="Resources\drawable\ic_*.xml" />
     <AndroidResource Include="..\CineGloss.App.Windows\Assets\AppIcon.png" Link="Resources\drawable-nodpi\app_icon.png" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <PackageReference Include="Xamarin.AndroidX.Core" />
-    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" />
-    <PackageReference Include="Xamarin.AndroidX.RecyclerView" />
-    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="Xamarin.AndroidX.Core" Version="1.19.1" />
+    <PackageReference Include="Xamarin.AndroidX.Annotation" Version="1.11.0" />
+    <PackageReference Include="Xamarin.AndroidX.Annotation.Experimental" Version="1.6.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.Ui" Version="1.11.1" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.Effect" Version="1.11.1" />
+    <PackageReference Include="Xamarin.Kotlin.StdLib" Version="2.4.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.RecyclerView" Version="1.4.0.6" />
+    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" Version="1.2.0.3" />
     <ProjectReference Include="..\CineGloss.Core\CineGloss.Core.csproj" />
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
@@ -46,5 +58,9 @@
   <Target Name="CheckAndroidInterFont" BeforeTargets="PrepareForBuild"
           Condition="!Exists('$(DepsDir)inter\extracted\InterVariable.ttf')">
     <Error Text="Fonts missing; run scripts/Get-Deps.ps1 -Purpose runtime." />
+  </Target>
+  <Target Name="CheckAndroidDictAsset" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('$(DepsDir)dict\android\dict.bin') or !Exists('$(DepsDir)dict\android\dict.info')">
+    <Error Text="Dictionary asset missing; run scripts/Build-Dict.ps1 and scripts/android/New-DictAsset.ps1." />
   </Target>
 </Project>

@@ -1,12 +1,10 @@
 using Android.Content;
-using Android.Graphics;
-using Android.Text;
-using Android.Text.Style;
 using Android.Views;
 using Android.Widget;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Presentation.Player.Lookup;
 using CineGloss.Presentation.Player.Subtitles;
 using Orientation = Android.Widget.Orientation;
 
@@ -15,6 +13,7 @@ namespace CineGloss.App.Android.Player;
 internal sealed class SubtitleOverlay : LinearLayout
 {
     private readonly bool tablet;
+    private readonly List<(SubtitleLine Line, WordTextView View)> wordEntries = [];
     private IReadOnlyList<SubtitleLine> lastLines = [];
     private bool lastLandscape;
     private bool lastShowPortrait;
@@ -26,25 +25,45 @@ internal sealed class SubtitleOverlay : LinearLayout
         this.tablet = tablet;
         Orientation = Orientation.Vertical;
         SetGravity(GravityFlags.CenterHorizontal | GravityFlags.Bottom);
+        SetClipChildren(false);
+        SetClipToPadding(false);
         Clickable = false;
         Focusable = false;
         ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants;
         Visibility = ViewStates.Gone;
     }
 
+    public IEnumerable<WordTextView> WordViews => wordEntries.Select(entry => entry.View);
+
     protected override void OnSizeChanged(int width, int height, int oldWidth, int oldHeight)
     {
         base.OnSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0)
-            lastMaxWidth = (int)MathF.Round(width * 0.82f);
+        if (width <= 0 || width == oldWidth)
+            return;
+        // After a rotation Update runs before the new layout, so its lines still wrap at the old width.
+        Post(() =>
+        {
+            var maxWidth = (int)MathF.Round(Width * 0.82f);
+            if (maxWidth <= 0 || maxWidth == lastMaxWidth)
+                return;
+            lastMaxWidth = maxWidth;
+            for (var i = 0; i < ChildCount; i++)
+            {
+                if (GetChildAt(i) is not ViewGroup block)
+                    continue;
+                for (var j = 0; j < block.ChildCount; j++)
+                    (block.GetChildAt(j) as TextView)?.SetMaxWidth(maxWidth);
+            }
+        });
     }
 
-    public void Update(IReadOnlyList<SubtitleLine> lines, SubtitleSettings settings, bool landscape, bool opening)
+    public void Update(IReadOnlyList<SubtitleLine> lines, SubtitleSettings settings, bool landscape, bool opening, PlayerLookup? lookup)
     {
         if (opening || lines.Count == 0 || (!landscape && !settings.ShowOnPortraitVideo))
         {
             Visibility = ViewStates.Gone;
             lastLines = [];
+            wordEntries.Clear();
             return;
         }
 
@@ -56,7 +75,10 @@ internal sealed class SubtitleOverlay : LinearLayout
             lastShowPortrait == settings.ShowOnPortraitVideo &&
             lastSize == settings.OriginalSize &&
             lastMaxWidth == maxWidth)
+        {
+            RefreshDecorations(lookup);
             return;
+        }
 
         lastLines = lines;
         lastLandscape = landscape;
@@ -65,6 +87,7 @@ internal sealed class SubtitleOverlay : LinearLayout
         lastMaxWidth = maxWidth;
 
         RemoveAllViews();
+        wordEntries.Clear();
         var (origSp, transSp) = landscape
             ? SubtitleSizes.Landscape(tablet, settings.OriginalSize)
             : (tablet ? 26f : 15f, tablet ? 21f : 13f);
@@ -74,12 +97,14 @@ internal sealed class SubtitleOverlay : LinearLayout
             var line = lines[i];
             var block = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
             block.SetGravity(GravityFlags.CenterHorizontal);
+            block.SetClipChildren(false);
+            block.SetClipToPadding(false);
 
-            if (line.Words is { Count: > 0 } words)
+            if (line.Words is { Count: > 0 })
             {
-                var raw = string.Concat(words.Select(w => w.Text));
-                var text = new OutlinedTextView(Context!)
+                var text = new WordTextView(Context!)
                 {
+                    Outlined = true,
                     Gravity = GravityFlags.CenterHorizontal
                 };
                 text.SetIncludeFontPadding(false);
@@ -88,20 +113,9 @@ internal sealed class SubtitleOverlay : LinearLayout
                 text.SetLineSpacing(0, 1.25f);
                 if (maxWidth > 0)
                     text.SetMaxWidth(maxWidth);
-
-                if (line.ShowFallbackTag)
-                {
-                    var builder = new SpannableStringBuilder(raw);
-                    var tagStart = builder.Length();
-                    builder.Append("  未翻译，显示原文");
-                    builder.SetSpan(new ForegroundColorSpan(Palette.FaintText), tagStart, builder.Length(), SpanTypes.ExclusiveExclusive);
-                    builder.SetSpan(new RelativeSizeSpan(0.6f), tagStart, builder.Length(), SpanTypes.ExclusiveExclusive);
-                    text.SetText(builder, TextView.BufferType.Spannable);
-                }
-                else
-                {
-                    text.Text = raw;
-                }
+                text.SetLine(line);
+                text.SetDecorations(lookup?.ForLine(line)?.Marks, lookup?.Card?.Span);
+                wordEntries.Add((line, text));
                 block.AddView(text, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent));
             }
 
@@ -109,8 +123,9 @@ internal sealed class SubtitleOverlay : LinearLayout
             {
                 if (!string.IsNullOrEmpty(line.Translation))
                 {
-                    var tr = new OutlinedTextView(Context!)
+                    var tr = new WordTextView(Context!)
                     {
+                        Outlined = true,
                         Text = line.Translation,
                         Gravity = GravityFlags.CenterHorizontal
                     };
@@ -127,8 +142,9 @@ internal sealed class SubtitleOverlay : LinearLayout
                 }
                 else if (landscape && !string.IsNullOrEmpty(line.StatusText))
                 {
-                    var status = new OutlinedTextView(Context!)
+                    var status = new WordTextView(Context!)
                     {
+                        Outlined = true,
                         Text = line.StatusText,
                         Gravity = GravityFlags.CenterHorizontal
                     };
@@ -152,6 +168,13 @@ internal sealed class SubtitleOverlay : LinearLayout
                 });
             }
         }
+    }
+
+    public void RefreshDecorations(PlayerLookup? lookup)
+    {
+        var span = lookup?.Card?.Span;
+        foreach (var (line, view) in wordEntries)
+            view.SetDecorations(lookup?.ForLine(line)?.Marks, span);
     }
 
     public void MoveToBottomMargin(int bottomPx, bool animate)

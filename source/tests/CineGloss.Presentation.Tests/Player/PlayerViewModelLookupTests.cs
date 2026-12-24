@@ -31,7 +31,7 @@ public sealed class PlayerViewModelLookupTests
     }
 
     private static async Task<(PlayerViewModel Vm, PlayerLookup Lookup, FakePlaybackEngine Engine, Action<TimeSpan> Advance)>
-        CreateAsync(ILexicon? lexicon, bool autoPause = true)
+        CreateAsync(ILexicon? lexicon, bool autoPause = true, bool lexiconPending = false)
     {
         var elapsed = TimeSpan.Zero;
         var engine = new FakePlaybackEngine();
@@ -53,7 +53,7 @@ public sealed class PlayerViewModelLookupTests
         var subtitleDispatcher = new QueuedDispatcher();
         var subs = new PlayerSubtitles(session, source, new SubtitleLoader(new MemorySubtitleCache(), log),
             engine, subtitleDispatcher, log, new MemorySubtitleChoices(), settings, timers, () => elapsed);
-        var lookup = new PlayerLookup(lexicon, settings, engine, timers);
+        var lookup = new PlayerLookup(lexicon, settings, engine, timers, lexiconPending: lexiconPending);
         var vm = new PlayerViewModel(session, engine, new ImmediateDispatcher(), timers, null, subs, lookup);
         subs.Start();
         await WaitUntilAsync(() =>
@@ -189,6 +189,32 @@ public sealed class PlayerViewModelLookupTests
         lookup.PointerAt(word);
         advance(TimeSpan.FromMilliseconds(200));
         Assert.Equal("throne", lookup.Card?.Headword);
+    }
+
+    [Fact]
+    public async Task Preparing_dictionary_shows_no_toast()
+    {
+        var (vm, lookup, engine, _) = await CreateAsync(lexicon: null, lexiconPending: true);
+        await using var _ = vm;
+
+        engine.Push(PlaybackState.Initial with { IsLoaded = true, IsPaused = false, Position = TimeSpan.FromSeconds(2.5), Speed = 1 });
+        Assert.Equal(LexiconAvailability.Preparing, lookup.Availability);
+        Assert.Null(vm.Toast);
+    }
+
+    [Fact]
+    public async Task Reference_cue_reaches_lookup_only_when_enabled()
+    {
+        var (vm, lookup, engine, _) = await CreateAsync(new StoreLexicon(LexiconFixture.Create()));
+        await using var _ = vm;
+
+        // Between cue 0 (2-4s) and cue 1 (5-7s): CurrentLines is empty, reference cue is cue 0.
+        engine.Push(PlaybackState.Initial with { IsLoaded = true, IsPaused = true, Position = TimeSpan.FromSeconds(4.5), Speed = 1 });
+        Assert.False(lookup.OpenAt(new WordRef(0, 1)));
+
+        vm.LookupIncludesReferenceCue = true;
+        Assert.True(lookup.OpenAt(new WordRef(0, 1)));
+        Assert.Equal("look", lookup.Card?.Headword);
     }
 
     private sealed class QueuedDispatcher : IUiDispatcher

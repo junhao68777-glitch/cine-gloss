@@ -36,6 +36,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     private double? speedBeforeHold;
     private bool menuOpen;
     private bool missingDictionaryNotified;
+    private bool lookupIncludesReferenceCue;
     private bool disposed;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PositionText)), NotifyPropertyChangedFor(nameof(RemainingText))]
@@ -90,6 +91,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
     public string Title => session.Title;
     public PlayerSubtitles? Subtitles => subtitles;
     public PlayerLookup? Lookup => lookup;
+    public bool LookupIncludesReferenceCue
+    {
+        get => lookupIncludesReferenceCue;
+        set
+        {
+            if (lookupIncludesReferenceCue == value)
+                return;
+            lookupIncludesReferenceCue = value;
+            UpdateLookupReferenceLine();
+        }
+    }
     public bool HasCues => subtitles?.HasCues == true;
     public string PositionText => TimeText.Format(Position);
     public string DurationText => TimeText.Format(Duration);
@@ -395,17 +407,46 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
 
     private void OnSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(PlayerSubtitles.CurrentLines) || subtitles is null)
+        if (subtitles is null)
             return;
+
+        if (e.PropertyName is nameof(PlayerSubtitles.CurrentListIndex) or nameof(PlayerSubtitles.ListItems) or
+            nameof(PlayerSubtitles.IsOriginalAssStyle) or nameof(PlayerSubtitles.IsDisplayOnly))
+        {
+            UpdateLookupReferenceLine();
+            if (e.PropertyName != nameof(PlayerSubtitles.IsDisplayOnly))
+                return;
+        }
+        else if (e.PropertyName != nameof(PlayerSubtitles.CurrentLines))
+        {
+            return;
+        }
 
         var lines = subtitles.CurrentLines;
         lookup?.OnLinesChanged(subtitles.IsDisplayOnly ? [] : lines, subtitles.SelectedTrack?.Track.Id);
-        if (!missingDictionaryNotified && lookup is { IsAvailable: false } &&
+        if (!missingDictionaryNotified && lookup is { Availability: LexiconAvailability.Missing } &&
             lines.Any(static line => line.Words is { Count: > 0 }))
         {
             missingDictionaryNotified = true;
-            ShowToast("没有找到词典文件，查词不可用");
+            ShowToast(string.IsNullOrEmpty(lookup.UnavailableText) ? "没有找到词典文件，查词不可用" : lookup.UnavailableText);
         }
+    }
+
+    private void UpdateLookupReferenceLine()
+    {
+        if (lookup is null || subtitles is null)
+            return;
+
+        SubtitleLine? line = null;
+        if (lookupIncludesReferenceCue &&
+            !subtitles.IsDisplayOnly &&
+            !subtitles.IsOriginalAssStyle &&
+            subtitles.CurrentListIndex is { } index &&
+            index >= 0 && index < subtitles.ListItems.Count)
+        {
+            line = subtitles.ListItems[index].Line;
+        }
+        lookup.OnReferenceLineChanged(line, subtitles.SelectedTrack?.Track.Id);
     }
 
     public async ValueTask DisposeAsync()
