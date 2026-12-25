@@ -403,7 +403,7 @@ void Restore(PageState state);   // 在第一次 Reload 之前调用
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（141b29e）：解决方案和安卓两种包 0 警告；NavigationStackTests、PageStateTests 共 10 项通过；设备上的行为留到 T07。位置记录集中在新增的 Ui/Controls/ScrollTracker.cs
 
 ### 实施步骤
 
@@ -445,14 +445,14 @@ void Restore(PageState state);   // 在第一次 Reload 之前调用
 
 ### 实施步骤
 
-- [ ] **步骤 1：接线**。照 Windows 注册 `CacheSettingsViewModel`。删除成功后调用 `TranslationStatusCache.Clear()`。
-- [ ] **步骤 2：`CacheSection`**。
+- [x] **步骤 1：接线**。照 Windows 注册 `CacheSettingsViewModel`。删除成功后调用 `TranslationStatusCache.Clear()`。
+- [x] **步骤 2：`CacheSection`**。
   - 设置组放在“媒体库”和“关于”之间，图标 `ic_db`，说明“翻译过的视频，删除译文”。上面是总数，下面每行片名、“字幕轨 · 状态”和“删除缓存”；没有缓存时只写“还没有翻译过的视频”。
   - 读列表、准备删除和删除都在后台线程，同一时间只做一件；翻译进行中时最多每秒刷新一次。
   - 确认框标题“删除翻译缓存？”，按 `Paragraphs` 分段；`GlossaryCheckboxText` 不为空时下面是一行开关，默认关；按钮“取消”“删除”。确认框内容超过屏幕时可滚动。
   - 点“删除”后按钮显示进行中，两个按钮都不可再点，返回键不关闭。成功提示“已删除”；返回的错误原样提示，列表不变。期间离开设置页时删除照常完成，不再碰已释放的界面。
-- [ ] **步骤 3：减少动画**。`Motion.Enabled` 为假时：首页不启动轮换；字幕列表直接跳到当前句；两处闪烁不启动，圆点保持不透明；`SkeletonBlock` 的光带不动。从系统设置回到应用后按新值生效。
-- [ ] **步骤 4：检查并提交**：解决方案和安卓两种包编译 0 警告；`CacheSettingsViewModelTests` 通过。
+- [x] **步骤 3：减少动画**。`Motion.Enabled` 为假时：首页不启动轮换；字幕列表直接跳到当前句；两处闪烁不启动，圆点保持不透明；`SkeletonBlock` 的光带不动。从系统设置回到应用后按新值生效。
+- [x] **步骤 4：检查并提交**：解决方案和安卓两种包编译 0 警告；`CacheSettingsViewModelTests` 通过。
 
 ## T07：集成检查与文档登记
 

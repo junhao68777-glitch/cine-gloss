@@ -79,6 +79,14 @@ internal sealed class TranslationTasksBadge : LinearLayout
     private void StartBlink()
     {
         blinking = true;
+        if (!Motion.Enabled)
+        {
+            blink?.Cancel();
+            blink?.Dispose();
+            blink = null;
+            dot.Alpha = 1f;
+            return;
+        }
         if (blink is { IsRunning: true })
             return;
         blink = ObjectAnimator.OfFloat(dot, "alpha", 1f, 0.3f)!;

@@ -337,6 +337,11 @@ public sealed class MainActivity : Activity
                 host.Navigate(new PageRequest(PageKey.Settings));
                 host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "about"));
                 break;
+            case "settings-cache":
+                host.Navigate(new PageRequest(PageKey.Settings));
+                host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection,
+                    "cache", showToast: host.ShowToast));
+                break;
             case "detail-parity":
                 if (WatchHistorySeed.Show(MainApplication.Services.Get<ILibraryRepository>()) is { } show)
                     host.Navigate(new PageRequest(PageKey.Detail, show.Id));

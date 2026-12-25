@@ -169,6 +169,16 @@ internal sealed class AppServices : IDisposable
                 return cache;
             })
             .AddTransient<TranslationSettingsViewModel>()
+            .AddTransient(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                return new CacheSettingsViewModel(
+                    services.GetRequiredService<ITranslationCacheMaintenance>(),
+                    (key, sourceHash) => queue.TrackStatus(key, sourceHash, null),
+                    queue.StopAndWaitAsync,
+                    queue.Forget,
+                    services.GetRequiredService<IAppLog>());
+            })
             .AddSingleton(services => new AddedSubtitles(
                 services.GetRequiredService<SqliteDatabase>(),
                 Path.Combine(paths.Root, "subtitles"),

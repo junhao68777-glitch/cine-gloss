@@ -182,7 +182,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
 
     private void StartHeroTimer()
     {
-        if (model.Hero.Count > 1 && !selectedHeroManually && WindowVisibility == ViewStates.Visible)
+        if (Motion.Enabled && model.Hero.Count > 1 && !selectedHeroManually && WindowVisibility == ViewStates.Visible)
             heroTimer.Start();
     }
 
