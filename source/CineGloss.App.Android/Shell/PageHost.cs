@@ -34,6 +34,9 @@ internal interface IBrowserPage
     void RefreshStatus();
     void Release();
     PageState Capture();
+    /// <summary>How far the page has scrolled, so that the banner can leave with its content.</summary>
+    int ScrollOffset { get; }
+    event EventHandler? Scrolled;
     /// <summary>Call before the first Reload.</summary>
     void Restore(PageState state);
 }
@@ -71,7 +74,7 @@ internal sealed class PageHost : FrameLayout
     private readonly Action openFileAction;
     private readonly Action addFolderAction;
     private readonly Action<long> repickFolderAction;
-    private readonly Banner expiredBanner;
+    private readonly NoticeBanner banner;
     private readonly Ui.Controls.Toast toast;
     private View? current;
     private IOverlayPage? activeOverlay;
@@ -82,6 +85,7 @@ internal sealed class PageHost : FrameLayout
     private int bottomInset;
     private int keyboardInset;
     private int lastBannerHeight;
+    private BannerKind bannerKind;
     private bool tablet;
     private bool reloadPosted;
     private bool released;
@@ -144,10 +148,12 @@ internal sealed class PageHost : FrameLayout
             key => OpenTranslation(key.MediaId, key.TrackId),
             DismissTasksPopover);
         scanPopover = new ScanSourcesPopover(context, DismissScanPopover);
-        expiredBanner = new Banner(context);
-        expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
-        expiredBanner.LayoutChange += OnBannerLayoutChanged;
+        banner = new NoticeBanner(context) { Visibility = ViewStates.Gone };
+        banner.Action.Click += (_, _) => ReconnectExpiredServer();
+        banner.LayoutChange += OnBannerLayoutChanged;
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        // Bottom to top: the page, the banner, then the navigation the banner scrolls under.
+        pages.AddView(banner, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         pages.AddView(topNav, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         detailBack = new IconButton(context);
         detailBack.SetBackdrop(true);
@@ -158,7 +164,6 @@ internal sealed class PageHost : FrameLayout
         {
             LeftMargin = Dimens.Dp(context, Dimens.Space8)
         });
-        pages.AddView(expiredBanner, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         layout.AddView(pages, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
         layout.AddView(bottomNav, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         AddView(toast);
@@ -388,10 +393,15 @@ internal sealed class PageHost : FrameLayout
         DismissScanPopover();
         if (current is SettingsPage priorSettings)
             priorSettings.BackStateChanged -= OnBackStateChanged;
-        (current as IBrowserPage)?.Release();
+        if (current is IBrowserPage priorPage)
+        {
+            priorPage.Scrolled -= OnPageScrolled;
+            priorPage.Release();
+        }
         if (current is not null)
             pages.RemoveView(current);
         current = next;
+        banner.TranslationY = 0;
         if (state is not null)
             (next as IBrowserPage)?.Restore(state);
         if (next is SettingsPage settings)
@@ -400,8 +410,16 @@ internal sealed class PageHost : FrameLayout
         PlaceContent();
         (current as IBrowserPage)?.Reload();
         RefreshIndicators();
+        if (current is IBrowserPage browser)
+        {
+            browser.Scrolled += OnPageScrolled;
+            OnPageScrolled(browser, EventArgs.Empty);
+        }
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private void OnPageScrolled(object? sender, EventArgs args) =>
+        banner.TranslationY = -((current as IBrowserPage)?.ScrollOffset ?? 0);
 
     private void OnBackStateChanged(object? sender, EventArgs args) => BackStateChanged?.Invoke(this, EventArgs.Empty);
 
@@ -468,16 +486,16 @@ internal sealed class PageHost : FrameLayout
         var contentWidth = Math.Max(0, Width - layout.PaddingLeft - layout.PaddingRight);
         var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
         var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
-        var bannerVisible = expiredBanner.Visibility == ViewStates.Visible;
+        var bannerVisible = banner.Visibility == ViewStates.Visible;
         var bannerHeight = 0;
         if (bannerVisible)
         {
             if (contentWidth > margin * 2)
             {
-                expiredBanner.Measure(
+                banner.Measure(
                     MeasureSpec.MakeMeasureSpec(contentWidth - margin * 2, MeasureSpecMode.Exactly),
                     MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
-                bannerHeight = expiredBanner.MeasuredHeight;
+                bannerHeight = banner.MeasuredHeight;
             }
             else
             {
@@ -485,9 +503,18 @@ internal sealed class PageHost : FrameLayout
             }
         }
         lastBannerHeight = bannerHeight;
-        var pageTopInset = topInset + (bannerVisible && bannerHeight > 0 && page is PageKey.Movies or PageKey.Tv or PageKey.Recent
-            ? bannerHeight + Dimens.Dp(context, Dimens.Space8)
-            : 0);
+        var bannerTop = topInset + Dimens.Dp(context, tablet ? 60 : page switch
+        {
+            PageKey.Home => 54,
+            PageKey.Detail => 56,
+            _ => Dimens.Space8
+        });
+        // On pages with a heading the banner sits above it and pushes it down; elsewhere it lies over the artwork.
+        var pageTopInset = bannerVisible && bannerHeight > 0 && page is PageKey.Movies or PageKey.Tv or PageKey.Recent
+            ? bannerTop + bannerHeight + Dimens.Dp(context, tablet
+                ? Dimens.Space22 - Dimens.TabletHeadingOffset
+                : Dimens.Space14 - Dimens.PhoneLibraryHeadingOffset)
+            : topInset;
         if (current is IBrowserPage browserPage)
             browserPage.SetViewport(contentWidth, tablet, pageTopInset);
         if (current is SettingsPage settings)
@@ -496,12 +523,11 @@ internal sealed class PageHost : FrameLayout
             settings.SetPadding(0, topInset + (tablet ? Dimens.Dp(context, Dimens.TabletHeadingOffset) : 0), 0, 0);
         }
 
-        var bannerTop = topOffset + (!tablet && page == PageKey.Detail ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
-        var bannerLayout = (FrameLayout.LayoutParams)expiredBanner.LayoutParameters!;
+        var bannerLayout = (FrameLayout.LayoutParams)banner.LayoutParameters!;
         if (bannerLayout.TopMargin != bannerTop || bannerLayout.LeftMargin != margin || bannerLayout.RightMargin != margin)
         {
             bannerLayout.SetMargins(margin, bannerTop, margin, 0);
-            expiredBanner.LayoutParameters = bannerLayout;
+            banner.LayoutParameters = bannerLayout;
         }
         toast.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
             GravityFlags.Top | GravityFlags.CenterHorizontal) { TopMargin = topOffset + Dimens.Dp(Context!, Dimens.Space64) };
@@ -638,7 +664,7 @@ internal sealed class PageHost : FrameLayout
 
     private void OnBannerLayoutChanged(object? sender, LayoutChangeEventArgs e)
     {
-        var height = expiredBanner.Visibility == ViewStates.Visible ? e.Bottom - e.Top : 0;
+        var height = banner.Visibility == ViewStates.Visible ? e.Bottom - e.Top : 0;
         if (height != lastBannerHeight)
         {
             lastBannerHeight = height;
@@ -666,10 +692,10 @@ internal sealed class PageHost : FrameLayout
 
     private void RefreshIndicators()
     {
-        expiredBanner.Visibility = notice.ExpiredText is null || navigation.Current.Page == PageKey.Settings
-            ? ViewStates.Gone : ViewStates.Visible;
-        if (notice.ExpiredText is { } message)
-            expiredBanner.SetStatus(message, Palette.Danger, "去重新登录");
+        bannerKind = BrowseBanner.Choose(navigation.Current.Page, notice.ExpiredText is not null, update: false);
+        banner.Visibility = bannerKind == BannerKind.None ? ViewStates.Gone : ViewStates.Visible;
+        if (bannerKind == BannerKind.Expired)
+            banner.SetStatus(notice.ExpiredText!, Resource.Drawable.ic_server, Palette.ExpiredBanner, "去重新登录");
         PlaceContent();
     }
 
@@ -755,12 +781,16 @@ internal sealed class PageHost : FrameLayout
         CloseOverlay();
         DismissScanPopover();
         statusThrottle.Dispose();
-        (current as IBrowserPage)?.Release();
+        if (current is IBrowserPage browser)
+        {
+            browser.Scrolled -= OnPageScrolled;
+            browser.Release();
+        }
         changes.Changed -= OnLibraryChanged;
         servers.Changed -= OnLibraryChanged;
         grantStates.Changed -= OnLibraryChanged;
         sync.StateChanged -= OnLibraryChanged;
-        expiredBanner.LayoutChange -= OnBannerLayoutChanged;
+        banner.LayoutChange -= OnBannerLayoutChanged;
         sync.Completed -= OnSyncCompleted;
         if (current is SettingsPage settings)
             settings.BackStateChanged -= OnBackStateChanged;

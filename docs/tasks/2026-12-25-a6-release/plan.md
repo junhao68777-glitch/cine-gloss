@@ -234,7 +234,7 @@
 ### 实施步骤
 
 - [x] **步骤 1：移入未入库的改动**。按“执行交接约定”建好执行目录后，把原目录的 `android.html`、`Export-PrototypeShots.ps1` 和本计划复制到同一相对路径，`git diff --stat` 只应有这两个文件的改动和新增的计划。单独提交。
-- [ ] **步骤 2：写 `BrowseBannerTests`**：
+- [x] **步骤 2：写 `BrowseBannerTests`**：
 
 ```csharp
 [Theory]
@@ -248,7 +248,7 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
     Assert.Equal(expected, BrowseBanner.Choose(page, expired, update));
 ```
 
-- [ ] **步骤 3：实现横幅**。
+- [x] **步骤 3：实现横幅**。
   - 外观照原型：登录失效底色 `#3A2023`、图标 `ic_server`；更新底色 `#26262B`、图标 `ic_info`；圆角 14，字号 13，按钮高 36、白底。两种横幅高度相同（52 dp）。
   - 顶边位置（`topInset` 为状态栏高度）：
 
@@ -262,8 +262,8 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
   - 首页、最近观看、详情页滚动时，横幅的 `TranslationY` 等于负的 `ScrollOffset`；换页时归零再按新页取值。
   - 层次从下到上：页面内容、横幅、顶部导航、返回按钮。这样平板滚动时横幅从顶部导航下面过去。
   - T01 里 `update` 参数固定传 `false`，T04 接上。
-- [ ] **步骤 4：对话框**。`Dialog` 和 `InputDialog` 的卡片改用 `Palette.PanelBackground`，加 1 dp 的 `Palette.Divider` 边框。其他用 `Frosted` 的地方不动。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓正式包编译 0 警告；`BrowseBannerTests` 通过。
+- [x] **步骤 4：对话框**。`Dialog` 和 `InputDialog` 的卡片改用 `Palette.PanelBackground`，加 1 dp 的 `Palette.Divider` 边框。其他用 `Frosted` 的地方不动。
+- [x] **步骤 5：检查并提交**：解决方案和安卓正式包编译 0 警告；`BrowseBannerTests` 通过。
 
 ## T02：发布流程
 

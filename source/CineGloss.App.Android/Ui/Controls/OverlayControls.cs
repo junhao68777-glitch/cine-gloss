@@ -24,7 +24,7 @@ public sealed class Dialog : FrameLayout
         card = new LinearLayout(context) { Orientation = Orientation.Vertical };
         card.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
             Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space16));
-        card.SetBackground(ControlHelpers.Shape(context, Palette.Frosted, Dimens.LargeRadius));
+        card.SetBackground(ControlHelpers.Panel(context));
         card.Elevation = Dimens.Dp(context, Dimens.Space12);
         card.ContentDescription = "对话框";
         title = ControlHelpers.Text(context, string.Empty, TextRole.DialogTitle);
@@ -369,6 +369,63 @@ public sealed class Banner : LinearLayout
         action.Visibility = string.IsNullOrEmpty(actionLabel) ? ViewStates.Gone : ViewStates.Visible;
         action.SetButtonEnabled(!string.IsNullOrEmpty(actionLabel));
         ContentDescription = string.IsNullOrEmpty(actionLabel) ? message : $"{message}，{actionLabel}";
+    }
+}
+
+/// <summary>The notice above a browse page: an icon, one line and a white button, optionally closable.</summary>
+public sealed class NoticeBanner : LinearLayout
+{
+    private const float BannerHeight = 52;
+    private readonly ImageView icon;
+    private readonly TextView text;
+    private readonly PillButton action;
+    private readonly IconButton close;
+
+    public NoticeBanner(Context context) : base(context)
+    {
+        Orientation = Orientation.Horizontal;
+        SetGravity(GravityFlags.CenterVertical);
+        SetMinimumHeight(Dimens.Dp(context, BannerHeight));
+        var iconSize = Dimens.Dp(context, Dimens.Space18);
+        icon = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
+        AddView(icon, new LinearLayout.LayoutParams(iconSize, iconSize)
+        {
+            RightMargin = Dimens.Dp(context, Dimens.Space10)
+        });
+        text = ControlHelpers.Text(context, string.Empty, TextRole.Body);
+        TextStyles.ApplyFont(text, 13, 400);
+        AddView(text, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+        action = new PillButton(context) { Tone = ButtonTone.Primary, Compact = true };
+        action.SetPadding(Dimens.Dp(context, Dimens.Space14), 0, Dimens.Dp(context, Dimens.Space14), 0);
+        AddView(action, new LinearLayout.LayoutParams(LayoutParams.WrapContent, Dimens.Dp(context, 36))
+        {
+            LeftMargin = Dimens.Dp(context, Dimens.Space10)
+        });
+        close = new IconButton(context);
+        close.SetIcon(Resource.Drawable.ic_x, "关闭");
+        close.SetIconSize(Dimens.Space18);
+        close.SetIconColor(Palette.SecondaryText);
+        var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+        AddView(close, new LinearLayout.LayoutParams(touch, touch) { LeftMargin = Dimens.Dp(context, Dimens.Space4) });
+        ContentDescription = "状态提示";
+    }
+
+    public PillButton Action => action;
+    public IconButton Close => close;
+
+    /// <summary>A closable banner keeps the close button flush with its edges, so the padding shrinks around it.</summary>
+    public void SetStatus(string message, int iconResource, Color surface, string actionLabel, bool closable = false)
+    {
+        var context = Context!;
+        Background = ControlHelpers.Shape(context, surface, Dimens.InputRadius);
+        var vertical = Dimens.Dp(context, closable ? Dimens.Space2 : Dimens.Space8);
+        SetPadding(Dimens.Dp(context, Dimens.Space14), vertical, closable ? 0 : Dimens.Dp(context, Dimens.Space8), vertical);
+        icon.SetImageResource(iconResource);
+        icon.SetColorFilter(Palette.Text);
+        text.Text = message;
+        action.Label = actionLabel;
+        close.Visibility = closable ? ViewStates.Visible : ViewStates.Gone;
+        ContentDescription = $"{message}，{actionLabel}";
     }
 }
 

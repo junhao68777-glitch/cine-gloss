@@ -49,7 +49,7 @@ public sealed class InputDialog(Context context)
         var card = new LinearLayout(context) { Orientation = Orientation.Vertical, Clickable = true };
         card.SetPadding(Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space20),
             Dimens.Dp(context, Dimens.Space20), Dimens.Dp(context, Dimens.Space16));
-        card.Background = ControlHelpers.Shape(context, Palette.Frosted, Dimens.LargeRadius);
+        card.Background = ControlHelpers.Panel(context);
         card.Elevation = Dimens.Dp(context, Dimens.Space12);
 
         card.AddView(ControlHelpers.Text(context, title, TextRole.DialogTitle));

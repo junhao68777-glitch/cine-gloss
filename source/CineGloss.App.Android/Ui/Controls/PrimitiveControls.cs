@@ -202,6 +202,8 @@ public sealed class IconButton : FrameLayout
         ContentDescription = accessibleName;
     }
 
+    public void SetIconColor(Color color) => image.SetColorFilter(color);
+
     public void SetSelected(bool selected)
     {
         image.SetColorFilter(selected ? Palette.Accent : Palette.Text);

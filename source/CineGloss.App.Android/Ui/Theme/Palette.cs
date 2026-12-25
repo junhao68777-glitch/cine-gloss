@@ -42,6 +42,8 @@ public static class Palette
     public static readonly Color CardBorder = Color.Argb(26, 255, 255, 255);
     public static readonly Color White = Color.White;
     public static readonly Color Black = Color.Black;
+    public static readonly Color ExpiredBanner = Color.ParseColor("#3A2023");
+    public static readonly Color UpdateBanner = Color.ParseColor("#26262B");
     public static readonly Color SkeletonBase = Color.ParseColor("#1C1C22");
     public static readonly Color DialogScrim = Color.Argb(140, 0, 0, 0);
     public static readonly Color PosterShade = Color.Argb(210, 0, 0, 0);

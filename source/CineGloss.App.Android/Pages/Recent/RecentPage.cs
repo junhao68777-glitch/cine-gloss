@@ -39,7 +39,11 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         AddView(content);
         tracker.Attach(this);
+        ScrollChange += (_, _) => Scrolled?.Invoke(this, EventArgs.Empty);
     }
+
+    public int ScrollOffset => ScrollY;
+    public event EventHandler? Scrolled;
 
     public PageState Capture() => new() { Position = tracker.Position };
 
