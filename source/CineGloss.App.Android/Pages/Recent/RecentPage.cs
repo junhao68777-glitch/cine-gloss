@@ -6,6 +6,7 @@ using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Recent;
 
 namespace CineGloss.App.Android.Pages.Recent;
@@ -19,6 +20,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
     private readonly Action<string> toast;
     private readonly LinearLayout content;
     private readonly List<(string MediaId, EpisodeRow Row)> rowBindings = [];
+    private readonly ScrollTracker tracker = new();
     private CancellationTokenSource? imageRequests;
     private CountPill? count;
     private bool tablet;
@@ -36,7 +38,12 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         VerticalScrollBarEnabled = false;
         content = new LinearLayout(context) { Orientation = Orientation.Vertical };
         AddView(content);
+        tracker.Attach(this);
     }
+
+    public PageState Capture() => new() { Position = tracker.Position };
+
+    public void Restore(PageState state) => tracker.Position = state.Position;
 
     public void SetViewport(int width, bool tablet, int topInset)
     {
@@ -82,6 +89,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         rowBindings.Clear();
         imageRequests = new CancellationTokenSource();
         var context = Context!;
+        tracker.Clear();
         content.RemoveAllViews();
         var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
         content.SetPadding(0, topInset + Dimens.Dp(context,
@@ -118,6 +126,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         }
         foreach (var item in model.Items)
             AddRow(item, margin);
+        tracker.Restore();
     }
 
     private void AddRow(RecentItem item, int left)
@@ -139,6 +148,7 @@ internal sealed class RecentPage : ScrollView, IBrowserPage
         row.AddDeleteButton().Click += (_, _) => Delete(item.MediaId, row);
         rowBindings.Add((item.MediaId, row));
         content.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        tracker.Add(item.MediaId, row);
         var width = Dimens.Dp(context, thumbnail);
         _ = images.BindAsync(item.ImagePath, width, (int)MathF.Round(width / Dimens.WideCardRatio), Bind, imageRequests!.Token);
     }

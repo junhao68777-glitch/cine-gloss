@@ -40,4 +40,46 @@ public sealed class NavigationStackTests
         Assert.True(stack.GoBack());
         Assert.Equal(new PageRequest(PageKey.Tv), stack.Current);
     }
+
+    [Fact]
+    public void Back_from_detail_returns_the_state_the_wall_saved()
+    {
+        var stack = new NavigationStack();
+        stack.Navigate(new PageRequest(PageKey.Movies), true);
+        var state = new PageState { Position = new ScrollAnchor("7", 6, -20) };
+        stack.SaveState(state);
+        stack.Navigate(new PageRequest(PageKey.Detail, 7), false);
+
+        Assert.Null(stack.CurrentState);
+        Assert.True(stack.GoBack());
+        Assert.Same(state, stack.CurrentState);
+    }
+
+    [Fact]
+    public void Menu_navigation_starts_without_state()
+    {
+        var stack = new NavigationStack();
+        stack.Navigate(new PageRequest(PageKey.Movies), true);
+        stack.SaveState(new PageState { Position = new ScrollAnchor("7", 6, -20) });
+        stack.Navigate(new PageRequest(PageKey.Movies), true);
+
+        Assert.Null(stack.CurrentState);
+    }
+
+    [Fact]
+    public void Two_levels_each_keep_their_own_state()
+    {
+        var stack = new NavigationStack();
+        var home = new PageState { Season = 1 };
+        var detail = new PageState { Season = 2 };
+        stack.SaveState(home);
+        stack.Navigate(new PageRequest(PageKey.Detail, 1), false);
+        stack.SaveState(detail);
+        stack.Navigate(new PageRequest(PageKey.Settings), false);
+
+        Assert.True(stack.GoBack());
+        Assert.Same(detail, stack.CurrentState);
+        Assert.True(stack.GoBack());
+        Assert.Same(home, stack.CurrentState);
+    }
 }

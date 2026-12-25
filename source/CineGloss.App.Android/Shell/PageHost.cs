@@ -33,6 +33,9 @@ internal interface IBrowserPage
     void Reload();
     void RefreshStatus();
     void Release();
+    PageState Capture();
+    /// <summary>Call before the first Reload.</summary>
+    void Restore(PageState state);
 }
 
 internal sealed class PageHost : FrameLayout
@@ -199,6 +202,7 @@ internal sealed class PageHost : FrameLayout
 
     public void Navigate(PageRequest request, bool fromMenu = false)
     {
+        SaveCurrentState(request);
         DismissMoreMenu();
         DismissTasksPopover();
         CloseOverlay();
@@ -252,8 +256,21 @@ internal sealed class PageHost : FrameLayout
         }
         if (current is SettingsPage settings && settings.HandleBack())
             return;
-        if (navigation.GoBack())
-            ShowCurrent();
+        if (!navigation.GoBack())
+            return;
+        var state = navigation.CurrentState;
+        ShowCurrent();
+        if (state?.SearchQuery is { } query)
+            OpenSearch(query, state.SearchPosition);
+    }
+
+    // A search result leads to the detail page, so coming back reopens the search as it was.
+    private void SaveCurrentState(PageRequest next)
+    {
+        var state = (current as IBrowserPage)?.Capture() ?? new PageState();
+        if (next.Page == PageKey.Detail && activeOverlayView is SearchPage search)
+            state = state with { SearchQuery = search.Query, SearchPosition = search.Position };
+        navigation.SaveState(state);
     }
 
     public void OpenConnection(ServerConnectRequest request)
@@ -354,17 +371,17 @@ internal sealed class PageHost : FrameLayout
                 request.OpenLibrarySettings ? "media" : null,
                 addFolder: addFolderAction, repickFolder: repickFolderAction, showToast: toast.Show),
             _ => new EmptyState(context)
-        });
+        }, navigation.CurrentState);
     }
 
     private PosterWallPage CreateWall(Context context, PageKey key)
     {
         phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
         return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
-            images, sync, Connect, addFolderAction, OpenDetail, SelectKind, ToggleScanPopover, ToggleTasksPopover, OpenSearch);
+            images, sync, Connect, addFolderAction, OpenDetail, SelectKind, ToggleScanPopover, ToggleTasksPopover, () => OpenSearch());
     }
 
-    public void ReplacePage(View next)
+    public void ReplacePage(View next, PageState? state = null)
     {
         CloseOverlay();
         DismissConfirm();
@@ -375,6 +392,8 @@ internal sealed class PageHost : FrameLayout
         if (current is not null)
             pages.RemoveView(current);
         current = next;
+        if (state is not null)
+            (next as IBrowserPage)?.Restore(state);
         if (next is SettingsPage settings)
             settings.BackStateChanged += OnBackStateChanged;
         pages.AddView(next, 0, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
@@ -705,7 +724,7 @@ internal sealed class PageHost : FrameLayout
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OpenSearch()
+    private void OpenSearch(string? query = null, ScrollAnchor? position = null)
     {
         DismissMoreMenu();
         DismissTasksPopover();
@@ -717,7 +736,7 @@ internal sealed class PageHost : FrameLayout
         overlay.Visibility = ViewStates.Visible;
         overlay.AddView(page, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         PlaceContent();
-        page.Start(null, showKeyboard: true);
+        page.Start(query, showKeyboard: query is null, position);
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 

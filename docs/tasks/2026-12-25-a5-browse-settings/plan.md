@@ -202,7 +202,7 @@ public void Toast.ShowWhenIdle(string value);   // 当前提示显示完再显�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 完成（6d4f3f0）：解决方案和安卓两种包 0 警告；TextFormatTests 8 项、ContainerTracksTests 19 项通过
+**结果：** 完成（f857298）：解决方案和安卓两种包 0 警告；TextFormatTests 8 项、ContainerTracksTests 19 项通过
 
 ### 实施步骤
 
@@ -253,7 +253,7 @@ public string ClearText(string deviceName);
 
 **失败与回滚：** 纯本地代码任务。迁移只加表，不改现有数据。
 
-**结果：** 完成（42d23d7）：解决方案和安卓两种包 0 警告；MediaServerRulesTests 13、RecentViewModelTests 7、Infrastructure 五个类 36 项通过。Windows 注册未改（不传 IClock）。另改 PillButton、IconButton、EpisodeRow（清空按钮和 × 所需）及 ConnectServerViewModelTests 的仓库替身
+**结果：** 完成（34c519b）：解决方案和安卓两种包 0 警告；MediaServerRulesTests 13、RecentViewModelTests 7、Infrastructure 五个类 36 项通过。Windows 注册未改（不传 IClock）。另改 PillButton、IconButton、EpisodeRow（清空按钮和 × 所需）及 ConnectServerViewModelTests 的仓库替身
 
 ### 实施步骤
 
@@ -303,7 +303,7 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 完成（518cb75）：解决方案和安卓两种包 0 警告；ScanIndicatorViewModelTests、SearchViewModelTests 共 10 项通过。另改 PrimitiveControls（只留图标）和 OverlayPanel（限高面板改为共用）
+**结果：** 完成（3b598e4）：解决方案和安卓两种包 0 警告；ScanIndicatorViewModelTests、SearchViewModelTests 共 10 项通过。另改 PrimitiveControls（只留图标）和 OverlayPanel（限高面板改为共用）
 
 ### 实施步骤
 
@@ -344,7 +344,7 @@ public sealed class FileCell : LinearLayout;    // 手机竖排、平板 3 列
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（b592e73）：解决方案和安卓两种包 0 警告；TitleDetailViewModelTests 20 项通过
 
 ### 实施步骤
 
@@ -407,16 +407,16 @@ void Restore(PageState state);   // 在第一次 Reload 之前调用
 
 ### 实施步骤
 
-- [ ] **步骤 1：测试**。
+- [x] **步骤 1：测试**。
   - `PageStateTests`：影片换了序号时按 `Key` 找到新位置；被移除时返回原序号；原序号超出末尾时返回最后一个；空列表返回 -1。
   - `NavigationStackTests`：海报墙存状态、进详情、返回，拿回同一状态；从导航栏进入时 `CurrentState` 为空；两层返回各拿回自己的状态。
-- [ ] **步骤 2：导航**。`PageHost` 离开页面前 `SaveState(Capture())`；`GoBack` 后先 `Restore` 再 `Reload`。从搜索结果进入详情时，`SearchQuery` 和 `SearchPosition` 一并存进当前这一条；返回时先显示原页面，再打开搜索并恢复，不弹键盘。关闭搜索后清掉这两项。
-- [ ] **步骤 3：各页的位置**。
+- [x] **步骤 2：导航**。`PageHost` 离开页面前 `SaveState(Capture())`；`GoBack` 后先 `Restore` 再 `Reload`。从搜索结果进入详情时，`SearchQuery` 和 `SearchPosition` 一并存进当前这一条；返回时先显示原页面，再打开搜索并恢复，不弹键盘。关闭搜索后清掉这两项。
+- [x] **步骤 3：各页的位置**。
   - 键：海报墙用影片 ID；最近观看用媒体 ID；首页用段落名，横向列表用影片或媒体 ID；详情页用段落名，剧集区用 `episode:<媒体 ID>`，先恢复选中的季。
   - 位置在用户滚动时记录，重新布局和重画期间不记录；宽度变化、`Reload` 重画后都按最后记录的位置恢复，在新布局完成后再滚动。旋转后只要求影片在屏幕内，偏移按新的高度夹住。
   - 海报墙按影片换算成新列数下的行号。用户改排序时仍回到顶部。
   - 大图的序号不算位置，照旧从第一张开始。
-- [ ] **步骤 4：检查并提交**：解决方案和安卓两种包编译 0 警告；上面两个测试类通过。
+- [x] **步骤 4：检查并提交**：解决方案和安卓两种包编译 0 警告；上面两个测试类通过。
 
 ## T06：缓存管理和减少动画
 

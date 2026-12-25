@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Content;
 using Android.Text;
 using Android.Views;
@@ -7,6 +8,7 @@ using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Pages.Search;
@@ -25,6 +27,7 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
     private readonly EditText input;
     private readonly ScrollView scroll;
     private readonly LinearLayout list;
+    private readonly ScrollTracker tracker = new();
     private IReadOnlyList<SearchResultItem> shown = [];
     private CancellationTokenSource imageRequests = new();
     private bool tablet;
@@ -68,6 +71,7 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
         input.TextChanged += (_, _) =>
         {
             model.Query = input.Text ?? string.Empty;
+            tracker.Position = null;
             Render();
         };
         input.EditorAction += (_, args) =>
@@ -87,6 +91,7 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
             if (args.ScrollY != args.OldScrollY)
                 HideKeyboard();
         };
+        tracker.Attach(scroll);
         panel.AddView(scroll);
         AddView(panel);
         LayoutFor(false, 0);
@@ -94,12 +99,16 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
 
     public string Query => input.Text ?? string.Empty;
 
-    public void Start(string? query, bool showKeyboard)
+    public ScrollAnchor? Position => tracker.Position;
+
+    public void Start(string? query, bool showKeyboard, ScrollAnchor? position = null)
     {
         input.Text = query ?? string.Empty;
         input.SetSelection(Query.Length);
         model.Query = Query;
         Render();
+        tracker.Position = position;
+        tracker.Restore();
         if (!showKeyboard)
             return;
         input.Post(() =>
@@ -186,10 +195,12 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
         imageRequests.Cancel();
         imageRequests.Dispose();
         imageRequests = new CancellationTokenSource();
+        tracker.Clear();
         list.RemoveAllViews();
         scroll.ScrollTo(0, 0);
         if (results.Count == 0)
         {
+            tracker.Restore();
             if (model.StatusText.Length == 0)
                 return;
             var status = ControlHelpers.Text(Context!, model.StatusText, TextRole.Body);
@@ -200,7 +211,12 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
             return;
         }
         foreach (var item in results)
-            list.AddView(CreateRow(item), new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        {
+            var row = CreateRow(item);
+            tracker.Add(item.TitleId.ToString(CultureInfo.InvariantCulture), row);
+            list.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        }
+        tracker.Restore();
     }
 
     private View CreateRow(SearchResultItem item)

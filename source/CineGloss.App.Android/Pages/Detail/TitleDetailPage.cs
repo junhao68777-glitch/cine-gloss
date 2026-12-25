@@ -8,6 +8,7 @@ using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 
 namespace CineGloss.App.Android.Pages.Detail;
 
@@ -21,6 +22,8 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private readonly LinearLayout content;
     private DotLabel? statusPill;
     private readonly List<(string MediaId, View Card)> episodeBindings = [];
+    private readonly ScrollTracker tracker = new();
+    private int? restoredSeason;
     private CancellationTokenSource? imageRequests;
     private int width;
     private int safeTop;
@@ -39,6 +42,15 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         FillViewport = true;
         VerticalScrollBarEnabled = false;
         AddView(content);
+        tracker.Attach(this);
+    }
+
+    public PageState Capture() => new() { Position = tracker.Position, Season = model.SelectedSeason };
+
+    public void Restore(PageState state)
+    {
+        tracker.Position = state.Position;
+        restoredSeason = state.Season;
     }
 
     private bool Landscape => Resources?.Configuration?.Orientation == global::Android.Content.Res.Orientation.Landscape;
@@ -60,6 +72,11 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     public void Reload()
     {
         model.Reload();
+        if (restoredSeason is { } season)
+        {
+            model.SelectSeason(season);
+            restoredSeason = null;
+        }
         Render();
     }
 
@@ -120,7 +137,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         episodeBindings.Clear();
         statusPill = null;
         imageRequests = new CancellationTokenSource();
-        var scrollPosition = ScrollY;
+        tracker.Clear();
         content.RemoveAllViews();
         AddBackdrop();
 
@@ -139,8 +156,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         AddSources(body);
         AddFileCells(body);
         AddMetadataCredit(body);
-        if (scrollPosition > 0)
-            Post(() => ScrollTo(0, scrollPosition));
+        tracker.Restore();
     }
 
     private void AddBackdrop()
@@ -161,6 +177,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         var copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
         body.AddView(copy, new LinearLayout.LayoutParams(tablet ? Math.Min(BodyWidth, Dp(Dimens.TabletDetailCopyWidth))
             : LayoutParams.MatchParent, LayoutParams.WrapContent));
+        tracker.Add("title", copy);
         copy.AddView(ControlHelpers.Text(context, model.Exists ? model.Title : "影片已从媒体库移除", TextRole.DetailTitle, tablet));
         if (!model.Exists)
             return;
@@ -242,6 +259,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         }
 
         AddSpaced(body, heading, Dimens.Space28, Dimens.Space12);
+        tracker.Add("episodes", heading);
         AddVideos(body, model.Episodes);
     }
 
@@ -249,7 +267,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     {
         if (model.Files.Count == 0)
             return;
-        AddHeading(body, "视频文件");
+        AddHeading(body, "files", "视频文件");
         AddVideos(body, model.Files);
     }
 
@@ -267,6 +285,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 row.SetOffline(episode.IsOffline);
                 AttachEpisodeAction(row, episode);
                 episodeBindings.Add((episode.MediaId, row));
+                tracker.Add($"episode:{episode.MediaId}", row);
                 body.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
                 row.SetContent(null, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress);
                 _ = images.BindAsync(episode.ImagePath, thumbnail, (int)MathF.Round(thumbnail / Dimens.WideCardRatio),
@@ -295,6 +314,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 card.SetBadge(episode.Status);
                 AttachEpisodeAction(card, episode);
                 episodeBindings.Add((episode.MediaId, card));
+                tracker.Add($"episode:{episode.MediaId}", card);
                 row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.WrapContent)
                 {
                     LeftMargin = row.ChildCount == 0 ? 0 : gap
@@ -317,7 +337,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         if (model.Cast.Count == 0)
             return;
         var context = Context!;
-        AddHeading(body, "演员");
+        AddHeading(body, "cast", "演员");
         var strip = new LinearLayout(context);
         var width = Dp(Dimens.CastCardWidth);
         var avatar = Dp(Dimens.CastAvatarSize);
@@ -346,7 +366,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     {
         if (model.Kind != MediaKind.Movie || model.Facts.Count == 0)
             return;
-        AddHeading(body, "资料");
+        AddHeading(body, "facts", "资料");
         AddSpaced(body, new FactGrid(Context!, model.Facts, tablet ? 4 : 2), 0);
     }
 
@@ -355,7 +375,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         if (model.FileCells.Count == 0)
             return;
         var context = Context!;
-        AddHeading(body, "文件");
+        AddHeading(body, "file-cells", "文件");
         var gap = Dp(Dimens.Space10);
         if (!tablet)
         {
@@ -381,15 +401,19 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
             AddSpaced(body, ControlHelpers.Text(Context!, credit, TextRole.FaintCaption), Dimens.Space16);
     }
 
-    private void AddHeading(LinearLayout body, string title) =>
-        AddSpaced(body, ControlHelpers.Text(Context!, title, TextRole.SectionTitle), Dimens.Space28, Dimens.Space12);
+    private void AddHeading(LinearLayout body, string key, string title)
+    {
+        var heading = ControlHelpers.Text(Context!, title, TextRole.SectionTitle);
+        AddSpaced(body, heading, Dimens.Space28, Dimens.Space12);
+        tracker.Add(key, heading);
+    }
 
     private void AddSources(LinearLayout body)
     {
         if (model.Sources.Count == 0)
             return;
         var context = Context!;
-        AddHeading(body, "来源");
+        AddHeading(body, "sources", "来源");
         var gap = Dp(Dimens.Space10);
         var columns = tablet ? 2 : 1;
         var cardWidth = (BodyWidth - (columns - 1) * gap) / columns;
