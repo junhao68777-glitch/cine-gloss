@@ -431,26 +431,26 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
 
 **失败与回滚：** 失败时回到对应任务修复，只重跑失败的项。测试服务器起不来时重试一次，仍不行就把相关项记为未验证并继续。中途结束时也要恢复设备的旋转和网络。
 
-**结果：** 进行中。步骤 1、2 完成；步骤 3、4 的平板部分完成，手机和 Emby 待用户接设备、重新登录；步骤 5 除 `AGENTS.md` 那一行外完成（该文件不入库，只在原目录，执行授权不含原目录里的它）。见[验收](acceptance.md)。
+**结果：** 步骤 1～5、7 完成；Emby 只在手机上补测（用户决定），跨设备保留进度未验证。两台装回 `0.0.0-dev` 正式包放在步骤 6 之后。见[验收](acceptance.md)。
 
 ### 实施步骤
 
 - [x] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告；`Build-Package.ps1 -Version 0.9.0` 通过。
 - [x] **步骤 2：整理需求证据**。`acceptance.md` 逐条列出 [requirements-android.md](../../requirements/requirements-android.md) 里首发要做的“必须”项。已有验收记录的写链接和结论；没有证据的，列进步骤 4 补测。AND-08 的升级部分留给 T06。
-- [ ] **步骤 3：更新和界面检查**（两台，自检包）。
+- [x] **步骤 3：更新和界面检查**（两台，自检包）。
   - `cg_update=new`：首页、媒体库、最近观看有横幅；详情页、设置页、播放页没有；点 × 后三页都没有，“关于”仍显示新版本。`latest`、`fail` 核对“关于”的文案。
   - 飞行模式下启动，等 20 秒，没有任何提示。
   - `cg_server=expire` 同时有新版本：只显示登录失效。海报墙的标题和四种排序都能点；最近观看、详情页滚动后横幅跟着滚走，不盖住标题。测完 `restore`。
   - “全部清空”确认框和一个输入框截图：后面的内容不透出来。
   - 飞行模式下打开“开源许可”，从头滚到尾，返回回到“关于”。
   - 对照参考图：`phone-home-update`、`phone-lib-update`、`phone-lib-expired`、`phone-recent-update`、`phone-set-about-{update,checking,latest,failed}`、`tablet-home-update`、`tablet-lib-update-land`、`tablet-recent-update`、`tablet-set-about-update`。填 `ui-parity.md`，尺寸允许差 1.5 dp，每项最多改两轮。
-- [ ] **步骤 4：补测遗留项**。
+- [x] **步骤 4：补测遗留项**。
   - Emby：平板看一段后删除记录，同步两次都不出现；手机同步后仍有这部的进度。
   - 字幕设为按需显示时，点“译”显示当前句译文（A3b 遗留）。
   - AND-01：手机上只用触屏走完“连接服务器 → 播放 → 查词 → 看译文 → 开始翻译 → 退出”。连接用测试 Jellyfin 已有的登录，密码由用户输入。
   - 步骤 2 找出的缺项。缺设备的（存储卡、U 盘）记为未验证。
   - `cg_check=privacy` 两台都是 0。最后恢复旋转和网络，停止测试服务器，两台装回 `0.0.0-dev` 的正式包。
-- [ ] **步骤 5：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
+- [x] **步骤 5：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
   - `architecture-android-release.md`：编号和 `versionCode`、开发包的装法、打包和核对、发布流程、保护 Windows 更新的检查、许可和源码归档、更新检查的实现、密钥备份的要求。`architecture-release.md` 只加链接；`architecture-android.md` 第 7 节改为指向它；`AGENTS.md` 的“构建与发布”一行加上它。
   - `product-design-android.md`：UX-AND-43 改写横幅的位置规则；新增更新提示一条；设置表“关于”一行按状态表改写。
   - `roadmap-android.md` 的 A6：改成三个任务——发布流程、更新检查（含横幅和对话框的修复）、发布 1.0.0；去掉“安装包减小体积”；“推测试 tag 生成预发布”改为“用两个正式的测试版本实测升级”；“所有必须项有结果”改为“全部通过，没通过的由用户决定是否放行”；加“写计划前先补原型”。
