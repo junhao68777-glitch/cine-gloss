@@ -29,6 +29,7 @@ using CineGloss.Infrastructure.Playback;
 using CineGloss.Infrastructure.Storage;
 using CineGloss.Infrastructure.Subtitles;
 using CineGloss.Infrastructure.Threading;
+using CineGloss.Infrastructure.Updates;
 using CineGloss.Infrastructure.Translation;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Library;
@@ -196,6 +197,18 @@ internal sealed class AppServices : IDisposable
                 new AndroidKeystoreSecretStore(Path.Combine(dataRoot, "secrets.json"), services.GetRequiredService<IAppLog>()))
             .AddSingleton<IAppUpdater, NoAppUpdater>()
             .AddSingleton(services => new AboutViewModel(AppVersion.Informational, services.GetRequiredService<IAppUpdater>()))
+#if CINEGLOSS_SELFTEST
+            .AddSingleton(_ => new SelfTest.UpdateSelfTest(new GitHubReleaseFeed(GitHubReleaseFeed.CreateHandler())))
+            .AddSingleton<IReleaseFeed>(services => services.GetRequiredService<SelfTest.UpdateSelfTest>())
+#else
+            .AddSingleton<IReleaseFeed>(_ => new GitHubReleaseFeed(GitHubReleaseFeed.CreateHandler()))
+#endif
+            .AddSingleton(services => new ReleaseUpdateViewModel(
+                AppVersion.Informational,
+                services.GetRequiredService<IReleaseFeed>(),
+                services.GetRequiredService<IUiDispatcher>(),
+                services.GetRequiredService<IDelay>(),
+                services.GetRequiredService<IAppLog>()))
             .AddSingleton<MediaServerHttp>()
             .AddSingleton(services => CreateClientOptions(services.GetRequiredService<ISettingsStore>()))
             .AddSingleton<JellyfinClient>()

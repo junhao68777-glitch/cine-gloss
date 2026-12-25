@@ -10,6 +10,7 @@ using CineGloss.Core.Abstractions;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Navigation;
+using CineGloss.Presentation.Settings;
 #if CINEGLOSS_SELFTEST
 using CineGloss.App.Android.SelfTest;
 using CineGloss.App.Android.Pages.Connect;
@@ -51,6 +52,8 @@ public sealed class MainActivity : Activity
         OpenMediaSettings(Intent);
         if (savedInstanceState is null)
             HandleTranslationLink(Intent);
+        // The view model checks once per process, however often the activity is created.
+        _ = MainApplication.Services.Get<ReleaseUpdateViewModel>().CheckOnStartupAsync(CancellationToken.None);
 #if CINEGLOSS_SELFTEST
         _ = AppSelfTest.RunAsync(MainApplication.Services);
         _ = RunSelfTestCommandAsync(Intent);
@@ -301,6 +304,8 @@ public sealed class MainActivity : Activity
             _ = ProbeSelfTest.RunAsync(this, MainApplication.Services, probeAction, token);
         if (intent?.GetStringExtra("cg_tmdb") is { Length: > 0 } tmdbAction)
             TmdbSelfTest.ApplyCommand(MainApplication.Services, tmdbAction);
+        if (intent?.GetStringExtra("cg_update") is { Length: > 0 } updateAction)
+            _ = UpdateSelfTest.ApplyCommandAsync(MainApplication.Services, updateAction, token);
 
         if (intent?.GetStringExtra("cg_play") is { Length: > 0 } mediaTitle)
         {

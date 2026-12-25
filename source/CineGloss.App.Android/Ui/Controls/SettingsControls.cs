@@ -24,6 +24,18 @@ public sealed class OutlineChip : TextView
     }
 }
 
+/// <summary>The texts of a settings row, for rows whose content changes while they are shown.</summary>
+public sealed class SettingsRow(TextView title, TextView description)
+{
+    public void SetText(string titleText, string? descriptionText, Color descriptionColor)
+    {
+        title.Text = titleText;
+        description.Text = descriptionText ?? string.Empty;
+        description.SetTextColor(descriptionColor);
+        description.Visibility = string.IsNullOrEmpty(descriptionText) ? ViewStates.Gone : ViewStates.Visible;
+    }
+}
+
 public sealed class SettingsGroup : LinearLayout
 {
     public SettingsGroup(Context context, float radius = Dimens.ListRadius) : base(context)
@@ -33,7 +45,7 @@ public sealed class SettingsGroup : LinearLayout
         ClipToOutline = true;
     }
 
-    public void AddRow(string title, string? description, View? trailing, Action? click)
+    public SettingsRow AddRow(string title, string? description, View? trailing, Action? click)
     {
         var context = Context!;
         var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
@@ -43,12 +55,15 @@ public sealed class SettingsGroup : LinearLayout
         row.SetPadding(horizontal, vertical, horizontal, vertical);
         row.SetMinimumHeight(Dimens.Dp(context, Dimens.SettingsRowHeight));
         var text = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        text.AddView(ControlHelpers.Text(context, title, TextRole.SettingsGroupTitle));
-        if (!string.IsNullOrEmpty(description))
-            text.AddView(ControlHelpers.Text(context, description, TextRole.FaintCaption), new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
-            {
-                TopMargin = Dimens.Dp(context, Dimens.Space2)
-            });
+        var titleView = ControlHelpers.Text(context, title, TextRole.SettingsGroupTitle);
+        text.AddView(titleView);
+        var descriptionView = ControlHelpers.Text(context, description ?? string.Empty, TextRole.FaintCaption);
+        if (string.IsNullOrEmpty(description))
+            descriptionView.Visibility = ViewStates.Gone;
+        text.AddView(descriptionView, new LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            TopMargin = Dimens.Dp(context, Dimens.Space2)
+        });
         row.AddView(text, new LayoutParams(0, LayoutParams.WrapContent, 1f));
         if (trailing is not null)
             row.AddView(trailing, new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
@@ -63,6 +78,7 @@ public sealed class SettingsGroup : LinearLayout
             ControlHelpers.AddPressFeedback(row);
         }
         AddRowView(row);
+        return new SettingsRow(titleView, descriptionView);
     }
 
     public void AddChoiceRow(string title, string? description, IReadOnlyList<string> options, int selected, Action<int> changed)

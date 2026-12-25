@@ -288,7 +288,7 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
 
 **失败与回滚：** 源码归档上传到一半失败时，用 `gh release upload --clobber` 重传缺的文件；校验值对不上时用 `gh release delete android-native-source-r1 --cleanup-tag --yes` 删除后重建。其余为本地改动，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`a658e7a`）
 
 ### 实施步骤
 
@@ -342,13 +342,13 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`b044a6a`）
 
 ### 实施步骤
 
-- [ ] **步骤 1：文字页**。后台读取资源，按段落放进 `RecyclerView`（全文 300 KB 左右，不能放进一个文本框）；每个文件前显示它的名称作小标题。文字可以选择复制。读取失败时写“无法读取许可文件”。
-- [ ] **步骤 2：接进设置**。标题“开源许可”，左边是返回按钮，手机和平板都有；平板只替换右栏。这一页不套 `ScrollView`。返回键、返回按钮都回到“关于”；`HasBackAction` 随之更新；横竖屏切换后仍在这一页。“开源许可”这一行不再打开网页。
-- [ ] **步骤 3：检查并提交**：安卓正式包和自检包编译 0 警告。
+- [x] **步骤 1：文字页**。后台读取资源，按段落放进 `RecyclerView`（全文 300 KB 左右，不能放进一个文本框）；每个文件前显示它的名称作小标题。文字可以选择复制。读取失败时写“无法读取许可文件”。
+- [x] **步骤 2：接进设置**。标题“开源许可”，左边是返回按钮，手机和平板都有；平板只替换右栏。这一页不套 `ScrollView`。返回键、返回按钮都回到“关于”；`HasBackAction` 随之更新；横竖屏切换后仍在这一页。“开源许可”这一行不再打开网页。
+- [x] **步骤 3：检查并提交**：安卓正式包和自检包编译 0 警告。
 
 ## T04：更新检查
 
@@ -359,7 +359,7 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
 **Files：**
 
 - Create：`Core/Updates/{ReleaseVersion,ReleaseInfo,AndroidReleaseSelector}.cs`；`Core/Abstractions/IReleaseFeed.cs`；`Infrastructure/Updates/GitHubReleaseFeed.cs`；`Presentation/Settings/ReleaseUpdateViewModel.cs`；`SelfTest/UpdateSelfTest.cs`
-- Modify：`AppServices.cs`、`Home/MainActivity.cs`、`Shell/PageHost.cs`、`Pages/Settings/{AboutSection,SettingsPage}.cs`
+- Modify：`AppServices.cs`、`Home/MainActivity.cs`、`Shell/PageHost.cs`、`Pages/Settings/{AboutSection,SettingsPage}.cs`、`Ui/Controls/SettingsControls.cs`、`ExternalLinks.cs`（新建）
 - Test：`tests/CineGloss.Core.Tests/Updates/AndroidReleaseSelectorTests.cs`、`tests/CineGloss.Presentation.Tests/Settings/ReleaseUpdateViewModelTests.cs`
 
 **Interfaces：**
@@ -399,7 +399,7 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
 
 ### 实施步骤
 
-- [ ] **步骤 1：写测试**。`AndroidReleaseSelectorTests`：
+- [x] **步骤 1：写测试**。`AndroidReleaseSelectorTests`：
   - `Picks_highest_version`：当前 `1.0.0`，列表顺序为 `android-v1.2.0`、`android-v1.10.0`、`android-v1.9.0`，结果 `1.10.0`。
   - `Ignores_other_releases`：`v9.0.0`、`android-v2.0.0-test.1`、标为预发布的 `android-v2.0.0`、草稿、没有 `CineGloss-android-2.0.0.apk` 的 `android-v2.0.0`、`android-native-source-r1`，结果为 `null`。
   - `Rejects_foreign_download_url`：APK 地址不以 `https://github.com/junhao68777-glitch/cine-gloss/releases/download/` 开头时忽略这个发布。
@@ -410,15 +410,15 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
   - `Dismiss_hides_banner_but_keeps_available`：关闭后 `IsBannerVisible` 为假，`Stage` 仍为 `Available`。
   - `Manual_check_joins_startup_check`：启动检查进行中点“检查”，立即变为 `Checking`；检查没找到新版后为 `UpToDate`，只请求了一次。
   - `Startup_runs_once`：调用两次只请求一次；当前版本为 `0.0.0-dev` 时一次也不请求。
-- [ ] **步骤 2：共享代码**。`GitHubReleaseFeed` 请求 `https://api.github.com/repos/junhao68777-glitch/cine-gloss/releases?per_page=100`，超时 20 秒，不带令牌。文案逐字照“规格依据 A”。10 秒等待用 `IDelay`。
-- [ ] **步骤 3：界面**。
+- [x] **步骤 2：共享代码**。`GitHubReleaseFeed` 请求 `https://api.github.com/repos/junhao68777-glitch/cine-gloss/releases?per_page=100`，超时 20 秒，不带令牌。文案逐字照“规格依据 A”。10 秒等待用 `IDelay`。
+- [x] **步骤 3：界面**。
   - `MainActivity.OnCreate` 启动检查，由视图模型保证每个进程只检查一次。
   - `PageHost` 用 `BrowseBanner.Choose` 决定显示哪条，更新横幅的按钮文字“下载更新”，× 的无障碍名称“关闭”。
   - “关于”第一行按状态表显示，按钮高 38。检查中离开设置页不崩溃。
   - 两处“下载更新”都用 `Intent.ActionView` 打开地址；没有浏览器时提示“找不到可以打开链接的应用”。
   - 设置列表里“关于”的说明按规格改。
-- [ ] **步骤 4：自检入口**。`cg_update=new|latest|fail|real`：前三个让 `IReleaseFeed` 返回假数据（新版本固定为 `1.1.0`）并立即按启动检查的方式运行一次，`real` 恢复真实来源。只编入自检包。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；两个测试类通过；正式包的清单里没有 `REQUEST_INSTALL_PACKAGES`。
+- [x] **步骤 4：自检入口**。`cg_update=new|latest|fail|real`：前三个让 `IReleaseFeed` 返回假数据（新版本固定为 `1.1.0`）并立即按启动检查的方式运行一次，`real` 恢复真实来源。只编入自检包。
+- [x] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；两个测试类通过；正式包的清单里没有 `REQUEST_INSTALL_PACKAGES`。
 
 ## T05：集成检查、文档和合并
 

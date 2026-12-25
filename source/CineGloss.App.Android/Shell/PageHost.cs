@@ -21,6 +21,7 @@ using CineGloss.Presentation.Library;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Recent;
+using CineGloss.Presentation.Settings;
 using CineGloss.Presentation.Shell;
 using CineGloss.Presentation.Threading;
 using HomeViewModel = CineGloss.Presentation.Library.HomeViewModel;
@@ -50,6 +51,7 @@ internal sealed class PageHost : FrameLayout
     private readonly SyncCoordinator sync;
     private readonly ScanIndicatorViewModel scan;
     private readonly ServerNoticeViewModel notice;
+    private readonly ReleaseUpdateViewModel updates;
     private readonly MediaServerStates servers;
     private readonly LocalGrantStates grantStates;
     private readonly LibraryChanges changes;
@@ -101,6 +103,7 @@ internal sealed class PageHost : FrameLayout
         sync = services.Get<SyncCoordinator>();
         scan = services.Get<ScanIndicatorViewModel>();
         notice = services.Get<ServerNoticeViewModel>();
+        updates = services.Get<ReleaseUpdateViewModel>();
         servers = services.Get<MediaServerStates>();
         grantStates = services.Get<LocalGrantStates>();
         changes = services.Get<LibraryChanges>();
@@ -149,7 +152,14 @@ internal sealed class PageHost : FrameLayout
             DismissTasksPopover);
         scanPopover = new ScanSourcesPopover(context, DismissScanPopover);
         banner = new NoticeBanner(context) { Visibility = ViewStates.Gone };
-        banner.Action.Click += (_, _) => ReconnectExpiredServer();
+        banner.Action.Click += (_, _) =>
+        {
+            if (bannerKind == BannerKind.Update)
+                DownloadUpdate();
+            else
+                ReconnectExpiredServer();
+        };
+        banner.Close.Click += (_, _) => updates.DismissBanner();
         banner.LayoutChange += OnBannerLayoutChanged;
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
         // Bottom to top: the page, the banner, then the navigation the banner scrolls under.
@@ -194,6 +204,7 @@ internal sealed class PageHost : FrameLayout
         sync.Completed += OnSyncCompleted;
         scan.PropertyChanged += OnIndicatorsChanged;
         notice.PropertyChanged += OnIndicatorsChanged;
+        updates.PropertyChanged += OnUpdateChanged;
         tasks.PropertyChanged += OnTasksChanged;
         queue.Changed += OnQueueChanged;
         ShowCurrent();
@@ -690,12 +701,26 @@ internal sealed class PageHost : FrameLayout
             scanPopover.Update(scan.Sources, scan.IsScanning);
     }
 
+    private void OnUpdateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!released && e.PropertyName == nameof(updates.IsBannerVisible))
+            RefreshIndicators();
+    }
+
+    private void DownloadUpdate()
+    {
+        if (updates.DownloadUrl is { } url && !ExternalLinks.TryOpen(Context!, url))
+            toast.Show(ExternalLinks.NoAppMessage);
+    }
+
     private void RefreshIndicators()
     {
-        bannerKind = BrowseBanner.Choose(navigation.Current.Page, notice.ExpiredText is not null, update: false);
+        bannerKind = BrowseBanner.Choose(navigation.Current.Page, notice.ExpiredText is not null, updates.IsBannerVisible);
         banner.Visibility = bannerKind == BannerKind.None ? ViewStates.Gone : ViewStates.Visible;
         if (bannerKind == BannerKind.Expired)
             banner.SetStatus(notice.ExpiredText!, Resource.Drawable.ic_server, Palette.ExpiredBanner, "去重新登录");
+        else if (bannerKind == BannerKind.Update)
+            banner.SetStatus(updates.Title, Resource.Drawable.ic_info, Palette.UpdateBanner, "下载更新", closable: true);
         PlaceContent();
     }
 
@@ -796,6 +821,7 @@ internal sealed class PageHost : FrameLayout
             settings.BackStateChanged -= OnBackStateChanged;
         scan.PropertyChanged -= OnIndicatorsChanged;
         notice.PropertyChanged -= OnIndicatorsChanged;
+        updates.PropertyChanged -= OnUpdateChanged;
         tasks.PropertyChanged -= OnTasksChanged;
         queue.Changed -= OnQueueChanged;
     }

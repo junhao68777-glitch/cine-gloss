@@ -134,7 +134,7 @@ internal sealed class SettingsPage : FrameLayout
             AddGroup(groups, "ai", "AI 翻译", "接口和模型、只在 Wi-Fi 下翻译", Resource.Drawable.ic_spark);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
             AddGroup(groups, "cache", "缓存", "翻译过的视频，删除译文", Resource.Drawable.ic_db);
-            AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
+            AddGroup(groups, "about", "关于", "版本和更新、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
             {
                 TopMargin = Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space18)
@@ -227,7 +227,8 @@ internal sealed class SettingsPage : FrameLayout
                 "cache" => new CacheSection(context, services.Get<CacheSettingsViewModel>(),
                     services.Get<TranslationStatusCache>(), services.Get<TranslationQueue>(),
                     services.Get<IUiDispatcher>(), services.Get<ITimerFactory>(), ShowDeleteCache),
-                _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory, OpenLicenses)
+                _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<ReleaseUpdateViewModel>(),
+                    services.Get<AppDataPaths>().LogsDirectory, OpenLicenses)
             },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
         columns.AddView(Wrap(right), rightParameters);
