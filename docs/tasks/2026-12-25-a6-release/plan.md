@@ -395,7 +395,7 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`f226780`）。另改 `SettingsControls.cs`，新建 `ExternalLinks.cs`；视图模型多一个只给自检用的 `CheckQuietlyAsync`。解决方案和安卓两种包 0 警告，`AndroidReleaseSelectorTests` 6 项、`ReleaseUpdateViewModelTests` 4 项通过。
 
 ### 实施步骤
 
@@ -431,12 +431,12 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
 
 **失败与回滚：** 失败时回到对应任务修复，只重跑失败的项。测试服务器起不来时重试一次，仍不行就把相关项记为未验证并继续。中途结束时也要恢复设备的旋转和网络。
 
-**结果：** 未完成
+**结果：** 进行中。步骤 1、2 完成；步骤 3、4 的平板部分完成，手机和 Emby 待用户接设备、重新登录；步骤 5 除 `AGENTS.md` 那一行外完成（该文件不入库，只在原目录，执行授权不含原目录里的它）。见[验收](acceptance.md)。
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告；`Build-Package.ps1 -Version 0.9.0` 通过。
-- [ ] **步骤 2：整理需求证据**。`acceptance.md` 逐条列出 [requirements-android.md](../../requirements/requirements-android.md) 里首发要做的“必须”项。已有验收记录的写链接和结论；没有证据的，列进步骤 4 补测。AND-08 的升级部分留给 T06。
+- [x] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告；`Build-Package.ps1 -Version 0.9.0` 通过。
+- [x] **步骤 2：整理需求证据**。`acceptance.md` 逐条列出 [requirements-android.md](../../requirements/requirements-android.md) 里首发要做的“必须”项。已有验收记录的写链接和结论；没有证据的，列进步骤 4 补测。AND-08 的升级部分留给 T06。
 - [ ] **步骤 3：更新和界面检查**（两台，自检包）。
   - `cg_update=new`：首页、媒体库、最近观看有横幅；详情页、设置页、播放页没有；点 × 后三页都没有，“关于”仍显示新版本。`latest`、`fail` 核对“关于”的文案。
   - 飞行模式下启动，等 20 秒，没有任何提示。
@@ -457,7 +457,7 @@ public sealed class ReleaseUpdateViewModel : ObservableObject
   - `roadmap-android-coverage.md`：发布互相影响的预案改为“发布前自动检查，再用两个正式的测试版本实测”；新增风险：谷歌计划 2027 年起在全球要求开发者验证，未验证的应用在认证设备上安装会更麻烦，到时再决定。
   - `architecture-testing.md`：`cg_update`。`status.md`：A6 已实现、等待发布，去掉有结论的项。
 - [ ] **步骤 6：用户检查**（约 5 分钟）。**合并前必查**，手机和平板各看一次：用 `cg_update=new` 显示横幅，上下滚动首页和最近观看，点 ×；打开一次“全部清空”确认框，点取消；翻一下“开源许可”。
-- [ ] **步骤 7：交付**。勾选本步并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 5、7。
+- [x] **步骤 7：交付**。勾选本步并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 5、7。
 - **步骤 8：合并**（不设复选框，以 PR 状态为准）：必查项通过后按“执行交接约定”的“合并”处理，再按“执行授权”还原原目录的两个文件并快进本地 `main`。**不清理执行目录**，T06、T07 还要用。
 
 ## T06：实测发布和升级

@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
 用途：安卓首发版里程碑 A4～A6 的任务和验收标准，以及全部里程碑的排序理由和页面样式的做法；A0～A3 见 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)，需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-25，v1.8（A5 按定稿的设计改成五个任务；A0～A3 移到 roadmap-android-a0-a3.md）。
+更新：2026-12-25，v1.9（A6 按定稿的做法改写三个任务；v1.8 A5 按定稿的设计改成五个任务；A0～A3 移到 roadmap-android-a0-a3.md）。
 
 ## 1. 任务
 
@@ -53,8 +53,10 @@ A4 分两份计划依次执行：A4a 看本机视频（前四个任务），A4b 
 
 ### A6 发布
 
+写计划前先补原型：新版本提示和开源许可页先在原型里定稿。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| a6/release-pipeline | 用 A1 的发布密钥签名、安装包、随包许可文件、安卓专用的 tag 和发布流程；安装包减小体积；更新日志。规则写进 [architecture-release.md](../architecture/architecture-release.md) | 推测试 tag 生成预发布；签名密钥不进仓库和日志；Windows 旧版检查更新、README 的“最新版本”和下载链接都仍指向 Windows 版 |
-| a6/update-check | 启动后检查新版本并提示，由用户下载安装（AND-08） | 从上一个测试版覆盖安装，设置、译文、观看记录都在；安卓版不把 Windows 的发布当成新版本 |
-| a6/v1-release | 逐条验收 AND-01～AND-09、用户检查、README 加安卓版说明、发布 | 所有“必须”项有结果；发布按 [roadmap.md](roadmap.md) 2.6 节确认 |
+| a6/release-pipeline | 用 A1 的发布密钥签名、打包核对、随包许可文件、安卓专用的 tag 和发布流程、原生库对应源码、更新日志。规则写进 [architecture-android-release.md](../architecture/architecture-android-release.md) | 缺签名密钥时不发布；签名密钥不进仓库和日志；Windows 旧版检查更新、README 的“最新版本”和下载链接都仍指向 Windows 版 |
+| a6/update-check | 启动后检查新版本并提示，由用户下载安装（AND-08）；开源许可页；提示条位置和对话框底色的修复 | 有新版本时能提示并下载；启动检查失败不打扰；安卓版不把 Windows 的发布当成新版本 |
+| a6/v1-release | 逐条验收 AND-01～AND-09、用两个正式的测试版本实测升级、用户检查、README 加安卓版说明、发布 1.0.0 | 从上一个版本覆盖安装，设置、译文、观看记录都在；“必须”项全部通过，没通过的由用户决定是否放行；发布按 [roadmap.md](roadmap.md) 2.6 节确认 |

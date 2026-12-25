@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，翻译与后台运行见 [architecture-android-translation.md](architecture-android-translation.md)，本机文件见 [architecture-android-local-files.md](architecture-android-local-files.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-25，v1.12（第 3 节补保持位置的做法；v1.11 本机文件的读取方案定案，移到 architecture-android-local-files.md；v1.10 后台翻译定为前台服务，移到 architecture-android-translation.md；v1.9 补入播放页强制方向的判断）。
+更新：2026-12-25，v1.13（第 7 节的发布内容指向专题文档；v1.12 第 3 节补保持位置的做法；v1.11 本机文件的读取方案定案，移到 architecture-android-local-files.md；v1.10 后台翻译定为前台服务，移到 architecture-android-translation.md；v1.9 补入播放页强制方向的判断）。
 
 技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -113,7 +113,7 @@ A1 使用预发布标签 `deps-media3-ffmpeg-1.11.1-r1`，AAR 的 SHA-256 为 `a
 - 签名：`New-SigningKey.ps1` 将发布用密钥库（PKCS12，别名 `cinegloss`）和口令文件放在仓库外的工具目录。工程在设置了 `CINEGLOSS_ANDROID_KEYSTORE` 和 `CINEGLOSS_ANDROID_KEYPASS_FILE` 时启用发布签名，口令用 `file:` 前缀传给 MSBuild。本机由 `Use-AndroidToolchain.ps1` 在文件存在时设好这两个变量。CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_PASSWORD`）还原到 `$RUNNER_TEMP`，用完删除。缺少签名配置时使用调试密钥。本机、CI 和发布的 APK 使用同一发布密钥才能覆盖安装并保留数据。A0 装的调试签名包要先卸载一次。
 - 家用服务器多为 HTTP 地址，需要允许明文 HTTP。
 - 字体：只随包 Inter；中文用系统字体（小米上是 MiSans），不随包思源黑体，安装包因此少约 10 MB。原型里两种并排对照过，看不出明显区别。用 `Typeface.CustomFallbackBuilder` 以 Inter 为主字体、系统 `sans-serif` 为后备。
-- 应用内更新、CI 构建和随包许可文件在发布里程碑里定，写进 [architecture-release.md](architecture-release.md)。
+- 版本编号、打包核对、发布流程、随包许可文件和应用内更新检查见 [architecture-android-release.md](architecture-android-release.md)。
 
 ## 8. 日志和崩溃记录
 
