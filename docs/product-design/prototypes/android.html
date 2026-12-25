@@ -513,7 +513,7 @@ const S={scene:'play',dev:'phone',land:false,dbl:'sent',tap:'cur',onvid:true,
  t:742,play:true,mode:'en',rev:-1,ctl:true,ctlT:0,card:null,resume:false,panel:null,menu:null,loop:false,speed:1,tr:'done',pct:100,lock:false,bright:.8,vol:.5,follow:true,first:'empty',tab:'home',
  sub:'ok',open:'no',ai:true,opt:null,src:'srv',ext:false,hmenu:false,match:false,mst:'ok',tkey:'yes',ttest:'idle',
  psc:null,redo:false,back2tr:false,recv:670,retry:false,rgot:0,psel:null,bx:-1,bf:'all',bg:false,bgs:false,dlg:null,edit:null,tasks:false,bt:'run',key:'yes',test:'idle',adv:false,ref:0,trk:0,url:'https://api.deepseek.com',
- font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:''};
+ font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:'',cst:'ok',crow:0,cg:false,mf:false,scan:false};
 const O={size:['原文字号','中',['小','中','大','特大']],zsize:['译文字号','中',['小','中','大','特大']],off:['字幕离底部的距离','标准',['标准','较高','更高']],
  dbl:['双击画面左右两侧','上一句 / 下一句',['上一句 / 下一句','后退 / 前进 10 秒']],seen:['播到多少算看完','最后 3%',['最后 3%','最后 5%','最后 10%']],zhm:['原文模式下的译文','模糊遮挡',['模糊遮挡','按需显示']],strip:['句子条位置','跟随控制栏',['跟随控制栏','常驻']],
  svc:['服务','DeepSeek',['DeepSeek','兼容 OpenAI 的接口']],model:['模型','deepseek-flash',['deepseek-flash','deepseek-pro','输入其他模型名…']],effort:['思考强度','none',['跟随服务默认','none','low','high','max']]};
@@ -564,13 +564,13 @@ function shell(){
    <span class="lab">翻译入口</span>${pick('ai',[[true,'显示'],[false,'隐藏（A2）']])}`,
    home:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['expired','登录失效']])}<button class="act" data-a="refresh">模拟下拉刷新</button><button class="act" data-a="refresh">模拟回到前台</button><span class="lab">翻译任务</span>${pick('bt',[['run','翻译中'],['net','等待网络'],['queue','只有排队'],['no','没有']])}`,
    lib:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['err','第一次同步失败'],['empty','媒体库为空']])}<button class="act" data-a="refresh">模拟下拉刷新</button>`,
-   detail:`<span class="lab">类型</span>${pick('kind',[['tv','电视剧（只在服务器上）'],['movie','电影（本地和服务器都有）']])}<span class="lab">服务器</span>${pick('st',[['ok','在线'],['off','离线']])}<span class="lab">重新匹配（电影）</span>${pick('match',[[false,'关'],[true,'打开']])}${pick('mst',[['ok','有结果'],['ing','搜索中'],['none','没有结果'],['err','连不上'],['nokey','没填 Key']])}`,
+   detail:`<span class="lab">类型</span>${pick('kind',[['tv','电视剧（只在服务器上）'],['movie','电影（本地和服务器都有）']])}<span class="lab">服务器</span>${pick('st',[['ok','在线'],['off','离线']])}<span class="lab">重新匹配（电影）</span>${pick('match',[[false,'关'],[true,'打开']])}${pick('mst',[['ok','有结果'],['ing','搜索中'],['none','没有结果'],['err','连不上'],['nokey','没填 Key']])}<span class="lab">本地文件（电影）</span>${pick('mf',[[false,'一个'],[true,'两个，只在本地']])}`,
    search:`<span class="lab">输入</span>${pick('q',[['','还没输入'],['lamp','有结果'],['zzz','没有结果']])}`,
-   recent:`<span class="lab">状态</span>${pick('st',[['ok','有记录'],['off','服务器离线'],['empty','没有记录']])}<span class="lab">对话框</span>${pick('dlg',[[null,'无'],['repick','需要重新选择文件']])}`,
+   recent:`<span class="lab">状态</span>${pick('st',[['ok','有记录'],['off','服务器离线'],['empty','没有记录']])}<span class="lab">对话框</span>${pick('dlg',[[null,'无'],['repick','需要重新选择文件'],['clear','全部清空']])}`,
    connect:`<span class="lab">步骤</span>${pick('step',[['1','1 找服务器'],['2','2 登录'],['3','3 选媒体库'],['done','完成']])}<span class="lab">出错</span>${pick('cerr',[[false,'否'],[true,'是']])}`,
    trace:`<span class="lab">分页</span>${pick('ttab',[['proc','过程'],['text','原文与译文'],['raw','原始数据']])}<span class="lab">尝试</span>${pick('att',[['1','第 1 次（截断）'],['2','第 2 次']])}`,
    first:'',
-   set:`<span class="lab">服务器状态</span>${pick('st',[['ok','在线'],['off','离线'],['expired','登录失效']])}<span class="lab">API Key</span>${pick('key',[['yes','已配置'],['no','未配置']])}<span class="lab">测试连接</span>${pick('test',[['idle','没测'],['ing','测试中'],['ok','可用'],['fail','失败']])}<span class="lab">TMDB Key</span>${pick('tkey',[['yes','已配置'],['no','未配置']])}`};
+   set:`<span class="lab">服务器状态</span>${pick('st',[['ok','在线'],['off','离线'],['expired','登录失效']])}<span class="lab">API Key</span>${pick('key',[['yes','已配置'],['no','未配置']])}<span class="lab">测试连接</span>${pick('test',[['idle','没测'],['ing','测试中'],['ok','可用'],['fail','失败']])}<span class="lab">TMDB Key</span>${pick('tkey',[['yes','已配置'],['no','未配置']])}<span class="lab">缓存</span>${pick('cst',[['ok','有译文'],['empty','没有译文']])}`};
   $('#variants').innerHTML=V[S.scene];$('#variants').style.display=V[S.scene]?'':'none';
   const N={play:`<h2>可以试的操作</h2><table>
    <tr><td>点单词</td><td>暂停并显示释义。横屏弹在单词上方，竖屏从底部升起。点卡片外面关闭，接着播放。带橙色、蓝色下划线的词分别是考研、六级词。</td></tr>
@@ -582,15 +582,15 @@ function shell(){
    <tr><td>按住画面不放</td><td>2 倍速播放，松手恢复。</td></tr>
    <tr><td>点“翻译”按钮</td><td>打开“翻译”页。主按钮和“更多”固定在底部，不用滚动就能点到。用上面的“本集翻译”切换各种状态；点一个批次展开看经过的步骤。</td></tr>
    <tr><td>模拟锁屏</td><td>看锁屏上的通知，内容跟着“本集翻译”变。</td></tr></table>`,
-   home:'<h2>首页</h2>手机用底部导航，平板用和 Windows 相同的顶部导航。<b>同步媒体服务器</b>：打开软件、从后台回到前台、在首页或媒体库的顶部下拉时同步；在后台不同步。同步时搜索按钮左边出现“同步中”。试一下：在页面最上面按住往下拖，松手。',
+   home:'<h2>首页</h2>手机用底部导航，平板用和 Windows 相同的顶部导航。<b>同步媒体服务器</b>：打开软件、从后台回到前台、在首页或媒体库的顶部下拉时同步；在后台不同步。同步时搜索按钮左边出现“同步中”。手机上同时有翻译任务时，它只留图标，给右边的按钮让出位置。试一下：在页面最上面按住往下拖，松手。',
    lib:'<h2>媒体库</h2>手机上顶部的分段按钮切换电影和电视剧，平板用顶部导航的“电影”“电视剧”。海报列数随宽度变化：手机 3 列，平板竖屏 4 列、横屏 7 列。也可以下拉同步。',
-   detail:'<h2>详情页</h2>手机是单列，剧集一行一集。平板的剧照铺满宽度，片名和按钮叠在剧照底部；剧集用卡片，竖屏两列、横屏三列。左上角的返回按钮和系统返回手势作用相同。',
-   search:'<h2>搜索</h2>手机上占满一页，输入时即时显示结果；平板上是浮在当前页上方的面板。按片名和文件名匹配，最多 7 条。',
-   recent:'<h2>最近观看</h2>内容同 Windows 版。最后一行是从文件管理器打开过、授权已失效的视频，点它会要求重新选择文件。每行右边的 × 删除这一条，右上角“全部清空”先弹确认框。',
+   detail:'<h2>详情页</h2>手机是单列，剧集一行一集。平板的剧照铺满宽度，片名和按钮叠在剧照底部；剧集用卡片，竖屏两列、横屏三列。左上角的返回按钮和系统返回手势作用相同。只在服务器上的影片，演员没有头像和角色名，用姓名的第一个字代替头像。电影有两个以上本地文件时，按钮下方列出各文件，点一个就播放。',
+   search:'<h2>搜索</h2>手机上占满一页，输入时即时显示结果；平板上是浮在当前页上方的面板。按片名和文件名匹配，最多 20 条，超出一屏时滚动。',
+   recent:'<h2>最近观看</h2>内容同 Windows 版。最后一行是从文件管理器打开过、授权已失效的视频，点它会要求重新选择文件。每行右边的 × 删除这一条，右上角“全部清空”先弹确认框。删除和清空只影响这台设备：服务器上的进度不变，在别的设备上又看过之后，这部影片会重新出现。',
    connect:'<h2>连接媒体服务器</h2>手机上占满一页，平板上是居中的对话框（宽 520）。步骤和文字同 Windows 版。输入时底部按钮停在键盘上方。',
    trace:'<h2>请求与回复</h2>在“翻译”页点一个批次打开。手机上占满一页，六格数字排两列，原始数据的请求和回复上下排；平板竖屏三列、横屏一行，原始数据左右排。',
    first:'<h2>首次使用</h2>点“添加文件夹”可以走一遍系统授权。文件夹由安卓系统的选择界面授权，只授权所选的那一个。内部存储根目录和 Download 目录本身在系统界面里不能选。',
-   set:'<h2>设置</h2>手机先列出分组，点进去是这一组的内容；平板左右分栏。“关于”里有“分享日志”。“媒体库”里的服务器行可以用上面的开关切换在线、离线和登录失效。“AI 翻译”里点 API Key、接口地址等会弹出输入框，手机上停在键盘上方。'};
+   set:'<h2>设置</h2>手机先列出分组，点进去是这一组的内容；平板左右分栏。“关于”里有“分享日志”。“缓存”按字幕轨列出翻译过的视频，每行可以单独删除，各行的确认框内容不同。没有“通用”组：动画跟随系统的设置。“媒体库”里的服务器行可以用上面的开关切换在线、离线和登录失效。“AI 翻译”里点 API Key、接口地址等会弹出输入框，手机上停在键盘上方。'};
   $('#notes').innerHTML=N[S.scene]+'<h2 style="margin-top:16px">中文字体</h2>顶部“中文字体”切换两种做法：系统字体（小米设备上是 MiSans，其他品牌各不相同；原型从网上加载 MiSans 示意）和随包附带的思源黑体（和 Windows 版相同，安装包会变大）。英文都用随包的 Inter。';
 }
 const SHOT=/(^|[#&])shot(&|$)/.test(location.hash);
@@ -782,6 +782,9 @@ const EDIT={tmdb:['TMDB API Key','输入 TMDB Key 或令牌','申请方法：在
 function dlgHtml(){
   const w=(h,b,btn)=>`<div class="dlg over"><div class="dbox"><h3>${h}</h3>${b}<div class="btnrow">${btn}</div></div></div>`;
   if(S.dlg==='repick')return w('需要重新选择这个文件','安卓只允许临时读取从其他应用打开的文件。重新选择同一个文件后，从上次的位置继续，以后不用再选。<div class="box" style="margin:10px 0 0;padding:10px 14px;color:var(--text)">港口夜航.mkv · 看到 18:20</div>','<button class="btn" data-a="nodlg">取消</button><button class="btn accent" data-a="dorepick">选择文件</button>');
+  if(S.dlg==='clear')return w('全部清空观看记录？','所有观看记录和播放位置都会被删除，翻译缓存不受影响。只删除这台设备上的记录，服务器上的进度不变。','<button class="btn" data-a="nodlg">取消</button><button class="btn danger" data-a="doclear">清空</button>');
+  if(S.dlg==='delcache'){const c=CACHE[S.crow],f=c[3],p=x=>`<div style="margin-top:10px">${x}</div>`;
+    return w('删除翻译缓存？',`删除后，‘${c[0]}’的字幕轨‘${c[1]}’的译文和本句释义需要重新翻译，会重新请求 AI 接口${f.includes('other')?'；这个视频的其他字幕轨不受影响':''}。${f.includes('share')?p('另有 1 个视频使用同一份字幕，它们的译文会一起删除：雾港来信（导演剪辑版）'):''}${f.includes('run')?p('这个视频正在翻译，删除前会先停止翻译。'):''}${f.includes('keep')?p(`‘${c[4]}’的其他 2 集仍在使用人名术语对照表，对照表保留。`):''}${f.includes('only')?`<div style="display:flex;gap:14px;align-items:center;margin-top:12px;color:var(--text)"><span style="flex:1">同时删除‘${c[4]}’的人名术语对照表（之后翻译这部剧时会重新生成）</span><button class="sw ${S.cg?'on':''}" data-a="cg" aria-label="同时删除对照表"></button></div>`:''}`,'<button class="btn" data-a="nodlg">取消</button><button class="btn danger" data-a="dodelcache">删除</button>')}
   if(S.dlg==='rmdir')return w('移除这个文件夹？','影片会从媒体库里移除。观看记录和译文保留，重新添加这个文件夹后恢复。','<button class="btn" data-a="nodlg">取消</button><button class="btn danger" data-a="dormdir">移除</button>');
   if(S.dlg==='re')return w('重新翻译？','会重新请求“English SDH”的全部 6 批，产生费用。新译文全部成功之前，继续显示现有译文；重新翻译失败时，也不会覆盖现有译文。','<button class="btn" data-a="nodlg">取消</button><button class="btn accent" data-a="dore">重新翻译</button>');
   if(S.dlg==='search')return w('联网搜索剧集资料？','会把下面这些内容发给 DeepSeek 的搜索服务，用来查官方中文译名：<div class="box" style="margin:10px 0 0;padding:10px 14px;color:var(--text)">剧名：The Last Lamplighter<br>年份：2025<br>季号：第 1 季</div>','<button class="btn" data-a="nosearch">这次不搜索</button><button class="btn accent" data-a="dosearch">允许并记住</button>');
@@ -886,9 +889,11 @@ const offNow=x=>x[8]==='off'&&S.st==='off';
 const stBadge=(s,off)=>off?`<span class="st">${ic('wifioff',12)}离线</span>`:s==='done'?'<span class="st"><span class="dot ok"></span>已翻译</span>':s==='run'?'<span class="st"><span class="dot run"></span>翻译中</span>':'';
 function poster(x){const off=offNow(x);
   return `<button class="ps ${off?'off':''}" data-goto="detail" data-kind="${x[2]}"><div class="im" style="${art(x[6],x[7])}">${stBadge(x[8],off)}<span class="rt num">★ ${x[5].toFixed(1)}</span>${x[0]}</div><b>${x[0]}</b><span>${off?'服务器离线':x[3]+' · '+x[4]}</span></button>`}
-const pills=()=>`<span id="pills" style="display:flex;gap:6px">${S.sync?`<span class="tpill num"><span class="spin">${ic('refresh',15)}</span>同步中</span>`:''}${S.bt==='no'?'':`<button class="tpill num" data-a="tasks"><span class="dot ${S.bt==='run'?'run':S.bt==='net'?'warn':''}"></span>${{run:'翻译中 1',net:'等待网络',queue:'排队 2'}[S.bt]}</button>`}</span>`;
+const pills=()=>`<span id="pills" style="display:flex;gap:6px">${S.sync||S.scan?`<button class="tpill num" data-a="scan" aria-label="同步中"><span class="spin">${ic('refresh',15)}</span>${!isT()&&S.bt!=='no'?'':'同步中'}</button>`:''}${S.bt==='no'?'':`<button class="tpill num" data-a="tasks"><span class="dot ${S.bt==='run'?'run':S.bt==='net'?'warn':''}"></span>${{run:'翻译中 1',net:'等待网络',queue:'排队 2'}[S.bt]}</button>`}</span>`;
 const tasksPop=()=>{const s={run:'翻译中 · 62%',net:'等待网络 · 62%',queue:'排队中'}[S.bt],q=(n,l,x,p)=>`<button class="qt" data-a="opentask">${n} <small>${l}</small><br><small class="num">${x}</small><div class="pbl"><i style="width:${p}%"></i></div></button>`;
   return `<div class="scrim" data-a="notasks"></div><div class="tasks"><b>后台翻译任务</b>${q('沙线以南 第 2 季 第 1 集','English · SRT',s,S.bt==='queue'?0:62)}${q(title+' 第 1 季 第 4 集','SDH · SRT','排队中',0)}<div class="hintline" style="font-size:12px;line-height:1.6;margin-top:6px">锁屏或切到别的应用后继续翻译；从最近任务里划掉时停止，下次启动不自动继续</div></div>`};
+const scanPop=()=>{const q=(i,n,x)=>`<div class="qt" style="display:flex;gap:12px;align-items:center">${ic(i,18)}<span>${n}<br><small class="num">${x}</small></span></div>`;
+  return `<div class="scrim" data-a="noscan"></div><div class="tasks"><b>正在同步</b>${q('folder','Movies','正在扫描 · 已检查 12 个文件')}${q('folder','剧集','无法访问，下次同步时再试')}${q('server','客厅 NAS · Jellyfin','等待同步')}</div>`};
 function topBar(back){ // 平板的顶部导航；手机首页也用它（没有导航标签）
   const t=isT(),on=(g,k)=>S.scene===g&&(!k||S.kind===k)?'on':'';
   return `<div class="atop">${back?`<button class="ib" data-a="dback" style="margin-left:-12px">${ic('back')}</button>`:''}<b>CineGloss</b>${t?`<div class="tnav"><button class="${on('home')}" data-goto="home">首页</button><button class="${on('lib','movie')}" data-goto="lib" data-kind="movie">电影</button><button class="${on('lib','tv')}" data-goto="lib" data-kind="tv">电视剧</button><button class="${on('recent')}" data-goto="recent">最近观看</button></div>`:''}<span class="sp"></span>${pills()}<button class="ib" data-goto="search">${ic('search')}</button>${S.scene==='home'?`<button class="ib" data-a="hmenu" title="更多">${ic('more')}</button>`:''}${t?`<button class="ib ${S.scene==='set'?'on':''}" data-goto="set">${ic('gear')}</button>`:''}</div>`}
@@ -938,7 +943,8 @@ function drawDetail(){
   const eps=tv?`<div class="h2"><span>剧集</span><div class="seg">${[1,2].map(n=>`<button class="${S.season===n?'on':''}" data-season="${n}">第 ${n} 季</button>`).join('')}</div></div>
    <div class="eps ${t?'g':''}" style="${t?`grid-template-columns:repeat(${cols},1fr)`:''}">${EPS.map((e,i)=>{const [n,len,p,s]=e,sub=`${len} 分钟${p>=100?' · 已看完':p>0?` · 剩 ${Math.round(len*(100-p)/100)} 分钟`:''}${s?'':' · 未翻译'}`;
     return `<button class="ep" ${off?'data-a="offcard"':'data-goto="play"'}><div class="th" style="${art(['#35507a','#2f5b6e','#41506e','#4c4a66'][i%4],'#0b1424')};${off?'filter:grayscale(1) brightness(.6)':''}">${stBadge(s,off)}${p>0?`<i><u style="width:${p}%"></u></i>`:''}</div><div><b>${i+1}. ${n}</b><span>${sub}</span><p>${EPD[i]}</p></div></button>`}).join('')}</div>`:'';
-  const facts=tv?'':`<div class="h2">资料</div><div class="facts">${[['导演','莉娜·霍克'],['编剧','莉娜·霍克 / 丹·阿什'],['配乐','约翰·伦德'],['上映日期','2024-03-08'],['片长','1 小时 52 分'],['分级','PG-13'],['TMDB 评分','7.8']].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>`;
+  const facts=tv?'':`<div class="h2">资料</div><div class="facts">${[['导演','莉娜·霍克'],['编剧','莉娜·霍克 / 丹·阿什'],['配乐','约翰·伦德'],['上映','2024 年 3 月 8 日'],['片长','112 分钟'],['分级','PG-13（美国）'],['TMDB 评分','7.8 · 1,204 人评分']].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>`;
+  const mfs=!tv&&S.mf?`<div class="h2">视频文件</div><div class="eps ${t?'g':''}" style="${t?`grid-template-columns:repeat(${cols},1fr)`:''}">${[['Letters.from.Fog.Harbor.1080p.mkv','1 小时 52 分 · 剩 78 分钟',30,'done'],['Letters.from.Fog.Harbor.Directors.Cut.mkv','2 小时 9 分',0,'']].map(([n,d,p,b])=>`<button class="ep" data-goto="play"><div class="th" style="${art('#2b5560','#0c1a1f')}">${stBadge(b,false)}${p?`<i><u style="width:${p}%"></u></i>`:''}</div><div style="min-width:0"><b style="overflow-wrap:anywhere">${n}</b><span>${d}</span></div></button>`).join('')}</div>`:'';
   const srcLocal=`<button class="srcc ${tv?'':'on'}">${tv?'':'<span class="on-t">将播放这一份</span>'}<b>${ic('folder',18)}本地</b><span class="mono">Movies/雾港来信 (2024)/Letters.from.Fog.Harbor.mkv</span><span>1080p · DTS-HD MA 5.1 · 英文 1,204 条</span></button>`;
   const srcSrv=`<button class="srcc ${tv&&!off?'on':''}">${tv&&!off?'<span class="on-t">将播放这一份</span>':''}<b>${ic('server',18)}Jellyfin · 客厅 NAS</b><span class="mono">http://192.168.1.10:8096 · ${tv?'剧集':'电影'}</span>${off?'<span class="red">服务器离线</span>':`<span>${tv?'2160p HDR10 · E-AC3 5.1 · 英文 670 条':'1080p · DTS-HD MA 5.1 · 英文 1,204 条'}</span>`}</button>`;
   $('#screen').innerHTML=`<div class="page">${t?topBar(true):''}<div class="scroll">${t?'':`<button class="ib back" data-a="dback">${ic('back')}</button>`}
@@ -950,11 +956,11 @@ function drawDetail(){
     <div class="btnrow">${play}${t?second:''}</div>${t?'':`<div class="btnrow">${second}</div>`}
     ${tv?'<div class="small">资料来自服务器“客厅 NAS”；要修改请在服务器上重新识别</div>':''}
     <p class="para">${tv?'一座停用多年的灯塔被重新点亮，守灯人马洛发现，港口里有人并不希望它再亮起来。':'一封迟到二十年的信把她带回雾港，信里提到的那艘船从未在任何记录里出现过。'}</p></div>
-    ${eps}
-    <div class="h2">演员</div><div class="cast">${CAST.map((c,i)=>`<div><i style="${art(['#6b5a4a','#4a5a6b','#5a4a6b','#4a6b5a'][i%4],'#15151a')}"></i>${c[0]}<small>${c[1]}</small></div>`).join('')}</div>
+    ${mfs}${eps}
+    <div class="h2">演员</div><div class="cast">${CAST.map((c,i)=>tv?`<div><i style="background:var(--fill2);display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:600;color:var(--sub)">${c[0][0]}</i>${c[0]}</div>`:`<div><i style="${art(['#6b5a4a','#4a5a6b','#5a4a6b','#4a6b5a'][i%4],'#15151a')}"></i>${c[0]}<small>${c[1]}</small></div>`).join('')}</div>
     ${facts}
-    <div class="h2">来源</div><div class="srcs">${tv?srcSrv:srcLocal+srcSrv}</div>
-    <div class="h2">文件</div><div class="files"><div class="cell"><b>视频</b>${tv?'HEVC · 2160p · HDR10 · 23.976 fps':'H.264 · 1080p · SDR · 23.976 fps'}</div><div class="cell"><b>音频</b>${tv?'E-AC3 5.1 · 英语':'DTS-HD MA 5.1 · 英语'}</div><div class="cell"><b>字幕</b>English SDH · SRT · 共 ${tv?'27':'6'} 条字幕轨</div></div>
+    <div class="h2">来源</div><div class="srcs">${tv?srcSrv:S.mf?srcLocal:srcLocal+srcSrv}</div>
+    <div class="h2">文件</div><div class="files"><div class="cell"><b>视频</b>${tv?'4K · 3840×2160 · HDR10':'1080p · 1920×1080 · SDR'}</div><div class="cell"><b>音频</b>${tv?'E-AC-3 5.1':'DTS 5.1'}</div><div class="cell"><b>字幕</b>英文字幕 ${tv?2:1} 条</div></div>
     <div class="small">${tv?'片名、简介、演员和图片来自服务器“客厅 NAS”':'片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）'}</div>
    </div></div><div class="toast" id="toast" style="top:60px"></div></div>`;
 }
@@ -1044,10 +1050,11 @@ function drawFirst(){
   ${st==='sys'?`<div class="sysdlg"><div style="padding:46px 22px 12px;font-size:20px;font-weight:700">选择文件夹</div><div style="padding:0 22px 10px;color:#666;font-size:13px">安卓系统的界面，样子随手机品牌不同</div>${['DCIM','Movies','Video'].map(x=>`<div class="it" style="${x==='Movies'?'background:#dfe7ff':''}">${ic('folder')}${x}</div>`).join('')}<button class="ok" data-a="granted">使用此文件夹并允许访问</button></div>`:''}`;
 }
 
-const GROUPS=[['gen','通用','gear','减少动画'],['play','播放','film','双击、滑动手势、播到多少算看完'],['sub','字幕','cc','字号、竖屏字幕、译文显示'],['dict','查词','book','考研和六级标记、自动暂停'],['ai','AI 翻译','spark','接口和模型、只在 Wi-Fi 下翻译'],['lib','媒体库','folder','文件夹和媒体服务器'],['cache','缓存','db','译文、截帧和海报占用的空间'],['about','关于','info','版本、开源许可、分享日志']];
+// 片名、字幕轨、状态、删除确认里的附加段落：run 正在翻译，share 共用字幕，only 对照表只有它在用，keep 对照表仍被其他集使用
+const CACHE=[['沙线以南 第 2 季 第 1 集','English · SRT','翻译中 62%',['run','keep'],'沙线以南'],['最后的守灯人 第 1 季 第 3 集','SDH · SRT','已翻译 · 670 条',['other','keep'],'最后的守灯人'],['最后的守灯人 第 1 季 第 3 集','English · SRT','部分翻译 · 300 / 652 条',['other','keep'],'最后的守灯人'],['玻璃证人 第 1 季 第 4 集','外挂 srt','已翻译 · 812 条',['only'],'玻璃证人'],['雾港来信','SDH · SRT','已翻译 · 1,204 条',['share'],'']];
+const GROUPS=[['play','播放','film','双击、滑动手势、播到多少算看完'],['sub','字幕','cc','字号、竖屏字幕、译文显示'],['dict','查词','book','考研和六级标记、自动暂停'],['ai','AI 翻译','spark','接口和模型、只在 Wi-Fi 下翻译'],['lib','媒体库','folder','文件夹和媒体服务器'],['cache','缓存','db','翻译过的视频，删除译文'],['about','关于','info','版本、开源许可、分享日志']];
 function groupBody(g){
   const row=(a,b,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><em>${b}</em></div>`,sec=h=>`<div class="seth">${h}</div>`,opt=(k,c)=>`<div><span>${O[k][0]}${c?`<small>${c}</small>`:''}</span><button class="val" data-opt="${k}">${O[k][1]}${ic('down',16)}</button></div>`,sw=(k,a,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><button class="sw ${SW[k]?'on':''}" data-sw="${k}" aria-label="${a}"></button></div>`;
-  if(g==='gen')return `<div class="setg">${row('减少动画','跟随系统','系统设置里移除了动画时自动打开；焦点描边保留')}</div>`;
   if(g==='play')return `<div class="setg">${opt('dbl','双击中间始终是播放 / 暂停')}${sw('slide','用滑动调亮度和音量','亮度只影响播放页，退出后恢复系统亮度')}${opt('seen')}</div>`;
   if(g==='sub')return `<div class="setg">${opt('size','横屏字幕和竖屏字幕列表一起变')}${opt('zsize')}${opt('off','只对横屏有效')}${sw('onvid','竖屏时画面上也显示字幕','只显示原文，译文在下面的列表里')}${S.ai?opt('zhm','模糊遮挡：点模糊的译文变清楚；按需显示：点“译”才出现')+sw('manual','手动暂停时自动显示译文','只显示原文时，手动暂停后当前句的译文自动显示'):''}${sw('strip','显示句子条','在进度条下方按句显示前后约 1 分钟的字幕，点一下跳到该句')}${opt('strip','“常驻”只对横屏有效')}</div>`;
   if(g==='dict')return `<div class="setg">${sw('ky','标出考研词汇（橙色下划线）')}${sw('cet','标出六级词汇（蓝色下划线）')}${sw('pause','查词时自动暂停')}</div>`;
@@ -1071,7 +1078,8 @@ function groupBody(g){
      ${sec('影视资料')}<div class="setg"><div><span>TMDB API Key<small>用来获取海报、简介和演员；不填时用文件名和视频截帧</small></span>${S.tkey==='yes'?`<button class="val" data-edit="tmdb"><span class="dot ok"></span>已配置${ic('chev',16)}</button>`:'<button class="btn accent" data-edit="tmdb" style="height:40px;font-size:13px">填写</button>'}</div>
       <div><span>测试连接<small style="${S.ttest==='ok'?'color:var(--ok)':''}">${{idle:'用这个 Key 请求一次 TMDB，检查是否可用',ing:'正在测试…',ok:'可用'}[S.ttest]}</small></span><button class="btn" data-a="testtmdb" ${S.tkey==='yes'&&S.ttest!=='ing'?'':'disabled'} style="height:40px;font-size:13px">测试</button></div></div>
      <div class="small" style="margin:-6px 24px 18px">影视资料来自 TMDB；本产品与 TMDB 无隶属关系</div>`}
-  if(g==='cache')return `<div class="setg">${row('译文和请求记录','38 MB')}${row('截帧和海报','210 MB')}</div>`;
+  if(g==='cache')return S.cst==='empty'?'<div class="small" style="margin:6px 24px;font-size:14px">还没有翻译过的视频</div>'
+   :`<div class="small num" style="margin:0 24px 12px;font-size:13px">共 4 个视频，约 38.0 MB</div><div class="setg">${CACHE.map((c,i)=>`<div><span style="min-width:0">${c[0]}<small class="num">${c[1]} · ${c[2]}</small></span><button class="btn" data-crow="${i}" style="height:40px;padding:0 14px;font-size:13px;flex:none">删除缓存</button></div>`).join('')}</div>`;
   return `<div class="about"><div class="logo">C</div><div><b style="font-size:18px">CineGloss</b><div class="meta">版本 0.1.0 · arm64</div></div></div>
    <div class="setg">${row('源代码','GitHub')}${row('开源许可','')}<div><span>分享日志<small>把最近 7 天的运行日志和崩溃记录打包成一个文件，用系统的分享发出去。日志里没有 API Key、密码、登录凭证和服务器地址。</small></span><button class="btn" data-a="share" style="height:38px;font-size:13px">${ic('share',16)}分享</button></div></div>`;
 }
@@ -1111,7 +1119,7 @@ function doRefresh(){
 function render(){
   shell();fit();$('#screen').className='screen f-'+S.font;
   ({play:drawPlay,home:drawHome,lib:drawLib,detail:drawDetail,search:drawSearch,recent:drawRecent,connect:drawConnect,trace:drawTrace,first:drawFirst,set:drawSet})[S.scene]();
-  wirePtr();if(S.scene==='set'&&S.opt)openOpt(S.opt);if(S.scene!=='play'&&(S.edit||['repick','rmdir'].includes(S.dlg)))setDlg();if(S.scene==='detail'&&S.match)drawMatch();if(S.scene==='home'&&S.hmenu)ACT.hmenu();if(S.tasks&&(S.scene==='home'||S.scene==='lib'))ACT.tasks();
+  wirePtr();if(S.scene==='set'&&S.opt)openOpt(S.opt);if(S.scene!=='play'&&(S.edit||['repick','rmdir','clear','delcache'].includes(S.dlg)))setDlg();if(S.scene==='detail'&&S.match)drawMatch();if(S.scene==='home'&&S.hmenu)ACT.hmenu();if(S.tasks&&(S.scene==='home'||S.scene==='lib'))ACT.tasks();if(S.scan&&(S.scene==='home'||S.scene==='lib'))ACT.scan();
 }
 const ACT={
  hmenu(){S.hmenu=true;$('#screen .page').insertAdjacentHTML('beforeend',`<div class="scrim" data-a="nohmenu"></div><div class="menu" style="right:${isT()?84:12}px;top:${isT()?84:88}px;min-width:190px"><button data-a="openfile"><span>打开文件</span></button><button data-a="hdir"><span>添加文件夹</span></button></div>`)},
@@ -1144,7 +1152,8 @@ const ACT={
  refresh(){doRefresh()},offcard(){toast('服务器“客厅 NAS”现在连不上')},gone(){toast('找不到源文件：可以删除这条记录')},
  sort(){S.sort=(S.sort+1)%4;drawLib()},retry(){S.st='load';render();setTimeout(()=>{if(S.scene==='lib'){S.st='ok';render()}},1500)},
  dback(){S.scene=S.prev&&S.prev!==S.scene?S.prev:'home';S.prev=null;render()},sback(){if(S.back2tr){S.back2tr=false;S.scene='play';S.panel='tr';S.sgroup=null;wake()}else S.sgroup=null;render()},
- del(){toast('已删除这条记录')},clear(){toast('确认框：所有观看记录和播放位置都会被删除，翻译缓存不受影响')},
+ del(){toast('已删除这条记录')},clear(){S.dlg='clear';setDlg()},doclear(){S.dlg=null;S.st='empty';render();toast('已清空')},
+ cg(){S.cg=!S.cg;setDlg()},dodelcache(){S.dlg=null;S.cg=false;render();toast('已删除')},scan(){S.scan=true;$('#screen .page').insertAdjacentHTML('beforeend',scanPop())},noscan(){S.scan=false;render()},
  share(){toast('打开系统分享：cinegloss-logs-20261220.zip')},copy(){toast('已复制')},
  manual(){S.manual=true;S.cerr=false;drawConnect()},cnext(){S.cerr=false;S.step=S.step==='1'?'2':S.step==='2'?'3':'done';shell();drawConnect()},
  cprev(){S.cerr=false;S.step=S.step==='3'?'2':'1';shell();drawConnect()},cclose(){S.scene=S.prev&&S.prev!=='connect'?S.prev:'home';S.step='1';render()}};
@@ -1166,6 +1175,7 @@ document.addEventListener('click',e=>{
   if(b=q('[data-opt]')){openOpt(b.dataset.opt);return}
   if(b=q('[data-pick]')){const k=S.opt;if(b.dataset.pick.startsWith('输入')){S.opt=null;S.edit='model';drawSet();setDlg();return}O[k][1]=b.dataset.pick;if(k==='svc'){const ds=b.dataset.pick==='DeepSeek';S.url=ds?'https://api.deepseek.com':'https://api.example.com/v1';O.effort[2]=['跟随服务默认','none','low',...(ds?['high','max']:['medium','high'])];if(!O.effort[2].includes(O.effort[1]))O.effort[1]='跟随服务默认';S.test='idle'}if(k==='dbl')S.dbl=b.dataset.pick.startsWith('上')?'sent':'ten';S.opt=null;drawSet();return}
   if(b=q('[data-sw]')){const k=b.dataset.sw;SW[k]=!SW[k];if(k==='onvid')S.onvid=SW[k];drawSet();return}
+  if(b=q('[data-crow]')){S.crow=+b.dataset.crow;S.cg=false;S.dlg='delcache';setDlg();return}
   if(b=q('[data-g]')){S.sgroup=b.dataset.g;drawSet();return}
   if(b=q('[data-srv]')){S.pickSrv=+b.dataset.srv;S.manual=false;S.cerr=false;drawConnect();return}
   if(b=q('[data-season]')){S.season=+b.dataset.season;drawDetail();return}
@@ -1183,7 +1193,7 @@ document.addEventListener('click',e=>{
 });
 /* 地址里的 #shot&scene=lib&dev=phone… 用来按设备原大导出参考图（scripts/android/Export-PrototypeShots.ps1） */
 location.hash.slice(1).split('&').forEach(p=>{const [k,v]=p.split('=');if(v!==undefined&&k in S)S[k]=v==='true'?true:v==='false'?false:decodeURIComponent(v)});
-['bx','psc','trk','ref'].forEach(k=>{if(S[k]!=null)S[k]=+S[k]});
+['bx','psc','trk','ref','crow'].forEach(k=>{if(S[k]!=null)S[k]=+S[k]});
 if(/[#&]tr=/.test(location.hash)){const bx=/[#&]bx=/.test(location.hash)?S.bx:null,ps=S.psel;setTr(S.tr);if(bx!=null)S.bx=bx;S.psel=ps}
 if(SHOT)document.body.classList.add('shot');
 addEventListener('resize',fit);wake();render();
