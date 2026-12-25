@@ -24,6 +24,7 @@ public sealed class PillButton : FrameLayout
     private readonly ImageView icon;
     private readonly LinearLayout content;
     private bool compact;
+    private bool iconOnly;
     private readonly ProgressBar progress;
     private ButtonTone tone = ButtonTone.Primary;
     private bool enabledByCaller = true;
@@ -63,6 +64,16 @@ public sealed class PillButton : FrameLayout
         set { compact = value; ApplySize(); ApplyTone(); }
     }
 
+    /// <summary>Hides the label to save width; the label stays the accessible name.</summary>
+    public void SetIconOnly(bool value)
+    {
+        if (iconOnly == value)
+            return;
+        iconOnly = value;
+        label.Visibility = value ? ViewStates.Gone : ViewStates.Visible;
+        ApplySize();
+    }
+
     public void SetIcon(int? resourceId)
     {
         iconResourceId = resourceId;
@@ -81,7 +92,8 @@ public sealed class PillButton : FrameLayout
         SetMinimumHeight(Dimens.Dp(context, sort ? Dimens.SortButtonHeight : compact ? Dimens.CompactButtonHeight : Dimens.ButtonHeight));
         TextStyles.Apply(label, sort || compact ? TextRole.ButtonSmall : TextRole.Button);
         var parameters = new LinearLayout.LayoutParams(size, size);
-        if (sort) parameters.LeftMargin = gap;
+        if (iconOnly) parameters.LeftMargin = parameters.RightMargin = 0;
+        else if (sort) parameters.LeftMargin = gap;
         else parameters.RightMargin = gap;
         content.RemoveView(icon);
         content.AddView(icon, sort ? content.ChildCount : 1, parameters);

@@ -122,17 +122,17 @@ internal sealed class OverlayPanel : FrameLayout
         panel.LayoutParameters = new FrameLayout.LayoutParams(panelWidth,
             tablet ? LayoutParams.WrapContent : LayoutParams.MatchParent, GravityFlags.Center);
     }
+}
 
-    private sealed class MaxHeightPanel(Context context) : LinearLayout(context)
+internal sealed class MaxHeightPanel(Context context) : LinearLayout(context)
+{
+    public int? MaxHeight { get; set; }
+
+    protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
     {
-        public int? MaxHeight { get; set; }
-
-        protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
-        {
-            if (MaxHeight is { } limit)
-                heightMeasureSpec = MeasureSpec.MakeMeasureSpec(Math.Min(limit, MeasureSpec.GetSize(heightMeasureSpec)),
-                    MeasureSpecMode.AtMost);
-            base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
-        }
+        if (MaxHeight is { } limit)
+            heightMeasureSpec = MeasureSpec.MakeMeasureSpec(Math.Min(limit, MeasureSpec.GetSize(heightMeasureSpec)),
+                MeasureSpecMode.AtMost);
+        base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 }

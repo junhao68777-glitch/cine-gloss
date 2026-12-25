@@ -53,6 +53,21 @@ public sealed class SearchViewModelTests
         Assert.Equal("电视剧 · 2015", Assert.Single(vm.Results).Detail);
     }
 
+    [Fact]
+    public void Refresh_updates_results_and_keeps_the_query()
+    {
+        var repo = new FakeLibraryRepository();
+        repo.AddTitle(MakeTitle(1, MediaKind.Movie, "Alpha", 2019));
+        var vm = new SearchViewModel(repo, new LibraryImages(@"E:\p", @"E:\f", _ => true));
+        vm.Query = "Alpha";
+        repo.AddTitle(MakeTitle(2, MediaKind.Movie, "Alpha Two", 2020));
+
+        vm.Refresh();
+
+        Assert.Equal("Alpha", vm.Query);
+        Assert.Equal(2, vm.Results.Count);
+    }
+
     private static LibraryTitleDetail MakeTitle(long id, MediaKind kind, string title, int? year)
     {
         var summary = new LibraryTitleSummary(id, kind, title, year, T0, 1, []);

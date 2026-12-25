@@ -78,6 +78,7 @@ public sealed class TopNav : LinearLayout
 {
     private readonly List<TextView> items = [];
     private readonly LinearLayout tabs;
+    private readonly IconButton search;
     private readonly IconButton more;
     private readonly IconButton settings;
     private readonly IconButton back;
@@ -103,6 +104,10 @@ public sealed class TopNav : LinearLayout
             LeftMargin = Dimens.Dp(context, Dimens.Space18)
         });
         AddView(new View(context), new LayoutParams(0, 0, 1f));
+        search = new IconButton(context);
+        search.SetIcon(Resource.Drawable.ic_search, "搜索");
+        search.Click += (_, _) => SearchClick?.Invoke(this, EventArgs.Empty);
+        AddView(search, new LayoutParams(touch, touch));
         more = new IconButton(context) { Visibility = ViewStates.Gone };
         more.SetIcon(Resource.Drawable.ic_more, "更多");
         more.Click += (_, _) => MoreClick?.Invoke(this, EventArgs.Empty);
@@ -116,6 +121,7 @@ public sealed class TopNav : LinearLayout
     }
 
     public event EventHandler<int>? SelectionChanged;
+    public event EventHandler? SearchClick;
     public event EventHandler? MoreClick;
     public event EventHandler? SettingsClick;
     public event EventHandler? BackClick;
@@ -138,7 +144,7 @@ public sealed class TopNav : LinearLayout
 
     public void SetStatus(View status)
     {
-        AddView(status, IndexOfChild(more), new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+        AddView(status, IndexOfChild(search), new LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
         {
             LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
         });

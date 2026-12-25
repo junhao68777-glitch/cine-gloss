@@ -307,7 +307,9 @@ internal sealed class AppServices : IDisposable
                     frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     states: services.GetRequiredService<MediaServerStates>(), clock: services.GetRequiredService<IClock>());
             })
-            .AddSingleton<ScanIndicatorViewModel>()
+            .AddSingleton(services => new ScanIndicatorViewModel(services.GetRequiredService<ILibraryService>(),
+                services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(), "下次同步时再试"))
+            .AddTransient<SearchViewModel>()
             .AddSingleton<ServerNoticeViewModel>()
             .AddSingleton<Shell.SyncCoordinator>()
             .BuildServiceProvider();

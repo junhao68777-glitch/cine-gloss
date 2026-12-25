@@ -253,7 +253,7 @@ public string ClearText(string deviceName);
 
 **失败与回滚：** 纯本地代码任务。迁移只加表，不改现有数据。
 
-**结果：** 未完成
+**结果：** 完成（42d23d7）：解决方案和安卓两种包 0 警告；MediaServerRulesTests 13、RecentViewModelTests 7、Infrastructure 五个类 36 项通过。Windows 注册未改（不传 IClock）。另改 PillButton、IconButton、EpisodeRow（清空按钮和 × 所需）及 ConnectServerViewModelTests 的仓库替身
 
 ### 实施步骤
 
@@ -307,14 +307,14 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
 
 ### 实施步骤
 
-- [ ] **步骤 1：共享文字**。`FolderStatusText` 加同样的可选参数，Windows 的文字不变。`ScanIndicatorViewModelTests` 加一项：传“下次同步时再试”时，文件夹为“无法访问，下次同步时再试”，服务器为“无法连接，下次同步时再试”。`SearchViewModelTests` 加一项：`Refresh` 后结果更新，搜索词不变。
-- [ ] **步骤 2：同步浮层**。把 `TranslationTasksPopover` 的遮罩、卡片、标题和定位提取成 `AnchoredPopover`，任务浮层的外观不变。`ScanSourcesPopover` 每行为图标（文件夹或服务器）、名称、状态；标题同步时“正在同步”，结束后“同步结果”，内容随 `ScanIndicatorViewModel` 更新。替换 `ShowProgress` 的对话框；两个浮层和“更多”菜单同时只开一个，返回键先关闭它们。
-- [ ] **步骤 3：入口**。首页和平板顶部导航加搜索图标，位置在“更多”左边；手机海报墙放在标题行最右。手机上“同步中”和任务标记同时显示时，“同步中”只留图标，无障碍名称仍是“同步中”。
-- [ ] **步骤 4：`SearchPage`**。
+- [x] **步骤 1：共享文字**。`FolderStatusText` 加同样的可选参数，Windows 的文字不变。`ScanIndicatorViewModelTests` 加一项：传“下次同步时再试”时，文件夹为“无法访问，下次同步时再试”，服务器为“无法连接，下次同步时再试”。`SearchViewModelTests` 加一项：`Refresh` 后结果更新，搜索词不变。
+- [x] **步骤 2：同步浮层**。把 `TranslationTasksPopover` 的遮罩、卡片、标题和定位提取成 `AnchoredPopover`，任务浮层的外观不变。`ScanSourcesPopover` 每行为图标（文件夹或服务器）、名称、状态；标题同步时“正在同步”，结束后“同步结果”，内容随 `ScanIndicatorViewModel` 更新。替换 `ShowProgress` 的对话框；两个浮层和“更多”菜单同时只开一个，返回键先关闭它们。
+- [x] **步骤 3：入口**。首页和平板顶部导航加搜索图标，位置在“更多”左边；手机海报墙放在标题行最右。手机上“同步中”和任务标记同时显示时，“同步中”只留图标，无障碍名称仍是“同步中”。
+- [x] **步骤 4：`SearchPage`**。
   - 手机满页：返回按钮加输入框（高 48）；平板：宽 640、离顶 90 的面板（输入框高 56），窗口变暗，点面板外关闭。提示文字“搜索片名或文件名”，打开时弹出键盘，边输入边出结果；滚动结果时收起键盘。
   - 结果行：海报 44×66、圆角 6，片名，原名（没有就不留空行），“电影或电视剧 · 年份”。没有结果写“没有找到”，没有输入时留空。
   - 点结果交给 `open`。键盘弹出时面板高度不超过可用高度，结果可滚动到底。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；上面两个测试类通过。
+- [x] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；上面两个测试类通过。
 
 ## T04：完整的详情页
 

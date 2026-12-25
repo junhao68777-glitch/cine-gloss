@@ -10,49 +10,28 @@ using Orientation = Android.Widget.Orientation;
 
 namespace CineGloss.App.Android.Shell;
 
-internal sealed class TranslationTasksPopover : FrameLayout
+internal sealed class TranslationTasksPopover : AnchoredPopover
 {
-    private readonly LinearLayout card;
     private readonly LinearLayout list;
     private readonly Dictionary<TranslationJobKey, RowHolder> rows = [];
     private readonly Action<TranslationJobKey> onOpenJob;
     private readonly Action onDismiss;
-    private bool tablet;
-    private int topMarginPx;
 
-    public TranslationTasksPopover(Context context, Action<TranslationJobKey> onOpenJob, Action onDismiss) : base(context)
+    public TranslationTasksPopover(Context context, Action<TranslationJobKey> onOpenJob, Action onDismiss)
+        : base(context, "后台翻译任务", onDismiss)
     {
         this.onOpenJob = onOpenJob;
         this.onDismiss = onDismiss;
-        Clickable = true;
-        Visibility = ViewStates.Gone;
-        Click += (_, _) => onDismiss();
-
-        card = new LinearLayout(context)
-        {
-            Orientation = Orientation.Vertical,
-            Clickable = true,
-            Elevation = Dp(16)
-        };
-        var bg = ControlHelpers.Shape(context, Palette.MenuBackground, 16);
-        bg.SetStroke(Dp(Dimens.Hairline), Palette.Divider);
-        card.Background = bg;
-        card.SetPadding(Dp(16), Dp(14), Dp(16), Dp(14));
-
-        var heading = ControlHelpers.Text(context, "后台翻译任务", TextRole.BodyStrong);
-        TextStyles.ApplyFont(heading, 14.5f, 700);
-        heading.SetTextColor(Palette.White);
-        card.AddView(heading);
 
         list = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        card.AddView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+        Card.AddView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
             TopMargin = Dp(10)
         });
 
         var divider = new View(context);
         divider.SetBackgroundColor(Palette.Divider);
-        card.AddView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(Dimens.Hairline))
+        Card.AddView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(Dimens.Hairline))
         {
             TopMargin = Dp(12), BottomMargin = Dp(10)
         });
@@ -60,21 +39,7 @@ internal sealed class TranslationTasksPopover : FrameLayout
         var hint = ControlHelpers.Text(context, "锁屏或切到别的应用后继续翻译；从最近任务里划掉时停止，下次启动不自动继续", TextRole.FaintCaption);
         TextStyles.ApplyFont(hint, 11.5f, 400);
         hint.SetLineSpacing(0, 1.35f);
-        card.AddView(hint);
-
-        AddView(card);
-        ApplyCardLayout();
-    }
-
-    public bool IsOpen => Visibility == ViewStates.Visible;
-
-    public void SetLayout(bool isTablet, int topMargin)
-    {
-        if (tablet == isTablet && topMarginPx == topMargin)
-            return;
-        tablet = isTablet;
-        topMarginPx = topMargin;
-        ApplyCardLayout();
+        Card.AddView(hint);
     }
 
     public void Show(IReadOnlyList<QueueRowItem> items)
@@ -85,13 +50,7 @@ internal sealed class TranslationTasksPopover : FrameLayout
             return;
         }
         Update(items);
-        Visibility = ViewStates.Visible;
-        BringToFront();
-    }
-
-    public void Hide()
-    {
-        Visibility = ViewStates.Gone;
+        Open();
     }
 
     public void Update(IReadOnlyList<QueueRowItem> items)
@@ -151,25 +110,6 @@ internal sealed class TranslationTasksPopover : FrameLayout
             }
         }
     }
-
-    private void ApplyCardLayout()
-    {
-        var lp = tablet
-            ? new LayoutParams(Dp(380), ViewGroup.LayoutParams.WrapContent, GravityFlags.Top | GravityFlags.Right)
-            {
-                RightMargin = Dp(Dimens.TabletPageMargin),
-                TopMargin = topMarginPx
-            }
-            : new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Top)
-            {
-                LeftMargin = Dp(12),
-                RightMargin = Dp(12),
-                TopMargin = topMarginPx
-            };
-        card.LayoutParameters = lp;
-    }
-
-    private int Dp(float value) => Dimens.Dp(Context!, value);
 
     private sealed class RowTag(TranslationJobKey key) : Java.Lang.Object
     {

@@ -33,6 +33,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly SegmentedControl sortSegments;
     private readonly PillButton scanning;
     private readonly TranslationTasksBadge tasksBadge;
+    private readonly IconButton searchButton;
     private readonly PosterAdapter adapter;
     private readonly FrameLayout viewport;
     private View? empty;
@@ -40,7 +41,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
 
     public PosterWallPage(Context context, PosterWallViewModel model, MediaKind kind, MediaServerStates servers,
         BitmapLoader images, SyncCoordinator sync, Action connect, Action addFolder, Action<long> detail,
-        Action<MediaKind> selectKind, Action showProgress, Action showTasks)
+        Action<MediaKind> selectKind, Action showProgress, Action showTasks, Action search)
         : base(context)
     {
         this.model = model;
@@ -62,6 +63,9 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         scanning.Click += (_, _) => showProgress();
         tasksBadge = new TranslationTasksBadge(context);
         tasksBadge.Click += (_, _) => showTasks();
+        searchButton = new IconButton(context);
+        searchButton.SetIcon(Resource.Drawable.ic_search, "搜索");
+        searchButton.Click += (_, _) => search();
 
         tools = new LinearLayout(context);
         tools.SetGravity(GravityFlags.CenterVertical);
@@ -137,6 +141,12 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
                 {
                     LeftMargin = Dimens.Dp(context, Dimens.Space8)
                 });
+                var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+                headingRow.AddView(searchButton, new LinearLayout.LayoutParams(touch, touch)
+                {
+                    // The icon button reaches closer to the screen edge than the page margin.
+                    RightMargin = -Dimens.Dp(context, Dimens.Space10)
+                });
                 tools.AddView(segments);
                 AddCount(tools);
                 tools.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
@@ -162,7 +172,11 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
         });
 
-    public void SetScanning(bool active) => scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
+    public void SetScanning(bool active, bool iconOnly)
+    {
+        scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
+        scanning.SetIconOnly(iconOnly);
+    }
 
     public void SetTasks(TranslationTasksViewModel vm, bool show)
     {
