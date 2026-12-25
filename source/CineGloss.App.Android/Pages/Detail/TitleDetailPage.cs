@@ -355,6 +355,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         scroll.SetClipToPadding(false);
         scroll.SetPadding(PageMargin, 0, PageMargin, 0);
         scroll.AddView(strip);
+        body.SetClipToPadding(false);
         body.AddView(scroll, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
         {
             LeftMargin = -PageMargin,
