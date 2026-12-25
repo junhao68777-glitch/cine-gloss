@@ -50,7 +50,7 @@ public static class TitleFacts
         if (detail.Summary.Rating is { } rating)
         {
             var score = rating.ToString("0.0#", CultureInfo.InvariantCulture);
-            facts.Add(new("TMDB 评分", detail.VoteCount is > 0 and var votes
+            facts.Add(new(detail.IsServerSource ? "评分" : "TMDB 评分", detail.VoteCount is > 0 and var votes
                 ? string.Create(CultureInfo.InvariantCulture, $"{score} · {votes:N0} 人评分")
                 : score));
         }

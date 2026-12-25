@@ -303,7 +303,7 @@ internal sealed class SearchPage : FrameLayout, IOverlayPage
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（518cb75）：解决方案和安卓两种包 0 警告；ScanIndicatorViewModelTests、SearchViewModelTests 共 10 项通过。另改 PrimitiveControls（只留图标）和 OverlayPanel（限高面板改为共用）
 
 ### 实施步骤
 
@@ -348,11 +348,11 @@ public sealed class FileCell : LinearLayout;    // 手机竖排、平板 3 列
 
 ### 实施步骤
 
-- [ ] **步骤 1：评分名称**。`TitleFacts.Build` 在 `detail.IsServerSource` 时写“评分”，否则写“TMDB 评分”。`TitleDetailViewModelTests` 加一项服务器来源的断言，现有断言不改。
-- [ ] **步骤 2：控件**。演员横向滑动，左右可滑到屏幕边缘，第一张与页面边距对齐；没有头像时用姓名的第一个字（按文字元素取，不拆开组合字符）；没有角色名时不占一行。资料里多个人名原样换行。文件用 `FileCells` 的三格。
-- [ ] **步骤 3：视频文件**。`Files` 不为空时，手机用 `EpisodeRow`、平板用 `EpisodeCard`，文件名可换行显示完整；带进度和翻译状态，点了播放那个文件。`RefreshStatus` 也更新它们的翻译状态。
-- [ ] **步骤 4：顺序和来源说明**。按验收里的顺序放好。最下面：`MetadataServerName` 不为空时写“片名、简介、演员和图片来自服务器‘名称’”，否则 `UsesTmdb` 时写现有的 TMDB 声明。按钮下面原有的“资料来自服务器…”保留。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；`TitleDetailViewModelTests` 通过。
+- [x] **步骤 1：评分名称**。`TitleFacts.Build` 在 `detail.IsServerSource` 时写“评分”，否则写“TMDB 评分”。`TitleDetailViewModelTests` 加一项服务器来源的断言，现有断言不改。
+- [x] **步骤 2：控件**。演员横向滑动，左右可滑到屏幕边缘，第一张与页面边距对齐；没有头像时用姓名的第一个字（按文字元素取，不拆开组合字符）；没有角色名时不占一行。资料里多个人名原样换行。文件用 `FileCells` 的三格。
+- [x] **步骤 3：视频文件**。`Files` 不为空时，手机用 `EpisodeRow`、平板用 `EpisodeCard`，文件名可换行显示完整；带进度和翻译状态，点了播放那个文件。`RefreshStatus` 也更新它们的翻译状态。
+- [x] **步骤 4：顺序和来源说明**。按验收里的顺序放好。最下面：`MetadataServerName` 不为空时写“片名、简介、演员和图片来自服务器‘名称’”，否则 `UsesTmdb` 时写现有的 TMDB 声明。按钮下面原有的“资料来自服务器…”保留。
+- [x] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；`TitleDetailViewModelTests` 通过。
 
 ## T05：保持位置
 

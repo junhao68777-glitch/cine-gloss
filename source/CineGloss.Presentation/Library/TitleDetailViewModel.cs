@@ -90,6 +90,8 @@ public sealed class TitleDetailViewModel(
     public IReadOnlyList<SourceCardItem> Sources { get; private set; } = [];
     public string? SourceHint { get; private set; }
     public string? ServerMetadataNote { get; private set; }
+    /// <summary>Name of the server the title's data came from; null when it did not come from a server.</summary>
+    public string? MetadataServerName { get; private set; }
 
     public void Reload()
     {
@@ -127,6 +129,7 @@ public sealed class TitleDetailViewModel(
             Sources = [];
             SourceHint = null;
             ServerMetadataNote = null;
+            MetadataServerName = null;
             return;
         }
 
@@ -142,7 +145,8 @@ public sealed class TitleDetailViewModel(
         BackdropPath = images.Backdrop(detail.BackdropFile) ?? PosterPath;
         RematchLabel = detail.Summary.IsMatched ? "重新匹配" : "手动匹配资料";
         UsesTmdb = detail.Summary.IsMatched;
-        ServerMetadataNote = detail.IsServerSource ? $"资料来自服务器‘{detail.ServerName ?? detail.Summary.ServerName}’；要修改请在服务器上重新识别" : null;
+        MetadataServerName = detail.IsServerSource ? detail.ServerName ?? detail.Summary.ServerName : null;
+        ServerMetadataNote = detail.IsServerSource ? $"资料来自服务器‘{MetadataServerName}’；要修改请在服务器上重新识别" : null;
         LogoPath = images.Cached(detail.LogoFile);
         Tagline = detail.Tagline;
         TaglineEn = detail.TaglineEn;
