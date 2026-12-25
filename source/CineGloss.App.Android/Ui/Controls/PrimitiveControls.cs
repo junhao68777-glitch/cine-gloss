@@ -26,6 +26,7 @@ public sealed class PillButton : FrameLayout
     private readonly ProgressBar progress;
     private ButtonTone tone = ButtonTone.Primary;
     private bool enabledByCaller = true;
+    private int? iconResourceId;
     private string labelText = string.Empty;
 
     public PillButton(Context context) : base(context)
@@ -42,9 +43,9 @@ public sealed class PillButton : FrameLayout
 
         progress = new ProgressBar(context) { Indeterminate = true, Visibility = ViewStates.Gone };
         var progressSize = Dimens.Dp(context, Dimens.Space18);
-        AddView(progress, new LayoutParams(progressSize, progressSize, GravityFlags.Left | GravityFlags.CenterVertical)
+        content.AddView(progress, 0, new LinearLayout.LayoutParams(progressSize, progressSize)
         {
-            LeftMargin = Dimens.Dp(context, Dimens.Space4)
+            RightMargin = Dimens.Dp(context, Dimens.Space8)
         });
         LayoutParameters = new ViewGroup.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent);
         Clickable = true;
@@ -63,7 +64,8 @@ public sealed class PillButton : FrameLayout
 
     public void SetIcon(int? resourceId)
     {
-        icon.Visibility = resourceId.HasValue ? ViewStates.Visible : ViewStates.Gone;
+        iconResourceId = resourceId;
+        icon.Visibility = resourceId.HasValue && !IsLoading ? ViewStates.Visible : ViewStates.Gone;
         icon.SetImageResource(resourceId.GetValueOrDefault());
     }
 
@@ -81,7 +83,7 @@ public sealed class PillButton : FrameLayout
         if (sort) parameters.LeftMargin = gap;
         else parameters.RightMargin = gap;
         content.RemoveView(icon);
-        content.AddView(icon, sort ? 1 : 0, parameters);
+        content.AddView(icon, sort ? content.ChildCount : 1, parameters);
     }
 
     public string Label
@@ -114,6 +116,7 @@ public sealed class PillButton : FrameLayout
     {
         IsLoading = loading;
         progress.Visibility = loading ? ViewStates.Visible : ViewStates.Gone;
+        icon.Visibility = !loading && iconResourceId.HasValue ? ViewStates.Visible : ViewStates.Gone;
         label.Alpha = loading ? 0.72f : 1f;
         base.Enabled = enabledByCaller && !loading;
         ApplyTone();

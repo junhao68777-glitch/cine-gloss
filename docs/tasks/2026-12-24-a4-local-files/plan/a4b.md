@@ -35,7 +35,7 @@
 
 **创建时间：** 2026-12-24 23:55（UTC+08:00）
 
-**计划状态：** 待用户必查项（代码与自动检查已完成，PR 保持草稿）
+**计划状态：** 已完成（2026-12-25，待合并）
 
 ## 需要用户在场的一次
 
@@ -447,7 +447,7 @@ internal interface IOverlayPage { void LayoutFor(bool tablet, int availableHeigh
   - 界面对照：`phone-set-lib`、`tablet-set-lib` 的“影视资料”、`phone-set-tmdb-key`、`phone-match`、`phone-match-nokey`、`tablet-match`、`phone-detail-movie` 的按钮行，以及 A4a 缺的 `phone-sub-none-file-land`、`phone-track-menu-file-land`、`tablet-track-menu-file`、`phone-recent-repick`、`tablet-recent-repick`；再截连接服务器的第 1 步，对照 `phone-connect-1`。填 `a4b-ui-parity.md`，尺寸允许差 1.5 dp，每项最多改两轮。
   - `cg_check=privacy`：两台都是 0；`dumpsys package com.cinegloss.app` 里没有存储和媒体读取权限。
 - [x] **步骤 7：恢复设备**。`cg_tmdb=restore`、`cg_ai=restore`，备份过真实 Key 的必须是 `key_restored=1`；恢复旋转、网络和通知状态；停止两个假服务。两台装正式包。为步骤 8 保留 `CgA4b` 里的 Mad Max、S07E04、HDR10 样片和 Jellyfin。
-- [ ] **步骤 8：用户检查**（用户在场，约 10 分钟）。结果写进 `a4b-acceptance.md`：
+- [x] **步骤 8：用户检查**（用户在场，约 10 分钟）。结果写进 `a4b-acceptance.md`：
   1. **合并前必查**：在一台能访问 TMDB 的设备上，设置 → 媒体库填自己的 Key，点“测试”显示“可用”；媒体库出现海报和简介，Mad Max 与服务器上的合并成一份；对自己的一部影片用一次“重新匹配”。
   2. **合并前必查**：看几张截帧海报（HDR10、杜比视界和自己的影片），颜色和清晰度可以接受。
   3. 合并后检查：平时用几天，看有没有认错的影片、扫描漏掉或重复的影片。
