@@ -13,7 +13,7 @@ internal sealed class AboutSection : LinearLayout
     private readonly Ui.Controls.Toast status;
     private readonly SettingsGroup group;
 
-    public AboutSection(Context context, AboutViewModel model, string logsDirectory) : base(context)
+    public AboutSection(Context context, AboutViewModel model, string logsDirectory, Action openLicenses) : base(context)
     {
         Orientation = Orientation.Vertical;
         status = new Ui.Controls.Toast(context);
@@ -43,7 +43,7 @@ internal sealed class AboutSection : LinearLayout
             TopMargin = Dimens.Dp(context, Dimens.Space18)
         });
         AddLink("源代码", "GitHub", AboutViewModel.SourceUrl);
-        AddLink("开源许可", null, $"{AboutViewModel.SourceUrl}/blob/main/THIRD-PARTY-NOTICES.md");
+        group.AddRow("开源许可", null, null, openLicenses);
 
         var share = new PillButton(context) { Label = "分享", Tone = ButtonTone.Secondary, Compact = true };
         share.SetIcon(Resource.Drawable.ic_share);
