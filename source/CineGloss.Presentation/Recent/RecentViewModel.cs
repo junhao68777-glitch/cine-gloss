@@ -20,15 +20,23 @@ public sealed class RecentViewModel(
 
     public void Delete(string mediaId)
     {
-        history.Delete(mediaId);
+        history.Delete(mediaId, Now);
         Reload();
     }
 
     public void ClearAll()
     {
-        history.Clear();
+        history.Clear(Now);
         Reload();
     }
+
+    public string ClearText(string deviceName)
+    {
+        const string text = "所有观看记录和播放位置都会被删除，翻译缓存不受影响";
+        return states is { All.Count: > 0 } ? $"{text}。只删除{deviceName}上的记录，服务器上的进度不变。" : text;
+    }
+
+    private DateTimeOffset Now => clock?.UtcNow ?? DateTimeOffset.UtcNow;
 
     private RecentItem CreateItem(WatchHistoryEntry entry)
     {

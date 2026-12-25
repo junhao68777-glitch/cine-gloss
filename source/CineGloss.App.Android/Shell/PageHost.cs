@@ -72,6 +72,7 @@ internal sealed class PageHost : FrameLayout
     private IOverlayPage? activeOverlay;
     private View? activeOverlayView;
     private Ui.Controls.Dialog? progressDialog;
+    private Ui.Controls.Dialog? confirmDialog;
     private MediaKind phoneLibrary = MediaKind.Movie;
     private int topInset;
     private int bottomInset;
@@ -189,7 +190,7 @@ internal sealed class PageHost : FrameLayout
     public event EventHandler? BackStateChanged;
 
     public bool CanHandleBack => moreMenuLayer.Visibility == ViewStates.Visible || tasksPopover.IsOpen ||
-        activeOverlay is not null || progressDialog is not null ||
+        activeOverlay is not null || progressDialog is not null || confirmDialog is not null ||
         navigation.CanGoBack || current is SettingsPage { HasBackAction: true };
 
     public void Navigate(PageRequest request, bool fromMenu = false)
@@ -197,6 +198,7 @@ internal sealed class PageHost : FrameLayout
         DismissMoreMenu();
         DismissTasksPopover();
         CloseOverlay();
+        DismissConfirm();
         DismissProgress();
         navigation.Navigate(request, fromMenu);
         ShowCurrent();
@@ -219,6 +221,11 @@ internal sealed class PageHost : FrameLayout
 
     public void Back()
     {
+        if (confirmDialog is not null)
+        {
+            DismissConfirm();
+            return;
+        }
         if (moreMenuLayer.Visibility == ViewStates.Visible)
         {
             DismissMoreMenu();
@@ -337,7 +344,7 @@ internal sealed class PageHost : FrameLayout
             PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images,
                 servers, sync, services.Get<ITimerFactory>(), Connect, addFolderAction, openFileAction, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
-            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
+            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play, ShowConfirm, toast.Show),
             PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation, OpenRematch),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection,
                 request.OpenLibrarySettings ? "media" : null,
@@ -356,6 +363,7 @@ internal sealed class PageHost : FrameLayout
     public void ReplacePage(View next)
     {
         CloseOverlay();
+        DismissConfirm();
         DismissProgress();
         if (current is SettingsPage priorSettings)
             priorSettings.BackStateChanged -= OnBackStateChanged;
@@ -633,6 +641,36 @@ internal sealed class PageHost : FrameLayout
         if (notice.ExpiredText is { } message)
             expiredBanner.SetStatus(message, Palette.Danger, "去重新登录");
         PlaceContent();
+    }
+
+    private void ShowConfirm(string title, string message, string action, Action confirmed)
+    {
+        if (confirmDialog is not null)
+            return;
+        var context = Context!;
+        confirmDialog = new Ui.Controls.Dialog(context);
+        confirmDialog.SetContent(title, message);
+        var cancel = new PillButton(context) { Label = "取消", Tone = ButtonTone.Secondary };
+        cancel.Click += (_, _) => DismissConfirm();
+        var accept = new PillButton(context) { Label = action, Tone = ButtonTone.Danger };
+        accept.Click += (_, _) =>
+        {
+            DismissConfirm();
+            confirmed();
+        };
+        confirmDialog.AddAction(cancel);
+        confirmDialog.AddAction(accept);
+        AddView(confirmDialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void DismissConfirm()
+    {
+        if (confirmDialog is null)
+            return;
+        RemoveView(confirmDialog);
+        confirmDialog = null;
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowProgress()

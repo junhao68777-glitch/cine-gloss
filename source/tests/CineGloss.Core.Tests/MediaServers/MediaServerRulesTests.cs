@@ -29,7 +29,20 @@ public sealed class MediaServerRulesTests
         var pushed = DateTimeOffset.UtcNow;
         var local = new WatchRecord("m1", pushed.AddHours(-1), TimeSpan.FromMinutes(5), null, false);
         var remote = new ServerUserData(3000000000, false, pushed.AddSeconds(30));
-        Assert.Equal(RemoteDecision.KeepLocal, ProgressConflictResolver.Resolve(local, pushed, remote));
+        Assert.Equal(RemoteDecision.KeepLocal, ProgressConflictResolver.Resolve(local, pushed, null, remote));
+    }
+
+    [Theory]
+    [InlineData(-86400, RemoteDecision.KeepLocal)]
+    [InlineData(0, RemoteDecision.KeepLocal)]
+    [InlineData(60, RemoteDecision.KeepLocal)]
+    [InlineData(61, RemoteDecision.TakeRemote)]
+    public void Deleted_record_returns_only_after_being_watched_again(int secondsAfterDeletion, RemoteDecision expected)
+    {
+        var deleted = new DateTimeOffset(2026, 12, 25, 0, 0, 0, TimeSpan.Zero);
+        var remote = new ServerUserData(3000000000, false, deleted.AddSeconds(secondsAfterDeletion));
+        Assert.Equal(expected, ProgressConflictResolver.Resolve(null, null, deleted, remote));
+        Assert.Equal(RemoteDecision.TakeRemote, ProgressConflictResolver.Resolve(null, null, null, remote));
     }
 
     [Fact]
@@ -50,8 +63,8 @@ public sealed class MediaServerRulesTests
         var duration = TimeSpan.FromMinutes(45);
         var local = new WatchRecord("m1", now.AddMinutes(-1), TimeSpan.Zero, duration, false);
         var data = new ServerUserData(position.Ticks, true, now);
-        Assert.Equal(RemoteDecision.TakeRemote, ProgressConflictResolver.Resolve(local, null, data));
-        Assert.Equal(RemoteDecision.KeepLocal, ProgressConflictResolver.Resolve(local with { LastWatchedUtc = now }, null, data));
+        Assert.Equal(RemoteDecision.TakeRemote, ProgressConflictResolver.Resolve(local, null, null, data));
+        Assert.Equal(RemoteDecision.KeepLocal, ProgressConflictResolver.Resolve(local with { LastWatchedUtc = now }, null, null, data));
         Assert.Equal(new WatchRecord("m1", now, position, duration, true), ProgressConflictResolver.ToRecord("m1", data, duration));
     }
 

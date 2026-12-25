@@ -16,6 +16,7 @@ public sealed class ServerPlaybackReporterTests : IDisposable
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch.AddDays(1);
     private readonly string directory = TestPaths.NewTempDirectory();
     private readonly SqliteMediaServerRepository repository;
+    private readonly SqliteWatchHistoryRepository history;
     private readonly Handler handler = new();
     private readonly MediaServerHttp http;
     private readonly ServerPlaybackReporter reporter;
@@ -29,9 +30,12 @@ public sealed class ServerPlaybackReporterTests : IDisposable
         repository = new(database);
         serverId = repository.Upsert(new(new(ServerKind.Jellyfin, "http://nas.invalid", "s", "NAS", "12.4"), "u", "User", "fake"), Now).Id;
         var movie = new ServerItem("movie", ServerItemType.Movie, "Film");
-        repository.ApplySync(serverId, new([new(movie, MediaKind.Movie)], [new(movie, null, "lib")]), Now);
+        var second = new ServerItem("second", ServerItemType.Movie, "Second");
+        repository.ApplySync(serverId, new([new(movie, MediaKind.Movie), new(second, MediaKind.Movie)],
+            [new(movie, null, "lib"), new(second, null, "lib")]), Now);
         media = repository.FindMedia(ServerItemPath.Format("s", "movie"))!;
-        new SqliteWatchHistoryRepository(database).Save(new(media.MediaId, Now, TimeSpan.Zero, null, false));
+        history = new(database);
+        history.Save(new(media.MediaId, Now, TimeSpan.Zero, null, false));
         http = new MediaServerHttp(handler);
         var log = new Log();
         var options = new MediaBrowserClientOptions("device", "1", () => "id");
@@ -95,6 +99,24 @@ public sealed class ServerPlaybackReporterTests : IDisposable
         Assert.Equal(remoteIsNewer ? ["/UserItems/movie/UserData"] : new[] { "/UserItems/movie/UserData", "/Sessions/Playing", "/Sessions/Playing/Stopped" }, handler.Paths);
     }
 
+    [Fact]
+    public async Task Replay_skips_rows_deleted_meanwhile()
+    {
+        var other = repository.FindMedia(ServerItemPath.Format("s", "second"))!;
+        repository.SavePending(new(media.MediaId, media.ItemId, media.MediaSourceId, TimeSpan.FromMinutes(1), false, Now));
+        repository.SavePending(new(other.MediaId, other.ItemId, other.MediaSourceId, TimeSpan.FromMinutes(1), false, Now.AddSeconds(1)));
+        handler.OnSend = path =>
+        {
+            if (path == "/Sessions/Playing")
+                history.Delete(other.MediaId, Now.AddMinutes(1));
+        };
+
+        await reporter.ReplayAsync(serverId, Ct);
+
+        Assert.Equal(["/UserItems/movie/UserData", "/Sessions/Playing", "/Sessions/Playing/Stopped"], handler.Paths);
+        Assert.Empty(repository.ListPending(serverId));
+    }
+
     public void Dispose()
     {
         reporter.Dispose();
@@ -109,10 +131,12 @@ public sealed class ServerPlaybackReporterTests : IDisposable
         public bool Offline { get; set; }
         public bool Unauthorized { get; set; }
         public DateTimeOffset? RemoteDate { get; set; }
+        public Action<string>? OnSend { get; set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var path = request.RequestUri!.AbsolutePath;
             Paths.Add(path);
+            OnSend?.Invoke(path);
             if (Offline)
                 throw new HttpRequestException();
             if (Unauthorized)

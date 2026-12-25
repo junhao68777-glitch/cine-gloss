@@ -98,8 +98,11 @@ public sealed class ServerPlaybackReporter(IMediaServerRepository repository, IM
         foreach (var item in repository.ListPending(serverRowId))
         {
             ct.ThrowIfCancellationRequested();
+            // The record can be deleted while earlier items are being sent, so check again before each request.
+            if (!IsStillPending(serverRowId, item.MediaId))
+                continue;
             var remote = await client.GetUserDataAsync(connection, item.ItemId, ct).ConfigureAwait(false);
-            if (ProgressConflictResolver.ResolvePending(item, remote) == PendingDecision.Replay)
+            if (ProgressConflictResolver.ResolvePending(item, remote) == PendingDecision.Replay && IsStillPending(serverRowId, item.MediaId))
             {
                 var report = new PlaybackReport(PlaybackEvent.Started, item.ItemId, item.MediaSourceId,
                     item.Position.Ticks, false, Guid.NewGuid().ToString("N"));
@@ -112,6 +115,9 @@ public sealed class ServerPlaybackReporter(IMediaServerRepository repository, IM
             repository.DeletePending(item.MediaId);
         }
     }
+
+    private bool IsStillPending(long serverRowId, string mediaId) =>
+        repository.ListPending(serverRowId).Any(item => item.MediaId == mediaId);
 
     private void Expire(MediaServerInfo server)
     {

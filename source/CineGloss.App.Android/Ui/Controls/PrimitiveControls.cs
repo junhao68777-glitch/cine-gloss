@@ -15,6 +15,7 @@ public enum ButtonTone
     Accent,
     Danger,
     Sort,
+    Quiet,
 }
 
 public sealed class PillButton : FrameLayout
@@ -135,7 +136,7 @@ public sealed class PillButton : FrameLayout
         {
             ButtonTone.Primary => Palette.Text,
             ButtonTone.Secondary => Palette.FillSecondary,
-            ButtonTone.Text => Color.Transparent,
+            ButtonTone.Text or ButtonTone.Quiet => Color.Transparent,
             ButtonTone.Sort => Palette.Fill,
             ButtonTone.Accent => Palette.Accent,
             ButtonTone.Danger => Palette.DangerSurface,
@@ -146,6 +147,7 @@ public sealed class PillButton : FrameLayout
             ButtonTone.Primary => Palette.Background,
             ButtonTone.Accent => Palette.White,
             ButtonTone.Danger => Palette.DangerText,
+            ButtonTone.Quiet => Palette.SecondaryText,
             _ => Palette.Text,
         };
         Background = ControlHelpers.Shape(Context!, background, Dimens.PillRadius);
@@ -173,6 +175,12 @@ public sealed class IconButton : FrameLayout
         Focusable = true;
         ContentDescription = "图标按钮";
         ControlHelpers.AddPressFeedback(this);
+    }
+
+    public void SetIconSize(float sizeDp)
+    {
+        var size = Dimens.Dp(Context!, sizeDp);
+        image.LayoutParameters = new FrameLayout.LayoutParams(size, size, GravityFlags.Center);
     }
 
     public void SetIcon(int resourceId, string accessibleName)

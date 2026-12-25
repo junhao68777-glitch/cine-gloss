@@ -202,7 +202,7 @@ public void Toast.ShowWhenIdle(string value);   // 当前提示显示完再显�
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（6d4f3f0）：解决方案和安卓两种包 0 警告；TextFormatTests 8 项、ContainerTracksTests 19 项通过
 
 ### 实施步骤
 
@@ -257,17 +257,17 @@ public string ClearText(string deviceName);
 
 ### 实施步骤
 
-- [ ] **步骤 1：测试**。
+- [x] **步骤 1：测试**。
   - `MediaServerRulesTests`，本机没有记录、`deletedUtc = T`：服务器时间为 `T-1 天`、`T`、`T+60 秒` 都是 `KeepLocal`，`T+61 秒` 是 `TakeRemote`；`deletedUtc` 为空时仍是 `TakeRemote`。
   - `SqliteWatchHistoryRepositoryTests`：`Delete_records_time_for_server_items_only`；`Clear_removes_history_and_pending_together`（一部本机、一部服务器、一部只有待补发进度的服务器影片，清空后两张表都为空，后两部有删除时间，第一部没有）。
   - `SqliteMediaServerRepositoryTests.Pending_saved_after_deletion_is_ignored`：记录时间早于或等于删除时间的不写入，晚于的写入。
   - `ServerPlaybackReporterTests.Replay_skips_rows_deleted_meanwhile`：两条待补发，发送第一条期间删除第二条，第二条没有发出请求。
   - `MediaServerSyncServiceTests.Deleted_history_stays_deleted_until_watched_elsewhere`：删除后同步没有记录；服务器时间晚于删除时间 5 分钟后再同步，记录出现。
   - `SqliteMigratorTests.Upgrade_keeps_watch_history`：先迁移到 16 并写入一条观看记录，再迁移到 17，各字段不变。
-- [ ] **步骤 2：共享实现**。`Delete`、`Clear` 各用一个事务完成三件事（删记录、删待补发、写删除时间，已有的取较晚值）。`Resolve` 先判断 `deletedUtc`：服务器时间不晚于它加 `OwnPushWindow` 时 `KeepLocal`。`SavePending` 的条件写在 SQL 里。`RecentViewModel` 用 `clock` 取当前时间，没有时用系统时间；Windows 注册时传入 `IClock` 会改变日期的显示方式，所以不传。`WatchHistorySeed` 传 `DateTimeOffset.UnixEpoch`，不挡住以后的同步。
-- [ ] **步骤 3：确认框文字**。`ClearText("这台设备")`：没有连接服务器时为“所有观看记录和播放位置都会被删除，翻译缓存不受影响”；连接了服务器时为“所有观看记录和播放位置都会被删除，翻译缓存不受影响。只删除这台设备上的记录，服务器上的进度不变。”。`RecentViewModelTests` 各测一次。Windows 传“这台电脑”。
-- [ ] **步骤 4：安卓界面**。每行右边加 ×，无障碍名称“删除这条记录”，点了直接删除并提示“已删除这条记录”，点 × 不会触发播放。有记录时标题行右边是“全部清空”，确认框标题“全部清空观看记录？”，按钮“取消”“清空”（危险色）；返回键先关闭确认框。删除后只重画列表，滚动位置不变。
-- [ ] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；上面列出的测试类通过。
+- [x] **步骤 2：共享实现**。`Delete`、`Clear` 各用一个事务完成三件事（删记录、删待补发、写删除时间，已有的取较晚值）。`Resolve` 先判断 `deletedUtc`：服务器时间不晚于它加 `OwnPushWindow` 时 `KeepLocal`。`SavePending` 的条件写在 SQL 里。`RecentViewModel` 用 `clock` 取当前时间，没有时用系统时间；Windows 注册时传入 `IClock` 会改变日期的显示方式，所以不传。`WatchHistorySeed` 传 `DateTimeOffset.UnixEpoch`，不挡住以后的同步。
+- [x] **步骤 3：确认框文字**。`ClearText("这台设备")`：没有连接服务器时为“所有观看记录和播放位置都会被删除，翻译缓存不受影响”；连接了服务器时为“所有观看记录和播放位置都会被删除，翻译缓存不受影响。只删除这台设备上的记录，服务器上的进度不变。”。`RecentViewModelTests` 各测一次。Windows 传“这台电脑”。
+- [x] **步骤 4：安卓界面**。每行右边加 ×，无障碍名称“删除这条记录”，点了直接删除并提示“已删除这条记录”，点 × 不会触发播放。有记录时标题行右边是“全部清空”，确认框标题“全部清空观看记录？”，按钮“取消”“清空”（危险色）；返回键先关闭确认框。删除后只重画列表，滚动位置不变。
+- [x] **步骤 5：检查并提交**：解决方案和安卓两种包编译 0 警告；上面列出的测试类通过。
 
 ## T03：搜索和同步浮层
 

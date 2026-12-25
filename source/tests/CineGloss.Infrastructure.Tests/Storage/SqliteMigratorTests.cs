@@ -55,6 +55,35 @@ public sealed class SqliteMigratorTests : IDisposable
     }
 
     [Fact]
+    public void Upgrade_keeps_watch_history()
+    {
+        using var connection = Open();
+        var assembly = typeof(SqliteMigrator).Assembly;
+        var scripts = assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("migrations/", StringComparison.Ordinal) && name.EndsWith(".sql", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .Select((name, index) =>
+            {
+                using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+                return (index + 1, reader.ReadToEnd());
+            })
+            .ToArray();
+        SqliteMigrator.Migrate(connection, scripts[..16]);
+        Execute(connection, """
+            INSERT INTO media_item (id, path, size, last_write_utc, title, created_utc) VALUES ('old', 'old.mkv', 1, 0, 'old', 0);
+            INSERT INTO watch_history (media_id, last_watched_utc, position_ms, duration_ms, is_completed, from_other_device)
+            VALUES ('old', 1000, 2000, 3000, 1, 1);
+            """);
+
+        SqliteMigrator.Migrate(connection, scripts[..17]);
+
+        Assert.Equal(17L, Execute(connection, VersionQuery));
+        Assert.Equal("old|1000|2000|3000|1|1", Execute(connection,
+            "SELECT media_id || '|' || last_watched_utc || '|' || position_ms || '|' || duration_ms || '|' || is_completed || '|' || from_other_device FROM watch_history"));
+        Assert.True(HasTable(connection, "server_history_deletion"));
+    }
+
+    [Fact]
     public void Failing_script_rolls_back()
     {
         using var connection = Open();

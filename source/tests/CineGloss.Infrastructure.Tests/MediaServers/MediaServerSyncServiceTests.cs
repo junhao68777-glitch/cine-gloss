@@ -50,6 +50,19 @@ public sealed class MediaServerSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Deleted_history_stays_deleted_until_watched_elsewhere()
+    {
+        await Sync();
+        history.Delete(Assert.Single(history.List()).Item.Id, Now);
+        await Sync();
+        Assert.Empty(history.List());
+
+        server.LastPlayed = Now.AddMinutes(5);
+        await Sync();
+        Assert.Equal(Now.AddMinutes(5), Assert.Single(history.List()).Record.LastWatchedUtc);
+    }
+
+    [Fact]
     public async Task Frame_download_failure_does_not_fail_sync()
     {
         server.IncludeFrames = true;
@@ -110,6 +123,7 @@ public sealed class MediaServerSyncServiceTests : IDisposable
     {
         public int ImageDownloads { get; private set; }
         public bool IncludeFrames { get; set; }
+        public DateTimeOffset LastPlayed { get; set; } = Now;
         public bool FailFirstFrame { get; set; }
         public MediaServerError? PageError { get; set; }
         public ServerKind Kind => ServerKind.Jellyfin;
@@ -130,7 +144,7 @@ public sealed class MediaServerSyncServiceTests : IDisposable
                     Images = new(IncludeFrames ? "still" : null, null, null)
                 }).ToArray(), 3),
                 _ when query.StartIndex == 0 => new([new ServerItem("one", ServerItemType.Movie, "First")
-                { Images = new("poster", null, null), UserData = new(TimeSpan.FromMinutes(1).Ticks, false, Now) }], 501),
+                { Images = new("poster", null, null), UserData = new(TimeSpan.FromMinutes(1).Ticks, false, LastPlayed) }], 501),
                 _ => new([new("two", ServerItemType.Movie, "Second")], 501)
             });
         }
