@@ -127,7 +127,8 @@ internal sealed class CacheSection : LinearLayout
         var context = Context!;
         RemoveAllViews();
         var summary = ControlHelpers.Text(context, model.SummaryText, TextRole.FaintCaption);
-        summary.SetPadding(Dimens.Dp(context, Dimens.Space8), 0, 0, Dimens.Dp(context, Dimens.Space12));
+        TextStyles.ApplyFont(summary, items.Length == 0 ? 14 : 13, 400);
+        summary.SetPadding(Dimens.Dp(context, Dimens.Space4), 0, 0, Dimens.Dp(context, Dimens.Space12));
         AddView(summary);
         if (items.Length == 0)
             return;

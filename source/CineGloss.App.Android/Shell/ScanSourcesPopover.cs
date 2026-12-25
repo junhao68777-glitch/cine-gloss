@@ -28,12 +28,17 @@ internal sealed class ScanSourcesPopover : AnchoredPopover
     {
         Heading.Text = scanning ? "正在同步" : "同步结果";
         list.RemoveAllViews();
-        foreach (var source in rows)
-            list.AddView(CreateRow(source), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+        for (var index = 0; index < rows.Count; index++)
+        {
+            if (index > 0)
             {
-                TopMargin = Dp(12)
-            });
+                var divider = new View(Context!);
+                divider.SetBackgroundColor(Palette.Divider);
+                list.AddView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(Dimens.Hairline)));
+            }
+            list.AddView(CreateRow(rows[index]), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        }
     }
 
     private View CreateRow(ScanSourceRow source)
@@ -41,6 +46,7 @@ internal sealed class ScanSourcesPopover : AnchoredPopover
         var context = Context!;
         var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         row.SetGravity(GravityFlags.CenterVertical);
+        row.SetPadding(0, Dp(10), 0, Dp(10));
         var icon = new ImageView(context);
         icon.SetImageResource(source.Icon == "server" ? Resource.Drawable.ic_server : Resource.Drawable.ic_folder);
         icon.SetColorFilter(Palette.Text);
@@ -48,12 +54,12 @@ internal sealed class ScanSourcesPopover : AnchoredPopover
 
         var copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
         var name = ControlHelpers.Text(context, source.Label, TextRole.BodyStrong);
-        TextStyles.ApplyFont(name, 13, 600);
+        TextStyles.ApplyFont(name, 14, 400);
         name.SetTextColor(Palette.White);
         copy.AddView(name);
         var status = ControlHelpers.Text(context, source.Status, TextRole.FaintCaption);
-        TextStyles.ApplyFont(status, 11.5f, 400);
-        status.SetTextColor(Palette.SecondaryText);
+        TextStyles.ApplyFont(status, 12, 400);
+        status.SetTextColor(Palette.FaintText);
         copy.AddView(status);
         row.AddView(copy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
         return row;
