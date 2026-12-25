@@ -76,6 +76,7 @@ internal sealed class PageHost : FrameLayout
     private int topInset;
     private int bottomInset;
     private int keyboardInset;
+    private int lastBannerHeight;
     private bool tablet;
     private bool reloadPosted;
     private bool released;
@@ -138,6 +139,7 @@ internal sealed class PageHost : FrameLayout
             DismissTasksPopover);
         expiredBanner = new Banner(context);
         expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
+        expiredBanner.LayoutChange += OnBannerLayoutChanged;
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
         pages.AddView(topNav, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         detailBack = new IconButton(context);
@@ -432,20 +434,41 @@ internal sealed class PageHost : FrameLayout
         }
 
         var contentWidth = Math.Max(0, Width - layout.PaddingLeft - layout.PaddingRight);
+        var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
+        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        var bannerVisible = expiredBanner.Visibility == ViewStates.Visible;
+        var bannerHeight = 0;
+        if (bannerVisible)
+        {
+            if (contentWidth > margin * 2)
+            {
+                expiredBanner.Measure(
+                    MeasureSpec.MakeMeasureSpec(contentWidth - margin * 2, MeasureSpecMode.Exactly),
+                    MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+                bannerHeight = expiredBanner.MeasuredHeight;
+            }
+            else
+            {
+                bannerHeight = lastBannerHeight;
+            }
+        }
+        lastBannerHeight = bannerHeight;
+        var pageTopInset = topInset + (bannerVisible && bannerHeight > 0 && page is PageKey.Movies or PageKey.Tv or PageKey.Recent
+            ? bannerHeight + Dimens.Dp(context, Dimens.Space8)
+            : 0);
         if (current is IBrowserPage browserPage)
-            browserPage.SetViewport(contentWidth, tablet, topInset);
+            browserPage.SetViewport(contentWidth, tablet, pageTopInset);
         if (current is SettingsPage settings)
         {
             settings.SetTabletLayout(tablet);
             settings.SetPadding(0, topInset + (tablet ? Dimens.Dp(context, Dimens.TabletHeadingOffset) : 0), 0, 0);
         }
 
-        var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
-        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        var bannerTop = topOffset + (!tablet && page == PageKey.Detail ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
         var bannerLayout = (FrameLayout.LayoutParams)expiredBanner.LayoutParameters!;
-        if (bannerLayout.TopMargin != topOffset || bannerLayout.LeftMargin != margin)
+        if (bannerLayout.TopMargin != bannerTop || bannerLayout.LeftMargin != margin || bannerLayout.RightMargin != margin)
         {
-            bannerLayout.SetMargins(margin, topOffset, margin, 0);
+            bannerLayout.SetMargins(margin, bannerTop, margin, 0);
             expiredBanner.LayoutParameters = bannerLayout;
         }
         toast.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
@@ -575,10 +598,24 @@ internal sealed class PageHost : FrameLayout
         });
     });
 
+    private void OnBannerLayoutChanged(object? sender, LayoutChangeEventArgs e)
+    {
+        var height = expiredBanner.Visibility == ViewStates.Visible ? e.Bottom - e.Top : 0;
+        if (height != lastBannerHeight)
+        {
+            lastBannerHeight = height;
+            Post(() =>
+            {
+                if (!released)
+                    PlaceContent();
+            });
+        }
+    }
+
     private void OnSyncCompleted(object? sender, string message)
     {
         if (!released)
-            toast.Show(message);
+            toast.ShowWhenIdle(message);
     }
 
     private void OnIndicatorsChanged(object? sender, PropertyChangedEventArgs e)
@@ -641,6 +678,7 @@ internal sealed class PageHost : FrameLayout
         servers.Changed -= OnLibraryChanged;
         grantStates.Changed -= OnLibraryChanged;
         sync.StateChanged -= OnLibraryChanged;
+        expiredBanner.LayoutChange -= OnBannerLayoutChanged;
         sync.Completed -= OnSyncCompleted;
         if (current is SettingsPage settings)
             settings.BackStateChanged -= OnBackStateChanged;

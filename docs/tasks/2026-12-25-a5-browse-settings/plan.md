@@ -26,7 +26,7 @@
 
 **执行目录：** `E:\watch\tmp\worktrees\android-a5`（`tmp/` 已被 Git 忽略）
 
-**任务分支与基线：** `a5/browse-settings`；基线：未建立（执行开始时填实际短 SHA）
+**任务分支与基线：** `a5/browse-settings`；基线：`eebdaad`
 
 **合并方式：** 检查后合并。必查项：T07 步骤 8 第 1、2 项。合并方法：squash。
 
@@ -34,7 +34,7 @@
 
 **创建时间：** 2026-12-25 13:35（UTC+08:00）
 
-**计划状态：** 待执行
+**计划状态：** 执行中
 
 ## 需要用户在场的两次
 
@@ -206,12 +206,12 @@ public void Toast.ShowWhenIdle(string value);   // 当前提示显示完再显�
 
 ### 实施步骤
 
-- [ ] **步骤 1：入库已有改动**。`origin/main` 已包含“规格依据 A”清单里的内容时跳过。否则把清单里的文件从原目录原样复制到执行目录的同一路径，核对执行目录 `git status` 只多出这些文件，单独提交一次。
-- [ ] **步骤 2：横幅**。按 B 节让出高度：横幅可见时，传给海报墙和最近观看的 `topInset` 加上横幅实际高度和 8 dp；手机详情页的横幅上边距加上返回按钮的高度。横幅高度变化时重新布局。自检包加 `cg_server=expire|restore`：只在内存里把测试服务器（地址为 `localhost`）的状态改成登录失效或改回，不动保存的登录。
-- [ ] **步骤 3：提示**。`Toast` 只保留一个隐藏任务，新提示取消旧任务；同步结束改用 `ShowWhenIdle`。
-- [ ] **步骤 4：音轨文字**。`Media3Tracks` 的音轨用 `AudioCodecName` 传编码名，字幕轨仍传 MIME（`AssPlayback` 等按它判断）；改之前搜一遍 `MediaTrack.Codec` 的读取处，确认没有别处要音轨的 MIME。`PlayerViewModel` 传入序号。测试加两行：`und` + `aac` + 2 声道、序号 1 得到“音轨 1 · AAC 2.0”；`en` + `eac3` + 6 声道仍是“en · E-AC3 5.1”。
-- [ ] **步骤 5：字幕菜单**。不是底部弹出的那种，左右都与屏幕边缘至少留 12 dp。
-- [ ] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告；`TextFormatTests`、`ContainerTracksTests` 通过。
+- [x] **步骤 1：入库已有改动**。`origin/main` 已包含“规格依据 A”清单里的内容时跳过。否则把清单里的文件从原目录原样复制到执行目录的同一路径，核对执行目录 `git status` 只多出这些文件，单独提交一次。
+- [x] **步骤 2：横幅**。按 B 节让出高度：横幅可见时，传给海报墙和最近观看的 `topInset` 加上横幅实际高度和 8 dp；手机详情页的横幅上边距加上返回按钮的高度。横幅高度变化时重新布局。自检包加 `cg_server=expire|restore`：只在内存里把测试服务器（地址为 `localhost`）的状态改成登录失效或改回，不动保存的登录。
+- [x] **步骤 3：提示**。`Toast` 只保留一个隐藏任务，新提示取消旧任务；同步结束改用 `ShowWhenIdle`。
+- [x] **步骤 4：音轨文字**。`Media3Tracks` 的音轨用 `AudioCodecName` 传编码名，字幕轨仍传 MIME（`AssPlayback` 等按它判断）；改之前搜一遍 `MediaTrack.Codec` 的读取处，确认没有别处要音轨的 MIME。`PlayerViewModel` 传入序号。测试加两行：`und` + `aac` + 2 声道、序号 1 得到“音轨 1 · AAC 2.0”；`en` + `eac3` + 6 声道仍是“en · E-AC3 5.1”。
+- [x] **步骤 5：字幕菜单**。不是底部弹出的那种，左右都与屏幕边缘至少留 12 dp。
+- [x] **步骤 6：检查并提交**：解决方案和安卓两种包编译 0 警告；`TextFormatTests`、`ContainerTracksTests` 通过。
 
 ## T02：删除观看记录
 

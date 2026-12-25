@@ -4,9 +4,15 @@ namespace CineGloss.Presentation.Text;
 
 public static class AudioTrackLabel
 {
-    public static string Name(MediaTrack track) =>
-        !string.IsNullOrWhiteSpace(track.Title) ? track.Title
-        : !string.IsNullOrWhiteSpace(track.Language) ? track.Language : $"音轨 {track.Id}";
+    public static string Name(MediaTrack track, int? ordinal = null)
+    {
+        if (!string.IsNullOrWhiteSpace(track.Title))
+            return track.Title;
+        if (!string.IsNullOrWhiteSpace(track.Language) &&
+            !string.Equals(track.Language.Trim(), "und", StringComparison.OrdinalIgnoreCase))
+            return track.Language;
+        return ordinal is { } number ? $"音轨 {number}" : $"音轨 {track.Id}";
+    }
 
     public static string Detail(MediaTrack track)
     {
@@ -19,9 +25,9 @@ public static class AudioTrackLabel
             .Where(value => !string.IsNullOrEmpty(value)));
     }
 
-    public static string Format(MediaTrack track)
+    public static string Format(MediaTrack track, int? ordinal = null)
     {
-        var name = Name(track);
+        var name = Name(track, ordinal);
         var detail = Detail(track);
         return detail.Length == 0 ? name : $"{name} · {detail}";
     }

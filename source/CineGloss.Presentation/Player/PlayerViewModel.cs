@@ -339,10 +339,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IObserver<Playba
             lastAudioId = state.SelectedAudioTrackId;
             lastAudioPassthrough = passthrough;
             AudioTracks = state.Tracks.Where(track => track.Kind == MediaTrackKind.Audio)
-                .Select(track =>
+                .Select((track, index) =>
                 {
                     var selected = track.Id == lastAudioId;
-                    var name = AudioTrackLabel.Name(track);
+                    var name = AudioTrackLabel.Name(track, index + 1);
                     var detail = AudioTrackLabel.Detail(track);
                     var label = detail.Length == 0 ? name : $"{name} · {detail}";
                     if (selected && passthrough)

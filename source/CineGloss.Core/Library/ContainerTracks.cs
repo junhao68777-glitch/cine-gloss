@@ -47,7 +47,7 @@ public static class ContainerTracks
             return null;
 
         var dynamicRange = ResolveDynamicRange(hasDolbyVision, firstVideo.ColorTransfer);
-        var audioCodec = firstAudio is null ? null : NormalizeAudioCodec(firstAudio.MimeType);
+        var audioCodec = firstAudio is null ? null : AudioCodecName(firstAudio.MimeType);
         var audioChannels = firstAudio?.Channels;
 
         return new MediaTechInfo(
@@ -72,7 +72,7 @@ public static class ContainerTracks
         };
     }
 
-    private static string? NormalizeAudioCodec(string? mimeType)
+    public static string? AudioCodecName(string? mimeType)
     {
         var mime = NormalizeMime(mimeType);
         if (string.IsNullOrEmpty(mime))
