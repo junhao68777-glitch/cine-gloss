@@ -7,16 +7,17 @@
 ### 看英文原声影视，卡住时才看中文
 
 **英文字幕下面有一行看不清的中文。哪句没听懂，鼠标移过去就能看清；不认识的词，移过去就能查。**<br>
-本地播放，不降画质，支持 4K、HDR 和手柄。
+本地播放，不降画质，支持 4K、HDR 和手柄。Windows 版之外，也有安卓手机和平板版。
 
 [![最新版本](https://img.shields.io/github/v/release/junhao68777-glitch/cine-gloss?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=111111)](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)
 [![许可证](https://img.shields.io/github/license/junhao68777-glitch/cine-gloss?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=111111)](LICENSE)
 ![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)
+![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 
-<sub>A Windows video player for Chinese learners of English: English subtitles by default, AI Chinese translation on demand, word lookup on hover.</sub>
+<sub>A video player for Windows and Android, for Chinese learners of English: English subtitles by default, AI Chinese translation on demand, word lookup on hover.</sub>
 
-**[下载](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[功能](#功能)** &nbsp;·&nbsp; **[隐私与联网](#隐私与联网)** &nbsp;·&nbsp; **[发布说明](docs/releases/)**
+**[下载 Windows 版](https://github.com/junhao68777-glitch/cine-gloss/releases/latest)** &nbsp;·&nbsp; **[下载安卓版](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/android-v1.0.0)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[功能](#功能)** &nbsp;·&nbsp; **[隐私与联网](#隐私与联网)** &nbsp;·&nbsp; **[发布说明](docs/releases/)**
 
 <br>
 
@@ -40,7 +41,7 @@
 这些情况不太适合：
 
 - 只想看中文字幕：直接用片源自带的中文字幕更省事。
-- 用 Mac、安卓，或者在流媒体网站上看：目前只有 Windows 版，只播放本地文件。
+- 用 Mac、iPhone，或者在流媒体网站上看：目前只有 Windows 版和安卓版，播放本机文件和 Jellyfin、Emby 服务器上的影片。
 - 不想自己准备 AI 接口：翻译要用你自己的 DeepSeek 或兼容 OpenAI 格式的 API Key，费用由你的账户承担。播放和查词不需要 Key。
 
 ## 快速开始
@@ -49,9 +50,11 @@
 
 <sub>需要 Windows 10 1809 及以上的 64 位系统。也可以下载便携版 `CineGloss.App-win-Portable.zip`，解压即用，但不自动更新。安装包没有代码签名，SmartScreen 提示“未知发布者”时，点“更多信息 → 仍要运行”；各文件的 SHA-256 见 Release 页面。安装时可以选安装位置（默认选空间最大的非系统盘，如 `D:\CineGloss`）；设置、缓存和观看记录都存在安装目录的 `data` 文件夹里，卸载时一起删除。便携版的数据在解压目录的 `data` 文件夹里。从 v1.0 升级时，原来 `%LOCALAPPDATA%\CineGloss\` 里的数据会移到安装目录。</sub>
 
+安卓版单独下载：需要 Android 13 及以上、64 位 ARM 处理器的手机或平板。用浏览器打开[安卓版 1.0.0](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/android-v1.0.0)，下载 APK 后点开安装（系统可能要求先允许浏览器安装应用）。下面两步在应用的“设置”里同样操作。
+
 **2 · 添加片源。** 在“设置 → 媒体库”添加存放视频的文件夹。可以再填一个 TMDB API Key 来获取海报和资料；不填就用视频截帧作海报。不建媒体库也行，按 Ctrl+O 直接打开单个文件。
 
-**3 · 接上 AI 翻译。** 在“设置 → AI 翻译”选择 DeepSeek 或兼容 OpenAI 的接口，填入自己的 API Key，点“测试连接”。Key 保存在 Windows 凭据管理器里，软件不内置任何 Key。
+**3 · 接上 AI 翻译。** 在“设置 → AI 翻译”选择 DeepSeek 或兼容 OpenAI 的接口，填入自己的 API Key，点“测试连接”。Key 只保存在本机（Windows 凭据管理器，安卓上用系统 Keystore 加密），软件不内置任何 Key。
 
 然后打开一个视频，点控制栏上的翻译按钮。翻译从当前播放位置开始，可以边看边翻，翻好的句子马上就能显示；整部翻完后，下次打开直接显示译文。
 
@@ -80,6 +83,8 @@
 查词全程离线，不发任何请求；只有翻译，以及你自己打开的联网搜索，才会访问网络（见[隐私与联网](#隐私与联网)）。
 
 ## 功能
+
+下面按 Windows 版介绍；安卓版用点按和手势操作。
 
 ### 英文为主，按需看中文
 
@@ -166,9 +171,9 @@ CineGloss 没有账号，没有遥测，不统计使用情况。只有下面这�
 | 你点“开始翻译”后 | 你在设置里填的 AI 接口 | 分批发送的英文字幕原文，以及片名、简介等剧集资料 |
 | 一部剧第一次翻译，而且你打开了“联网搜索剧集资料”并在确认框里同意 | DeepSeek 搜索接口（用同一个 Key） | 只有剧名、年份、季号 |
 | 填了 TMDB Key 后，扫描媒体库或手动改选资料 | TMDB | 从文件名识别出的片名和年份，或你手动输入的搜索词 |
-| 安装版检查更新 | GitHub | 只查询版本；便携版不检查 |
+| Windows 安装版和安卓版检查更新 | GitHub | 只读取发布列表和版本号；Windows 便携版不检查 |
 
-API Key 存在 Windows 凭据管理器里。翻译的请求记录只存在本机，保存前去掉 API Key，可以在“设置 → AI 翻译”里一键删除。播放、查词和已经缓存的译文都不需要联网。
+API Key 在 Windows 上存在凭据管理器里；在安卓上用系统 Keystore 加密后存在应用内，不进系统备份。翻译的请求记录只存在本机，保存前去掉 API Key，可以在“设置 → AI 翻译”里一键删除。播放、查词和已经缓存的译文都不需要联网。
 
 ## 从源码构建
 
@@ -220,6 +225,8 @@ dotnet test --solution source/CineGloss.slnx
 ## 许可证与致谢
 
 自有代码按 [MIT](LICENSE) 发布。随包的第三方组件及其许可证见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；libmpv（LGPLv3）的对应源码见 [libmpv-v0.42.0-source](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/libmpv-v0.42.0-source)。
+
+安卓版安装包里第三方组件的许可见应用内“设置 → 关于 → 开源许可”和 [licenses/android/NOTICES.txt](licenses/android/NOTICES.txt)；FFmpeg（LGPL）和 libass 的对应源码见 [android-native-source-r1](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/android-native-source-r1)。
 
 影视资料来自 [TMDB](https://www.themoviedb.org/)；本产品与 TMDB 无隶属关系。词典数据来自 ECDICT、Britfone 和 CMUdict。
 
