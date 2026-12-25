@@ -28,7 +28,10 @@
     <AndroidLibrary Include="$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar" Bind="false" />
     <AndroidMavenLibrary Include="io.github.peerless2012:ass-media" Version="0.6.0-rc01" Bind="false" />
     <AndroidMavenLibrary Include="io.github.peerless2012:ass-kt" Version="0.6.0-rc01" Bind="false" />
+    <AndroidMavenLibrary Include="androidx.media3:media3-inspector" Version="1.11.1" Repository="Google" Bind="false" />
+    <AndroidMavenLibrary Include="androidx.media3:media3-inspector-frame" Version="1.11.1" Repository="Google" Bind="false" />
     <AndroidJavaSource Include="Playback\Ass\AssBridge.java" />
+    <AndroidJavaSource Include="Playback\Probe\ProbeBridge.java" />
     <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
     <AndroidAsset Include="$(DepsDir)dict\android\dict.bin" Link="Assets\dict\dict.bin" />
     <AndroidAsset Include="$(DepsDir)dict\android\dict.info" Link="Assets\dict\dict.info" />
@@ -41,6 +44,7 @@
     <PackageReference Include="Xamarin.AndroidX.Core" Version="1.19.1" />
     <PackageReference Include="Xamarin.AndroidX.Annotation" Version="1.11.0" />
     <PackageReference Include="Xamarin.AndroidX.Annotation.Experimental" Version="1.6.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Concurrent.Futures" Version="1.3.0.4" />
     <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
     <PackageReference Include="Xamarin.AndroidX.Media3.Ui" Version="1.11.1" />
     <PackageReference Include="Xamarin.AndroidX.Media3.Effect" Version="1.11.1" />

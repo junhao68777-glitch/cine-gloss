@@ -53,7 +53,8 @@
 - 对媒体库里或观看历史里、未缺失、还没有探测结果（或探测版本过旧）的视频，后台串行处理。每个文件用两个短命的 libmpv 句柄：
   - **探测**：`vo=null`、`ao=null`、`pause=yes`、`start=10%`；视频重新配置后读 `video-params`（宽、高、`gamma`）、`duration`、`track-list`；
   - **截帧**：`vo=image`、`ao=null`、`start=10%`、`frames=1`、`vo-image-format=jpg`、`vo-image-jpeg-quality=85`，输出到临时目录，再移到 `Cache\frames\<媒体 ID>.jpg`；SDR 与 HDR 源均使用 `vf=scale=640:-2`（M6 T02 对照实验确认 libmpv 0.42.0 `vo=image` 自带转换优于 `zscale+tonemap=hable` 滤镜串，后者明显偏暗）。
-- 每个阶段限时 30 秒。打不开或超时也记下探测版本，不反复重试；文件大小或修改时间变化时清空重做。
+- 每个阶段限时 30 秒。Windows 上打不开或超时也记下探测版本，不反复重试；文件大小或修改时间变化时清空重做。`MediaProbeWorker` 支持 `SetPaused(bool)`（播放页打开时取消正在处理的那一项且不记录，关闭后继续）和 `RetryUnavailable()`（清空内存跳过集合并重触发）：当 `IMediaProber` 抛出 `MediaUnavailableException` 时不写探测版本，避免无法访问的文件夹堵住队列；每批按 `BatchLimit + 跳过数` 取候选并在后台线程 `Task.Run` 中执行。
+- 安卓实现入口：`Media3MediaProber`（经 `ProbeBridge.java` 调用 Media3 `MetadataRetriever` 与 `FrameExtractor`）、`ContainerTracks.ToTechInfo`（容器轨道到 `MediaTechInfo` 换算）和 `ProbeSchedule`，详见 [architecture-android-local-files.md](architecture-android-local-files.md) 第 7 节。
 - 技术信息：宽高、动态范围（视频轨带 `dolby-vision-profile` 为杜比视界，否则 `gamma` 为 `pq` 是 HDR10、`hlg` 是 HLG，其余 SDR）、第一条音轨的编码和声道数、英文字幕轨数量（按 `SubtitleLanguage` 判断英文）、时长。
 - 作品没有海报时，用它最近添加的、有截帧的文件的截帧当海报。
 

@@ -45,13 +45,14 @@ public sealed class MetadataService(
     public Task<IReadOnlyList<MetadataCandidate>> SearchCandidatesAsync(MediaKind kind, string query, CancellationToken ct) =>
         provider.SearchAsync(kind, query, null, ct);
 
-    public async Task RematchAsync(long titleId, MetadataCandidate candidate, CancellationToken ct)
-    {
-        var detail = repository.GetTitle(titleId);
-        var seasons = detail?.Summary.Seasons ?? [];
-        await FetchAndSaveAsync(titleId, candidate.Kind, candidate.TmdbId, seasons, isManual: true, ct);
-        NotifySafely();
-    }
+    public Task RematchAsync(long titleId, MetadataCandidate candidate, CancellationToken ct) =>
+        Task.Run(async () =>
+        {
+            var detail = repository.GetTitle(titleId);
+            var seasons = detail?.Summary.Seasons ?? [];
+            await FetchAndSaveAsync(titleId, candidate.Kind, candidate.TmdbId, seasons, isManual: true, ct);
+            NotifySafely();
+        }, ct);
 
     public async Task<string> TestConnectionAsync(CancellationToken ct)
     {
@@ -101,7 +102,7 @@ public sealed class MetadataService(
                     idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 activeCount++;
             }
-            _ = ProcessTargetAsync(target);
+            _ = Task.Run(() => ProcessTargetAsync(target));
         }
     }
 

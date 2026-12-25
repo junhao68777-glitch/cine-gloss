@@ -36,9 +36,12 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
     public SubtitleAutoRetry? SubtitleRetry { get; private set; }
     public string? WatchingMediaId { get; set; }
     public Task Opening { get; private set; } = Task.CompletedTask;
+    public bool IsOpen { get; private set; }
+    public event EventHandler? OpenChanged;
 
     public Task BeginAsync(PlayerSession session) => OnMainThreadAsync(async () =>
     {
+        SetOpen(true);
         await CloseCurrentAsync();
         var engine = new Media3PlaybackEngine(context, dispatcher, timers, log);
         Engine = engine;
@@ -99,7 +102,10 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         catch
         {
             if (Engine == engine)
+            {
                 await CloseCurrentAsync();
+                SetOpen(false);
+            }
             throw;
         }
     });
@@ -160,7 +166,20 @@ internal sealed class PlayerHost(Context context, IUiDispatcher dispatcher, ITim
         }
     }
 
-    public Task CloseAsync() => OnMainThreadAsync(CloseCurrentAsync);
+    public Task CloseAsync() => OnMainThreadAsync(async () =>
+    {
+        await CloseCurrentAsync();
+        if (Engine is null)
+            SetOpen(false);
+    });
+
+    private void SetOpen(bool open)
+    {
+        if (IsOpen == open)
+            return;
+        IsOpen = open;
+        OpenChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private async Task CloseCurrentAsync()
     {

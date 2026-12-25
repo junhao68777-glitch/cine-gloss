@@ -68,10 +68,10 @@
 
 ## 7. 截帧和 TMDB
 
-目标规则，尚未实现（A4b）。
+已实现（A4b）。
 
-- 沿用共享的 `MediaProbeWorker`，安卓实现 `IMediaProber`。播放页打开时暂停，关闭后继续。
-- 文件打不开时不写探测版本，恢复后再试；能打开但截不出时才写。
-- 截帧用 Media3 的 `FrameExtractor`（`androidx.media3:media3-inspector-frame`，版本与其他 Media3 组件相同），默认把 HDR 转成 SDR，跳到最近的关键帧，用 `Presentation` 缩小后再取图。不用系统的 `MediaMetadataRetriever`：它把杜比视界 Profile 5 截成绿紫色，在 K70 上还会截错时间点（[试验记录](../tasks/2026-12-24-a4-local-files/experiments.md)）。
-- 这个模块没有对应的 NuGet 包，用 `AndroidMavenLibrary`（`Bind="false"`）引入，由一个小的 Java 桥接类调用，做法同 `AssBridge`。
-- TMDB 直接用共享的 `MetadataService`，Key 存 `ISecretStore`。本机影片和服务器影片按 TMDB ID 合并，没有 Key 时不合并。
+- 沿用共享的 `MediaProbeWorker` 和 `MetadataService`。安卓用 `Media3MediaProber`（`Version = 1`）实现 `IMediaProber`，`ProbeSchedule` 监听 `PlayerHost.OpenChanged` 在播放页打开期间（含服务器影片）暂停队列、关闭后继续，监听 `LocalGrantStates.Changed` 清空本次运行跳过的项并重试。`MainActivity.OnStart` 在后台线程启动 `ProbeSchedule.Start()` 与 `MetadataService.Start()`。
+- **打开与错误处理**：取片长的 10%（未知取 0），跳到最近关键帧，高度不超过 540（不放大），JPEG 质量 85，先写临时文件再改名，每阶段限时 30 秒。解析不到系统地址、打不开描述符或失败后复查文件已不存在时抛 `MediaUnavailableException`，不写探测版本、内存跳过并在授权变化或下次启动时重试；能打开但读不出轨道记失败，读出轨道但截不出图保存技术信息（`FrameWritten = false`），这两种都写探测版本不再重试。
+- **轨道换算**：共享 `ContainerTracks.ToTechInfo` 将容器轨道映射为 `MediaTechInfo`：杜比视界看 `video/dolby-vision`，否则颜色传递 `6` 为 HDR10、`7` 为 HLG，其余 SDR；音频取第一条音轨，按 MIME 映射为 mpv 编码名（`ac3`、`eac3`、`truehd`、`dts`、`aac`、`mp3`、`pcm` 等）；英文字幕用 `SubtitleLanguage.IsEnglish` 判断。
+- **依赖与许可证**：引入 `androidx.media3:media3-inspector:1.11.1` 与 `androidx.media3:media3-inspector-frame:1.11.1`（`Repository="Google"`、`Bind="false"`，均为 Apache-2.0），并显式引用 `Xamarin.AndroidX.Concurrent.Futures:1.3.0.4`；由 `Playback/Probe/ProbeBridge.java` 调用（做法同 `AssBridge`）。`FrameExtractor` 默认把 HDR 转成 SDR，不用系统 `MediaMetadataRetriever`（它把杜比视界 Profile 5 截成绿紫色，在 K70 上还会截错时间点，见[试验记录](../tasks/2026-12-24-a4-local-files/experiments.md)）。安卓第三方许可登记随 A6 发布一起完成。
+- **TMDB 与重新匹配**：`TmdbSettingsViewModel` 从 `LibrarySettingsViewModel` 抽出供两端共用，`TmdbMetadataProvider.CreateHandler()` 统一创建 `SocketsHttpHandler`。`MetadataService.EnqueuePending` 与 `RematchAsync` 均通过 `Task.Run` 切到后台执行。安卓 `RematchPage` 与 `ConnectServerPage` 共用 `OverlayPanel`（`IOverlayPage`），打开后自动搜索一次；`RemoteThumbnails` 使用内存 `LruCache`（最多 4 并发、单张上限 1 MB、不落盘、不带 Key、不写日志）。本机影片和服务器影片按 TMDB ID 合并，没有 Key 时不发请求、不合并。

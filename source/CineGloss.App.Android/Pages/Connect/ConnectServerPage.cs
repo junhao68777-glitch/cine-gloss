@@ -13,15 +13,12 @@ namespace CineGloss.App.Android.Pages.Connect;
 
 internal sealed record ServerConnectRequest(MediaServerInfo? Server = null, bool EditLibraries = false);
 
-internal sealed class ConnectServerPage : FrameLayout
+internal sealed class ConnectServerPage : FrameLayout, IOverlayPage
 {
     private readonly ConnectServerViewModel model;
     private readonly Action close;
-    private readonly ConnectPanel panel;
-    private readonly LinearLayout header;
-    private readonly TextView title;
+    private readonly OverlayPanel overlay;
     private readonly LinearLayout content;
-    private readonly LinearLayout footer;
     private readonly IconButton back;
     private readonly PillButton primary;
     private readonly PillButton secondary;
@@ -37,39 +34,20 @@ internal sealed class ConnectServerPage : FrameLayout
     {
         this.model = model;
         this.close = close;
-        panel = new ConnectPanel(context) { Orientation = Orientation.Vertical, Clickable = true };
-        header = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        header.SetGravity(GravityFlags.CenterVertical);
-        back = new IconButton(context);
-        back.Click += (_, _) => Back();
-        header.AddView(back);
-        title = ControlHelpers.Text(context, "连接媒体服务器", TextRole.SettingsSubTitle);
-        header.AddView(title);
-        panel.AddView(header);
+        overlay = new OverlayPanel(context, "连接媒体服务器", Back);
+        back = overlay.BackButton;
+        content = overlay.Content;
 
-        var scroll = new ScrollView(context) { VerticalScrollBarEnabled = false };
-        content = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        var inset = Dimens.Dp(context, Dimens.PhonePageMargin);
-        content.SetPadding(inset, Dimens.Dp(context, Dimens.Space10), inset, inset);
-        scroll.AddView(content);
-        panel.AddView(scroll, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
-
-        footer = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        footer.SetPadding(inset, Dimens.Dp(context, Dimens.Space12), inset, Dimens.Dp(context, Dimens.Space22));
         secondary = new PillButton(context) { Tone = ButtonTone.Secondary };
         secondary.Click += (_, _) => Back();
         primary = new PillButton(context);
         primary.Click += async (_, _) => await AdvanceAsync();
-        footer.AddView(secondary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1)
+        overlay.Footer.AddView(secondary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1)
         {
             MarginEnd = Dimens.Dp(context, Dimens.Space10)
         });
-        footer.AddView(primary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1));
-        var divider = new View(context);
-        divider.SetBackgroundColor(Palette.Divider);
-        panel.AddView(divider, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dimens.Dp(context, Dimens.Hairline)));
-        panel.AddView(footer);
-        AddView(panel, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
+        overlay.Footer.AddView(primary, new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1));
+        AddView(overlay, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent, GravityFlags.Center));
         FocusableInTouchMode = true;
         Clickable = true;
     }
@@ -98,33 +76,8 @@ internal sealed class ConnectServerPage : FrameLayout
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    public void LayoutFor(bool tablet, int availableHeight)
-    {
-        var context = Context!;
-        SetBackgroundColor(tablet ? Palette.DialogScrim : Palette.Background);
-        var panelWidth = tablet ? Dimens.Dp(context, Dimens.DialogWidth) : LayoutParams.MatchParent;
-        if (tablet)
-        {
-            var shape = ControlHelpers.Shape(context, Palette.PanelBackground, Dimens.ControlRadius);
-            shape.SetStroke(Dimens.Dp(context, Dimens.Hairline), Palette.Divider);
-            panel.Background = shape;
-        }
-        else
-        {
-            panel.Background = null;
-        }
-        panel.ClipToOutline = tablet;
-        back.Visibility = tablet ? ViewStates.Gone : ViewStates.Visible;
-        TextStyles.Apply(title, tablet ? TextRole.ConnectTitle : TextRole.SettingsSubTitle);
-        header.SetPadding(Dimens.Dp(context, tablet ? Dimens.Space24 : Dimens.Space8),
-            tablet ? Dimens.Dp(context, Dimens.Space22) : 0, 0,
-            Dimens.Dp(context, tablet ? Dimens.Space4 : Dimens.Space10));
-        var inset = Dimens.Dp(context, tablet ? Dimens.Space24 : Dimens.PhonePageMargin);
-        content.SetPadding(inset, Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space10), inset, Dimens.Dp(context, Dimens.Space20));
-        panel.MaxHeight = tablet && availableHeight > 0 ? (int)(availableHeight * Dimens.ConnectDialogHeightRatio) : null;
-        panel.LayoutParameters = new FrameLayout.LayoutParams(panelWidth,
-            tablet ? LayoutParams.WrapContent : LayoutParams.MatchParent, GravityFlags.Center);
-    }
+    public void LayoutFor(bool tablet, int availableHeight) =>
+        overlay.LayoutFor(tablet, availableHeight);
 
     public void Back()
     {
@@ -379,19 +332,6 @@ internal sealed class ConnectServerPage : FrameLayout
     {
         BottomMargin = Dimens.Dp(Context!, Dimens.Space10)
     });
-
-    private sealed class ConnectPanel(Context context) : LinearLayout(context)
-    {
-        public int? MaxHeight { get; set; }
-
-        protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
-        {
-            if (MaxHeight is { } limit)
-                heightMeasureSpec = MeasureSpec.MakeMeasureSpec(Math.Min(limit, MeasureSpec.GetSize(heightMeasureSpec)),
-                    MeasureSpecMode.AtMost);
-            base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
-        }
-    }
 
     private void UpdateButtons() => primary.SetButtonEnabled(!model.IsBusy && (model.Step switch
     {

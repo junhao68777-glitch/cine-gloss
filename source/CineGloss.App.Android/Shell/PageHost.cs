@@ -69,7 +69,8 @@ internal sealed class PageHost : FrameLayout
     private readonly Banner expiredBanner;
     private readonly Ui.Controls.Toast toast;
     private View? current;
-    private ConnectServerPage? connection;
+    private IOverlayPage? activeOverlay;
+    private View? activeOverlayView;
     private Ui.Controls.Dialog? progressDialog;
     private MediaKind phoneLibrary = MediaKind.Movie;
     private int topInset;
@@ -186,14 +187,14 @@ internal sealed class PageHost : FrameLayout
     public event EventHandler? BackStateChanged;
 
     public bool CanHandleBack => moreMenuLayer.Visibility == ViewStates.Visible || tasksPopover.IsOpen ||
-        connection is not null || progressDialog is not null ||
+        activeOverlay is not null || progressDialog is not null ||
         navigation.CanGoBack || current is SettingsPage { HasBackAction: true };
 
     public void Navigate(PageRequest request, bool fromMenu = false)
     {
         DismissMoreMenu();
         DismissTasksPopover();
-        CloseConnection();
+        CloseOverlay();
         DismissProgress();
         navigation.Navigate(request, fromMenu);
         ShowCurrent();
@@ -231,9 +232,9 @@ internal sealed class PageHost : FrameLayout
             DismissProgress();
             return;
         }
-        if (connection is not null)
+        if (activeOverlay is not null)
         {
-            connection.Back();
+            activeOverlay.Back();
             return;
         }
         if (current is SettingsPage settings && settings.HandleBack())
@@ -245,22 +246,51 @@ internal sealed class PageHost : FrameLayout
     public void OpenConnection(ServerConnectRequest request)
     {
         DismissProgress();
-        CloseConnection();
-        connection = new ConnectServerPage(Context!, services.Get<ConnectServerViewModel>(), CloseConnection);
+        CloseOverlay();
+        var page = new ConnectServerPage(Context!, services.Get<ConnectServerViewModel>(), CloseOverlay);
+        activeOverlay = page;
+        activeOverlayView = page;
         overlay.Visibility = ViewStates.Visible;
-        overlay.AddView(connection, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        overlay.AddView(page, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         PlaceContent();
-        _ = connection.StartAsync(request);
+        _ = page.StartAsync(request);
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void CloseConnection()
+    public void OpenRematch(long titleId, MediaKind kind, string query)
     {
-        if (connection is null)
+        DismissProgress();
+        CloseOverlay();
+        var page = new RematchPage(
+            Context!,
+            services.CreateRematch(titleId, kind, query),
+            services.Get<RemoteThumbnails>(),
+            CloseOverlay,
+            () =>
+            {
+                (current as IBrowserPage)?.Reload();
+                toast.Show("已更新资料");
+            },
+            () => Navigate(new PageRequest(PageKey.Settings) { OpenLibrarySettings = true }));
+        activeOverlay = page;
+        activeOverlayView = page;
+        overlay.Visibility = ViewStates.Visible;
+        overlay.AddView(page, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        PlaceContent();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CloseOverlay()
+    {
+        if (activeOverlay is null)
             return;
-        connection.Close();
-        overlay.RemoveView(connection);
-        connection = null;
+        var closing = activeOverlay;
+        var closingView = activeOverlayView;
+        activeOverlay = null;
+        activeOverlayView = null;
+        closing.Close();
+        if (closingView is not null)
+            overlay.RemoveView(closingView);
         overlay.Visibility = progressDialog is null ? ViewStates.Gone : ViewStates.Visible;
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -306,7 +336,7 @@ internal sealed class PageHost : FrameLayout
                 servers, sync, services.Get<ITimerFactory>(), Connect, addFolderAction, openFileAction, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
             PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
-            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation),
+            PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation, OpenRematch),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection,
                 request.OpenLibrarySettings ? "media" : null,
                 addFolder: addFolderAction, repickFolder: repickFolderAction, showToast: toast.Show),
@@ -323,7 +353,7 @@ internal sealed class PageHost : FrameLayout
 
     public void ReplacePage(View next)
     {
-        CloseConnection();
+        CloseOverlay();
         DismissProgress();
         if (current is SettingsPage priorSettings)
             priorSettings.BackStateChanged -= OnBackStateChanged;
@@ -422,8 +452,10 @@ internal sealed class PageHost : FrameLayout
             GravityFlags.Top | GravityFlags.CenterHorizontal) { TopMargin = topOffset + Dimens.Dp(Context!, Dimens.Space64) };
 
         var lowerInset = Math.Max(bottomInset, keyboardInset);
+        overlay.SetBackgroundColor(activeOverlay is null ? global::Android.Graphics.Color.Transparent
+            : tablet ? Palette.DialogScrim : Palette.Background);
         overlay.SetPadding(0, topInset, 0, lowerInset);
-        connection?.LayoutFor(tablet, Height - topInset - lowerInset);
+        activeOverlay?.LayoutFor(tablet, Height - topInset - lowerInset);
         tasksPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));
         var menuLayout = (FrameLayout.LayoutParams)moreMenuCard.LayoutParameters!;
         menuLayout.TopMargin = topOffset + Dimens.Dp(context, 6);
@@ -568,7 +600,7 @@ internal sealed class PageHost : FrameLayout
 
     private void ShowProgress()
     {
-        if (progressDialog is not null || connection is not null)
+        if (progressDialog is not null || activeOverlay is not null)
             return;
         var context = Context!;
         progressDialog = new Ui.Controls.Dialog(context);
@@ -593,7 +625,7 @@ internal sealed class PageHost : FrameLayout
             return;
         overlay.RemoveView(progressDialog);
         progressDialog = null;
-        overlay.Visibility = connection is null ? ViewStates.Gone : ViewStates.Visible;
+        overlay.Visibility = activeOverlay is null ? ViewStates.Gone : ViewStates.Visible;
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -601,7 +633,7 @@ internal sealed class PageHost : FrameLayout
     {
         released = true;
         DismissTasksPopover();
-        CloseConnection();
+        CloseOverlay();
         DismissProgress();
         statusThrottle.Dispose();
         (current as IBrowserPage)?.Release();

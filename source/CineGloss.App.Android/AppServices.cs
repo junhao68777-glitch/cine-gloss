@@ -5,8 +5,10 @@ using CineGloss.App.Android.Lexicon;
 using CineGloss.App.Android.LocalFiles;
 using CineGloss.App.Android.Player;
 using CineGloss.App.Android.Playback;
+using CineGloss.App.Android.Playback.Probe;
 using CineGloss.App.Android.Secrets;
 using CineGloss.App.Android.Threading;
+using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Updates;
 using CineGloss.App.Android.Translation;
 using CineGloss.Core.Abstractions;
@@ -20,6 +22,7 @@ using CineGloss.Core.Translation.Chat;
 using CineGloss.Core.Translation.Queue;
 using CineGloss.Core.Translation.Tracing;
 using CineGloss.Infrastructure.Library;
+using CineGloss.Infrastructure.Metadata;
 using CineGloss.Infrastructure.MediaServers;
 using CineGloss.Infrastructure.MediaServers.Http;
 using CineGloss.Infrastructure.Playback;
@@ -242,6 +245,36 @@ internal sealed class AppServices : IDisposable
             .AddSingleton<LibraryChanges>()
             .AddSingleton<IMediaIdentifier>(_ => new MediaIdentifierChain([new FileNameMediaIdentifier()]))
             .AddSingleton<LibraryScanner>()
+            .AddSingleton(services => new Media3MediaProber(
+                global::Android.App.Application.Context,
+                services.GetRequiredService<SafLocalFileAccess>()))
+            .AddSingleton<IMediaProber>(services => services.GetRequiredService<Media3MediaProber>())
+            .AddSingleton<MediaProbeWorker>()
+            .AddSingleton<ProbeSchedule>()
+            .AddSingleton<IMetadataProvider>(services =>
+            {
+                var secrets = services.GetRequiredService<ISecretStore>();
+                var handler = TmdbMetadataProvider.CreateHandler();
+#if CINEGLOSS_SELFTEST
+                handler = SelfTest.TmdbSelfTest.WrapHandler(handler, secrets);
+#endif
+                return new TmdbMetadataProvider(
+                    handler,
+                    secrets,
+                    services.GetRequiredService<IDelay>(),
+                    services.GetRequiredService<IAppLog>());
+            })
+            .AddSingleton<MetadataService>()
+            .AddSingleton<IMetadataService>(services => services.GetRequiredService<MetadataService>())
+            .AddSingleton(services =>
+            {
+                var handler = TmdbMetadataProvider.CreateHandler();
+#if CINEGLOSS_SELFTEST
+                handler = SelfTest.TmdbSelfTest.WrapHandler(handler, services.GetRequiredService<ISecretStore>());
+#endif
+                return new RemoteThumbnails(global::Android.App.Application.Context, handler);
+            })
+            .AddTransient<TmdbSettingsViewModel>()
             .AddSingleton<ILibraryService>(services => new LibraryService(
                 services.GetRequiredService<ILibraryRepository>(),
                 services.GetRequiredService<LibraryScanner>(),
@@ -289,6 +322,9 @@ internal sealed class AppServices : IDisposable
         Get<IWatchHistoryRepository>(), Get<LibraryImages>(), Get<Func<string, VideoTranslationStatus>>(),
         Get<IMediaAvailability>(), Get<MediaServerStates>(),
         path => Get<LocalGrantStates>().Check(path) == AvailabilityKind.Available);
+
+    public RematchViewModel CreateRematch(long id, MediaKind kind, string query) =>
+        new(id, kind, query, Get<IMetadataService>());
     public Task OpenTranslationAsync(Activity activity, string mediaId, string? trackId, Action<string> showMessage,
         Action? openLibrarySettings = null)
     {

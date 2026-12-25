@@ -29,6 +29,12 @@ public sealed class TmdbMetadataProvider : IMetadataProvider, IDisposable
         };
     }
 
+    public static HttpMessageHandler CreateHandler() => new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(20),
+        AutomaticDecompression = DecompressionMethods.All
+    };
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(secrets.Read(MetadataSecrets.TmdbKey));
 
     public async Task<IReadOnlyList<MetadataCandidate>> SearchAsync(MediaKind kind, string query, int? year, CancellationToken ct)
