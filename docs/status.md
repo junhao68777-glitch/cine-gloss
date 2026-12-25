@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-25（安卓 A5 已实现，平板和 Windows 集成检查通过，手机剩几项未测，PR 草稿待用户检查）。
+更新：2026-12-25（安卓 A5 已实现，平板、手机和 Windows 集成检查通过，PR 草稿待用户检查）。
 
 ## 阶段
 
@@ -29,13 +29,13 @@
 - 媒体服务器的异机发现和进度同步、手柄操作、离线提示观感、大库同步耗时和 HDR 输出留待用户检查。见 [SRC-01 验收](tasks/2026-12-13-media-server/acceptance.md#用户检查)。
 - Windows 打开文件时用 libmpv 的默认音轨（标了“默认”的那条）。《疯狂的麦克斯：狂暴之路》REMUX 标为默认的是俄语配音，英语 TrueHD 原声没有标默认，所以会选中配音。安卓 A1b 按“先选英语音轨”实现共享规则后，再决定 Windows 是否改用同一规则。
 - 查“number”时先显示“numb（词形还原）”，本身的释义排在后面，两端相同；修改要重新生成词典。
+- 安卓本机文件在存储卡和 U 盘上的场景缺设备未验证。
 - 安卓：平板 default 包压测的无调用栈 SIGSEGV 待查。DTS-HD MA 原始 `.m2ts` 样片报 `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`。《疯狂的麦克斯：狂暴之路》REMUX 已验证自动选中 TrueHD 7.1（8 声道）且平板 2 分钟播放 `rebuffers=0 dropped=0 underruns=0`（`range=pq`），K70 音画同步与听感待用户合并后检查。A2a 遗留的 `Offsetmp`（MP4 `mov_text` 12 s 偏移）和 Emby S07E04 字幕冷读与点词已在 K70 验证通过。ASS 原样模式已定案采用 `libass-android` OpenGL 模式（未嵌入字体 `Arial` 的回退空格偏窄，内封字体正常）。A2b 合并后检查（K70 锁屏解锁保留卡片且不播放、《疯狂的麦克斯》听感与面板缩放观感）待用户完成，见 [A2b 验收](tasks/2026-12-23-a2b-lookup/acceptance.md)。
 
 ## 进行中任务
 
 - 安卓 A4 合并后检查（日常使用几天，观察有无认错、扫描漏掉或重复的影片），待用户完成，见 [A4b 验收](tasks/2026-12-24-a4-local-files/a4b-acceptance.md#3-用户检查t05-步骤-8由用户授权代查并确认通过)。
-- 安卓 A4 手机补测只做完 TMDB 还原、播放时暂停截帧、收回授权后重新选择三项；S07E04 首帧、“打开方式”、字幕提示、三张截图对照和真实 HDR10 截帧颜色未测，随 A5 一起做，存储卡和 U 盘缺设备。见[A5 验收](tasks/2026-12-25-a5-browse-settings/acceptance.md#4-a4-手机项)。
-- 安卓 A5（搜索、删除观看记录、详情页补全、保持位置、缓存管理、减少动画）：已实现，平板和 Windows 检查通过；手机剩几项、Emby 的删除和同步未验证，等用户检查后合并。合并后用几天，看删掉的服务器影片有没有又出现。见[设计](tasks/2026-12-25-a5-browse-settings/design.md)、[计划](tasks/2026-12-25-a5-browse-settings/plan.md)和[验收](tasks/2026-12-25-a5-browse-settings/acceptance.md)。
+- 安卓 A5（搜索、删除观看记录、详情页补全、保持位置、缓存管理、减少动画）：已实现，平板、手机和 Windows 检查通过（含 A4 补测留下的手机项）；Emby 的删除和同步未验证，等用户检查后合并。合并后用几天，看删掉的服务器影片有没有又出现。见[设计](tasks/2026-12-25-a5-browse-settings/design.md)、[计划](tasks/2026-12-25-a5-browse-settings/plan.md)和[验收](tasks/2026-12-25-a5-browse-settings/acceptance.md)。
 - 安卓 A3b 合并后检查（日常后台耗电统计、“请求与回复”可读性观感）待用户完成，见 [A3b 验收](tasks/2026-12-24-a3b-translation-background/acceptance.md)。
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
