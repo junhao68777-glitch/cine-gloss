@@ -56,7 +56,6 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private bool Landscape => Resources?.Configuration?.Orientation == global::Android.Content.Res.Orientation.Landscape;
     private int PageMargin => Dp(tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
     private int BodyWidth => Math.Max(1, BrowseViews.Width(Context!, width) - PageMargin * 2);
-    private bool Offline => model.Sources.Count > 0 && model.Sources.All(source => !source.IsAvailable);
 
     public void SetViewport(int width, bool tablet, int topInset)
     {
@@ -85,10 +84,12 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         var oldEpisodes = model.Episodes.Select(e => e.MediaId).ToArray();
         var oldFiles = model.Files.Select(file => file.MediaId).ToArray();
         var oldPrimary = model.Primary?.MediaId;
+        var oldSources = model.Sources.ToArray();
         model.Reload();
 
         if (!oldEpisodes.SequenceEqual(model.Episodes.Select(e => e.MediaId)) ||
             !oldFiles.SequenceEqual(model.Files.Select(file => file.MediaId)) ||
+            !oldSources.SequenceEqual(model.Sources) ||
             !string.Equals(oldPrimary, model.Primary?.MediaId, StringComparison.Ordinal))
         {
             Render();
@@ -98,7 +99,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         if (statusPill is not null)
         {
             statusPill.Update(model.TranslationLabel, ToneColor(model.TranslationTone));
-            var canOpen = model.Primary is not null && !Offline;
+            var canOpen = model.Primary is not null;
             statusPill.Enabled = canOpen;
             statusPill.Clickable = canOpen;
             statusPill.Alpha = canOpen ? 1f : 0.45f;
@@ -165,7 +166,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         var height = Dp(!tablet ? Dimens.PhoneDetailHeroHeight :
             Landscape ? Dimens.TabletLandscapeDetailHeroHeight : Dimens.TabletPortraitDetailHeroHeight);
         var backdrop = new DetailBackdrop(context);
-        backdrop.SetOffline(Offline);
+        backdrop.SetOffline(model.IsServerOffline);
         content.AddView(backdrop, new LinearLayout.LayoutParams(LayoutParams.MatchParent, height));
         _ = images.BindAsync(model.BackdropPath ?? model.PosterPath, BrowseViews.Width(context, width),
             height, backdrop.SetImage, imageRequests!.Token);
@@ -193,9 +194,9 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         }
 
         var actions = new WrappingRow(context, Dimens.Space10);
-        var main = PlayButton(Offline ? "服务器离线" : model.PrimaryLabel, model.Primary,
-            Offline ? ButtonTone.Secondary : ButtonTone.Primary);
-        main.SetIcon(Offline ? Resource.Drawable.ic_wifioff : Resource.Drawable.ic_play);
+        var main = PlayButton(model.PrimaryLabel, model.Primary,
+            model.Primary is null ? ButtonTone.Secondary : ButtonTone.Primary);
+        main.SetIcon(model.IsServerOffline ? Resource.Drawable.ic_wifioff : Resource.Drawable.ic_play);
         if (tablet)
             actions.AddView(main);
         else
@@ -203,7 +204,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         actions.AddView(PlayButton("从头播放", model.FromStart, ButtonTone.Secondary));
         var status = new DotLabel(context, model.TranslationLabel, ToneColor(model.TranslationTone), TextRole.Button);
         status.SetPill();
-        var canOpenTranslation = model.Primary is not null && !Offline;
+        var canOpenTranslation = model.Primary is not null;
         status.Clickable = canOpenTranslation;
         status.Focusable = canOpenTranslation;
         status.Enabled = canOpenTranslation;
@@ -212,7 +213,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
             ControlHelpers.AddPressFeedback(status);
         status.Click += (_, _) =>
         {
-            if (model.Primary is { } primary && !Offline)
+            if (model.Primary is { } primary)
                 openTranslation(primary.MediaId, null);
         };
         statusPill = status;
@@ -448,7 +449,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private PillButton PlayButton(string title, PlayAction? action, ButtonTone tone)
     {
         var button = new PillButton(Context!) { Label = title, Tone = tone };
-        button.SetButtonEnabled(action is not null && !Offline);
+        button.SetButtonEnabled(action is not null);
         button.Click += (_, _) =>
         {
             if (action is not null)
