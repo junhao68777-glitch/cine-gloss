@@ -86,6 +86,8 @@ public sealed class TitleDetailViewModel(
     public string RematchLabel { get => rematchLabel; private set => SetProperty(ref rematchLabel, value); }
     public string PrimaryLabel { get => primaryLabel; private set => SetProperty(ref primaryLabel, value); }
     public PlayAction? Primary { get => primary; private set => SetProperty(ref primary, value); }
+    /// <summary>Nothing can be played because the server holding it is offline or its sign-in expired.</summary>
+    public bool IsServerOffline { get; private set; }
     public PlayAction? FromStart { get => fromStart; private set => SetProperty(ref fromStart, value); }
     public IReadOnlyList<SourceCardItem> Sources { get; private set; } = [];
     public string? SourceHint { get; private set; }
@@ -314,17 +316,12 @@ public sealed class TitleDetailViewModel(
         TechTags = MediaTechText.Tags(target.Tech);
         SpecTags = MediaTechText.SpecTags(target.Tech, detail.Certification);
         FileCells = MediaTechText.FileCells(target.Tech);
+        IsServerOffline = choice.Reason.Kind is AvailabilityKind.ServerOffline or AvailabilityKind.ServerExpired;
         if (choice.Copy is not null)
             BuildPlayActions(detail.Summary.Kind, target, history.Find(target.MediaId));
         else
         {
-            PrimaryLabel = choice.Reason.Kind switch
-            {
-                AvailabilityKind.MissingFile => "找不到源文件",
-                AvailabilityKind.FolderUnavailable => "文件夹无法访问",
-                AvailabilityKind.NeedsRepick => "需要重新选择文件",
-                _ => "服务器离线"
-            };
+            PrimaryLabel = IsServerOffline ? "服务器离线" : LocalProblem(target.Path);
             Primary = null;
             FromStart = null;
         }
@@ -341,13 +338,20 @@ public sealed class TitleDetailViewModel(
             var specification = available
                 ? string.Join(" · ", MediaTechText.FileCells(file.Tech).Select(cell => cell.Value))
                 : group.Key is null
-                    ? (availability?.Check(file.Path).Kind == AvailabilityKind.FolderUnavailable ? "文件夹无法访问" : "找不到源文件")
+                    ? LocalProblem(file.Path)
                     : "服务器离线";
             return new SourceCardItem(group.Key?.ToString(CultureInfo.InvariantCulture) ?? "local", label, location,
                 specification, choice.Copy is not null && choice.Copy.ServerRowId == group.Key, available);
         }).ToArray();
         UpdateTranslationLabel(detail);
     }
+
+    private string LocalProblem(string path) => availability?.Check(path).Kind switch
+    {
+        AvailabilityKind.FolderUnavailable => "文件夹无法访问",
+        AvailabilityKind.NeedsRepick => "需要重新选择文件",
+        _ => "找不到源文件"
+    };
 
     private IReadOnlyList<WideCardItem> BuildMovieFiles(IReadOnlyList<LibraryFileEntry> entries)
     {

@@ -362,26 +362,32 @@ public sealed class TitleDetailViewModelTests
         var (vm, _) = ServerMovie(local: false, state: ServerState.Offline);
         Assert.Null(vm.Primary);
         Assert.Equal("服务器离线", vm.PrimaryLabel);
+        Assert.True(vm.IsServerOffline);
         Assert.False(vm.SelectSource("42"));
     }
 
-    [Fact]
-    public void Unavailable_local_file_is_not_shown_as_server_offline()
+    [Theory]
+    [InlineData(AvailabilityKind.MissingFile, "找不到源文件")]
+    [InlineData(AvailabilityKind.FolderUnavailable, "文件夹无法访问")]
+    [InlineData(AvailabilityKind.NeedsRepick, "需要重新选择文件")]
+    public void Unavailable_local_file_says_why_and_is_not_server_offline(AvailabilityKind kind, string reason)
     {
         var repo = new FakeLibraryRepository();
         const string localPath = "cinegloss-local://5/Movies/Sample.mkv";
         var summary = new LibraryTitleSummary(1, MediaKind.Movie, "Sample", 2026, T0, 1, []);
         repo.AddTitle(new(summary, [new LibraryFileEntry("m1", localPath, null, null, T0)]));
-        var availability = new FixedAvailability(AvailabilityKind.FolderUnavailable);
+        var availability = new FixedAvailability(kind);
         var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true),
             _ => Untranslated, availability, new MediaServerStates(), _ => false);
 
         vm.Reload();
 
-        Assert.NotEqual("服务器离线", vm.PrimaryLabel);
+        Assert.Equal(reason, vm.PrimaryLabel);
+        Assert.Null(vm.Primary);
+        Assert.False(vm.IsServerOffline);
         var source = Assert.Single(vm.Sources);
         Assert.Equal("Movies/Sample.mkv", source.Location);
-        Assert.NotEqual("服务器离线", source.Specification);
+        Assert.Equal(reason, source.Specification);
     }
 
     [Fact]

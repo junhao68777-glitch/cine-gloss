@@ -77,7 +77,7 @@ internal sealed class DetailSourceCard : LinearLayout
         {
             TopMargin = gap, BottomMargin = gap
         });
-        var detail = ControlHelpers.Text(context, available ? specification : "服务器离线", TextRole.Caption);
+        var detail = ControlHelpers.Text(context, specification, TextRole.Caption);
         if (!available)
             detail.SetTextColor(Palette.DangerText);
         AddView(detail);
