@@ -452,6 +452,8 @@ internal sealed class PageHost : FrameLayout
             GravityFlags.Top | GravityFlags.CenterHorizontal) { TopMargin = topOffset + Dimens.Dp(Context!, Dimens.Space64) };
 
         var lowerInset = Math.Max(bottomInset, keyboardInset);
+        overlay.SetBackgroundColor(activeOverlay is null ? global::Android.Graphics.Color.Transparent
+            : tablet ? Palette.DialogScrim : Palette.Background);
         overlay.SetPadding(0, topInset, 0, lowerInset);
         activeOverlay?.LayoutFor(tablet, Height - topInset - lowerInset);
         tasksPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));

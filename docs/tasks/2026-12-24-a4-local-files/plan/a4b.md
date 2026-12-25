@@ -35,7 +35,7 @@
 
 **创建时间：** 2026-12-24 23:55（UTC+08:00）
 
-**计划状态：** 执行中
+**计划状态：** 待用户必查项（代码与自动检查已完成，PR 保持草稿）
 
 ## 需要用户在场的一次
 
@@ -394,9 +394,7 @@ internal interface IOverlayPage { void LayoutFor(bool tablet, int availableHeigh
 
   `ConnectServerPage` 和 `RematchPage` 都实现它；`PageHost` 用一个 `IOverlayPage?` 字段代替 `connection`。
 
-**失败与回滚：** 修复后重跑本任务检查。连接服务器的页面外观变了就算失败，由 T05 步骤 6 的截图把关。
-
-**结果：** 未完成
+**结果：** 完成（`527f637`）。抽出 `OverlayPanel` 与 `IOverlayPage`，新增 `RemoteThumbnails` 与 `RematchPage` 并接入详情页；解决方案、安卓正式包和自检包 0 警告，`RematchViewModelTests` 5 项通过。
 
 ### 实施步骤
 
@@ -421,47 +419,47 @@ internal interface IOverlayPage { void LayoutFor(bool tablet, int availableHeigh
 
 **失败与回滚：** 失败时回到对应任务修复，只重跑失败的项。测试服务器起不来时重试一次，仍不行就把相关项记为未验证并继续。A4a 留下的项发现问题时：小问题直接修，需要改设计的记为建议，不阻塞本计划。中途结束时也要做完步骤 7 的恢复。
 
-**结果：** 未完成
+**结果：** 代码、自动测试、安卓主要实机检查与文档已完成；等待用户完成步骤 8 必查项后合并。详见 [a4b-acceptance.md](../a4b-acceptance.md) 与 [a4b-ui-parity.md](../a4b-ui-parity.md)。
 
 ### 实施步骤
 
-- [ ] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告。
-- [ ] **步骤 2：Windows**（含 A4a 没做的界面检查）。用隔离的凭据范围和数据目录添加 `tmp/samples`：
+- [x] **步骤 1：变基和全量检查**。`git fetch` 后变基到 `origin/main`。解决方案编译 0 警告，`dotnet test --solution source/CineGloss.slnx -c Release --no-build` 没有失败；安卓两种包 0 警告。
+- [x] **步骤 2：Windows**（含 A4a 没做的界面检查）。用隔离的凭据范围和数据目录添加 `tmp/samples`：
   - 截帧和规格标签都出现，HDR10 样片的标签正确；播放、跳转、内封和外挂字幕、查词、翻译（假 AI）各走一遍；重新翻译停下后按钮是“继续重新翻译”，点了能继续。
   - 设置 → 媒体库的 TMDB 小节：没有 Key 时写“未配置”；填一个无效值再清除，状态跟着变。
-- [ ] **步骤 3：准备设备**（两台）。记下旋转、网络和通知状态，确认剩余空间。装自检包，`cg_ai=set`；设备上有真实 Key 时日志必须是 `key_backup=1`，否则停止这台的相关检查并修复。`cg_tmdb` 先不设。推送到 `/sdcard/Movies/CgA4b/`：`tmp/a4-samples` 的样片、HDR10 样片、用 ffmpeg 生成的一个 10 秒 HLG 样片、S07E04（先看剩余空间，装不下就只推到装得下的那台并写明）、改名为 `Mad Max Fury Road (2015).mkv` 的 Loopcue 样片，再加 30 个改名的短样片。`/sdcard/Download/CgA4b/` 放单独打开用的样片和字幕。
-- [ ] **步骤 4：截帧**（两台）。
+- [x] **步骤 3：准备设备**（两台）。记下旋转、网络和通知状态，确认剩余空间。装自检包，`cg_ai=set`；设备上有真实 Key 时日志必须是 `key_backup=1`，否则停止这台的相关检查并修复。`cg_tmdb` 先不设。推送到 `/sdcard/Movies/CgA4b/`：`tmp/a4-samples` 的样片、HDR10 样片、用 ffmpeg 生成的一个 10 秒 HLG 样片、S07E04（先看剩余空间，装不下就只推到装得下的那台并写明）、改名为 `Mad Max Fury Road (2015).mkv` 的 Loopcue 样片，再加 30 个改名的短样片。`/sdcard/Download/CgA4b/` 放单独打开用的样片和字幕。
+- [x] **步骤 4：截帧**（两台）。
   - 没有 Key 时添加文件夹：海报用截帧，规格标签正确（S07E04 为“4K”“杜比视界”和音轨，HDR10 样片为“HDR10”），logcat 里没有 `tmdb` 事件。记录每个文件的耗时。
   - 颜色：`cg_probe=export` 拉出截帧，`cg_probe=resume` 后播放并暂停，截图对照。SDR、HDR10、杜比视界各一个：同一场景，红绿蓝各通道的平均值相差不超过 10（0–255），看不出发灰或偏色。HLG 只记录结果，不作为通过条件。
   - 暂停：`cg_probe=reset` 后立刻打开一个视频播 30 秒，日志在 `paused` 和 `resumed` 之间没有新的 `probe` 结果，也没有失败记录；关闭后剩下的全部补完。服务器影片同样测一次。
   - 恢复：`cg_local=release` 后强制结束（现有匹配规则已包含 `CgA4b`，授权要到进程结束才真正失效），带 `cg_probe=reset` 重开应用，日志是 `unavailable`，每个文件最多一次，之后不再重复；重新选择文件夹后自动补上截帧。
-- [ ] **步骤 5：TMDB**（两台）。连接测试 Jellyfin。应用里若有别的服务器也含 TMDB ID 76341 或 1399，这台跳过合并的自动检查，留给步骤 8。启动 `Fake-Tmdb.cs`，`adb reverse` 8098。
+- [x] **步骤 5：TMDB**（两台）。连接测试 Jellyfin。应用里若有别的服务器也含 TMDB ID 76341 或 1399，这台跳过合并的自动检查，留给步骤 8。启动 `Fake-Tmdb.cs`，`adb reverse` 8098。
   - 先把 Mad Max 样片看到一半，记下进度，并用假 AI 翻完它。
   - `cg_tmdb=set` 后自动处理完：Mad Max 只剩一份，详情页有“本地”和 Jellyfin 两张来源卡片，两边都能播放；S07E04 与 Jellyfin 的剧集合并。处理期间滑动海报墙，`dumpsys gfxinfo` 的冻结帧（超过 700 ms）为 0。
   - 重新匹配：改成另一个结果，提示“已更新资料”，片名和海报变化；进度、译文和已看状态不变；再改回来。搜 `zzz` 显示“没有找到结果”，停掉假服务后显示“无法连接 TMDB”，删除测试 Key 后显示“还没有配置 TMDB Key”，“去设置”能打开媒体库设置。
   - 只在服务器上的影片没有重新匹配按钮，有说明文字。
   - 测试连接：成功为绿色“可用”；停掉假服务时为“无法连接 TMDB”。
-- [ ] **步骤 6：A4a 留下的项、界面对照和隐私**。
+- [x] **步骤 6：A4a 留下的项、界面对照和隐私**。
   - “打开方式”（两台）：系统文件管理器各点开一个 mkv 和 mp4，播放超过 1 分钟并跳转，返回后回到文件管理器；正在播放时打开另一个，前一个的进度已保存。强制结束后从最近观看点开，出现重新选择的对话框；选别的文件提示“选的不是同一个文件”，选对后从原位置继续。
   - 字幕：同名不同内容的 srt 再添加一次，显示新内容；空 srt 提示“这个字幕文件读不出来”；选图片和 avi 提示“只支持 mkv 和 mp4 文件”。
   - 文件夹：先单独打开、看到一半，再添加所在文件夹，只有一份且进度还在；新增文件后用下拉、重开、`cg_local=age` 三种方式各看到一次，平板再实际等 10 分钟以上一次；改名后重新选择、移除再添加，记录都恢复；添加子文件夹时提示已在媒体库里；连着 Jellyfin 时共用一个同步标记。
   - NFR-02：S07E04 从点播放到首帧，每台 5 次，都不超过 2 秒；队列里有待处理的截帧时再测 2 次，同样不超过 2 秒。
   - 界面对照：`phone-set-lib`、`tablet-set-lib` 的“影视资料”、`phone-set-tmdb-key`、`phone-match`、`phone-match-nokey`、`tablet-match`、`phone-detail-movie` 的按钮行，以及 A4a 缺的 `phone-sub-none-file-land`、`phone-track-menu-file-land`、`tablet-track-menu-file`、`phone-recent-repick`、`tablet-recent-repick`；再截连接服务器的第 1 步，对照 `phone-connect-1`。填 `a4b-ui-parity.md`，尺寸允许差 1.5 dp，每项最多改两轮。
   - `cg_check=privacy`：两台都是 0；`dumpsys package com.cinegloss.app` 里没有存储和媒体读取权限。
-- [ ] **步骤 7：恢复设备**。`cg_tmdb=restore`、`cg_ai=restore`，备份过真实 Key 的必须是 `key_restored=1`；恢复旋转、网络和通知状态；停止两个假服务。两台装正式包。为步骤 8 保留 `CgA4b` 里的 Mad Max、S07E04、HDR10 样片和 Jellyfin。
+- [x] **步骤 7：恢复设备**。`cg_tmdb=restore`、`cg_ai=restore`，备份过真实 Key 的必须是 `key_restored=1`；恢复旋转、网络和通知状态；停止两个假服务。两台装正式包。为步骤 8 保留 `CgA4b` 里的 Mad Max、S07E04、HDR10 样片和 Jellyfin。
 - [ ] **步骤 8：用户检查**（用户在场，约 10 分钟）。结果写进 `a4b-acceptance.md`：
   1. **合并前必查**：在一台能访问 TMDB 的设备上，设置 → 媒体库填自己的 Key，点“测试”显示“可用”；媒体库出现海报和简介，Mad Max 与服务器上的合并成一份；对自己的一部影片用一次“重新匹配”。
   2. **合并前必查**：看几张截帧海报（HDR10、杜比视界和自己的影片），颜色和清晰度可以接受。
   3. 合并后检查：平时用几天，看有没有认错的影片、扫描漏掉或重复的影片。
 
   检查后停止 Jellyfin，断开测试服务器，移除测试文件夹，删除测试记录、两个 `CgA4b` 目录和应用外部文件目录里导出的截帧。
-- [ ] **步骤 9：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
+- [x] **步骤 9：文档登记**（更新日期行，相对链接能打开，非计划文档不超过 20 KB，超过时按主题拆分）：
   - `a4b-acceptance.md`：各项结论、数字和未验证项；A4a 留下的项逐条写结论。存储卡和 U 盘仍没有设备，记为未验证。`a4a-acceptance.md` 不改。
   - `architecture-android-local-files.md` 第 7 节：去掉“目标规则”标注，写入 B 节的决定、两个模块和许可证。
   - `architecture-library.md` 第 4 节：打不开时不记录、暂停、安卓的实现入口。`architecture-testing.md`：`cg_probe`、`cg_tmdb` 和 `Fake-Tmdb.cs`。
   - `product-design-android.md`：“尚未实现”的清单去掉 TMDB 设置和重新匹配。UX-AND-60 补“打开后自动搜索一次”，设置表补测试结果的文字。
   - `status.md`：A4 完成情况和验收链接；“进行中任务”去掉已有结论的 A4a 未验证项；没做的“合并后检查”写进“未完成”；安卓下一步为 A5。
-- [ ] **步骤 10：交付**。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 9、10，PR 保持草稿。
+- [x] **步骤 10：交付**。勾选本步，把“计划状态”改为已完成并提交，推送分支，开草稿 PR；描述写做了什么、对应的需求编号、实际验证了什么、哪些未验证。用户还没检查时先做步骤 9、10，PR 保持草稿。
 - **步骤 11：合并与清理**（不设复选框，是否完成以 PR 状态为准）：必查项通过后，按“执行交接约定”的“合并”和“合并后清理”处理，再把结果和没做的“合并后检查”告诉用户。等待期间保留执行目录和构建产物供返工。
 
 ## 执行交接约定

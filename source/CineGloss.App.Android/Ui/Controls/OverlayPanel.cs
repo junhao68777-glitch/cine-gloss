@@ -67,7 +67,7 @@ internal sealed class OverlayPanel : FrameLayout
     public void LayoutFor(bool tablet, int availableHeight, bool showCloseOnTablet = false, float tabletContentTop = Dimens.Space14)
     {
         var context = Context!;
-        SetBackgroundColor(tablet ? Palette.DialogScrim : Palette.Background);
+        SetBackgroundColor(global::Android.Graphics.Color.Transparent);
         var panelWidth = tablet ? Dimens.Dp(context, Dimens.DialogWidth) : LayoutParams.MatchParent;
         if (tablet)
         {

@@ -1,7 +1,7 @@
 # 当前状态
 
 用途：项目此刻的唯一状态来源；其他文档不写“当前进度”。
-更新：2026-12-24（安卓 A4a 已通过用户必查项并合并；下一步写 A4b 计划）。
+更新：2026-12-25（安卓 A4b 截帧与 TMDB 已实现并通过自动检查，待用户必查项）。
 
 ## 阶段
 
@@ -11,7 +11,7 @@
 | 产品设计（长什么样、怎么用） | 完成：[product-design.md](product-design/product-design.md)、[product-design-visual.md](product-design/product-design-visual.md)、[product-design-settings.md](product-design/product-design-settings.md)、[product-design-player.md](product-design/product-design-player.md)、[product-design-player-translation.md](product-design/product-design-player-translation.md)、[product-design-player-translation-trace.md](product-design/product-design-player-translation-trace.md)、[product-design-keys.md](product-design/product-design-keys.md)、[product-design-sources.md](product-design/product-design-sources.md)、[product-design-android.md](product-design/product-design-android.md)、[product-design-android-player.md](product-design/product-design-android-player.md)、[prototypes/](product-design/prototypes/)。整体换肤（参考 Infuse）、翻译请求记录和自定义键位已定稿，外观原型为 [restyle.html](product-design/prototypes/restyle.html) |
 | 技术选型 / 架构设计 | 完成：C# + WinUI 3 + libmpv，视频用 `gpu-next` + composition 模式；架构见 [architecture/](architecture/architecture.md)（总览、播放、输入、媒体库、查词、翻译、发布、安卓）；许可证见根目录 `LICENSE`（MIT）和 `THIRD-PARTY-NOTICES.md`；过程见 [记录](tasks/2026-11-27-tech-selection/record.md) |
 | 开发 / 运维 | [路线图](roadmap/roadmap.md)（M0～M7，见 [roadmap-windows.md](roadmap/roadmap-windows.md)）。M0（骨架与 CI）[完成](tasks/2026-11-27-m0-skeleton-ci/acceptance.md)。M1（播放）[完成](tasks/2026-11-28-m1-playback/acceptance.md)，U06 功放直通缺设备未验证。M2（字幕）[完成](tasks/2026-11-28-m2-subtitles/acceptance.md)。M3（查词）[完成](tasks/2026-11-28-m3-lookup/acceptance.md)，用户检查 U01～U03 通过。M4（翻译）[完成](tasks/2026-11-28-m4-translation/acceptance.md)，用户检查 U01～U03 通过。M5（手柄）[完成](tasks/2026-11-29-m5-gamepad/acceptance.md)，用户检查 U01～U05 通过。M6（媒体库）[完成](tasks/2026-11-29-m6-library/acceptance.md)，用户检查 U01～U05 通过。M7（发布）[完成](tasks/2026-11-29-m7-release/acceptance.md)，[v1.0.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.0.0)。新安装程序（选择安装位置，NFR-08）[完成](tasks/2026-11-29-installer/record.md)，[v1.1.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.1.0)。字幕与查词打磨（控制栏唤出、换行合并、指向范围与不吸附、查词跟手、模糊遮挡译文、句子条）[完成](tasks/2026-11-30-subtitle-lookup-polish/acceptance.md)，用户检查 U01～U05 通过；翻译面板小改（标签页改名为“字幕”“翻译”、后台任务进度条不再跳动、面板里选模型和思考强度）与整体换肤（配色和 Inter、思源黑体随包，播放页和右侧面板、“翻译”页，浏览页，设置页和图标动效，补全 TMDB 资料）均已完成并合并，[v1.2.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.2.0)。翻译请求记录与“请求与回复”页（TRN-22）[完成](tasks/2026-12-01-translation-trace/acceptance.md)并合并，同步包含多说话人换行校验优化、暂停不唤出控制栏与手柄键位调整，[v1.3.0 已发布](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/v1.3.0)。 |
-| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md)（字幕专题见 [architecture-android-subtitles.md](architecture/architecture-android-subtitles.md)）。A1（连接服务器、媒体库浏览与播放）全部完成并合并（PR #84、#85）。A2a（看字幕）已合并（[PR #87](https://github.com/junhao68777-glitch/cine-gloss/pull/87)），见 [A2a 验收](tasks/2026-12-23-a2a-subtitles/acceptance.md)。A2b（查词）已完成并合并（[PR #88](https://github.com/junhao68777-glitch/cine-gloss/pull/88)），见 [A2b 验收](tasks/2026-12-23-a2b-lookup/acceptance.md)。A3a（翻译与断网等待）已完成并合并（[PR #89](https://github.com/junhao68777-glitch/cine-gloss/pull/89)），见 [A3a 验收](tasks/2026-12-24-a3a-translation/acceptance.md)。A3b（批次展开与重试、“请求与回复”、双语导出、进度/结果通知与 `dataSync` 时限、深链打开、浏览页翻译状态与任务浮层，含句间空白时段点开译文闪回修复）已完成并合并（[PR #90](https://github.com/junhao68777-glitch/cine-gloss/pull/90)），见 [A3b 验收](tasks/2026-12-24-a3b-translation-background/acceptance.md)与 [界面对照](tasks/2026-12-24-a3b-translation-background/ui-parity.md)。A4a（本机文件、文件夹、单独打开、打开方式、重新授权，及重新翻译继续与完成通知文案两项修复）已完成实现、真机检查和用户必查项（[PR #91](https://github.com/junhao68777-glitch/cine-gloss/pull/91)），见 [A4a 验收](tasks/2026-12-24-a4-local-files/a4a-acceptance.md)与 [A4a 界面对照](tasks/2026-12-24-a4-local-files/a4a-ui-parity.md)。 |
+| 安卓版（S3） | A0 的应用骨架、技术试验和双设备检查已完成，HDR 主观差异未能判定。播放采用 Media3 加 LGPL FFmpeg 音频扩展。见 [A0 记录](tasks/2026-12-16-a0-foundation/record.md)与[安卓架构](architecture/architecture-android.md)（字幕专题见 [architecture-android-subtitles.md](architecture/architecture-android-subtitles.md)）。A1（连接服务器、媒体库浏览与播放）全部完成并合并（PR #84、#85）。A2a（看字幕）已合并（[PR #87](https://github.com/junhao68777-glitch/cine-gloss/pull/87)），见 [A2a 验收](tasks/2026-12-23-a2a-subtitles/acceptance.md)。A2b（查词）已完成并合并（[PR #88](https://github.com/junhao68777-glitch/cine-gloss/pull/88)），见 [A2b 验收](tasks/2026-12-23-a2b-lookup/acceptance.md)。A3a（翻译与断网等待）已完成并合并（[PR #89](https://github.com/junhao68777-glitch/cine-gloss/pull/89)），见 [A3a 验收](tasks/2026-12-24-a3a-translation/acceptance.md)。A3b（批次展开与重试、“请求与回复”、双语导出、进度/结果通知与 `dataSync` 时限、深链打开、浏览页翻译状态与任务浮层，含句间空白时段点开译文闪回修复）已完成并合并（[PR #90](https://github.com/junhao68777-glitch/cine-gloss/pull/90)），见 [A3b 验收](tasks/2026-12-24-a3b-translation-background/acceptance.md)与 [界面对照](tasks/2026-12-24-a3b-translation-background/ui-parity.md)。A4a（本机文件、文件夹、单独打开、打开方式、重新授权，及重新翻译继续与完成通知文案两项修复）已完成实现、真机检查和用户必查项（[PR #91](https://github.com/junhao68777-glitch/cine-gloss/pull/91)），见 [A4a 验收](tasks/2026-12-24-a4-local-files/a4a-acceptance.md)与 [A4a 界面对照](tasks/2026-12-24-a4-local-files/a4a-ui-parity.md)。A4b（截帧、规格标签、TMDB 资料设置、重新匹配、作品合并，及状态栏遮罩修复）已完成实现与自动检查，待用户必查项后合并，见 [A4b 验收](tasks/2026-12-24-a4-local-files/a4b-acceptance.md)与 [A4b 界面对照](tasks/2026-12-24-a4-local-files/a4b-ui-parity.md)。 |
 
 ## 未完成
 
@@ -32,9 +32,9 @@
 
 ## 进行中任务
 
-- 安卓 A4a 合并后检查（日常使用几天观察扫描有无漏掉或重复影片），见 [A4a 验收](tasks/2026-12-24-a4-local-files/a4a-acceptance.md#4-用户检查t07-步骤-7约-10-分钟)。
-- 安卓 A4a 部分未验证项（Windows UI 端到端冒烟、“打开方式”真机点按闭环、字幕边界提示真机截图、4K 大文件 S07E04 首帧计时、横屏与重新选择弹窗截图、存储卡 / U 盘），详见 [A4a 验收](tasks/2026-12-24-a4-local-files/a4a-acceptance.md#3-未验证项与替代说明)。
-- 安卓 A4（本机文件）：A4a 已完成并提交 PR #91 合并；A4b（截帧、TMDB）待写计划。见 [A4a 计划](tasks/2026-12-24-a4-local-files/plan/a4a.md)、[A4 设计](tasks/2026-12-24-a4-local-files/design.md)、[试验记录](tasks/2026-12-24-a4-local-files/experiments.md)。
+- 安卓 A4 合并后检查（日常使用几天观察有无认错、扫描漏掉或重复的影片），见 [A4b 验收](tasks/2026-12-24-a4-local-files/a4b-acceptance.md#3-用户检查t05-步骤-8约-10-分钟)。
+- 安卓 A4b 未验证项（手机端 `CgA4b` 截帧/暂停/恢复/首帧、系统“打开方式”点按闭环、A4a 横屏与重新选择弹窗截图、HDR10 合成彩条样片在 `FrameExtractor` 默认管线的黑条现象、存储卡 / U 盘），详见 [A4b 验收](tasks/2026-12-24-a4-local-files/a4b-acceptance.md#24-a4a-遗留项与未验证项)。
+- 安卓 A4（本机文件）：A4a 已合并（PR #91）；A4b 已完成实现与自动检查，等用户必查项后合并。见 [A4b 计划](tasks/2026-12-24-a4-local-files/plan/a4b.md)、[A4 设计](tasks/2026-12-24-a4-local-files/design.md)、[试验记录](tasks/2026-12-24-a4-local-files/experiments.md)。
 - 安卓 A3b 合并后检查（日常后台耗电统计、“请求与回复”可读性观感）待用户完成，见 [A3b 验收](tasks/2026-12-24-a3b-translation-background/acceptance.md)。
 - 体验改进（TRN-23、全屏返回、NFR-09、扫描标记、下拉框和横排翻页）全量测试和 S06E03 双轨实片验收通过。[PR #72](https://github.com/junhao68777-glitch/cine-gloss/pull/72) 的 Windows CI 已通过，等用户检查。见[计划](tasks/2026-12-05-polish/plan/plan.md)和[验收](tasks/2026-12-05-polish/acceptance.md)。
 - 参考译文（TRN-24）本地自动测试和 S06E03 SDH 实片验收通过，整轨 613 / 613。重开和切换参考复用缓存，等用户检查。见[计划](tasks/2026-12-05-reference/plan/plan.md)和[验收](tasks/2026-12-05-reference/acceptance.md)。
@@ -44,4 +44,4 @@
 
 ## 下一步
 
-用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步是编写 A4b（截帧、TMDB）计划。
+用户检查媒体服务器的异机、手柄和 HDR 场景。自定义键位（INP-05）作为单独任务，开始前先在 `architecture/` 补实现方案（键位的保存与生效）；键位组的改键随 INP-05 加。安装程序换肤另行安排。安卓下一步是完成 A4b 用户必查项并合并，之后进入 A5。
