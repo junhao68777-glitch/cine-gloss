@@ -1,7 +1,7 @@
 # 架构：构建、发布与更新
 
-用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标、安装程序；总览见 [architecture.md](architecture.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
-更新：2026-12-18，v1.5（登记安卓 CI 与 FFmpeg 音频扩展构建）。
+用途：CI、锁定的外部输入、打包、`v*` tag 发布流程、随包许可文件与组件清单核对、libmpv 对应源码、自动更新、安装位置与便携版、第三方组件清单、软件图标、安装程序；总览见 [architecture.md](architecture.md)，安卓版的打包、发布和更新检查见 [architecture-android-release.md](architecture-android-release.md)。不写界面（见 [product-design-settings.md](../product-design/product-design-settings.md)）和进度（见 [status.md](../status.md)）。
+更新：2026-12-25，v1.6（安卓版发布另见专题文档；v1.5 登记安卓 CI 与 FFmpeg 音频扩展构建）。
 
 ## 1. CI
 

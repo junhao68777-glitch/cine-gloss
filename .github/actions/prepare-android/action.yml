@@ -1,0 +1,31 @@
+name: prepare-android
+description: Install the Android workload, fetch the dependencies and build the dictionary asset. Expects a checkout and the .NET SDK.
+runs:
+  using: composite
+  steps:
+    - name: Install Android workload
+      shell: pwsh
+      run: dotnet workload install android --version 10.0.405.1
+    - name: Get Inter font
+      shell: pwsh
+      run: ./scripts/Get-Deps.ps1 -Name inter
+    - name: Get Media3 FFmpeg audio extension
+      shell: pwsh
+      run: ./scripts/Get-Deps.ps1 -Purpose android
+    - uses: actions/cache@v6
+      with:
+        path: |
+          tmp/deps/ecdict
+          tmp/deps/britfone
+          tmp/deps/cmudict
+        key: deps-data-android-${{ hashFiles('scripts/deps.lock.json') }}
+    - uses: actions/cache@v6
+      with:
+        path: tmp/deps/dict
+        key: dict-android-${{ hashFiles('scripts/deps.lock.json', 'scripts/Build-Dict.ps1', 'scripts/android/New-DictAsset.ps1', 'source/CineGloss.DictBuilder/**/*.cs', 'source/CineGloss.DictBuilder/**/*.csproj', 'source/CineGloss.Core/Lexicon/**/*.cs', 'source/CineGloss.Core/Subtitles/CueText.cs') }}
+    - name: Build dictionary
+      shell: pwsh
+      run: ./scripts/Build-Dict.ps1
+    - name: Pack dictionary asset for Android
+      shell: pwsh
+      run: ./scripts/android/New-DictAsset.ps1

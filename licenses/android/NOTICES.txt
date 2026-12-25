@@ -1,0 +1,182 @@
+CineGloss 安卓版：第三方组件许可声明
+
+CineGloss 自有代码按 MIT 许可证发布。安装包里还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。许可证全文在本页后面。
+
+FFmpeg 和 FriBidi 按 LGPL 2.1 或更高版本分发。它们的对应源码，以及编进 libass.so 的其他组件和构建脚本，归档在：
+https://github.com/junhao68777-glitch/cine-gloss/releases/tag/android-native-source-r1
+
+
+一、运行时
+
+.NET 运行时与 Android 运行时
+来源：https://github.com/dotnet/runtime、https://github.com/dotnet/android
+版权：Copyright (c) .NET Foundation and Contributors
+许可证：MIT（全文见本页“MIT 许可证全文”）。运行时内含组件的声明见 dotnet-runtime-notices.txt 和 android-runtime-notices.txt。
+
+
+二、.NET 程序库
+
+Microsoft.Extensions.DependencyInjection
+来源：https://github.com/dotnet/runtime
+版权：Copyright (c) .NET Foundation and Contributors
+许可证：MIT
+
+Microsoft.Data.Sqlite
+来源：https://github.com/dotnet/efcore
+版权：Copyright (c) .NET Foundation and Contributors
+许可证：MIT
+
+SQLitePCLRaw
+来源：https://github.com/ericsink/SQLitePCL.raw
+版权：Copyright 2014-2024 SourceGear, LLC
+许可证：Apache-2.0（Apache-2.0.txt）
+
+SQLite
+来源：https://www.sqlite.org/copyright.html
+版权：作者已将代码贡献到公有领域
+许可证：公有领域
+
+CommunityToolkit.Mvvm
+来源：https://github.com/CommunityToolkit/dotnet
+版权：Copyright © .NET Foundation and Contributors
+许可证：MIT
+
+
+三、安卓与 Java 程序库
+
+下列程序库通过 .NET 的绑定包引入。绑定代码版权 Copyright (c) .NET Foundation Contributors，按 MIT 许可证授权；被绑定的程序库按各自的 Apache-2.0 许可证授权（Apache-2.0.txt）。
+
+AndroidX
+来源：https://github.com/androidx/androidx
+版权：Copyright (C) The Android Open Source Project
+
+AndroidX Media3
+来源：https://github.com/androidx/media（版本 1.11.1）
+版权：Copyright (C) The Android Open Source Project
+许可证：Apache-2.0
+
+Kotlin 标准库与协程
+来源：https://github.com/JetBrains/kotlin、https://github.com/Kotlin/kotlinx.coroutines
+版权：Copyright 2010-2024 JetBrains s.r.o and respective authors and developers；Copyright 2016-2025 JetBrains s.r.o and contributors
+许可证：Apache-2.0
+
+Guava 与注解库
+包括 Guava、Error Prone annotations、J2ObjC annotations、JSpecify 和 JetBrains annotations。
+来源：https://github.com/google/guava、https://github.com/google/error-prone、https://github.com/google/j2objc、https://github.com/jspecify/jspecify、https://github.com/JetBrains/java-annotations
+版权：Copyright (C) The Guava Authors；Copyright The Error Prone Authors；Copyright Google Inc.；Copyright The JSpecify Authors；Copyright JetBrains s.r.o.
+许可证：Apache-2.0
+
+
+四、音频解码
+
+Media3 FFmpeg 解码模块
+来源：https://github.com/androidx/media，提交 8c6678b657ede1e7883fc164ef73ed483c7796c3 的 libraries/decoder_ffmpeg
+版权：Copyright (C) The Android Open Source Project
+许可证：Apache-2.0
+
+FFmpeg
+来源：https://github.com/FFmpeg/FFmpeg，提交 573f2b81ebd97da81def2ba762e81b0328547004
+版权：Copyright (c) FFmpeg 的各位开发者；逐文件的版权见源码。
+许可证：LGPL 2.1 或更高版本（LGPL-2.1.txt）。只启用 DTS 和 TrueHD 解码，以静态库链接进 libffmpegJNI.so。
+源码与构建方法：见 android-native-source-r1。可以用修改过的 FFmpeg 重新编译解码模块和本应用。
+
+
+五、字幕渲染（libass-android）
+
+libass-android 0.6.0-rc01
+来源：https://github.com/peerless2012/libass-android
+版权：Copyright (c) 2025 peerless2012
+许可证：MIT（libass-android.txt）
+
+它带来的原生库 libass.so 由下列组件静态编译而成，括号里是源码提交号。
+
+libass（4a05d8127f525943ebf45fdc6497c9e665947f0d）
+来源：https://github.com/libass/libass
+版权：Copyright (C) 2006-2016 libass contributors
+许可证：ISC（libass.txt）
+
+FreeType（0a0221a1347e2f1e07c395263540026e9a0aa7c7）
+来源：https://gitlab.freedesktop.org/freetype/freetype
+版权：Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
+许可证：FreeType License（FTL.txt）
+
+FriBidi（68162babff4f39c4e2dc164a5e825af93bda9983）
+来源：https://github.com/fribidi/fribidi
+版权：Copyright (C) 2004 Sharif FarsiWeb, Inc；Copyright (C) 2001,2002 Behdad Esfahbod；Copyright (C) 1999,2000,2017 Dov Grobgeld
+许可证：LGPL 2.1 或更高版本（LGPL-2.1.txt）。源码与构建脚本见 android-native-source-r1，可以用修改过的 FriBidi 重新编译 libass.so。
+
+HarfBuzz（36cb489cb02ce4b92099669ba9f9bea348eff93f）
+来源：https://github.com/harfbuzz/harfbuzz
+版权：见 HarfBuzz.txt
+许可证：Old MIT（HarfBuzz.txt）
+
+Fontconfig（0f236723a3c26bd9745e32ba2b3ee21e5f809295）
+来源：https://gitlab.freedesktop.org/fontconfig/fontconfig
+版权：见 Fontconfig.txt
+许可证：MIT / X11 式许可证（Fontconfig.txt）
+
+Expat（12cf0b1f25f026a022fe728ad8f7e3d017285b80）
+来源：https://github.com/libexpat/libexpat
+版权：Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper；Copyright (c) 2001-2025 Expat maintainers
+许可证：MIT（Expat.txt）
+
+libunibreak（3ce4bfa3129ff3738046a44a6db533d2ce25af2b）
+来源：https://github.com/adah1972/libunibreak
+版权：见 libunibreak.txt
+许可证：zlib 许可证（libunibreak.txt）
+
+LLVM libc++（libc++_shared.so）
+来源：Android NDK，https://github.com/llvm/llvm-project
+版权：Copyright (c) LLVM 项目贡献者
+许可证：Apache-2.0，附 LLVM 例外条款（Apache-2.0.txt；例外条款见 https://llvm.org/LICENSE.txt）
+
+
+六、词典数据
+
+安装包里的词典由下列三份数据合并生成。合并只改变存储格式，各数据仍按原许可证授权。
+
+ECDICT
+来源：https://github.com/skywind3000/ECDICT，提交 39cfb9672c0906b63569e0453c2e6abfb9ab182a
+版权：Copyright (c) 2025 Linwei
+许可证：MIT
+数据来源：据 ECDICT 的 README 和 Wiki，其内容整理自 EDictAZ、多份考试词表、网上采集的音标、cdict、WordNet、Wiktionary、diaosi 等。
+
+Britfone 3.0.1
+来源：https://github.com/JoseLlarena/Britfone
+版权：Copyright (c) by 2017 Jose Llarena
+许可证：MIT
+
+CMUdict
+来源：https://github.com/cmusphinx/cmudict，提交 74790861f652b15e4ac49015a90074ad62a27690
+CineGloss 构建时把其中的 ARPAbet 记音转成 IPA。上游许可原文：
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+This work was supported in part by funding from the Defense Advanced Research Projects Agency, the Office of Naval Research and the National Science Foundation of the United States of America, and by member companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge the contributions of many volunteers to the expansion and improvement of this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+七、字体
+
+Inter
+来源：https://github.com/rsms/inter，发布 v4.1
+版权：Copyright (c) 2016 The Inter Project Authors
+许可证：SIL Open Font License 1.1（Inter-OFL.txt）
+
+
+MIT 许可证全文
+
+本页标为 MIT 的组件都按下面的条款授权，适用的版权声明见各组件条目。
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

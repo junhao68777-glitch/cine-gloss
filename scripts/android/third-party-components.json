@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "name": ".NET 运行时与 Android 运行时",
+      "libraries": ["libmonosgen-2.0.so", "libmonodroid.so", "libxamarin-app.so", "libassembly-store.so", "libarc.bin.so", "libSystem.*.so", "libmono-component-*.so"],
+      "licenses": ["dotnet-runtime-notices.txt", "android-runtime-notices.txt"]
+    },
+    { "name": "Microsoft.Extensions.DependencyInjection", "packages": ["Microsoft.Extensions.DependencyInjection*"] },
+    { "name": "Microsoft.Data.Sqlite", "packages": ["Microsoft.Data.Sqlite*"] },
+    { "name": "SQLitePCLRaw", "packages": ["SQLitePCLRaw.*"], "licenses": ["Apache-2.0.txt"] },
+    { "name": "SQLite", "libraries": ["libe_sqlite3.so"] },
+    { "name": "CommunityToolkit.Mvvm", "packages": ["CommunityToolkit.Mvvm"] },
+    { "name": "Microsoft.NET.ILLink.Tasks", "packages": ["Microsoft.NET.ILLink.Tasks"], "buildOnly": true },
+    {
+      "name": "AndroidX",
+      "packages": [
+        "Xamarin.AndroidX.Annotation*", "Xamarin.AndroidX.Arch.*", "Xamarin.AndroidX.Collection*", "Xamarin.AndroidX.Concurrent.*",
+        "Xamarin.AndroidX.Core*", "Xamarin.AndroidX.CustomView*", "Xamarin.AndroidX.ExifInterface", "Xamarin.AndroidX.Interpolator",
+        "Xamarin.AndroidX.Lifecycle.*", "Xamarin.AndroidX.ProfileInstaller.*", "Xamarin.AndroidX.RecyclerView",
+        "Xamarin.AndroidX.Startup.*", "Xamarin.AndroidX.SwipeRefreshLayout", "Xamarin.AndroidX.Tracing.*", "Xamarin.AndroidX.VersionedParcelable"
+      ],
+      "licenses": ["Apache-2.0.txt"]
+    },
+    {
+      "name": "AndroidX Media3",
+      "packages": ["Xamarin.AndroidX.Media3.*"],
+      "maven": ["androidx.media3:media3-inspector", "androidx.media3:media3-inspector-frame"],
+      "licenses": ["Apache-2.0.txt"]
+    },
+    { "name": "Kotlin 标准库与协程", "packages": ["Xamarin.Kotlin.*", "Xamarin.KotlinX.*"], "licenses": ["Apache-2.0.txt"] },
+    { "name": "Guava", "packages": ["Xamarin.Google.*", "Xamarin.Jetbrains.Annotations", "Xamarin.JSpecify"], "licenses": ["Apache-2.0.txt"] },
+    { "name": "Media3 FFmpeg 解码模块", "aars": ["media3-decoder-ffmpeg-1.11.1.aar"], "licenses": ["Apache-2.0.txt"] },
+    { "name": "FFmpeg", "libraries": ["libffmpegJNI.so"], "licenses": ["LGPL-2.1.txt"] },
+    {
+      "name": "libass-android",
+      "maven": ["io.github.peerless2012:ass-media", "io.github.peerless2012:ass-kt"],
+      "libraries": ["libass.so", "libasskt.so"],
+      "licenses": ["libass-android.txt"]
+    },
+    { "name": "libass", "licenses": ["libass.txt"] },
+    { "name": "FreeType", "licenses": ["FTL.txt"] },
+    { "name": "FriBidi", "licenses": ["LGPL-2.1.txt"] },
+    { "name": "HarfBuzz", "licenses": ["HarfBuzz.txt"] },
+    { "name": "Fontconfig", "licenses": ["Fontconfig.txt"] },
+    { "name": "Expat", "licenses": ["Expat.txt"] },
+    { "name": "libunibreak", "licenses": ["libunibreak.txt"] },
+    { "name": "LLVM libc++", "libraries": ["libc++_shared.so"], "licenses": ["Apache-2.0.txt"] },
+    { "name": "ECDICT" },
+    { "name": "Britfone" },
+    { "name": "CMUdict" },
+    { "name": "Inter", "licenses": ["Inter-OFL.txt"] },
+    { "name": "CineGloss", "licenses": ["CineGloss-LICENSE.txt"] }
+  ]
+}

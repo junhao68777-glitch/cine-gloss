@@ -70,6 +70,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         scroll.AddView(column);
         AddView(scroll);
         tracker.Attach(scroll);
+        scroll.ScrollChange += (_, _) => Scrolled?.Invoke(this, EventArgs.Empty);
         SetColorSchemeColors(Palette.Accent.ToArgb());
         SetProgressBackgroundColorSchemeColor(Palette.PanelBackground.ToArgb());
         SetDistanceToTriggerSync(Dimens.Dp(context, Dimens.RefreshDistance));
@@ -79,6 +80,9 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             Refreshing = sync.Status.IsScanning;
         };
     }
+
+    public int ScrollOffset => scroll.ScrollY;
+    public event EventHandler? Scrolled;
 
     public void SetViewport(int width, bool isTablet, int topInset)
     {

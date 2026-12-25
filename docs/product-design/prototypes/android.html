@@ -336,6 +336,9 @@ button.ps,button.lc{display:block;text-align:left}
 .banner{margin:84px 20px -64px;position:relative;z-index:4;padding:8px 8px 8px 14px;border-radius:14px;background:#3a2023;display:flex;align-items:center;gap:10px;font-size:13px}
 .tablet .banner{margin:90px 40px -70px}
 .banner .btn{height:36px;padding:0 14px;font-size:13px}
+.banner.up{background:#26262b;padding:2px 0 2px 14px}.banner.up .ib{margin-left:-6px;color:var(--sub)}
+.banner.flow{margin:38px 20px 0}.banner.flow+.hd{padding-top:14px}
+.tablet .banner.flow{margin:90px 40px 0}.tablet .banner.flow+.hd{padding-top:22px}
 .emptyb{padding:70px 30px;text-align:center;color:var(--sub);line-height:1.7}.emptyb b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
 .red{color:#ff8a8a!important}.yel{color:var(--warn)!important}
 .dimrow{opacity:.5}
@@ -513,7 +516,7 @@ const S={scene:'play',dev:'phone',land:false,dbl:'sent',tap:'cur',onvid:true,
  t:742,play:true,mode:'en',rev:-1,ctl:true,ctlT:0,card:null,resume:false,panel:null,menu:null,loop:false,speed:1,tr:'done',pct:100,lock:false,bright:.8,vol:.5,follow:true,first:'empty',tab:'home',
  sub:'ok',open:'no',ai:true,opt:null,src:'srv',ext:false,hmenu:false,match:false,mst:'ok',tkey:'yes',ttest:'idle',
  psc:null,redo:false,back2tr:false,recv:670,retry:false,rgot:0,psel:null,bx:-1,bf:'all',bg:false,bgs:false,dlg:null,edit:null,tasks:false,bt:'run',key:'yes',test:'idle',adv:false,ref:0,trk:0,url:'https://api.deepseek.com',
- font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:'',cst:'ok',crow:0,cg:false,mf:false,scan:false};
+ font:'sys',st:'ok',kind:'tv',step:'1',cerr:false,ttab:'proc',att:'2',sgroup:null,q:'',sort:0,season:1,sync:false,prev:null,pickSrv:0,manual:false,vw:0,vh:0,word:'',cst:'ok',crow:0,cg:false,mf:false,scan:false,up:'no',upx:false};
 const O={size:['原文字号','中',['小','中','大','特大']],zsize:['译文字号','中',['小','中','大','特大']],off:['字幕离底部的距离','标准',['标准','较高','更高']],
  dbl:['双击画面左右两侧','上一句 / 下一句',['上一句 / 下一句','后退 / 前进 10 秒']],seen:['播到多少算看完','最后 3%',['最后 3%','最后 5%','最后 10%']],zhm:['原文模式下的译文','模糊遮挡',['模糊遮挡','按需显示']],strip:['句子条位置','跟随控制栏',['跟随控制栏','常驻']],
  svc:['服务','DeepSeek',['DeepSeek','兼容 OpenAI 的接口']],model:['模型','deepseek-flash',['deepseek-flash','deepseek-pro','输入其他模型名…']],effort:['思考强度','none',['跟随服务默认','none','low','high','max']]};
@@ -562,15 +565,15 @@ function shell(){
    <span class="lab">视频来源</span>${pick('src',[['srv','服务器或文件夹'],['file','单独打开的文件']])}
    <span class="lab">打开影片</span>${pick('open',[['no','已打开'],['wait','正在打开'],['slow','超过 8 秒']])}
    <span class="lab">翻译入口</span>${pick('ai',[[true,'显示'],[false,'隐藏（A2）']])}`,
-   home:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['expired','登录失效']])}<button class="act" data-a="refresh">模拟下拉刷新</button><button class="act" data-a="refresh">模拟回到前台</button><span class="lab">翻译任务</span>${pick('bt',[['run','翻译中'],['net','等待网络'],['queue','只有排队'],['no','没有']])}`,
-   lib:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['err','第一次同步失败'],['empty','媒体库为空']])}<button class="act" data-a="refresh">模拟下拉刷新</button>`,
+   home:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['expired','登录失效']])}<button class="act" data-a="refresh">模拟下拉刷新</button><button class="act" data-a="refresh">模拟回到前台</button><span class="lab">翻译任务</span>${pick('bt',[['run','翻译中'],['net','等待网络'],['queue','只有排队'],['no','没有']])}<span class="lab">新版本</span>${pick('up',[['no','没有'],['new','有新版本']])}`,
+   lib:`<span class="lab">状态</span>${pick('st',[['ok','正常'],['load','第一次同步'],['off','服务器离线'],['err','第一次同步失败'],['empty','媒体库为空'],['expired','登录失效']])}<span class="lab">新版本</span>${pick('up',[['no','没有'],['new','有新版本']])}<button class="act" data-a="refresh">模拟下拉刷新</button>`,
    detail:`<span class="lab">类型</span>${pick('kind',[['tv','电视剧（只在服务器上）'],['movie','电影（本地和服务器都有）']])}<span class="lab">服务器</span>${pick('st',[['ok','在线'],['off','离线']])}<span class="lab">重新匹配（电影）</span>${pick('match',[[false,'关'],[true,'打开']])}${pick('mst',[['ok','有结果'],['ing','搜索中'],['none','没有结果'],['err','连不上'],['nokey','没填 Key']])}<span class="lab">本地文件（电影）</span>${pick('mf',[[false,'一个'],[true,'两个，只在本地']])}`,
    search:`<span class="lab">输入</span>${pick('q',[['','还没输入'],['lamp','有结果'],['zzz','没有结果']])}`,
-   recent:`<span class="lab">状态</span>${pick('st',[['ok','有记录'],['off','服务器离线'],['empty','没有记录']])}<span class="lab">对话框</span>${pick('dlg',[[null,'无'],['repick','需要重新选择文件'],['clear','全部清空']])}`,
+   recent:`<span class="lab">状态</span>${pick('st',[['ok','有记录'],['off','服务器离线'],['empty','没有记录'],['expired','登录失效']])}<span class="lab">新版本</span>${pick('up',[['no','没有'],['new','有新版本']])}<span class="lab">对话框</span>${pick('dlg',[[null,'无'],['repick','需要重新选择文件'],['clear','全部清空']])}`,
    connect:`<span class="lab">步骤</span>${pick('step',[['1','1 找服务器'],['2','2 登录'],['3','3 选媒体库'],['done','完成']])}<span class="lab">出错</span>${pick('cerr',[[false,'否'],[true,'是']])}`,
    trace:`<span class="lab">分页</span>${pick('ttab',[['proc','过程'],['text','原文与译文'],['raw','原始数据']])}<span class="lab">尝试</span>${pick('att',[['1','第 1 次（截断）'],['2','第 2 次']])}`,
    first:'',
-   set:`<span class="lab">服务器状态</span>${pick('st',[['ok','在线'],['off','离线'],['expired','登录失效']])}<span class="lab">API Key</span>${pick('key',[['yes','已配置'],['no','未配置']])}<span class="lab">测试连接</span>${pick('test',[['idle','没测'],['ing','测试中'],['ok','可用'],['fail','失败']])}<span class="lab">TMDB Key</span>${pick('tkey',[['yes','已配置'],['no','未配置']])}<span class="lab">缓存</span>${pick('cst',[['ok','有译文'],['empty','没有译文']])}`};
+   set:`<span class="lab">服务器状态</span>${pick('st',[['ok','在线'],['off','离线'],['expired','登录失效']])}<span class="lab">API Key</span>${pick('key',[['yes','已配置'],['no','未配置']])}<span class="lab">测试连接</span>${pick('test',[['idle','没测'],['ing','测试中'],['ok','可用'],['fail','失败']])}<span class="lab">TMDB Key</span>${pick('tkey',[['yes','已配置'],['no','未配置']])}<span class="lab">缓存</span>${pick('cst',[['ok','有译文'],['empty','没有译文']])}<span class="lab">更新（关于）</span>${pick('up',[['no','没检查'],['ing','检查中'],['latest','已是最新'],['new','有新版本'],['fail','检查失败']])}`};
   $('#variants').innerHTML=V[S.scene];$('#variants').style.display=V[S.scene]?'':'none';
   const N={play:`<h2>可以试的操作</h2><table>
    <tr><td>点单词</td><td>暂停并显示释义。横屏弹在单词上方，竖屏从底部升起。点卡片外面关闭，接着播放。带橙色、蓝色下划线的词分别是考研、六级词。</td></tr>
@@ -582,7 +585,7 @@ function shell(){
    <tr><td>按住画面不放</td><td>2 倍速播放，松手恢复。</td></tr>
    <tr><td>点“翻译”按钮</td><td>打开“翻译”页。主按钮和“更多”固定在底部，不用滚动就能点到。用上面的“本集翻译”切换各种状态；点一个批次展开看经过的步骤。</td></tr>
    <tr><td>模拟锁屏</td><td>看锁屏上的通知，内容跟着“本集翻译”变。</td></tr></table>`,
-   home:'<h2>首页</h2>手机用底部导航，平板用和 Windows 相同的顶部导航。<b>同步媒体服务器</b>：打开软件、从后台回到前台、在首页或媒体库的顶部下拉时同步；在后台不同步。同步时搜索按钮左边出现“同步中”。手机上同时有翻译任务时，它只留图标，给右边的按钮让出位置。试一下：在页面最上面按住往下拖，松手。',
+   home:'<h2>首页</h2>手机用底部导航，平板用和 Windows 相同的顶部导航。<b>同步媒体服务器</b>：打开软件、从后台回到前台、在首页或媒体库的顶部下拉时同步；在后台不同步。同步时搜索按钮左边出现“同步中”。手机上同时有翻译任务时，它只留图标，给右边的按钮让出位置。试一下：在页面最上面按住往下拖，松手。<br><b>新版本</b>：启动 10 秒后检查一次，有新版本时在首页、媒体库、最近观看的顶部显示横幅，点“下载更新”用浏览器下载安装包。点 × 后这次运行不再显示，设置 → 关于里仍能看到。登录失效的横幅优先，两条不同时出现。横幅随页面一起滚动，不盖住标题。',
    lib:'<h2>媒体库</h2>手机上顶部的分段按钮切换电影和电视剧，平板用顶部导航的“电影”“电视剧”。海报列数随宽度变化：手机 3 列，平板竖屏 4 列、横屏 7 列。也可以下拉同步。',
    detail:'<h2>详情页</h2>手机是单列，剧集一行一集。平板的剧照铺满宽度，片名和按钮叠在剧照底部；剧集用卡片，竖屏两列、横屏三列。左上角的返回按钮和系统返回手势作用相同。只在服务器上的影片，演员没有头像和角色名，用姓名的第一个字代替头像。电影有两个以上本地文件时，按钮下方列出各文件，点一个就播放。',
    search:'<h2>搜索</h2>手机上占满一页，输入时即时显示结果；平板上是浮在当前页上方的面板。按片名和文件名匹配，最多 20 条，超出一屏时滚动。',
@@ -590,7 +593,7 @@ function shell(){
    connect:'<h2>连接媒体服务器</h2>手机上占满一页，平板上是居中的对话框（宽 520）。步骤和文字同 Windows 版。输入时底部按钮停在键盘上方。',
    trace:'<h2>请求与回复</h2>在“翻译”页点一个批次打开。手机上占满一页，六格数字排两列，原始数据的请求和回复上下排；平板竖屏三列、横屏一行，原始数据左右排。',
    first:'<h2>首次使用</h2>点“添加文件夹”可以走一遍系统授权。文件夹由安卓系统的选择界面授权，只授权所选的那一个。内部存储根目录和 Download 目录本身在系统界面里不能选。',
-   set:'<h2>设置</h2>手机先列出分组，点进去是这一组的内容；平板左右分栏。“关于”里有“分享日志”。“缓存”按字幕轨列出翻译过的视频，每行可以单独删除，各行的确认框内容不同。没有“通用”组：动画跟随系统的设置。“媒体库”里的服务器行可以用上面的开关切换在线、离线和登录失效。“AI 翻译”里点 API Key、接口地址等会弹出输入框，手机上停在键盘上方。'};
+   set:'<h2>设置</h2>手机先列出分组，点进去是这一组的内容；平板左右分栏。“关于”里有“检查更新”和“分享日志”；没有“自动下载更新”开关。“缓存”按字幕轨列出翻译过的视频，每行可以单独删除，各行的确认框内容不同。没有“通用”组：动画跟随系统的设置。“媒体库”里的服务器行可以用上面的开关切换在线、离线和登录失效。“AI 翻译”里点 API Key、接口地址等会弹出输入框，手机上停在键盘上方。'};
   $('#notes').innerHTML=N[S.scene]+'<h2 style="margin-top:16px">中文字体</h2>顶部“中文字体”切换两种做法：系统字体（小米设备上是 MiSans，其他品牌各不相同；原型从网上加载 MiSans 示意）和随包附带的思源黑体（和 Windows 版相同，安装包会变大）。英文都用随包的 Inter。';
 }
 const SHOT=/(^|[#&])shot(&|$)/.test(location.hash);
@@ -901,16 +904,19 @@ const tabbar=k=>`<div class="tabbar">${[['home','首页','home'],['lib','媒体�
 const ptr=()=>`<div class="ptr" id="ptr">${ic('refresh',20)}</div>`;
 const skelPosters=n=>Array.from({length:n},()=>`<div class="ps"><div class="skel" style="aspect-ratio:2/3"></div><div class="skel" style="height:12px;margin-top:9px;width:80%"></div></div>`).join('');
 
+/* 页面顶部的横幅：登录失效优先，其次是新版本；flow 用在有标题的页面，把标题往下推 */
+const VER='1.1.0';
+const notice=c=>S.st==='expired'?`<div class="banner ${c}">${ic('server',18)}<span style="flex:1">服务器“客厅 NAS”的登录已失效</span><button class="btn white" data-goto="connect" data-step="2">去重新登录</button></div>`
+ :S.up==='new'&&!S.upx?`<div class="banner up ${c}">${ic('info',18)}<span class="num" style="flex:1">发现新版本 ${VER}</span><button class="btn white" data-a="dlup">下载更新</button><button class="ib" data-a="noup" title="关闭">${ic('x',18)}</button></div>`:'';
 function drawHome(){
   const t=isT(),off=S.st==='off',load=S.st==='load';
-  const banner=S.st==='expired'?`<div class="banner">${ic('server',18)}<span style="flex:1">服务器“客厅 NAS”的登录已失效</span><button class="btn white" data-goto="connect" data-step="2">去重新登录</button></div>`:'';
   const hero=load?`<div class="hero"><div class="hc"><div class="skel" style="height:14px;width:70px;margin-bottom:12px"></div><div class="skel" style="height:40px;width:70%;margin-bottom:12px"></div><div class="skel" style="height:14px;width:50%;margin-bottom:16px"></div><div class="skel" style="height:44px;width:150px;border-radius:999px"></div></div></div>`
    :`<div class="hero"><div class="bgp" style="${off?'filter:grayscale(1) brightness(.55)':''}">${ART}</div><div class="hc"><div class="kick">继续观看</div><h1>${title}</h1><div style="color:var(--sub);margin-bottom:14px">第 1 季 第 3 集 · 剩 36 分钟 · ${off?'<span class="yel">服务器离线</span>':'<span class="dot ok"></span> 已翻译'}</div><div style="display:flex;gap:10px">${off?`<button class="btn" disabled>${ic('wifioff',18)}服务器离线</button>`:`<button class="btn white" data-goto="play">${solid(PLAY,18)}继续播放</button>`}<button class="btn" data-goto="detail" data-kind="tv">详情</button></div></div></div>`;
   const cont=[['沙线以南','第 2 季 第 1 集','#7a4b2a','#20120c',62,'run',0],['玻璃证人','第 1 季 第 4 集','#7c3f4d','#210f14',30,'done',1],['第七班列车','第 1 季 第 6 集','#4a3a6b','#130f20',80,'done',0]];
   const lc=load?Array.from({length:3},()=>`<div class="lc"><div class="skel" style="aspect-ratio:16/9"></div><div class="skel" style="height:12px;margin-top:9px;width:50%"></div></div>`).join('')
    :cont.map(x=>{const o=off&&x[6];return `<div class="lc ${o?'off':''}" ${o?'data-a="offcard"':'data-goto="play"'}><div class="im" style="${art(x[2],x[3])}">${stBadge(x[5],o)}${x[0]}<i><u style="width:${x[4]}%"></u></i></div><span>${x[1]} · ${o?'服务器离线':`剩 ${Math.round((100-x[4])*.5)} 分钟`}</span></div>`}).join('');
   const row=k=>load?skelPosters(6):POS.filter(x=>x[2]===k).slice(0,7).map(poster).join('');
-  $('#screen').innerHTML=`<div class="page">${topBar()}${ptr()}<div class="scroll" data-ptr>${banner}${hero}
+  $('#screen').innerHTML=`<div class="page">${topBar()}${ptr()}<div class="scroll" data-ptr>${notice('')}${hero}
    <div class="sec">继续观看</div><div class="hrow">${lc}</div>
    <div class="sec">最近添加的电视剧</div><div class="hrow">${row('tv')}</div>
    <div class="sec">最近添加的电影</div><div class="hrow">${row('movie')}</div><div style="height:28px"></div></div>
@@ -927,7 +933,7 @@ function drawLib(){
    :st==='err'?`<div class="emptyb"><b>没能连上“客厅 NAS”</b>第一次同步没有完成。检查手机和服务器是否在同一个网络。<div style="margin-top:18px"><button class="btn white" data-a="retry">重试</button></div></div>`
    :st==='empty'?`<div class="emptyb"><b>媒体库还是空的</b>连接媒体服务器或添加文件夹后，影片会出现在这里。<div style="margin-top:18px;display:flex;gap:10px;justify-content:center"><button class="btn white" data-goto="connect" data-step="1">连接媒体服务器</button><button class="btn" data-goto="first">添加文件夹</button></div></div>`
    :`<div class="grid">${list.map(poster).join('')}</div>`;
-  $('#screen').innerHTML=`<div class="page">${t?topBar():''}${ptr()}<div class="scroll" data-ptr>${head}${t?'<div style="height:18px"></div>':''}${body}</div>${t?'':tabbar('lib')}<div class="toast" id="toast" style="top:96px"></div></div>`;
+  $('#screen').innerHTML=`<div class="page">${t?topBar():''}${ptr()}<div class="scroll" data-ptr>${notice('flow')}${head}${t?'<div style="height:18px"></div>':''}${body}</div>${t?'':tabbar('lib')}<div class="toast" id="toast" style="top:96px"></div></div>`;
 }
 
 const EPS=[['港口的灯',52,100,'done'],['雾号',49,100,'done'],['熄灯之夜',48,25,'done'],['板条箱',51,0,'run'],['礁石以外',47,0,''],['修透镜',50,0,''],['守夜',53,0,''],['光束',58,0,'']];
@@ -989,7 +995,7 @@ function drawRecent(){
   const R=[['最后的守灯人','客厅 NAS · 第 1 季 第 3 集 · 看到 12:22 · 1 小时前','#35507a','#0b1a33',25,'done','srv'],['沙线以南','第 2 季 第 1 集 · 看到 31:05 · 昨天','#7a4b2a','#20120c',62,'run',''],
    ['雾港来信','客厅 NAS · 电影 · 看到 33:40 · 3 天前 · 在其他设备上观看','#2b5560','#0c1a1f',30,'done',''],['第七班列车','第 1 季 第 6 集 · 看到 38:10 · 上周','#4a3a6b','#130f20',80,'done','gone'],['港口夜航','电影 · 看到 18:20 · 上周','#3b4a68','#0d1422',22,'','repick']];
   const rows=R.map(x=>{const o=off&&x[6]==='srv';return `<div class="rrow ${o?'dimrow':''}" ${o?'data-a="offcard"':x[6]==='gone'?'data-a="gone"':x[6]==='repick'?'data-a="repick"':'data-goto="play"'}><div class="th" style="${art(x[2],x[3])}">${stBadge(x[5],false)}<i><u style="width:${x[4]}%"></u></i></div><div class="tx"><b>${x[0]}${x[6]==='gone'?' <span class="red" style="font-size:12px;font-weight:600">源文件已移动或删除</span>':''}</b><span>${x[1]} · ${x[5]==='done'?'已翻译':x[5]?'翻译中 45%':'未翻译'}${o?' · <span class="yel">服务器离线</span>':''}</span></div><button class="ib" data-a="del" title="删除">${ic('x',20)}</button></div>`}).join('');
-  $('#screen').innerHTML=`<div class="page">${t?topBar():''}<div class="scroll"><div class="hd"><h1>最近观看</h1>${empty?'':'<span class="cnt num">5</span>'}<span class="sp"></span>${empty?'':'<button class="txtbtn" data-a="clear">全部清空</button>'}</div><div style="height:12px"></div>
+  $('#screen').innerHTML=`<div class="page">${t?topBar():''}<div class="scroll">${notice('flow')}<div class="hd"><h1>最近观看</h1>${empty?'':'<span class="cnt num">5</span>'}<span class="sp"></span>${empty?'':'<button class="txtbtn" data-a="clear">全部清空</button>'}</div><div style="height:12px"></div>
    ${empty?'<div class="emptyb">还没有观看记录</div>':rows}</div>${t?'':tabbar('recent')}<div class="toast" id="toast" style="top:96px"></div></div>`;
 }
 
@@ -1052,7 +1058,7 @@ function drawFirst(){
 
 // 片名、字幕轨、状态、删除确认里的附加段落：run 正在翻译，share 共用字幕，only 对照表只有它在用，keep 对照表仍被其他集使用
 const CACHE=[['沙线以南 第 2 季 第 1 集','English · SRT','翻译中 62%',['run','keep'],'沙线以南'],['最后的守灯人 第 1 季 第 3 集','SDH · SRT','已翻译 · 670 条',['other','keep'],'最后的守灯人'],['最后的守灯人 第 1 季 第 3 集','English · SRT','部分翻译 · 300 / 652 条',['other','keep'],'最后的守灯人'],['玻璃证人 第 1 季 第 4 集','外挂 srt','已翻译 · 812 条',['only'],'玻璃证人'],['雾港来信','SDH · SRT','已翻译 · 1,204 条',['share'],'']];
-const GROUPS=[['play','播放','film','双击、滑动手势、播到多少算看完'],['sub','字幕','cc','字号、竖屏字幕、译文显示'],['dict','查词','book','考研和六级标记、自动暂停'],['ai','AI 翻译','spark','接口和模型、只在 Wi-Fi 下翻译'],['lib','媒体库','folder','文件夹和媒体服务器'],['cache','缓存','db','翻译过的视频，删除译文'],['about','关于','info','版本、开源许可、分享日志']];
+const GROUPS=[['play','播放','film','双击、滑动手势、播到多少算看完'],['sub','字幕','cc','字号、竖屏字幕、译文显示'],['dict','查词','book','考研和六级标记、自动暂停'],['ai','AI 翻译','spark','接口和模型、只在 Wi-Fi 下翻译'],['lib','媒体库','folder','文件夹和媒体服务器'],['cache','缓存','db','翻译过的视频，删除译文'],['about','关于','info','版本和更新、开源许可、分享日志']];
 function groupBody(g){
   const row=(a,b,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><em>${b}</em></div>`,sec=h=>`<div class="seth">${h}</div>`,opt=(k,c)=>`<div><span>${O[k][0]}${c?`<small>${c}</small>`:''}</span><button class="val" data-opt="${k}">${O[k][1]}${ic('down',16)}</button></div>`,sw=(k,a,c)=>`<div><span>${a}${c?`<small>${c}</small>`:''}</span><button class="sw ${SW[k]?'on':''}" data-sw="${k}" aria-label="${a}"></button></div>`;
   if(g==='play')return `<div class="setg">${opt('dbl','双击中间始终是播放 / 暂停')}${sw('slide','用滑动调亮度和音量','亮度只影响播放页，退出后恢复系统亮度')}${opt('seen')}</div>`;
@@ -1080,8 +1086,10 @@ function groupBody(g){
      <div class="small" style="margin:-6px 24px 18px">影视资料来自 TMDB；本产品与 TMDB 无隶属关系</div>`}
   if(g==='cache')return S.cst==='empty'?'<div class="small" style="margin:6px 24px;font-size:14px">还没有翻译过的视频</div>'
    :`<div class="small num" style="margin:0 24px 12px;font-size:13px">共 4 个视频，约 38.0 MB</div><div class="setg">${CACHE.map((c,i)=>`<div><span style="min-width:0">${c[0]}<small class="num">${c[1]} · ${c[2]}</small></span><button class="btn" data-crow="${i}" style="height:40px;padding:0 14px;font-size:13px;flex:none">删除缓存</button></div>`).join('')}</div>`;
-  return `<div class="about"><div class="logo">C</div><div><b style="font-size:18px">CineGloss</b><div class="meta">版本 0.1.0 · arm64</div></div></div>
-   <div class="setg">${row('源代码','GitHub')}${row('开源许可','')}<div><span>分享日志<small>把最近 7 天的运行日志和崩溃记录打包成一个文件，用系统的分享发出去。日志里没有 API Key、密码、登录凭证和服务器地址。</small></span><button class="btn" data-a="share" style="height:38px;font-size:13px">${ic('share',16)}分享</button></div></div>`;
+  const u={no:['检查更新','',''],ing:['检查更新','正在检查更新…',''],latest:['检查更新','已是最新版本',''],fail:['检查更新','检查更新失败，请检查网络后重试','color:var(--warn)'],new:[`发现新版本 ${VER}`,'用浏览器下载安装包，下载后点开安装。设置、译文和观看记录都会保留。','']}[S.up];
+  const upd=`<div><span class="num">${u[0]}${u[1]?`<small style="${u[2]}">${u[1]}</small>`:''}</span>${S.up==='new'?'<button class="btn white" data-a="dlup" style="height:38px;font-size:13px">下载更新</button>':`<button class="btn" data-a="chkup" ${S.up==='ing'?'disabled':''} style="height:38px;font-size:13px">${S.up==='ing'?`<span class="spin">${ic('refresh',16)}</span>`:''}检查</button>`}</div>`;
+  return `<div class="about"><div class="logo">C</div><div><b style="font-size:18px">CineGloss</b><div class="meta">版本 1.0.0 · arm64</div></div></div>
+   <div class="setg">${upd}${row('源代码','GitHub')}${row('开源许可','')}<div><span>分享日志<small>把最近 7 天的运行日志和崩溃记录打包成一个文件，用系统的分享发出去。日志里没有 API Key、密码、登录凭证和服务器地址。</small></span><button class="btn" data-a="share" style="height:38px;font-size:13px">${ic('share',16)}分享</button></div></div>`;
 }
 function drawSet(){
   const t=isT();
@@ -1154,13 +1162,14 @@ const ACT={
  dback(){S.scene=S.prev&&S.prev!==S.scene?S.prev:'home';S.prev=null;render()},sback(){if(S.back2tr){S.back2tr=false;S.scene='play';S.panel='tr';S.sgroup=null;wake()}else S.sgroup=null;render()},
  del(){toast('已删除这条记录')},clear(){S.dlg='clear';setDlg()},doclear(){S.dlg=null;S.st='empty';render();toast('已清空')},
  cg(){S.cg=!S.cg;setDlg()},dodelcache(){S.dlg=null;S.cg=false;render();toast('已删除')},scan(){S.scan=true;$('#screen .page').insertAdjacentHTML('beforeend',scanPop())},noscan(){S.scan=false;render()},
+ dlup(){toast(`打开浏览器下载 CineGloss-android-${VER}.apk`)},noup(){S.upx=true;render()},chkup(){S.up='ing';drawSet();setTimeout(()=>{if(S.up==='ing'){S.up='latest';if(S.scene==='set')drawSet()}},1200)},
  share(){toast('打开系统分享：cinegloss-logs-20261220.zip')},copy(){toast('已复制')},
  manual(){S.manual=true;S.cerr=false;drawConnect()},cnext(){S.cerr=false;S.step=S.step==='1'?'2':S.step==='2'?'3':'done';shell();drawConnect()},
  cprev(){S.cerr=false;S.step=S.step==='3'?'2':'1';shell();drawConnect()},cclose(){S.scene=S.prev&&S.prev!=='connect'?S.prev:'home';S.step='1';render()}};
 document.addEventListener('click',e=>{
   const q=s=>e.target.closest(s);let b;
   if(b=q('[data-set]')){const k=b.dataset.set;let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;S[k]=v;
-    if(k==='dlg')S[k]=v==='null'?null:v;if(k==='match'||k==='mst'&&S.match)S.kind='movie';if(k==='tr')setTr(v);if(k==='scene'){S.st='ok';S.prev=null;if(v==='first')S.first='empty'}
+    if(k==='dlg')S[k]=v==='null'?null:v;if(k==='match'||k==='mst'&&S.match)S.kind='movie';if(k==='tr')setTr(v);if(k==='up')S.upx=false;if(k==='scene'){S.st='ok';S.prev=null;if(v==='first')S.first='empty'}
     if(k==='dev'||k==='land'||k==='scene'){S.panel=S.menu=S.card=null;S.lock=S.hmenu=false;if(k==='scene'){S.dlg=S.edit=null;S.match=false}}if(S.scene!=='play'&&S.dev==='phone')S.land=false;wake();render();return}
   if(S.psel&&!q('.menu')&&!q('[data-psel]')){S.psel=null;drawOver();return}
   if(b=q('[data-psel]')){S.psel=S.psel===b.dataset.psel?null:b.dataset.psel;drawOver();return}

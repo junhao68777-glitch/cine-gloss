@@ -30,9 +30,12 @@ internal sealed class SettingsPage : FrameLayout
     private bool dialogBusy;
     private AiSettingsSection? aiSection;
     private MediaSettingsSection? mediaSection;
+    // Set while the license page covers the "about" group; kept so that a layout change keeps the scroll position.
+    private LicensesPage? licenses;
 
     public event EventHandler? BackStateChanged;
-    public bool HasBackAction => dialog is not null || aiSection is not null || mediaSection is not null || !tablet && group is not null;
+    public bool HasBackAction => dialog is not null || aiSection is not null || mediaSection is not null || licenses is not null ||
+        !tablet && group is not null;
 
     public SettingsPage(Context context, AppServices services, bool tablet, Action<ServerConnectRequest> connect,
         string? group = null, Action? exit = null, Action? addFolder = null, Action<long>? repickFolder = null,
@@ -68,6 +71,11 @@ internal sealed class SettingsPage : FrameLayout
                 DismissDialog();
             return true;
         }
+        if (licenses is not null)
+        {
+            CloseLicenses();
+            return true;
+        }
         if (aiSection?.HandleBack() == true)
             return true;
         if (mediaSection?.HandleBack() == true)
@@ -86,6 +94,21 @@ internal sealed class SettingsPage : FrameLayout
     private void SelectGroup(string? value)
     {
         group = value;
+        licenses = null;
+        Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenLicenses()
+    {
+        licenses = new LicensesPage(Context!);
+        Render();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CloseLicenses()
+    {
+        licenses = null;
         Render();
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -111,7 +134,7 @@ internal sealed class SettingsPage : FrameLayout
             AddGroup(groups, "ai", "AI 翻译", "接口和模型、只在 Wi-Fi 下翻译", Resource.Drawable.ic_spark);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
             AddGroup(groups, "cache", "缓存", "翻译过的视频，删除译文", Resource.Drawable.ic_db);
-            AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
+            AddGroup(groups, "about", "关于", "版本和更新、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
             {
                 TopMargin = Dimens.Dp(context, tablet ? Dimens.Space14 : Dimens.Space18)
@@ -138,17 +161,20 @@ internal sealed class SettingsPage : FrameLayout
             _ => "关于"
         };
         var right = NewColumn(Dimens.PhonePageMargin);
-        var headerInset = tablet ? 0 : Dimens.Dp(context, Dimens.Space12);
+        var hasBack = !tablet || licenses is not null;
+        var headerInset = hasBack ? Dimens.Dp(context, Dimens.Space12) : 0;
         right.SetPadding(right.PaddingLeft - headerInset, right.PaddingTop, right.PaddingRight, right.PaddingBottom);
         var header = new LinearLayout(context);
         header.SetGravity(GravityFlags.CenterVertical);
-        if (!tablet)
+        if (hasBack)
         {
             var back = new IconButton(context);
             back.SetIcon(Resource.Drawable.ic_back, "返回");
             back.Click += (_, _) =>
             {
-                if (exit is not null)
+                if (licenses is not null)
+                    CloseLicenses();
+                else if (exit is not null)
                     exit();
                 else
                     SelectGroup(null);
@@ -159,12 +185,24 @@ internal sealed class SettingsPage : FrameLayout
                 RightMargin = Dimens.Dp(context, Dimens.Space4)
             });
         }
-        header.AddView(ControlHelpers.Text(context, titleText, tablet ? TextRole.SettingsPaneTitle : TextRole.SettingsSubTitle));
+        header.AddView(ControlHelpers.Text(context, licenses is null ? titleText : "开源许可",
+            tablet ? TextRole.SettingsPaneTitle : TextRole.SettingsSubTitle));
         right.AddView(header, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
         {
             TopMargin = tablet ? Dimens.Dp(context, Dimens.Space4) : 0,
             BottomMargin = Dimens.Dp(context, Dimens.Space16)
         });
+        var rightParameters = new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0);
+        if (licenses is not null)
+        {
+            // The list scrolls by itself, so this column is not wrapped in a ScrollView.
+            aiSection = null;
+            mediaSection = null;
+            (licenses.Parent as ViewGroup)?.RemoveView(licenses);
+            right.AddView(licenses, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1f) { LeftMargin = headerInset });
+            columns.AddView(right, rightParameters);
+            return;
+        }
         aiSection = active == "ai" ? new AiSettingsSection(context, services.Get<TranslationSettingsViewModel>()) : null;
         mediaSection = active == "media" ? new MediaSettingsSection(
             context,
@@ -189,10 +227,11 @@ internal sealed class SettingsPage : FrameLayout
                 "cache" => new CacheSection(context, services.Get<CacheSettingsViewModel>(),
                     services.Get<TranslationStatusCache>(), services.Get<TranslationQueue>(),
                     services.Get<IUiDispatcher>(), services.Get<ITimerFactory>(), ShowDeleteCache),
-                _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
+                _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<ReleaseUpdateViewModel>(),
+                    services.Get<AppDataPaths>().LogsDirectory, OpenLicenses)
             },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
-        columns.AddView(Wrap(right), new LinearLayout.LayoutParams(tablet ? 0 : LayoutParams.MatchParent, LayoutParams.MatchParent, tablet ? 1 : 0));
+        columns.AddView(Wrap(right), rightParameters);
     }
 
     private void AddGroup(SettingsGroup list, string key, string label, string description, int icon)

@@ -110,6 +110,10 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         });
     }
 
+    // Only the grid scrolls, so a banner above the heading stays put.
+    public int ScrollOffset => 0;
+    public event EventHandler? Scrolled { add { } remove { } }
+
     private static readonly string[] SortLabels = ["最近添加", "片名", "年份", "评分"];
     private bool? tablet;
 
