@@ -36,7 +36,8 @@ public sealed class MediaServerSyncService(IMediaServerRepository repository, IM
             await images.SaveFramesAsync(client, connection, server.ServerId, applied.FramesToFetch, ct).ConfigureAwait(false);
             foreach (var item in applied.Progress)
             {
-                var decision = ProgressConflictResolver.Resolve(history.Find(item.MediaId), repository.GetPushedUtc(item.MediaId), item.UserData);
+                var decision = ProgressConflictResolver.Resolve(history.Find(item.MediaId), repository.GetPushedUtc(item.MediaId),
+                    repository.GetHistoryDeletedUtc(item.MediaId), item.UserData);
                 if (decision == RemoteDecision.TakeRemote)
                     repository.ApplyRemoteProgress(item.MediaId, ProgressConflictResolver.ToRecord(item.MediaId, item.UserData, item.Duration));
             }

@@ -15,6 +15,7 @@ public enum ButtonTone
     Accent,
     Danger,
     Sort,
+    Quiet,
 }
 
 public sealed class PillButton : FrameLayout
@@ -23,6 +24,7 @@ public sealed class PillButton : FrameLayout
     private readonly ImageView icon;
     private readonly LinearLayout content;
     private bool compact;
+    private bool iconOnly;
     private readonly ProgressBar progress;
     private ButtonTone tone = ButtonTone.Primary;
     private bool enabledByCaller = true;
@@ -62,6 +64,16 @@ public sealed class PillButton : FrameLayout
         set { compact = value; ApplySize(); ApplyTone(); }
     }
 
+    /// <summary>Hides the label to save width; the label stays the accessible name.</summary>
+    public void SetIconOnly(bool value)
+    {
+        if (iconOnly == value)
+            return;
+        iconOnly = value;
+        label.Visibility = value ? ViewStates.Gone : ViewStates.Visible;
+        ApplySize();
+    }
+
     public void SetIcon(int? resourceId)
     {
         iconResourceId = resourceId;
@@ -80,7 +92,8 @@ public sealed class PillButton : FrameLayout
         SetMinimumHeight(Dimens.Dp(context, sort ? Dimens.SortButtonHeight : compact ? Dimens.CompactButtonHeight : Dimens.ButtonHeight));
         TextStyles.Apply(label, sort || compact ? TextRole.ButtonSmall : TextRole.Button);
         var parameters = new LinearLayout.LayoutParams(size, size);
-        if (sort) parameters.LeftMargin = gap;
+        if (iconOnly) parameters.LeftMargin = parameters.RightMargin = 0;
+        else if (sort) parameters.LeftMargin = gap;
         else parameters.RightMargin = gap;
         content.RemoveView(icon);
         content.AddView(icon, sort ? content.ChildCount : 1, parameters);
@@ -135,7 +148,7 @@ public sealed class PillButton : FrameLayout
         {
             ButtonTone.Primary => Palette.Text,
             ButtonTone.Secondary => Palette.FillSecondary,
-            ButtonTone.Text => Color.Transparent,
+            ButtonTone.Text or ButtonTone.Quiet => Color.Transparent,
             ButtonTone.Sort => Palette.Fill,
             ButtonTone.Accent => Palette.Accent,
             ButtonTone.Danger => Palette.DangerSurface,
@@ -146,6 +159,7 @@ public sealed class PillButton : FrameLayout
             ButtonTone.Primary => Palette.Background,
             ButtonTone.Accent => Palette.White,
             ButtonTone.Danger => Palette.DangerText,
+            ButtonTone.Quiet => Palette.SecondaryText,
             _ => Palette.Text,
         };
         Background = ControlHelpers.Shape(Context!, background, Dimens.PillRadius);
@@ -173,6 +187,12 @@ public sealed class IconButton : FrameLayout
         Focusable = true;
         ContentDescription = "图标按钮";
         ControlHelpers.AddPressFeedback(this);
+    }
+
+    public void SetIconSize(float sizeDp)
+    {
+        var size = Dimens.Dp(Context!, sizeDp);
+        image.LayoutParameters = new FrameLayout.LayoutParams(size, size, GravityFlags.Center);
     }
 
     public void SetIcon(int resourceId, string accessibleName)

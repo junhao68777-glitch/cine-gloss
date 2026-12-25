@@ -12,6 +12,7 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
     private readonly ILibraryService library;
     private readonly IUiDispatcher dispatcher;
     private readonly ITimer hideTimer;
+    private readonly string retryText;
     private LibraryScanStatus? shown;
     private bool disposed;
 
@@ -20,8 +21,10 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
     [ObservableProperty] public partial string Text { get; private set; } = "";
     [ObservableProperty] public partial IReadOnlyList<ScanSourceRow> Sources { get; private set; } = [];
 
-    public ScanIndicatorViewModel(ILibraryService library, IUiDispatcher dispatcher, ITimerFactory timers)
+    public ScanIndicatorViewModel(ILibraryService library, IUiDispatcher dispatcher, ITimerFactory timers,
+        string retryText = "下次启动时再试")
     {
+        this.retryText = retryText;
         this.library = library;
         this.dispatcher = dispatcher;
         hideTimer = timers.Create(TimeSpan.FromSeconds(4), repeating: false);
@@ -40,12 +43,12 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
         shown = status;
         hideTimer.Stop();
         IsScanning = status.IsScanning;
-        Sources = status.Roots.Select(folder => new ScanSourceRow("folder", FormatRootLabel(folder.Path), FolderStatusText(folder)))
+        Sources = status.Roots.Select(folder => new ScanSourceRow("folder", FormatRootLabel(folder.Path), FolderStatusText(folder, retryText)))
             .Concat(status.Servers.Select(server => new ScanSourceRow("server", $"{server.Name} · {server.Kind}", server.Phase switch
             {
                 SyncPhase.Waiting => "等待同步",
                 SyncPhase.Syncing => $"正在同步 · 已读取 {server.ReadItems} 部",
-                SyncPhase.Offline or SyncPhase.Expired => "无法连接，下次启动时再试",
+                SyncPhase.Offline or SyncPhase.Expired => $"无法连接，{retryText}",
                 _ => "已完成"
             }))).ToArray();
         if (ReferenceEquals(status, LibraryScanStatus.Idle))
@@ -71,11 +74,11 @@ public sealed partial class ScanIndicatorViewModel : ObservableObject, IDisposab
         return slash > 0 ? name[..slash] : name;
     }
 
-    internal static string FolderStatusText(RootScanState folder) => folder.Phase switch
+    internal static string FolderStatusText(RootScanState folder, string retryText = "下次启动时再试") => folder.Phase switch
     {
         RootScanPhase.Waiting => "等待扫描",
         RootScanPhase.Scanning => $"正在扫描 · 已检查 {folder.CheckedFiles} 个文件",
-        RootScanPhase.Offline => "无法访问，下次启动时再试",
+        RootScanPhase.Offline => $"无法访问，{retryText}",
         _ => "已完成"
     };
 

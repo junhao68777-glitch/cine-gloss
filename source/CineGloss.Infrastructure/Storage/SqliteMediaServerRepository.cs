@@ -184,11 +184,20 @@ public sealed class SqliteMediaServerRepository(SqliteDatabase database) : IMedi
 
     public void SavePending(PendingProgress pending) => Execute("""
         INSERT INTO server_pending_progress (media_id, position_ms, is_completed, recorded_utc)
-        VALUES ($id, $position, $completed, $utc)
+        SELECT $id, $position, $completed, $utc
+        WHERE NOT EXISTS (SELECT 1 FROM server_history_deletion WHERE media_id = $id AND deleted_utc >= $utc)
         ON CONFLICT(media_id) DO UPDATE SET position_ms = excluded.position_ms, is_completed = excluded.is_completed,
             recorded_utc = excluded.recorded_utc WHERE excluded.recorded_utc >= server_pending_progress.recorded_utc;
         """, ("$id", pending.MediaId), ("$position", pending.Position.Ticks / TimeSpan.TicksPerMillisecond),
         ("$completed", pending.Completed), ("$utc", pending.RecordedUtc.ToUnixTimeMilliseconds()));
+
+    public DateTimeOffset? GetHistoryDeletedUtc(string mediaId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = Command(connection, null,
+            "SELECT deleted_utc FROM server_history_deletion WHERE media_id = $id", ("$id", mediaId));
+        return command.ExecuteScalar() is long value ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null;
+    }
 
     public IReadOnlyList<PendingProgress> ListPending(long serverRowId)
     {

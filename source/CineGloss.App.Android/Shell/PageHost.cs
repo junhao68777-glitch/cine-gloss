@@ -8,6 +8,7 @@ using CineGloss.App.Android.Pages.Detail;
 using CineGloss.App.Android.Pages.Home;
 using CineGloss.App.Android.Pages.Library;
 using CineGloss.App.Android.Pages.Recent;
+using CineGloss.App.Android.Pages.Search;
 using CineGloss.App.Android.Pages.Settings;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Images;
@@ -32,6 +33,9 @@ internal interface IBrowserPage
     void Reload();
     void RefreshStatus();
     void Release();
+    PageState Capture();
+    /// <summary>Call before the first Reload.</summary>
+    void Restore(PageState state);
 }
 
 internal sealed class PageHost : FrameLayout
@@ -61,6 +65,7 @@ internal sealed class PageHost : FrameLayout
     private readonly PillButton scanning;
     private readonly TranslationTasksBadge tasksBadge;
     private readonly TranslationTasksPopover tasksPopover;
+    private readonly ScanSourcesPopover scanPopover;
     private readonly FrameLayout moreMenuLayer;
     private readonly LinearLayout moreMenuCard;
     private readonly Action openFileAction;
@@ -71,11 +76,12 @@ internal sealed class PageHost : FrameLayout
     private View? current;
     private IOverlayPage? activeOverlay;
     private View? activeOverlayView;
-    private Ui.Controls.Dialog? progressDialog;
+    private Ui.Controls.Dialog? confirmDialog;
     private MediaKind phoneLibrary = MediaKind.Movie;
     private int topInset;
     private int bottomInset;
     private int keyboardInset;
+    private int lastBannerHeight;
     private bool tablet;
     private bool reloadPosted;
     private bool released;
@@ -107,6 +113,7 @@ internal sealed class PageHost : FrameLayout
         topNav.SetItems(["首页", "电影", "电视剧", "最近观看"], 0);
         topNav.BackClick += (_, _) => Back();
         topNav.MoreClick += (_, _) => ToggleMoreMenu();
+        topNav.SearchClick += (_, _) => OpenSearch();
         topNav.SettingsClick += (_, _) => Navigate(new PageRequest(PageKey.Settings), fromMenu: true);
         topNav.SelectionChanged += (_, i) => Navigate(new PageRequest(TabletTabs[i]), fromMenu: true);
         pages = new FrameLayout(context);
@@ -128,7 +135,7 @@ internal sealed class PageHost : FrameLayout
         scanning = new PillButton(context) { Label = "同步中", Tone = ButtonTone.Sort };
         scanning.SetIcon(Resource.Drawable.ic_refresh);
         topNav.SetStatus(scanning);
-        scanning.Click += (_, _) => ShowProgress();
+        scanning.Click += (_, _) => ToggleScanPopover();
         tasksBadge = new TranslationTasksBadge(context);
         tasksBadge.Click += (_, _) => ToggleTasksPopover();
         topNav.SetStatus(tasksBadge);
@@ -136,8 +143,10 @@ internal sealed class PageHost : FrameLayout
             context,
             key => OpenTranslation(key.MediaId, key.TrackId),
             DismissTasksPopover);
+        scanPopover = new ScanSourcesPopover(context, DismissScanPopover);
         expiredBanner = new Banner(context);
         expiredBanner.Action.Click += (_, _) => ReconnectExpiredServer();
+        expiredBanner.LayoutChange += OnBannerLayoutChanged;
         toast = new Ui.Controls.Toast(context) { ImportantForAccessibility = ImportantForAccessibility.No };
         pages.AddView(topNav, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, GravityFlags.Top));
         detailBack = new IconButton(context);
@@ -156,6 +165,7 @@ internal sealed class PageHost : FrameLayout
         overlay = new FrameLayout(context) { Visibility = ViewStates.Gone };
         AddView(overlay, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         AddView(tasksPopover, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        AddView(scanPopover, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
         moreMenuLayer = new FrameLayout(context) { Visibility = ViewStates.Gone, Clickable = true };
         moreMenuLayer.Click += (_, _) => DismissMoreMenu();
@@ -187,15 +197,17 @@ internal sealed class PageHost : FrameLayout
     public event EventHandler? BackStateChanged;
 
     public bool CanHandleBack => moreMenuLayer.Visibility == ViewStates.Visible || tasksPopover.IsOpen ||
-        activeOverlay is not null || progressDialog is not null ||
+        scanPopover.IsOpen || activeOverlay is not null || confirmDialog is not null ||
         navigation.CanGoBack || current is SettingsPage { HasBackAction: true };
 
     public void Navigate(PageRequest request, bool fromMenu = false)
     {
+        SaveCurrentState(request);
         DismissMoreMenu();
         DismissTasksPopover();
         CloseOverlay();
-        DismissProgress();
+        DismissConfirm();
+        DismissScanPopover();
         navigation.Navigate(request, fromMenu);
         ShowCurrent();
     }
@@ -217,6 +229,11 @@ internal sealed class PageHost : FrameLayout
 
     public void Back()
     {
+        if (confirmDialog is not null)
+        {
+            DismissConfirm();
+            return;
+        }
         if (moreMenuLayer.Visibility == ViewStates.Visible)
         {
             DismissMoreMenu();
@@ -227,9 +244,9 @@ internal sealed class PageHost : FrameLayout
             DismissTasksPopover();
             return;
         }
-        if (progressDialog is not null)
+        if (scanPopover.IsOpen)
         {
-            DismissProgress();
+            DismissScanPopover();
             return;
         }
         if (activeOverlay is not null)
@@ -239,13 +256,26 @@ internal sealed class PageHost : FrameLayout
         }
         if (current is SettingsPage settings && settings.HandleBack())
             return;
-        if (navigation.GoBack())
-            ShowCurrent();
+        if (!navigation.GoBack())
+            return;
+        var state = navigation.CurrentState;
+        ShowCurrent();
+        if (state?.SearchQuery is { } query)
+            OpenSearch(query, state.SearchPosition);
+    }
+
+    // A search result leads to the detail page, so coming back reopens the search as it was.
+    private void SaveCurrentState(PageRequest next)
+    {
+        var state = (current as IBrowserPage)?.Capture() ?? new PageState();
+        if (next.Page == PageKey.Detail && activeOverlayView is SearchPage search)
+            state = state with { SearchQuery = search.Query, SearchPosition = search.Position };
+        navigation.SaveState(state);
     }
 
     public void OpenConnection(ServerConnectRequest request)
     {
-        DismissProgress();
+        DismissScanPopover();
         CloseOverlay();
         var page = new ConnectServerPage(Context!, services.Get<ConnectServerViewModel>(), CloseOverlay);
         activeOverlay = page;
@@ -259,7 +289,7 @@ internal sealed class PageHost : FrameLayout
 
     public void OpenRematch(long titleId, MediaKind kind, string query)
     {
-        DismissProgress();
+        DismissScanPopover();
         CloseOverlay();
         var page = new RematchPage(
             Context!,
@@ -291,7 +321,7 @@ internal sealed class PageHost : FrameLayout
         closing.Close();
         if (closingView is not null)
             overlay.RemoveView(closingView);
-        overlay.Visibility = progressDialog is null ? ViewStates.Gone : ViewStates.Visible;
+        overlay.Visibility = ViewStates.Gone;
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -335,32 +365,35 @@ internal sealed class PageHost : FrameLayout
             PageKey.Home => new HomePage(context, services.Get<HomeViewModel>(), images,
                 servers, sync, services.Get<ITimerFactory>(), Connect, addFolderAction, openFileAction, OpenDetail, Play),
             PageKey.Movies or PageKey.Tv => CreateWall(context, request.Page),
-            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play),
+            PageKey.Recent => new RecentPage(context, services.Get<RecentViewModel>(), images, Play, ShowConfirm, toast.Show),
             PageKey.Detail when request.TitleId is { } id => new TitleDetailPage(context, services.CreateDetail(id), images, Play, OpenTranslation, OpenRematch),
             PageKey.Settings => new SettingsPage(context, services, tablet, OpenConnection,
                 request.OpenLibrarySettings ? "media" : null,
                 addFolder: addFolderAction, repickFolder: repickFolderAction, showToast: toast.Show),
             _ => new EmptyState(context)
-        });
+        }, navigation.CurrentState);
     }
 
     private PosterWallPage CreateWall(Context context, PageKey key)
     {
         phoneLibrary = key == PageKey.Tv ? MediaKind.Tv : MediaKind.Movie;
         return new PosterWallPage(context, services.CreatePosterWall(phoneLibrary), phoneLibrary, servers,
-            images, sync, Connect, addFolderAction, OpenDetail, SelectKind, ShowProgress, ToggleTasksPopover);
+            images, sync, Connect, addFolderAction, OpenDetail, SelectKind, ToggleScanPopover, ToggleTasksPopover, () => OpenSearch());
     }
 
-    public void ReplacePage(View next)
+    public void ReplacePage(View next, PageState? state = null)
     {
         CloseOverlay();
-        DismissProgress();
+        DismissConfirm();
+        DismissScanPopover();
         if (current is SettingsPage priorSettings)
             priorSettings.BackStateChanged -= OnBackStateChanged;
         (current as IBrowserPage)?.Release();
         if (current is not null)
             pages.RemoveView(current);
         current = next;
+        if (state is not null)
+            (next as IBrowserPage)?.Restore(state);
         if (next is SettingsPage settings)
             settings.BackStateChanged += OnBackStateChanged;
         pages.AddView(next, 0, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
@@ -416,9 +449,10 @@ internal sealed class PageHost : FrameLayout
             ? ViewStates.Visible : ViewStates.Gone;
         if (current is PosterWallPage wall)
         {
-            wall.SetScanning(scan.IsScanning && !tablet);
             wall.SetTasks(tasks, show: !tablet);
         }
+
+        UpdateScanBadge();
 
         bottomNav.Visibility = tablet || page == PageKey.Detail ? ViewStates.Gone : ViewStates.Visible;
         bottomNav.SetBottomInset(bottomInset);
@@ -432,20 +466,41 @@ internal sealed class PageHost : FrameLayout
         }
 
         var contentWidth = Math.Max(0, Width - layout.PaddingLeft - layout.PaddingRight);
+        var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
+        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        var bannerVisible = expiredBanner.Visibility == ViewStates.Visible;
+        var bannerHeight = 0;
+        if (bannerVisible)
+        {
+            if (contentWidth > margin * 2)
+            {
+                expiredBanner.Measure(
+                    MeasureSpec.MakeMeasureSpec(contentWidth - margin * 2, MeasureSpecMode.Exactly),
+                    MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+                bannerHeight = expiredBanner.MeasuredHeight;
+            }
+            else
+            {
+                bannerHeight = lastBannerHeight;
+            }
+        }
+        lastBannerHeight = bannerHeight;
+        var pageTopInset = topInset + (bannerVisible && bannerHeight > 0 && page is PageKey.Movies or PageKey.Tv or PageKey.Recent
+            ? bannerHeight + Dimens.Dp(context, Dimens.Space8)
+            : 0);
         if (current is IBrowserPage browserPage)
-            browserPage.SetViewport(contentWidth, tablet, topInset);
+            browserPage.SetViewport(contentWidth, tablet, pageTopInset);
         if (current is SettingsPage settings)
         {
             settings.SetTabletLayout(tablet);
             settings.SetPadding(0, topInset + (tablet ? Dimens.Dp(context, Dimens.TabletHeadingOffset) : 0), 0, 0);
         }
 
-        var topOffset = topInset + (showTopNav ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
-        var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
+        var bannerTop = topOffset + (!tablet && page == PageKey.Detail ? Dimens.Dp(context, Dimens.IconButtonSize) : 0);
         var bannerLayout = (FrameLayout.LayoutParams)expiredBanner.LayoutParameters!;
-        if (bannerLayout.TopMargin != topOffset || bannerLayout.LeftMargin != margin)
+        if (bannerLayout.TopMargin != bannerTop || bannerLayout.LeftMargin != margin || bannerLayout.RightMargin != margin)
         {
-            bannerLayout.SetMargins(margin, topOffset, margin, 0);
+            bannerLayout.SetMargins(margin, bannerTop, margin, 0);
             expiredBanner.LayoutParameters = bannerLayout;
         }
         toast.LayoutParameters = new FrameLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent,
@@ -457,6 +512,7 @@ internal sealed class PageHost : FrameLayout
         overlay.SetPadding(0, topInset, 0, lowerInset);
         activeOverlay?.LayoutFor(tablet, Height - topInset - lowerInset);
         tasksPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));
+        scanPopover.SetLayout(tablet, topOffset + Dimens.Dp(context, 6));
         var menuLayout = (FrameLayout.LayoutParams)moreMenuCard.LayoutParameters!;
         menuLayout.TopMargin = topOffset + Dimens.Dp(context, 6);
         menuLayout.RightMargin = Dimens.Dp(context, tablet ? 84 : 12);
@@ -502,6 +558,7 @@ internal sealed class PageHost : FrameLayout
                 ? ViewStates.Visible : ViewStates.Gone;
             if (current is PosterWallPage wall)
                 wall.SetTasks(tasks, show: !tablet);
+            UpdateScanBadge();
             if (tasksPopover.IsOpen)
                 tasksPopover.Update(tasks.Items);
         });
@@ -515,6 +572,7 @@ internal sealed class PageHost : FrameLayout
             return;
         }
         DismissTasksPopover();
+        DismissScanPopover();
         moreMenuLayer.Visibility = ViewStates.Visible;
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -549,6 +607,7 @@ internal sealed class PageHost : FrameLayout
             DismissTasksPopover();
         else if (tasks.IsVisible)
         {
+            DismissScanPopover();
             tasksPopover.Show(tasks.Items);
             BackStateChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -570,23 +629,39 @@ internal sealed class PageHost : FrameLayout
         Post(() =>
         {
             reloadPosted = false;
-            if (!released)
-                (current as IBrowserPage)?.Reload();
+            if (released)
+                return;
+            (current as IBrowserPage)?.Reload();
+            (activeOverlayView as SearchPage)?.Refresh();
         });
     });
+
+    private void OnBannerLayoutChanged(object? sender, LayoutChangeEventArgs e)
+    {
+        var height = expiredBanner.Visibility == ViewStates.Visible ? e.Bottom - e.Top : 0;
+        if (height != lastBannerHeight)
+        {
+            lastBannerHeight = height;
+            Post(() =>
+            {
+                if (!released)
+                    PlaceContent();
+            });
+        }
+    }
 
     private void OnSyncCompleted(object? sender, string message)
     {
         if (!released)
-            toast.Show(message);
+            toast.ShowWhenIdle(message);
     }
 
     private void OnIndicatorsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(scan.IsScanning) or nameof(notice.ExpiredText))
             RefreshIndicators();
-        if (e.PropertyName == nameof(scan.Sources) && progressDialog is not null)
-            UpdateProgressText();
+        if (e.PropertyName is nameof(scan.Sources) or nameof(scan.IsScanning) && scanPopover.IsOpen)
+            scanPopover.Update(scan.Sources, scan.IsScanning);
     }
 
     private void RefreshIndicators()
@@ -598,35 +673,79 @@ internal sealed class PageHost : FrameLayout
         PlaceContent();
     }
 
-    private void ShowProgress()
+    private void ShowConfirm(string title, string message, string action, Action confirmed)
     {
-        if (progressDialog is not null || activeOverlay is not null)
+        if (confirmDialog is not null)
             return;
         var context = Context!;
-        progressDialog = new Ui.Controls.Dialog(context);
-        UpdateProgressText();
-        var close = new PillButton(context) { Label = "关闭", Tone = ButtonTone.Secondary };
-        close.Click += (_, _) => DismissProgress();
-        progressDialog.AddAction(close);
-        overlay.Visibility = ViewStates.Visible;
-        overlay.AddView(progressDialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        confirmDialog = new Ui.Controls.Dialog(context);
+        confirmDialog.SetContent(title, message);
+        var cancel = new PillButton(context) { Label = "取消", Tone = ButtonTone.Secondary };
+        cancel.Click += (_, _) => DismissConfirm();
+        var accept = new PillButton(context) { Label = action, Tone = ButtonTone.Danger };
+        accept.Click += (_, _) =>
+        {
+            DismissConfirm();
+            confirmed();
+        };
+        confirmDialog.AddAction(cancel);
+        confirmDialog.AddAction(accept);
+        AddView(confirmDialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void UpdateProgressText()
+    private void DismissConfirm()
     {
-        var status = string.Join("\n", scan.Sources.Select(source => $"{source.Label} · {source.Status}"));
-        progressDialog?.SetContent(scan.IsScanning ? "同步中" : "同步结果", status);
-    }
-
-    private void DismissProgress()
-    {
-        if (progressDialog is null)
+        if (confirmDialog is null)
             return;
-        overlay.RemoveView(progressDialog);
-        progressDialog = null;
-        overlay.Visibility = activeOverlay is null ? ViewStates.Gone : ViewStates.Visible;
+        RemoveView(confirmDialog);
+        confirmDialog = null;
         BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ToggleScanPopover()
+    {
+        if (scanPopover.IsOpen)
+        {
+            DismissScanPopover();
+            return;
+        }
+        DismissMoreMenu();
+        DismissTasksPopover();
+        scanPopover.Show(scan.Sources, scan.IsScanning);
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void DismissScanPopover()
+    {
+        if (!scanPopover.IsOpen)
+            return;
+        scanPopover.Hide();
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenSearch(string? query = null, ScrollAnchor? position = null)
+    {
+        DismissMoreMenu();
+        DismissTasksPopover();
+        DismissScanPopover();
+        CloseOverlay();
+        var page = new SearchPage(Context!, services.Get<SearchViewModel>(), images, OpenDetail, CloseOverlay);
+        activeOverlay = page;
+        activeOverlayView = page;
+        overlay.Visibility = ViewStates.Visible;
+        overlay.AddView(page, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        PlaceContent();
+        page.Start(query, showKeyboard: query is null, position);
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // On a phone the badge shares its row with the task badge, so it drops the text.
+    private void UpdateScanBadge()
+    {
+        var iconOnly = !tablet && tasks.IsVisible;
+        scanning.SetIconOnly(iconOnly);
+        (current as PosterWallPage)?.SetScanning(scan.IsScanning && !tablet, iconOnly);
     }
 
     public void Release()
@@ -634,13 +753,14 @@ internal sealed class PageHost : FrameLayout
         released = true;
         DismissTasksPopover();
         CloseOverlay();
-        DismissProgress();
+        DismissScanPopover();
         statusThrottle.Dispose();
         (current as IBrowserPage)?.Release();
         changes.Changed -= OnLibraryChanged;
         servers.Changed -= OnLibraryChanged;
         grantStates.Changed -= OnLibraryChanged;
         sync.StateChanged -= OnLibraryChanged;
+        expiredBanner.LayoutChange -= OnBannerLayoutChanged;
         sync.Completed -= OnSyncCompleted;
         if (current is SettingsPage settings)
             settings.BackStateChanged -= OnBackStateChanged;

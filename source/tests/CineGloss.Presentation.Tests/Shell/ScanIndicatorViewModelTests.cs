@@ -1,4 +1,5 @@
 using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Shell;
 using CineGloss.Presentation.Tests.Fakes;
 
@@ -79,6 +80,20 @@ public sealed class ScanIndicatorViewModelTests
             new("folder", "A", "等待扫描"), new("folder", "B", "正在扫描 · 已检查 100 个文件"),
             new("folder", "C", "已完成"), new("folder", "D", "无法访问，下次启动时再试")
         ], vm.Sources);
+    }
+
+    [Fact]
+    public void Retry_text_can_name_the_next_sync()
+    {
+        var library = new FakeLibrary();
+        using var vm = new ScanIndicatorViewModel(library, new ImmediateDispatcher(), new ManualTimerFactory(), "下次同步时再试");
+
+        library.Publish(new(false, [new(1, "A", RootScanPhase.Offline, 0)], 0, 0)
+        {
+            Servers = [new(1, "NAS", ServerKind.Jellyfin, SyncPhase.Offline, 0)]
+        });
+
+        Assert.Equal(["无法访问，下次同步时再试", "无法连接，下次同步时再试"], vm.Sources.Select(row => row.Status));
     }
 
     private sealed class FakeLibrary : ILibraryService

@@ -163,7 +163,7 @@ public sealed class HomeViewModelTests
         private WatchRecord? FindRecord(string mediaId) => records.TryGetValue(mediaId, out var r) ? r : null;
         public IReadOnlyList<WatchHistoryEntry> List() =>
             records.Values.OrderByDescending(r => r.LastWatchedUtc).Select(r => new WatchHistoryEntry(items[r.MediaId], r)).ToArray();
-        public void Delete(string mediaId) => records.Remove(mediaId);
-        public void Clear() => records.Clear();
+        public void Delete(string mediaId, DateTimeOffset deletedUtc) => records.Remove(mediaId);
+        public void Clear(DateTimeOffset deletedUtc) => records.Clear();
     }
 }

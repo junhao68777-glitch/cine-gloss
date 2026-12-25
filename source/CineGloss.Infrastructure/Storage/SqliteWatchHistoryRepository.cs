@@ -65,21 +65,30 @@ public sealed class SqliteWatchHistoryRepository(SqliteDatabase database) : IWat
         return entries;
     }
 
-    public void Delete(string mediaId)
-    {
-        using var connection = database.OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM watch_history WHERE media_id = $id";
-        command.Parameters.AddWithValue("$id", mediaId);
-        command.ExecuteNonQuery();
-    }
+    public void Delete(string mediaId, DateTimeOffset deletedUtc) => Remove(mediaId, deletedUtc);
 
-    public void Clear()
+    public void Clear(DateTimeOffset deletedUtc) => Remove(null, deletedUtc);
+
+    private void Remove(string? mediaId, DateTimeOffset deletedUtc)
     {
         using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM watch_history";
+        command.Transaction = transaction;
+        // The deletion time is noted first, while the rows that identify the affected server items still exist.
+        command.CommandText = """
+            INSERT INTO server_history_deletion (media_id, deleted_utc)
+            SELECT id, $utc FROM media_item
+            WHERE server_id IS NOT NULL AND ($id IS NULL OR id = $id)
+                AND (id IN (SELECT media_id FROM watch_history) OR id IN (SELECT media_id FROM server_pending_progress))
+            ON CONFLICT (media_id) DO UPDATE SET deleted_utc = max(deleted_utc, excluded.deleted_utc);
+            DELETE FROM watch_history WHERE $id IS NULL OR media_id = $id;
+            DELETE FROM server_pending_progress WHERE $id IS NULL OR media_id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", (object?)mediaId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$utc", deletedUtc.ToUnixTimeMilliseconds());
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     private static WatchRecord ReadRecord(SqliteDataReader reader) => new(reader.GetString(0),

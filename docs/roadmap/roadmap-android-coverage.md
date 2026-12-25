@@ -1,13 +1,13 @@
 # 安卓路线图：需求覆盖与风险
 
-用途：安卓首发版各条需求由哪个里程碑实现、主要风险与预案；任务和验收见 [roadmap-android.md](roadmap-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.2（NFR-02 的本机文件验收归 A4；补 HDR 截帧的风险）。
+用途：安卓首发版各条需求由哪个里程碑实现、主要风险与预案；任务和验收见 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)（A0～A3）和 [roadmap-android.md](roadmap-android.md)（A4～A6），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-25，v1.3（PLY-10 的删除归 A5；v1.2 NFR-02 的本机文件验收归 A4；补 HDR 截帧的风险）。
 
 ## 1. 需求覆盖
 
 | 需求 | 里程碑 |
 | --- | --- |
-| PLY-01、PLY-02、PLY-04、PLY-05、PLY-09～PLY-11，SRC-01，AND-04 | A1（PLY-01、PLY-02、PLY-04、PLY-09 的技术结论在 A0） |
+| PLY-01、PLY-02、PLY-04、PLY-05、PLY-09～PLY-11，SRC-01，AND-04 | A1（PLY-01、PLY-02、PLY-04、PLY-09 的技术结论在 A0；PLY-10 的删除和清空在 A5） |
 | PLY-06、PLY-07，SUB-01、SUB-03、SUB-04、SUB-08～SUB-10，DIC-01～DIC-05，NFR-03，AND-02、AND-03、AND-09 | A2（AND-03 的横竖切换在 A1） |
 | SUB-02、SUB-07，DIC-07，TRN-01～TRN-11、TRN-13、TRN-14、TRN-16～TRN-25，AND-05 | A3（TRN-02 的密钥存储在 A1；TRN-22 的“删除译文时一起删除记录”在 A5） |
 | AND-07 | A1（播放）、A3（翻译） |

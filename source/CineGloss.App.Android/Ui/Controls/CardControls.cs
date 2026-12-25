@@ -403,6 +403,16 @@ public sealed class EpisodeRow : LinearLayout
     public void SetBadge(StatusTag? tag) => artwork.SetBadge(tag);
     public void SetOffline(bool value) => artwork.SetOffline(value);
 
+    /// <summary>Adds the trailing delete button; tapping it does not click the row.</summary>
+    public IconButton AddDeleteButton()
+    {
+        var button = new IconButton(Context!);
+        button.SetIcon(Resource.Drawable.ic_x, "删除这条记录");
+        button.SetIconSize(Dimens.Space20);
+        AddView(button);
+        return button;
+    }
+
     public void SetMetaSuffix(string suffix)
     {
         copy.SetMetaSuffix(suffix);

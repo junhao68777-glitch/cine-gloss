@@ -169,6 +169,16 @@ internal sealed class AppServices : IDisposable
                 return cache;
             })
             .AddTransient<TranslationSettingsViewModel>()
+            .AddTransient(services =>
+            {
+                var queue = services.GetRequiredService<TranslationQueue>();
+                return new CacheSettingsViewModel(
+                    services.GetRequiredService<ITranslationCacheMaintenance>(),
+                    (key, sourceHash) => queue.TrackStatus(key, sourceHash, null),
+                    queue.StopAndWaitAsync,
+                    queue.Forget,
+                    services.GetRequiredService<IAppLog>());
+            })
             .AddSingleton(services => new AddedSubtitles(
                 services.GetRequiredService<SqliteDatabase>(),
                 Path.Combine(paths.Root, "subtitles"),
@@ -307,7 +317,9 @@ internal sealed class AppServices : IDisposable
                     frameImage: id => images.Frame(items.Find(id)?.FrameFile ?? $"{id}.jpg"),
                     states: services.GetRequiredService<MediaServerStates>(), clock: services.GetRequiredService<IClock>());
             })
-            .AddSingleton<ScanIndicatorViewModel>()
+            .AddSingleton(services => new ScanIndicatorViewModel(services.GetRequiredService<ILibraryService>(),
+                services.GetRequiredService<IUiDispatcher>(), services.GetRequiredService<ITimerFactory>(), "下次同步时再试"))
+            .AddTransient<SearchViewModel>()
             .AddSingleton<ServerNoticeViewModel>()
             .AddSingleton<Shell.SyncCoordinator>()
             .BuildServiceProvider();

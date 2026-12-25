@@ -127,7 +127,10 @@ internal sealed class TrackMenu
         {
             var anchorPos = new int[2];
             anchor.GetLocationInWindow(anchorPos);
-            var x = Math.Clamp(anchorPos[0], root.PaddingLeft, Math.Max(root.PaddingLeft, maxWidth - width - root.PaddingRight));
+            var edge = Dp(12);
+            var minX = Math.Max(root.PaddingLeft, edge);
+            var maxX = Math.Max(minX, maxWidth - width - Math.Max(root.PaddingRight, edge));
+            var x = Math.Clamp(anchorPos[0], minX, maxX);
             var y = above ? anchorPos[1] - height - Dp(6) : anchorPos[1] + anchor.Height + Dp(6);
             y = Math.Clamp(y, root.PaddingTop, Math.Max(root.PaddingTop, maxHeight - height - root.PaddingBottom));
             window.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, x, y);

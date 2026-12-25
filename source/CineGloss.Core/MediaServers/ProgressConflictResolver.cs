@@ -9,9 +9,12 @@ public static class ProgressConflictResolver
 {
     public static readonly TimeSpan OwnPushWindow = TimeSpan.FromMinutes(1);
 
-    public static RemoteDecision Resolve(WatchRecord? local, DateTimeOffset? pushedUtc, ServerUserData remote)
+    public static RemoteDecision Resolve(WatchRecord? local, DateTimeOffset? pushedUtc, DateTimeOffset? deletedUtc,
+        ServerUserData remote)
     {
         if (remote.LastPlayedDate is not { } remoteUtc)
+            return RemoteDecision.KeepLocal;
+        if (deletedUtc is { } deleted && remoteUtc - deleted <= OwnPushWindow)
             return RemoteDecision.KeepLocal;
         if (local is not null && remoteUtc <= local.LastWatchedUtc)
             return RemoteDecision.KeepLocal;

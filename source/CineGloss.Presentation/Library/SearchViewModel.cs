@@ -43,6 +43,9 @@ public sealed class SearchViewModel(ILibraryRepository library, LibraryImages im
         private set => SetProperty(ref statusText, value);
     }
 
+    /// <summary>Searches again with the same words, after the library changed.</summary>
+    public void Refresh() => RunSearch();
+
     private void RunSearch()
     {
         var trimmed = query.Trim();

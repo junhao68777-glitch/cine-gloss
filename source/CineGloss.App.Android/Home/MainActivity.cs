@@ -258,6 +258,22 @@ public sealed class MainActivity : Activity
             foreach (var status in states.All)
                 states.Set(status with { State = ServerState.Offline });
         }
+        if (intent?.GetStringExtra("cg_server") is { Length: > 0 } serverAction)
+        {
+            var repo = MainApplication.Services.Get<IMediaServerRepository>();
+            var states = MainApplication.Services.Get<MediaServerStates>();
+            foreach (var status in states.All)
+            {
+                if (repo.Find(status.Id) is not { } info ||
+                    !Uri.TryCreate(info.Address, UriKind.Absolute, out var uri) ||
+                    !string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (string.Equals(serverAction, "expire", StringComparison.OrdinalIgnoreCase))
+                    states.Set(status with { State = ServerState.Expired });
+                else if (string.Equals(serverAction, "restore", StringComparison.OrdinalIgnoreCase))
+                    states.Set(status with { State = ServerState.Online });
+            }
+        }
         if (intent?.GetStringExtra("cg_crash") is { } crash)
         {
             if (crash == "native")
@@ -320,6 +336,11 @@ public sealed class MainActivity : Activity
             case "settings-about":
                 host.Navigate(new PageRequest(PageKey.Settings));
                 host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection, "about"));
+                break;
+            case "settings-cache":
+                host.Navigate(new PageRequest(PageKey.Settings));
+                host.ReplacePage(new Pages.Settings.SettingsPage(this, MainApplication.Services, IsTablet, host.OpenConnection,
+                    "cache", showToast: host.ShowToast));
                 break;
             case "detail-parity":
                 if (WatchHistorySeed.Show(MainApplication.Services.Get<ILibraryRepository>()) is { } show)

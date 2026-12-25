@@ -38,6 +38,18 @@ public sealed class RecentViewModelTests
         Assert.True(vm.IsEmpty);
     }
 
+    [Theory]
+    [InlineData(false, "所有观看记录和播放位置都会被删除，翻译缓存不受影响")]
+    [InlineData(true, "所有观看记录和播放位置都会被删除，翻译缓存不受影响。只删除这台设备上的记录，服务器上的进度不变。")]
+    public void Clear_text_mentions_the_server_only_when_connected(bool connected, string expected)
+    {
+        var states = new MediaServerStates();
+        if (connected)
+            states.Set(new(1, "test", "Jellyfin", ServerKind.Jellyfin, ServerState.Offline));
+        var vm = new RecentViewModel(new MemoryHistory(), new TestMediaAvailability(_ => true), TimeZoneInfo.Utc, states: states);
+        Assert.Equal(expected, vm.ClearText("这台设备"));
+    }
+
     [Fact]
     public void Translation_text_per_status()
     {
@@ -93,8 +105,8 @@ public sealed class RecentViewModelTests
         public IReadOnlyList<WatchHistoryEntry> List() => [row];
         public WatchRecord? Find(string mediaId) => row.Record;
         public void Save(WatchRecord record) => throw new NotSupportedException();
-        public void Delete(string mediaId) => throw new NotSupportedException();
-        public void Clear() => throw new NotSupportedException();
+        public void Delete(string mediaId, DateTimeOffset deletedUtc) => throw new NotSupportedException();
+        public void Clear(DateTimeOffset deletedUtc) => throw new NotSupportedException();
     }
 
     private static string Add(MemoryHistory store, string name)

@@ -62,6 +62,8 @@ public static class Dimens
     public const float IconSize = 24;
     public const float SettingsRowHeight = 56;
     public const float InputHeight = 52;
+    public const float CastAvatarSize = 64;
+    public const float CastCardWidth = 80;
     public const float EpisodeThumbnailWidth = 136;
     public const float EpisodeCardWidth = 320;
     public const float SearchPanelWidth = 640;

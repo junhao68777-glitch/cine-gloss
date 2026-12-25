@@ -8,6 +8,7 @@ using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 
 namespace CineGloss.App.Android.Pages.Detail;
 
@@ -21,6 +22,8 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     private readonly LinearLayout content;
     private DotLabel? statusPill;
     private readonly List<(string MediaId, View Card)> episodeBindings = [];
+    private readonly ScrollTracker tracker = new();
+    private int? restoredSeason;
     private CancellationTokenSource? imageRequests;
     private int width;
     private int safeTop;
@@ -39,6 +42,15 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         FillViewport = true;
         VerticalScrollBarEnabled = false;
         AddView(content);
+        tracker.Attach(this);
+    }
+
+    public PageState Capture() => new() { Position = tracker.Position, Season = model.SelectedSeason };
+
+    public void Restore(PageState state)
+    {
+        tracker.Position = state.Position;
+        restoredSeason = state.Season;
     }
 
     private bool Landscape => Resources?.Configuration?.Orientation == global::Android.Content.Res.Orientation.Landscape;
@@ -60,16 +72,23 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
     public void Reload()
     {
         model.Reload();
+        if (restoredSeason is { } season)
+        {
+            model.SelectSeason(season);
+            restoredSeason = null;
+        }
         Render();
     }
 
     public void RefreshStatus()
     {
         var oldEpisodes = model.Episodes.Select(e => e.MediaId).ToArray();
+        var oldFiles = model.Files.Select(file => file.MediaId).ToArray();
         var oldPrimary = model.Primary?.MediaId;
         model.Reload();
 
         if (!oldEpisodes.SequenceEqual(model.Episodes.Select(e => e.MediaId)) ||
+            !oldFiles.SequenceEqual(model.Files.Select(file => file.MediaId)) ||
             !string.Equals(oldPrimary, model.Primary?.MediaId, StringComparison.Ordinal))
         {
             Render();
@@ -85,7 +104,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
             statusPill.Alpha = canOpen ? 1f : 0.45f;
         }
 
-        var map = model.Episodes.ToDictionary(e => e.MediaId, StringComparer.Ordinal);
+        var map = model.Episodes.Concat(model.Files).ToDictionary(e => e.MediaId, StringComparer.Ordinal);
         foreach (var (id, view) in episodeBindings)
         {
             if (!map.TryGetValue(id, out var ep))
@@ -118,7 +137,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         episodeBindings.Clear();
         statusPill = null;
         imageRequests = new CancellationTokenSource();
-        var scrollPosition = ScrollY;
+        tracker.Clear();
         content.RemoveAllViews();
         AddBackdrop();
 
@@ -129,17 +148,15 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
             TopMargin = -Dp(tablet ? Dimens.TabletDetailOverlap : Dimens.PhoneDetailOverlap)
         });
         AddTitle(body);
+        AddMovieFiles(body);
         if (model.Kind == MediaKind.Tv && model.Exists)
             AddEpisodes(body);
+        AddCast(body);
+        AddFacts(body);
         AddSources(body);
-        if (model.UsesTmdb && string.IsNullOrWhiteSpace(model.ServerMetadataNote))
-        {
-            AddSpaced(body, ControlHelpers.Text(Context!,
-                "片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）",
-                TextRole.FaintCaption), Dimens.Space16);
-        }
-        if (scrollPosition > 0)
-            Post(() => ScrollTo(0, scrollPosition));
+        AddFileCells(body);
+        AddMetadataCredit(body);
+        tracker.Restore();
     }
 
     private void AddBackdrop()
@@ -160,6 +177,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         var copy = new LinearLayout(context) { Orientation = Orientation.Vertical };
         body.AddView(copy, new LinearLayout.LayoutParams(tablet ? Math.Min(BodyWidth, Dp(Dimens.TabletDetailCopyWidth))
             : LayoutParams.MatchParent, LayoutParams.WrapContent));
+        tracker.Add("title", copy);
         copy.AddView(ControlHelpers.Text(context, model.Exists ? model.Title : "影片已从媒体库移除", TextRole.DetailTitle, tablet));
         if (!model.Exists)
             return;
@@ -241,10 +259,25 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         }
 
         AddSpaced(body, heading, Dimens.Space28, Dimens.Space12);
+        tracker.Add("episodes", heading);
+        AddVideos(body, model.Episodes);
+    }
+
+    private void AddMovieFiles(LinearLayout body)
+    {
+        if (model.Files.Count == 0)
+            return;
+        AddHeading(body, "files", "视频文件");
+        AddVideos(body, model.Files);
+    }
+
+    private void AddVideos(LinearLayout body, IReadOnlyList<WideCardItem> videos)
+    {
+        var context = Context!;
         if (tablet)
-            AddEpisodeCards(body);
+            AddVideoCards(body, videos);
         else
-            foreach (var episode in model.Episodes)
+            foreach (var episode in videos)
             {
                 var row = new EpisodeRow(context);
                 var thumbnail = Dp(Dimens.EpisodeThumbnailWidth);
@@ -252,6 +285,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 row.SetOffline(episode.IsOffline);
                 AttachEpisodeAction(row, episode);
                 episodeBindings.Add((episode.MediaId, row));
+                tracker.Add($"episode:{episode.MediaId}", row);
                 body.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
                 row.SetContent(null, episode.Title, episode.Detail, episode.Overview, (float)episode.Progress);
                 _ = images.BindAsync(episode.ImagePath, thumbnail, (int)MathF.Round(thumbnail / Dimens.WideCardRatio),
@@ -260,14 +294,14 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
             }
     }
 
-    private void AddEpisodeCards(LinearLayout body)
+    private void AddVideoCards(LinearLayout body, IReadOnlyList<WideCardItem> videos)
     {
         var context = Context!;
         var columns = Landscape ? 3 : 2;
         var gap = Dp(Dimens.Space18);
         var cardWidth = Math.Max(1, (BodyWidth - (columns - 1) * gap) / columns);
         var thumbnail = (int)MathF.Round(cardWidth / Dimens.WideCardRatio);
-        var rows = model.Episodes.Chunk(columns).ToArray();
+        var rows = videos.Chunk(columns).ToArray();
         for (var index = 0; index < rows.Length; index++)
         {
             var row = new LinearLayout(context);
@@ -280,6 +314,7 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
                 card.SetBadge(episode.Status);
                 AttachEpisodeAction(card, episode);
                 episodeBindings.Add((episode.MediaId, card));
+                tracker.Add($"episode:{episode.MediaId}", card);
                 row.AddView(card, new LinearLayout.LayoutParams(cardWidth, LayoutParams.WrapContent)
                 {
                     LeftMargin = row.ChildCount == 0 ? 0 : gap
@@ -297,12 +332,89 @@ internal sealed class TitleDetailPage : ScrollView, IBrowserPage
         row.Click += (_, _) => play(episode.Path, false);
     }
 
+    private void AddCast(LinearLayout body)
+    {
+        if (model.Cast.Count == 0)
+            return;
+        var context = Context!;
+        AddHeading(body, "cast", "演员");
+        var strip = new LinearLayout(context);
+        var width = Dp(Dimens.CastCardWidth);
+        var avatar = Dp(Dimens.CastAvatarSize);
+        foreach (var cast in model.Cast)
+        {
+            var card = new CastCard(context, cast);
+            strip.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
+            {
+                LeftMargin = strip.ChildCount == 0 ? 0 : Dp(Dimens.Space14)
+            });
+            _ = images.BindAsync(cast.PhotoPath, avatar, avatar, card.SetPhoto, imageRequests!.Token);
+        }
+        // The strip scrolls to the screen edges while its first card stays on the page margin.
+        var scroll = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false };
+        scroll.SetClipToPadding(false);
+        scroll.SetPadding(PageMargin, 0, PageMargin, 0);
+        scroll.AddView(strip);
+        body.SetClipToPadding(false);
+        body.AddView(scroll, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+        {
+            LeftMargin = -PageMargin,
+            RightMargin = -PageMargin
+        });
+    }
+
+    private void AddFacts(LinearLayout body)
+    {
+        if (model.Kind != MediaKind.Movie || model.Facts.Count == 0)
+            return;
+        AddHeading(body, "facts", "资料");
+        AddSpaced(body, new FactGrid(Context!, model.Facts, tablet ? 4 : 2), 0);
+    }
+
+    private void AddFileCells(LinearLayout body)
+    {
+        if (model.FileCells.Count == 0)
+            return;
+        var context = Context!;
+        AddHeading(body, "file-cells", "文件");
+        var gap = Dp(Dimens.Space10);
+        if (!tablet)
+        {
+            foreach (var cell in model.FileCells)
+                AddSpaced(body, new FileCell(context, cell), 0, Dimens.Space10);
+            return;
+        }
+        var row = new LinearLayout(context);
+        foreach (var cell in model.FileCells)
+            row.AddView(new FileCell(context, cell), new LinearLayout.LayoutParams(0, LayoutParams.MatchParent, 1f)
+            {
+                LeftMargin = row.ChildCount == 0 ? 0 : gap
+            });
+        AddSpaced(body, row, 0);
+    }
+
+    private void AddMetadataCredit(LinearLayout body)
+    {
+        var credit = model.MetadataServerName is { } server ? $"片名、简介、演员和图片来自服务器‘{server}’"
+            : model.UsesTmdb ? "片名、简介、演员和图片来自 TMDB（本产品使用 TMDB API，但未获 TMDB 认可或认证）"
+            : null;
+        if (credit is not null)
+            AddSpaced(body, ControlHelpers.Text(Context!, credit, TextRole.FaintCaption), Dimens.Space16);
+    }
+
+    private void AddHeading(LinearLayout body, string key, string title)
+    {
+        var heading = ControlHelpers.Text(Context!, title, TextRole.SectionTitle);
+        AddSpaced(body, heading, Dimens.Space28, Dimens.Space12);
+        tracker.Add(key, heading);
+    }
+
     private void AddSources(LinearLayout body)
     {
         if (model.Sources.Count == 0)
             return;
         var context = Context!;
-        AddSpaced(body, ControlHelpers.Text(context, "来源", TextRole.SectionTitle), Dimens.Space28, Dimens.Space12);
+        AddHeading(body, "sources", "来源");
         var gap = Dp(Dimens.Space10);
         var columns = tablet ? 2 : 1;
         var cardWidth = (BodyWidth - (columns - 1) * gap) / columns;

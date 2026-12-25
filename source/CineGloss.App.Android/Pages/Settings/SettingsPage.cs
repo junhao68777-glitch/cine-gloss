@@ -6,9 +6,12 @@ using CineGloss.App.Android.Pages.Connect;
 using CineGloss.App.Android.Ui.Controls;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Abstractions;
+using CineGloss.Core.Translation.Queue;
 using CineGloss.Infrastructure.Storage;
+using CineGloss.Presentation.Library;
 using CineGloss.Presentation.MediaServers;
 using CineGloss.Presentation.Settings;
+using CineGloss.Presentation.Threading;
 
 namespace CineGloss.App.Android.Pages.Settings;
 
@@ -24,6 +27,7 @@ internal sealed class SettingsPage : FrameLayout
     private string? group;
     private bool tablet;
     private Ui.Controls.Dialog? dialog;
+    private bool dialogBusy;
     private AiSettingsSection? aiSection;
     private MediaSettingsSection? mediaSection;
 
@@ -60,7 +64,8 @@ internal sealed class SettingsPage : FrameLayout
     {
         if (dialog is not null)
         {
-            DismissDialog();
+            if (!dialogBusy)
+                DismissDialog();
             return true;
         }
         if (aiSection?.HandleBack() == true)
@@ -105,6 +110,7 @@ internal sealed class SettingsPage : FrameLayout
             AddGroup(groups, "dict", "查词", "考研和六级标记、自动暂停", Resource.Drawable.ic_book);
             AddGroup(groups, "ai", "AI 翻译", "接口和模型、只在 Wi-Fi 下翻译", Resource.Drawable.ic_spark);
             AddGroup(groups, "media", "媒体库", "文件夹和媒体服务器", Resource.Drawable.ic_folder);
+            AddGroup(groups, "cache", "缓存", "翻译过的视频，删除译文", Resource.Drawable.ic_db);
             AddGroup(groups, "about", "关于", "版本、开源许可、分享日志", Resource.Drawable.ic_info);
             left.AddView(groups, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
             {
@@ -128,6 +134,7 @@ internal sealed class SettingsPage : FrameLayout
             "dict" => "查词",
             "ai" => "AI 翻译",
             "media" => "媒体库",
+            "cache" => "缓存",
             _ => "关于"
         };
         var right = NewColumn(Dimens.PhonePageMargin);
@@ -179,6 +186,9 @@ internal sealed class SettingsPage : FrameLayout
                 "dict" => new LookupSettingsSection(context, services.Get<ISettingsStore>()),
                 "ai" => aiSection!,
                 "media" => mediaSection!,
+                "cache" => new CacheSection(context, services.Get<CacheSettingsViewModel>(),
+                    services.Get<TranslationStatusCache>(), services.Get<TranslationQueue>(),
+                    services.Get<IUiDispatcher>(), services.Get<ITimerFactory>(), ShowDeleteCache),
                 _ => new AboutSection(context, services.Get<AboutViewModel>(), services.Get<AppDataPaths>().LogsDirectory)
             },
             new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent) { LeftMargin = headerInset });
@@ -268,6 +278,73 @@ internal sealed class SettingsPage : FrameLayout
         };
         dialog.AddAction(cancel);
         dialog.AddAction(remove);
+        AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        BackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowDeleteCache(CacheSection section, CacheDeletePrompt prompt)
+    {
+        if (dialog is not null)
+            return;
+        var context = Context!;
+        dialog = new Ui.Controls.Dialog(context);
+        dialog.SetContent("删除翻译缓存？", prompt.Paragraphs[0]);
+        var body = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        foreach (var paragraph in prompt.Paragraphs.Skip(1))
+        {
+            var text = ControlHelpers.Text(context, paragraph, TextRole.Body);
+            text.SetTextColor(Palette.SecondaryText);
+            body.AddView(text, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dimens.Dp(context, Dimens.Space10)
+            });
+        }
+        Toggle? glossary = null;
+        if (prompt.GlossaryCheckboxText is { } label)
+        {
+            var row = new LinearLayout(context) { Clickable = true, Focusable = true };
+            row.SetGravity(GravityFlags.CenterVertical);
+            row.SetMinimumHeight(Dimens.Dp(context, Dimens.Space48));
+            row.AddView(ControlHelpers.Text(context, label, TextRole.Body),
+                new LinearLayout.LayoutParams(0, LayoutParams.WrapContent, 1f));
+            var toggle = glossary = new Toggle(context) { ContentDescription = label };
+            row.AddView(toggle, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
+            {
+                LeftMargin = Dimens.Dp(context, Dimens.Space14)
+            });
+            row.Click += (_, _) => toggle.SetChecked(!toggle.IsChecked);
+            body.AddView(row, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent)
+            {
+                TopMargin = Dimens.Dp(context, Dimens.Space12)
+            });
+        }
+        dialog.SetBody(body);
+
+        var cancel = new PillButton(context) { Label = "取消", Tone = ButtonTone.Secondary };
+        cancel.Click += (_, _) => DismissDialog();
+        var delete = new PillButton(context) { Label = "删除", Tone = ButtonTone.Danger };
+        delete.Click += async (_, _) =>
+        {
+            if (dialogBusy)
+                return;
+            dialogBusy = true;
+            delete.SetLoading(true);
+            cancel.SetButtonEnabled(false);
+            string? error = "删除缓存失败，请稍后再试。";
+            try
+            {
+                error = await section.DeleteAsync(prompt, glossary?.IsChecked == true);
+            }
+            catch (Exception exception)
+            {
+                services.Get<IAppLog>().Write("cache", $"cache delete failed {exception.GetType().Name}");
+            }
+            dialogBusy = false;
+            DismissDialog();
+            showToast?.Invoke(error ?? "已删除");
+        };
+        dialog.AddAction(cancel);
+        dialog.AddAction(delete);
         AddView(dialog, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         BackStateChanged?.Invoke(this, EventArgs.Empty);
     }

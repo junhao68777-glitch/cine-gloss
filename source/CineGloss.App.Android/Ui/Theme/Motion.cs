@@ -15,6 +15,9 @@ public static class Motion
 
     private static readonly PathInterpolator Ease = new(0.2f, 0f, 0.2f, 1f);
 
+    /// <summary>False while the system has animations switched off; read at each use.</summary>
+    public static bool Enabled => global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
+
     public static void AttachPressScale(View view)
     {
         view.SetOnTouchListener(new PressScaleListener());

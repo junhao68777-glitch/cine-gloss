@@ -2,6 +2,7 @@ using System.Globalization;
 using Android.Runtime;
 using AndroidX.Media3.Common;
 using AndroidX.Media3.ExoPlayer;
+using CineGloss.Core.Library;
 using CineGloss.Core.Playback;
 
 namespace CineGloss.App.Android.Playback;
@@ -36,8 +37,11 @@ internal static class Media3Tracks
                 if (group.GetTrackFormat(trackIndex) is not { } format)
                     continue;
 
+                var codec = kind == MediaTrackKind.Audio
+                    ? ContainerTracks.AudioCodecName(format.SampleMimeType)
+                    : format.SampleMimeType;
                 result.Add(new MediaTrack(FormattableString.Invariant($"{groupIndex}:{trackIndex}"),
-                    kind.Value, format.Label, format.Language, format.SampleMimeType, format.Codecs,
+                    kind.Value, format.Label, format.Language, codec, format.Codecs,
                     format.ChannelCount > 0 ? format.ChannelCount : null,
                     (format.SelectionFlags & C.SelectionFlagDefault) != 0,
                     (format.SelectionFlags & C.SelectionFlagForced) != 0, false, group.IsTrackSelected(trackIndex))

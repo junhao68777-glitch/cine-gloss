@@ -143,7 +143,22 @@ $shots = @(
     @('tablet-connect-1', 'scene=connect&dev=tablet&step=1&land=true', $th, $tw),
     @('tablet-trace', 'scene=trace&dev=tablet', $tw, $th),
     @('tablet-trace-land', 'scene=trace&dev=tablet&land=true&ttab=raw', $th, $tw),
-    @('tablet-set-lib', 'scene=set&dev=tablet&sgroup=lib&land=true', $th, $tw)
+    @('tablet-set-lib', 'scene=set&dev=tablet&sgroup=lib&land=true', $th, $tw),
+    @('phone-home-scan', 'scene=home&dev=phone&scan=true', $pw, $ph),
+    @('phone-search-empty', 'scene=search&dev=phone&q=zzz', $pw, $ph),
+    @('phone-recent-clear', 'scene=recent&dev=phone&dlg=clear', $pw, $ph),
+    @('phone-detail-movie-files', 'scene=detail&dev=phone&kind=movie&mf=true', $pw, $ph),
+    @('phone-detail-movie-full', 'scene=detail&dev=phone&kind=movie', $pw, 1700),
+    @('phone-detail-tv-full', 'scene=detail&dev=phone&kind=tv', $pw, 2200),
+    @('phone-set-cache', 'scene=set&dev=phone&sgroup=cache', $pw, $ph),
+    @('phone-set-cache-empty', 'scene=set&dev=phone&sgroup=cache&cst=empty', $pw, $ph),
+    @('phone-set-cache-delete', 'scene=set&dev=phone&sgroup=cache&dlg=delcache&crow=3', $pw, $ph),
+    @('phone-set-cache-delete-run', 'scene=set&dev=phone&sgroup=cache&dlg=delcache&crow=0', $pw, $ph),
+    @('tablet-home-scan', 'scene=home&dev=tablet&land=true&scan=true', $th, $tw),
+    @('tablet-search', 'scene=search&dev=tablet&q=lamp&land=true', $th, $tw),
+    @('tablet-recent-clear', 'scene=recent&dev=tablet&dlg=clear', $tw, $th),
+    @('tablet-detail-movie-files', 'scene=detail&dev=tablet&kind=movie&mf=true', $tw, 1700),
+    @('tablet-set-cache', 'scene=set&dev=tablet&sgroup=cache&land=true', $th, $tw)
 )
 $url = [Uri]::new($page).AbsoluteUri
 foreach ($s in $shots) {

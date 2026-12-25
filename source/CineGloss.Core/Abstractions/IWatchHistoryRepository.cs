@@ -13,6 +13,7 @@ public interface IWatchHistoryRepository
     void Save(WatchRecord record);
     WatchRecord? Find(string mediaId);
     IReadOnlyList<WatchHistoryEntry> List();
-    void Delete(string mediaId);
-    void Clear();
+    /// <summary>Removes the record and its pending progress; server items remember <paramref name="deletedUtc"/>.</summary>
+    void Delete(string mediaId, DateTimeOffset deletedUtc);
+    void Clear(DateTimeOffset deletedUtc);
 }

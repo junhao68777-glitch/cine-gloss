@@ -242,6 +242,7 @@ public sealed class ConnectServerViewModelTests
         public string? GetTitleImageSignature(long titleId) => throw new NotSupportedException();
         public void ApplyRemoteProgress(string mediaId, WatchRecord record) => throw new NotSupportedException();
         public DateTimeOffset? GetPushedUtc(string mediaId) => throw new NotSupportedException();
+        public DateTimeOffset? GetHistoryDeletedUtc(string mediaId) => throw new NotSupportedException();
         public void MarkPushed(string mediaId, DateTimeOffset utc) => throw new NotSupportedException();
         public void SavePending(PendingProgress pending) => throw new NotSupportedException();
         public IReadOnlyList<PendingProgress> ListPending(long serverRowId) => throw new NotSupportedException();

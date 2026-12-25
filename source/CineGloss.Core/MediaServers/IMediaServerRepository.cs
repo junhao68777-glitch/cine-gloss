@@ -17,6 +17,7 @@ public interface IMediaServerRepository
     string? GetTitleImageSignature(long titleId);
     void ApplyRemoteProgress(string mediaId, WatchRecord record);
     DateTimeOffset? GetPushedUtc(string mediaId);
+    DateTimeOffset? GetHistoryDeletedUtc(string mediaId);
     void MarkPushed(string mediaId, DateTimeOffset utc);
     void SavePending(PendingProgress pending);
     IReadOnlyList<PendingProgress> ListPending(long serverRowId);

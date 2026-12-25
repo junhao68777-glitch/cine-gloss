@@ -218,7 +218,7 @@ internal sealed class SubtitleList : FrameLayout
         if (currentIndex < 0 || currentIndex >= items.Count)
             return;
         var offset = Dp(72);
-        if (!animate)
+        if (!animate || !Motion.Enabled)
         {
             layoutManager.ScrollToPositionWithOffset(currentIndex, offset);
             return;

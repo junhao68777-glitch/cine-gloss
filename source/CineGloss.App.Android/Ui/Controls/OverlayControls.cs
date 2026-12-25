@@ -89,6 +89,27 @@ public sealed class Dialog : FrameLayout
         });
     }
 
+    /// <summary>Puts a view under the message; both scroll together so the buttons stay on screen.</summary>
+    public void SetBody(View body)
+    {
+        var context = Context!;
+        var top = ((LinearLayout.LayoutParams)message.LayoutParameters!).TopMargin;
+        var index = card.IndexOfChild(message);
+        card.RemoveView(message);
+        var column = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        column.AddView(message, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        column.AddView(body, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        var scroll = new ScrollView(context);
+        scroll.AddView(column);
+        card.AddView(scroll, index, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent, 1f)
+        {
+            TopMargin = top
+        });
+        var parameters = (FrameLayout.LayoutParams)card.LayoutParameters!;
+        parameters.TopMargin = parameters.BottomMargin = Dimens.Dp(context, Dimens.Space32);
+        card.LayoutParameters = parameters;
+    }
+
     private sealed class DialogAccessibilityDelegate : View.AccessibilityDelegate
     {
         public override void OnInitializeAccessibilityNodeInfo(View? host, AccessibilityNodeInfo? info)
@@ -249,6 +270,10 @@ public sealed class PopupMenu : LinearLayout
 
 public sealed class Toast : TextView
 {
+    private readonly Java.Lang.IRunnable hideAction;
+    private bool showing;
+    private string? pending;
+
     public Toast(Context context) : base(context)
     {
         TextStyles.Apply(this, TextRole.ButtonSmall);
@@ -258,14 +283,52 @@ public sealed class Toast : TextView
         Gravity = GravityFlags.Center;
         ContentDescription = "提示";
         Alpha = 0;
+        hideAction = new HideRunnable(this);
     }
 
     public void Show(string value)
     {
+        RemoveCallbacks(hideAction);
+        pending = null;
+        showing = true;
         Text = value;
         ContentDescription = value;
         Alpha = 1;
-        PostDelayed(() => Alpha = 0, 2500);
+        PostDelayed(hideAction, 2500);
+    }
+
+    public void ShowWhenIdle(string value)
+    {
+        if (!showing)
+        {
+            Show(value);
+            return;
+        }
+        pending = value;
+    }
+
+    private void OnHide()
+    {
+        if (pending is { } next)
+        {
+            Show(next);
+            return;
+        }
+        showing = false;
+        Alpha = 0;
+    }
+
+    protected override void OnDetachedFromWindow()
+    {
+        RemoveCallbacks(hideAction);
+        pending = null;
+        showing = false;
+        base.OnDetachedFromWindow();
+    }
+
+    private sealed class HideRunnable(Toast owner) : Java.Lang.Object, Java.Lang.IRunnable
+    {
+        public void Run() => owner.OnHide();
     }
 }
 
@@ -346,12 +409,14 @@ public sealed class SkeletonBlock : FrameLayout
     protected override void OnAttachedToWindow()
     {
         base.OnAttachedToWindow();
+        highlight.Visibility = Motion.Enabled ? ViewStates.Visible : ViewStates.Gone;
         AnimateHighlight();
     }
 
     private void AnimateHighlight()
     {
-        if (Width == 0 || Height == 0)
+        // With animations off a zero-length animation would restart itself without pause.
+        if (Width == 0 || Height == 0 || !Motion.Enabled)
             return;
         highlight.TranslationX = -highlight.Width;
         highlight.Animate()!

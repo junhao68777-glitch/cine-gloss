@@ -83,6 +83,14 @@ internal sealed class TranslateButton : FrameLayout
             StartBlink();
     }
 
+    // The animation setting may have changed while the app was away.
+    protected override void OnWindowVisibilityChanged(ViewStates visibility)
+    {
+        base.OnWindowVisibilityChanged(visibility);
+        if (visibility == ViewStates.Visible && currentDot == ControlDot.Running)
+            StartBlink();
+    }
+
     protected override void OnDetachedFromWindow()
     {
         StopBlink();
@@ -92,6 +100,8 @@ internal sealed class TranslateButton : FrameLayout
     private void StartBlink()
     {
         StopBlink();
+        if (!Motion.Enabled)
+            return;
         blink = ObjectAnimator.OfFloat(dot, "alpha", 1f, 0.35f);
         blink!.SetDuration(700);
         blink.RepeatCount = ValueAnimator.Infinite;

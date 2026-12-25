@@ -1,7 +1,7 @@
 # 开发路线图：安卓
 
-用途：安卓首发版里程碑 A0～A6 的任务和验收标准；需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.7（A4 按定稿的设计拆成 A4a、A4b 六个任务）。
+用途：安卓首发版里程碑 A4～A6 的任务和验收标准，以及全部里程碑的排序理由和页面样式的做法；A0～A3 见 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)，需求覆盖、风险与预案见 [roadmap-android-coverage.md](roadmap-android-coverage.md)，里程碑总表和开发流程见 [roadmap.md](roadmap.md)，需求见 [requirements-android.md](../requirements/requirements-android.md)，界面见 [product-design-android.md](../product-design/product-design-android.md) 和 [product-design-android-player.md](../product-design/product-design-android-player.md)，技术方案见 [architecture-android.md](../architecture/architecture-android.md)，不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-25，v1.8（A5 按定稿的设计改成五个任务；A0～A3 移到 roadmap-android-a0-a3.md）。
 
 ## 1. 任务
 
@@ -22,84 +22,7 @@
 1. **页面定稿**（A1 开始前完成）：补齐原型里还没有的页面：海报墙、详情页、搜索、最近观看、连接媒体服务器、“请求与回复”；每页补上加载、出错、空白和离线状态。颜色、字体沿用 [product-design-visual.md](../product-design/product-design-visual.md)。用 `scripts/android/Export-PrototypeShots.ps1` 按两台设备的 dp 尺寸导出参考图，由用户确认。
 2. **安卓控件**（A1 的第一个任务 a1/ui-kit）：把颜色、字号、间距、按钮、卡片、菜单、面板、对话框、释义卡写成一套控件，在真机上对照参考图调好。之后的任务只用这套控件拼页面，不自行写颜色和尺寸；缺控件时先加进这一套再用。
 
-### A0 骨架与技术定案
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a0/app-skeleton | 新建 `source/CineGloss.App.Android`，引用三个共享项目；依赖注入组装、主线程调度和计时器、数据目录、日志、空白首页（[architecture-android.md](../architecture/architecture-android.md) 第 2、3 节）。试做代码只作参考，不合并 | 两台设备能安装、启动；依赖方向测试覆盖新项目；没装 `android` 工作负载的电脑上，Windows 端照常构建和测试 |
-| a0/ci | CI 加一个单独的任务，构建安卓应用并保存调试安装包 | PR 上两端都是绿灯；安卓任务失败时 Windows 任务照常给出结果 |
-| a0/subtitle-read | 用 Media3 复现边播边读内封字幕，再用 libmpv 对照，查明闪退原因（第 6.1 节）；在无线网络下实测读完一集字幕的耗时 | Media3 播放时经 HTTP 完整读取字幕，每台连续 20 次不闪退；原因写进架构文档，查不出时写明复现条件和绕开的做法；记录两台设备的耗时，并决定是否优化共享的读取器 |
-| a0/audio-formats | 用 AC3、E-AC3、DTS、DTS-HD MA、TrueHD 样片测 Media3 能否出声，按第 4.2 节的表定下播放内核 | 每种格式在每台设备上都有“能出声 / 不能出声”的结果；第 4.2 节改写成结论 |
-| a0/hdr-ass | 用明亮的 HDR 片源和系统播放器对照观感；测 Media3 显示 ASS 的还原程度，定原样模式怎么做（SUB-04） | 用户确认 HDR 观感；ASS 样片的位置、颜色、字体与 Windows 版对照，结论写进第 6 节 |
-
-A0 收尾时，[architecture-android.md](../architecture/architecture-android.md) 第 10 节前两项不再待定。如果 Media3 行不通，先停下来和用户定后备方案，不进入 A1。
-
-### A1 连接服务器与播放
-
-A1 分两份计划依次执行：A1a 是前四个任务（控件、签名和崩溃记录、连接服务器、媒体库），做完由用户对照参考图确认控件和页面；A1b 是其余任务（播放），做完由用户在两台设备上确认手势手感。
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a1/ui-kit | 安卓控件：颜色、字号、间距集中定义，按钮、卡片、菜单、面板、对话框、释义卡等控件；中文用系统字体，只随包 Inter；一个只在调试版里有的样式页列出全部控件和状态 | 样式页在两台设备上的截图与定稿参考图一致，用户确认；页面代码里不出现写死的颜色和字号 |
-| a1/signing-logs | 发布密钥签名（本机和 CI）；托管异常写日志、下次启动读系统记录的原生崩溃和无响应；设置 → 关于 →“分享日志”（[architecture-android.md](../architecture/architecture-android.md) 第 7、8 节、UX-AND-45） | 本机和 CI 的 APK 签名指纹相同，密钥和口令不在仓库和构建日志里；人为制造托管异常和原生崩溃后，下次启动日志里各有一条记录；分享出的压缩包能打开，里面搜不到令牌、密码和服务器地址 |
-| a1/server-connect | 密钥存储；设置页框架（UX-AND-44）；连接媒体服务器的三步流程、服务器列表、选择媒体库、断开、登录失效（UX-AND-06、[product-design-sources.md](../product-design/product-design-sources.md) 第 1 节）；允许 HTTP 地址 | 连上一台 Jellyfin 和一台 Emby；凭证在设置文件、数据库、日志里都搜不到（TRN-02） |
-| a1/library-basic | 手机底部导航和平板顶部导航的骨架、返回规则；首页（大图和三行）、海报墙、详情页（剧照、按钮、简介、选季选集、来源）、最近观看列表；同步时机和下拉刷新；加载、首次同步失败、空白、离线和登录失效状态（UX-AND-01～UX-AND-05、UX-AND-41～UX-AND-43、UX-SRC-18～UX-SRC-25）。搜索按钮在 A5 之前不显示 | 能浏览服务器上的电影和按季分组的剧集；下拉和回到前台按规则同步；关掉服务器后有离线提示，不闪退 |
-| a1/playback-engine | 用 Media3 实现 `IPlaybackEngine`：认证头、跳转、倍速、音轨选择、断网重连（第 4.3 节、UX-SRC-22）；接入 FFmpeg 音频扩展并登记许可证，动态库按 16 KB 内存页对齐，AAR 按第 4.2 节发布和锁定 | 播放两台服务器上的 4K HDR 影片；自动选中英语音轨而不是配音；TrueHD 用实片、DTS 用样片能出声，掉帧不比 E-AC3 多，网络读不够快和解码跟不上分开记录；扩展通过 16 KB 对齐检查；PLY-04、PLY-05；记录服务器 4K 影片从点播放到出画面的时间（NFR-02 的 2 秒针对本机文件） |
-| a1/player-page | 全屏和画面比例；横屏控制栏、竖屏上半部分；横竖切换时不重建播放器（第 5 节、UX-AND-12～UX-AND-14） | AND-03 中连续切换 5 次的部分；21:9 和 4:3 片源不拉伸、不被系统栏遮挡 |
-| a1/pause-rules | 锁屏、切走、来电、耳机断开时暂停；播放时不熄屏；断点续播、观看历史、把进度写回服务器（UX-AND-36、PLY-10、PLY-11、UX-SRC-24） | AND-04；K70 连续解锁 5 次不闪黑、不重新加载 |
-| a1/screen-gestures | 显示和隐藏控制栏、双击中间、左右滑调进度、上下滑调亮度和音量、按住 2 倍速（UX-AND-23、UX-AND-25～UX-AND-29） | 手势判定规则有测试；用户在两台设备上确认手感，不和系统返回手势冲突 |
-| a1/mobile-data | 用移动数据播放前询问（UX-AND-11） | AND-07 的播放部分；在手机上用移动数据测（平板没有 SIM 卡），需要用户在场 |
-
-### A2 字幕与查词
-
-A2 分两份计划依次执行：A2a 看字幕（前五个任务），做完由用户在两台设备上确认字幕和列表的观感；A2b 查词（其余任务），做完由用户确认点词的准确度。
-
-A2a：
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a2/open-reconnect | 点播放后立即进入播放页并显示打开状态，返回可取消（UX-AND-46）；补测 A1 的断线重连（UX-SRC-22） | 服务器延迟响应时先看到“正在打开…”，超过 8 秒换提示，返回后不再播放；播放中停掉服务器再恢复，15 秒内恢复时从原位继续，超过时弹出对话框，“重试”后能继续 |
-| a2/subtitle-load | 打开视频后边播边读字幕，显示进度；自动选轨、音轨和字幕菜单、中文字幕轨只显示、字幕缓存；读取失败后重试和自动重读、没有可用字幕时的说明；核对 Media3 与读取器的时间起点；实测没有字幕索引的大文件（UX-AND-20、UX-AND-47～UX-AND-49、SUB-01、SUB-08，[architecture-android.md](../architecture/architecture-android.md) 第 6 节） | AND-09；同一视频第二次打开直接用缓存；读取中断网再恢复，不退出播放页就能读完；起始时间不为 0 的样片字幕与声音对得上；无索引文件的读取耗时和播放缓冲次数有记录 |
-| a2/subtitle-view | 横屏字幕叠层、三种显示模式并记住选择、控制栏出现时上移；设置的字幕组（字号、离底部的距离、竖屏画面字幕、句子条）（UX-AND-19、UX-AND-50、SUB-03） | SUB-03；显示模式和字号改动即时生效，重启后保留；字幕和控制栏不互相遮挡 |
-| a2/portrait-list | 竖屏字幕列表、自动滚动和“回到当前句”、竖屏画面上的字幕、句子条（UX-AND-15、UX-AND-16、UX-AND-30、SUB-10） | AND-03 全部；滚动列表后不被自动滚动拉走；点任意一句跳到该句 |
-| a2/cue-navigation | 上一句、下一句、双击左右两侧、单句循环；设置的播放组（双击两侧、滑动调亮度和音量、播到多少算看完）（UX-AND-24、PLY-06、PLY-07） | 跳转后位置等于该句开始时间；单句循环 20 次，每次都回到句首，不播出下一句的内容；没有索引的视频点跳转时给出提示，不回到开头（UX-AND-51） |
-
-A2b：
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a2/lexicon | 词典压缩随包、首次启动解压、版本变化时替换；CI 生成词典（第 7 节） | 断网首次启动后能查词；解压中途结束进程，再次启动能恢复；安装包增加不超过 25 MB |
-| a2/lookup | 点词判定、释义卡、自动暂停、考研和六级下划线、句间点词；设置的查词组（UX-AND-21、UX-AND-31～UX-AND-33、DIC-01～DIC-05） | AND-02；点词判定有测试；NFR-03；两句之间能查竖屏列表里高亮的句子；释义卡打开时锁屏，回来关闭卡片后不自动播放 |
-| a2/side-panel | 横屏右侧面板的字幕列表（UX-AND-17） | 打开面板时画面缩到左边，播放不中断；手机横屏的控制栏放得下 |
-| a2/ass-original | 修好 libass 接入，用 `OVERLAY_CANVAS` 和 OpenGL 两种方式重测样片；只做这一次 | 两台设备都和参考播放器一致时接入菜单和记忆（SUB-04）；否则移除试做的依赖，结论写进架构文档，首发不做原样模式 |
-
-译文相关的位置在 A2 先统一显示“未翻译”，译文、模糊遮挡和本句释义在 A3 接入。翻译按钮和“翻译”标签页到 A3 才显示。
-
-### A3 翻译
-
-写计划前先补原型，由用户确认：“翻译”页的模型和思考强度、四格数字、剧集背景、批次展开、失败和等待网络状态、“更多”菜单；设置“AI 翻译”组的全部项，包括输入 Key 和测试连接。
-
-A3 分两份计划依次执行：A3a 能翻译（前五个任务），做完由用户在设备上输入 Key、完整翻译一集并看一段，确认译文显示和“翻译”页；A3b 过程、后台和浏览页（其余任务），做完由用户检查通知和耗电。翻译规则已由共享代码的测试覆盖，安卓上只测接入和设备行为。技术方案见 [architecture-android-translation.md](../architecture/architecture-android-translation.md)。
-
-A3a：
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a3/background-spike | 把共享翻译队列接入安卓，用前台服务运行；假 AI 服务脚本，每批耗时可调（architecture-android-translation.md 第 1、2、6 节） | 两台设备亮屏翻译完成、不卡死且释放唤醒锁；模拟深度休眠或锁屏试验结论写进架构文档。接受部分系统（实测 K70 小米 `GreezeManager`）锁屏冻结造成的中断：不改省电策略、不做引导、不换后台方案，解锁后应用不崩溃，已完成译文保留并可继续且不重新请求 |
-| a3/network-wait | 断网暂停和恢复，两端一起改（TRN-25、[architecture-translation-network.md](../architecture/architecture-translation-network.md)、UX-TRN-21） | TRN-25 在两台设备和 Windows 上各走一遍；规则有测试；Windows 现有的翻译测试全部通过 |
-| a3/ai-settings | 设置“AI 翻译”组：接口、Key、模型、思考强度、上下文长度和最大输出、批次、测试连接、剧集背景联网搜索、只在 Wi-Fi 下翻译、请求记录大小 | TRN-01、TRN-20、TRN-21；Key 在设置文件、数据库、日志里都搜不到，也不进系统备份（TRN-02） |
-| a3/translation-display | 双语和只显示译文；模糊遮挡和按需显示；手动暂停时自动显示译文；字幕组里和译文有关的设置；释义卡里的本句释义（UX-AND-22、UX-AND-34、UX-AND-35、SUB-02、SUB-07、DIC-07、TRN-17） | 点模糊译文变清楚，换句后恢复；横屏和竖屏一致；锁屏引起的暂停不会显示译文 |
-| a3/translate-panel | 横屏和竖屏的“翻译”页：开始、停止、继续、重新翻译、字幕轨、参考译文、模型和思考强度、剧集背景和首次搜索确认、批次列表、后台任务（UX-AND-18、UX-TRN-01～UX-TRN-08、UX-TRN-10～UX-TRN-12） | TRN-08、TRN-10、TRN-13、TRN-14、TRN-16、TRN-18、TRN-23、TRN-24 |
-
-A3b：
-
-| 任务 | 内容 | 验收 |
-| --- | --- | --- |
-| a3/batch-detail | 批次展开后的步骤、耗时、失败记录和“重试此批”（UX-TRN-09） | TRN-09；假服务制造一批失败时能看出是哪一批和原因，重试后成功 |
-| a3/request-trace | “请求与回复”页（UX-AND-18、UX-TRN-14～UX-TRN-20） | TRN-22 中断网查看和搜不到 Key 的部分；手机、平板横竖屏和参考图一致 |
-| a3/export | 导出双语 srt 和 ass（UX-AND-55） | TRN-11；导出的文件能在电脑的播放器里正常显示 |
-| a3/notification | 通知和停止按钮、通知权限、结果通知、等待 Wi-Fi、从通知打开、系统时限、从最近任务划掉（UX-AND-37～UX-AND-39、UX-AND-53、UX-AND-54） | AND-05 全部；AND-07 的翻译部分；拒绝通知权限后照常翻译；模拟到达后台时限时不崩溃，译文保留 |
-| a3/browse-status | 海报、首页、详情页、最近观看的翻译状态和浏览页的任务标记（UX-AND-01、UX-AND-04、UX-TRN-13、UX-BRW-08） | 翻译中、部分翻译和已翻译的视频在四处状态一致；点任务标记里的任务按 UX-AND-53 打开 |
+A0～A3 的任务见 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)。
 
 ### A4 本机文件
 
@@ -118,12 +41,15 @@ A4 分两份计划依次执行：A4a 看本机视频（前四个任务），A4b 
 
 ### A5 浏览与设置补齐
 
+写计划前先补原型，由用户确认；再补测 A4 的未验证项，发现的问题先修。设计见 [A5 设计](../tasks/2026-12-25-a5-browse-settings/design.md)。五个任务写成一份计划，开一个 PR。
+
 | 任务 | 内容 | 验收 |
 | --- | --- | --- |
-| a5/home-detail | 详情页的其余部分：演员、资料、文件（UX-AND-05） | 手机和平板截图与产品设计一致 |
-| a5/search-recent | 搜索（UX-AND-40）、最近观看的删除和清空、扫描标记的浮层 | 按片名和文件名都能搜到；PLY-10 |
-| a5/tablet | 平板浏览页的横竖屏布局、顶部导航（UX-AND-02） | 平板 5 横竖切换时停留在原来的位置 |
-| a5/settings | 余下的设置项：通用、缓存管理、关于和许可证、减少动画（产品设计第 3 节、TRN-15） | 每一项改动后生效，重启后保留；删除一集的译文后，它的请求记录也不存在（TRN-22） |
+| a5/history-delete | 最近观看的删除和清空；服务器影片只在本机删除，两端共用（UX-AND-04、UX-BRW-09、[architecture-sources-sync.md](../architecture/architecture-sources-sync.md) 第 2.4 节） | PLY-10；删除后同步不再出现，服务器上的进度不变，在别处又看过后重新出现；断网看过再删除，联网后也不出现；Windows 旧数据库升级后记录不变 |
+| a5/search-sync | 搜索（UX-AND-40）、同步标记的浮层（UX-AND-01、UX-AND-41） | 按片名和本机文件名都能搜到，返回后结果还在；手机首页同时有同步和翻译任务时，按钮都完整可见 |
+| a5/detail | 详情页的视频文件、演员、资料、文件（UX-AND-05） | 手机和平板截图与原型一致；TMDB 资料、只在服务器上、有两个本地文件的影片各看一部 |
+| a5/position | 返回和旋转时保持位置（UX-AND-02、UX-AND-61） | 从详情页返回后，海报墙的排序和位置不变；平板 5 在首页、海报墙、详情页横竖切换后，原来的影片仍在屏幕内 |
+| a5/cache-motion | 缓存管理（TRN-15、UX-SET-04、UX-SET-05）、减少动画（UX-AND-62） | 删除一条字幕轨的译文后显示为未翻译，它的请求记录也不存在（TRN-22），同一视频的其他字幕轨不受影响；系统关闭动画后大图不轮换 |
 
 ### A6 发布
 

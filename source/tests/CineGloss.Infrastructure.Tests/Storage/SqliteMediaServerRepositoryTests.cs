@@ -179,6 +179,24 @@ public sealed class SqliteMediaServerRepositoryTests : IDisposable
         Assert.Equal(latest, Assert.Single(servers.ListPending(server.Id)));
     }
 
+    [Fact]
+    public void Pending_saved_after_deletion_is_ignored()
+    {
+        var server = AddServer();
+        var media = SyncAndFind(server);
+        history.Save(new(media.MediaId, Now, TimeSpan.Zero, null, false));
+        history.Delete(media.MediaId, Now);
+        var pending = new PendingProgress(media.MediaId, media.ItemId, media.MediaSourceId, TimeSpan.FromMinutes(1), false, Now);
+
+        servers.SavePending(pending with { RecordedUtc = Now.AddSeconds(-1) });
+        servers.SavePending(pending);
+        Assert.Empty(servers.ListPending(server.Id));
+
+        var later = pending with { RecordedUtc = Now.AddSeconds(1) };
+        servers.SavePending(later);
+        Assert.Equal(later, Assert.Single(servers.ListPending(server.Id)));
+    }
+
     private MediaServerInfo AddServer() => servers.Upsert(
         new(new(ServerKind.Jellyfin, "http://localhost:8096", "server", "Test NAS", "12.4"), "test", "test", "fake"), Now);
 

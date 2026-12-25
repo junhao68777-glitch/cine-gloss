@@ -58,6 +58,7 @@ public sealed class ContainerTracksTests
 
         Assert.NotNull(tech);
         Assert.Equal(expectedCodec, tech!.AudioCodec);
+        Assert.Equal(expectedCodec, ContainerTracks.AudioCodecName(mime));
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 # 架构：安卓
 
 用途：安卓版（S3）的技术路线、复用边界、播放内核、播放页生命周期、打包和测试方法；字幕与查词见 [architecture-android-subtitles.md](architecture-android-subtitles.md)，翻译与后台运行见 [architecture-android-translation.md](architecture-android-translation.md)，本机文件见 [architecture-android-local-files.md](architecture-android-local-files.md)，各模块共用的规则见 [architecture.md](architecture.md) 和各专题文档。不写需求理由（见 [requirements-android.md](../requirements/requirements-android.md)）和界面交互（见 [product-design-android.md](../product-design/product-design-android.md)、[product-design-android-player.md](../product-design/product-design-android-player.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24，v1.11（本机文件的读取方案定案，移到 architecture-android-local-files.md；v1.10 后台翻译定为前台服务，移到 architecture-android-translation.md；v1.9 补入播放页强制方向的判断）。
+更新：2026-12-25，v1.12（第 3 节补保持位置的做法；v1.11 本机文件的读取方案定案，移到 architecture-android-local-files.md；v1.10 后台翻译定为前台服务，移到 architecture-android-translation.md；v1.9 补入播放页强制方向的判断）。
 
 技术依据见[首次试做记录](../tasks/2026-12-14-android-spike/record.md)和 [A0 验证记录](../tasks/2026-12-16-a0-foundation/record.md)。
 
@@ -49,6 +49,7 @@ App.Android → Infrastructure → Core
 - `MainApplication` 创建 `AppServices`，组装设置、日志、SQLite、服务器仓储及客户端、主线程调度和计时器。`MainActivity` 用 `PageHost` 和共享的 `NavigationStack` 切换浏览页，配置变化时保留 Activity。服务器令牌由 `ISecretStore` 的 Android Keystore 实现加密保存，服务器连接地址保存在应用私有 SQLite 数据库。`PlayerActivity` 显示播放页，`Media3PlaybackEngine` 实现 `IPlaybackEngine`，`PlayerHost` 持有播放会话。
 - 数据放应用私有目录，内部结构沿用 [architecture.md](architecture.md) 第 4 节；每台设备各翻各的，不同步翻译缓存。
 - `SyncCoordinator` 在应用启动、回到前台且距上次同步完成超过 10 分钟、用户下拉刷新时调用 `ILibraryService.SyncServers`。同步已在运行时跳过触发，后台不安排新一轮同步。“上次同步完成”的时间只存在内存里，有可同步的服务器时冷启动会同步一次。A1 的媒体库来自服务器，本机文件夹扫描在 A4 接入，见 [architecture-android-local-files.md](architecture-android-local-files.md)。
+- 保持位置（UX-AND-61）：浏览页实现 `IBrowserPage.Capture()`，`PageHost` 在离开页面时把结果（最上面影片的键、序号和偏移，排序、选中的季、首页各横向列表、搜索文字和结果位置）存进共享的 `NavigationStack`，返回时随页面取回，从导航栏进入时清空。位置只跟随用户自己的滚动（`Ui/Controls/ScrollTracker`，海报墙单独记录），列表重建或旋转改变尺寸后在下一次绘制前放回；原影片不在时停在原序号处，超出末尾停最后一部。`ScrollAnchor` 和 `PageState` 在 `Presentation/Navigation/`，有单元测试。
 
 ## 4. 播放内核
 

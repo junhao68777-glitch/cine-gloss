@@ -1,3 +1,5 @@
+using CineGloss.Core.Library;
+using CineGloss.Core.MediaServers;
 using CineGloss.Core.Playback;
 using CineGloss.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -40,13 +42,66 @@ public sealed class SqliteWatchHistoryRepositoryTests : IDisposable
         var second = items.GetOrAdd(Identity("second"));
         history.Save(Record(first.Id, 1));
         history.Save(Record(second.Id, 2));
-        history.Delete(first.Id);
+        history.Delete(first.Id, DateTimeOffset.UnixEpoch);
         Assert.Null(history.Find(first.Id));
         Assert.Equal(second.Id, Assert.Single(history.List()).Item.Id);
-        history.Clear();
+        history.Clear(DateTimeOffset.UnixEpoch);
         Assert.Empty(history.List());
         Assert.Equal(first, items.Find(first.Id));
         Assert.Equal(second, items.Find(second.Id));
+    }
+
+    [Fact]
+    public void Delete_records_time_for_server_items_only()
+    {
+        var (items, history, servers, remote) = OpenWithServerMovies("remote", "never-watched");
+        var local = items.GetOrAdd(Identity("local")).Id;
+        history.Save(Record(local, 1));
+        history.Save(Record(remote[0], 2));
+        var deleted = DateTimeOffset.UnixEpoch.AddDays(1);
+
+        history.Delete(local, deleted);
+        history.Delete(remote[0], deleted);
+        history.Delete(remote[1], deleted);
+        history.Save(Record(remote[0], 3));
+        history.Delete(remote[0], deleted.AddHours(-1));
+
+        Assert.Null(servers.GetHistoryDeletedUtc(local));
+        Assert.Equal(deleted, servers.GetHistoryDeletedUtc(remote[0]));
+        Assert.Null(servers.GetHistoryDeletedUtc(remote[1]));
+        Assert.Empty(history.List());
+    }
+
+    [Fact]
+    public void Clear_removes_history_and_pending_together()
+    {
+        var (items, history, servers, remote) = OpenWithServerMovies("watched", "pending-only");
+        var local = items.GetOrAdd(Identity("local")).Id;
+        history.Save(Record(local, 1));
+        history.Save(Record(remote[0], 2));
+        servers.SavePending(new(remote[1], "pending-only", "source", TimeSpan.FromMinutes(1), false, DateTimeOffset.UnixEpoch));
+        var deleted = DateTimeOffset.UnixEpoch.AddDays(1);
+
+        history.Clear(deleted);
+
+        Assert.Empty(history.List());
+        Assert.Empty(servers.ListPending(1));
+        Assert.Equal(deleted, servers.GetHistoryDeletedUtc(remote[0]));
+        Assert.Equal(deleted, servers.GetHistoryDeletedUtc(remote[1]));
+        Assert.Null(servers.GetHistoryDeletedUtc(local));
+    }
+
+    private (SqliteMediaItemRepository, SqliteWatchHistoryRepository, SqliteMediaServerRepository, string[]) OpenWithServerMovies(params string[] ids)
+    {
+        var database = new SqliteDatabase(DatabaseFile);
+        var servers = new SqliteMediaServerRepository(database);
+        var server = servers.Upsert(new(new(ServerKind.Jellyfin, "http://nas.invalid", "s", "NAS", "12.4"), "u", "User", "fake"),
+            DateTimeOffset.UnixEpoch);
+        var movies = ids.Select(id => new ServerItem(id, ServerItemType.Movie, id)).ToArray();
+        servers.ApplySync(server.Id, new(movies.Select(m => new ServerTitleWrite(m, MediaKind.Movie)).ToArray(),
+            movies.Select(m => new ServerMediaWrite(m, null, "lib")).ToArray()), DateTimeOffset.UnixEpoch);
+        var mediaIds = ids.Select(id => servers.FindMedia(ServerItemPath.Format("s", id))!.MediaId).ToArray();
+        return (new(database), new(database), servers, mediaIds);
     }
 
     [Fact]

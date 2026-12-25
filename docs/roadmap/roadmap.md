@@ -1,7 +1,7 @@
 # 开发路线图
 
-用途：两端共用的入口：Windows 和安卓各有哪些里程碑，以及每个任务的开发流程。各里程碑的任务、验收、需求覆盖和风险见 [roadmap-windows.md](roadmap-windows.md)、[roadmap-android.md](roadmap-android.md)；不写需求理由（见 [requirements.md](../requirements/requirements.md)）、界面（见 [product-design/](../product-design/product-design.md)）和技术方案（见 [architecture/](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
-更新：2026-12-24（安卓的需求覆盖和风险移到 roadmap-android-coverage.md）。
+用途：两端共用的入口：Windows 和安卓各有哪些里程碑，以及每个任务的开发流程。各里程碑的任务、验收、需求覆盖和风险见 [roadmap-windows.md](roadmap-windows.md)、[roadmap-android.md](roadmap-android.md)（A0～A3 在 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)）；不写需求理由（见 [requirements.md](../requirements/requirements.md)）、界面（见 [product-design/](../product-design/product-design.md)）和技术方案（见 [architecture/](../architecture/architecture.md)），不记录进度（见 [status.md](../status.md)）。
+更新：2026-12-25（安卓 A0～A3 的任务移到 roadmap-android-a0-a3.md；A5 的内容按定稿的设计改写）。
 
 ## 1. 里程碑
 
@@ -24,7 +24,7 @@
 
 ### 1.2 安卓（A0～A6）
 
-任务和验收见 [roadmap-android.md](roadmap-android.md)，需求覆盖和风险见 [roadmap-android-coverage.md](roadmap-android-coverage.md)。
+任务和验收见 [roadmap-android-a0-a3.md](roadmap-android-a0-a3.md)（A0～A3）和 [roadmap-android.md](roadmap-android.md)（A4～A6），需求覆盖和风险见 [roadmap-android-coverage.md](roadmap-android-coverage.md)。
 
 | 里程碑 | 目标 | 做完后能做什么 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@
 | A2 字幕与查词 | 边播边读字幕、三种显示模式、竖屏字幕列表、逐句跳转、点词 | 看英文字幕、点单词查释义 |
 | A3 翻译 | AI 接口设置、译文显示和模糊遮挡、“翻译”页、后台翻译和通知 | 在手机上完整走完“播放 → 翻译 → 学习” |
 | A4 本机文件 | 文件夹授权和扫描、单独打开文件、添加字幕、截帧、TMDB 资料 | 没有网络时看手机里的视频 |
-| A5 浏览与设置补齐 | 首页、搜索、最近观看、平板布局、余下的设置 | 全部页面与产品设计一致 |
+| A5 浏览与设置补齐 | 搜索、删除观看记录、详情页其余部分、返回和旋转时保持位置、缓存管理 | 找片、清理记录和译文，全部页面与产品设计一致 |
 | A6 发布 | 签名、安装包、更新提示、逐条验收 | 发布安卓首发版 |
 
 ## 2. 开发流程

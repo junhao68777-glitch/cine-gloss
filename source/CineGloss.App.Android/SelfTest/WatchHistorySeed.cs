@@ -25,7 +25,7 @@ internal static class WatchHistorySeed
         var previous = File.Exists(marker) ? JsonSerializer.Deserialize<WatchRecord[]>(File.ReadAllText(marker)) ?? [] : [];
         foreach (var record in previous)
             if (history.Find(record.MediaId) == record)
-                history.Delete(record.MediaId);
+                history.Delete(record.MediaId, DateTimeOffset.UnixEpoch);
         if (File.Exists(marker))
             File.Delete(marker);
         if (clear)

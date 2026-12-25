@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Content;
 using Android.Views;
 using Android.Widget;
@@ -10,6 +11,7 @@ using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.Library;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Shell;
 
 namespace CineGloss.App.Android.Pages.Library;
@@ -33,14 +35,16 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private readonly SegmentedControl sortSegments;
     private readonly PillButton scanning;
     private readonly TranslationTasksBadge tasksBadge;
+    private readonly IconButton searchButton;
     private readonly PosterAdapter adapter;
     private readonly FrameLayout viewport;
     private View? empty;
+    private ScrollAnchor? position;
     private readonly CancellationTokenSource lifetime = new();
 
     public PosterWallPage(Context context, PosterWallViewModel model, MediaKind kind, MediaServerStates servers,
         BitmapLoader images, SyncCoordinator sync, Action connect, Action addFolder, Action<long> detail,
-        Action<MediaKind> selectKind, Action showProgress, Action showTasks)
+        Action<MediaKind> selectKind, Action showProgress, Action showTasks, Action search)
         : base(context)
     {
         this.model = model;
@@ -62,6 +66,9 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         scanning.Click += (_, _) => showProgress();
         tasksBadge = new TranslationTasksBadge(context);
         tasksBadge.Click += (_, _) => showTasks();
+        searchButton = new IconButton(context);
+        searchButton.SetIcon(Resource.Drawable.ic_search, "搜索");
+        searchButton.Click += (_, _) => search();
 
         tools = new LinearLayout(context);
         tools.SetGravity(GravityFlags.CenterVertical);
@@ -84,6 +91,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         grid.SetLayoutManager(new LinearLayoutManager(context));
         grid.SetClipToPadding(false);
         grid.SetAdapter(adapter);
+        grid.AddOnScrollListener(new ScrollRecorder(RecordPosition));
         viewport.AddView(grid, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         refresh = new SwipeRefreshLayout(context);
         refresh.AddView(viewport);
@@ -137,6 +145,12 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
                 {
                     LeftMargin = Dimens.Dp(context, Dimens.Space8)
                 });
+                var touch = Dimens.Dp(context, Dimens.IconButtonSize);
+                headingRow.AddView(searchButton, new LinearLayout.LayoutParams(touch, touch)
+                {
+                    // The icon button reaches closer to the screen edge than the page margin.
+                    RightMargin = -Dimens.Dp(context, Dimens.Space10)
+                });
                 tools.AddView(segments);
                 AddCount(tools);
                 tools.AddView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1));
@@ -153,8 +167,48 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         var columns = isTablet ? Math.Max(1, (available + minGap) / (desired + minGap)) : 3;
         var cardWidth = Math.Max(1, Math.Min(desired, available / columns));
         var gap = columns > 1 ? Math.Max(0, (available - cardWidth * columns) / (columns - 1)) : 0;
-        adapter.SetLayout(columns, cardWidth, gap, Dimens.Dp(context, isTablet ? Dimens.Space24 : Dimens.Space18));
+        if (adapter.SetLayout(columns, cardWidth, gap, Dimens.Dp(context, isTablet ? Dimens.Space24 : Dimens.Space18)))
+            ApplyPosition();
     }
+
+    public PageState Capture() => new() { Position = position, Sort = model.Sort };
+
+    public void Restore(PageState state)
+    {
+        position = state.Position;
+        if (state.Sort is not { } order)
+            return;
+        model.Sort = order;
+        sortSegments.SetOptions(SortLabels, (int)order);
+    }
+
+    // The anchor is the first card of the top row, so it survives a change of column count.
+    private void RecordPosition()
+    {
+        var rows = (LinearLayoutManager)grid.GetLayoutManager()!;
+        var row = rows.FindFirstVisibleItemPosition();
+        if (row < 0 || rows.FindViewByPosition(row) is not { } view)
+            return;
+        if (view.Top + view.Height / 2 <= 0 && rows.FindViewByPosition(row + 1) is { } below)
+            (row, view) = (row + 1, below);
+        var index = row * adapter.Columns;
+        position = index >= model.Items.Count || (row == 0 && view.Top >= 0) ? null
+            : new ScrollAnchor(Key(model.Items[index]), index, view.Top);
+    }
+
+    private void ApplyPosition()
+    {
+        if (position is not { } anchor)
+            return;
+        var index = ScrollAnchor.Find(model.Items.Select(Key).ToArray(), anchor);
+        if (index < 0)
+            return;
+        var half = BrowseViews.PosterHeight(adapter.CardWidth) / 2;
+        ((LinearLayoutManager)grid.GetLayoutManager()!).ScrollToPositionWithOffset(
+            index / adapter.Columns, Math.Max(-half, anchor.Offset));
+    }
+
+    private static string Key(PosterCardItem item) => item.TitleId.ToString(CultureInfo.InvariantCulture);
 
     private void AddCount(LinearLayout row) =>
         row.AddView(count, new LinearLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent)
@@ -162,7 +216,11 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             LeftMargin = Dimens.Dp(Context!, Dimens.Space8)
         });
 
-    public void SetScanning(bool active) => scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
+    public void SetScanning(bool active, bool iconOnly)
+    {
+        scanning.Visibility = active ? ViewStates.Visible : ViewStates.Gone;
+        scanning.SetIconOnly(iconOnly);
+    }
 
     public void SetTasks(TranslationTasksViewModel vm, bool show)
     {
@@ -174,6 +232,7 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
     private void ChangeSort(int index)
     {
         model.Sort = (PosterSort)index;
+        position = null;
         UpdateItems();
         if (grid!.GetAdapter()?.ItemCount > 0)
             grid.ScrollToPosition(0);
@@ -213,8 +272,19 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
             viewport.AddView(empty, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         }
         adapter.SetItems(model.Items);
+        ApplyPosition();
         if (!sync.Status.IsScanning)
             refresh.Refreshing = false;
+    }
+
+    // A layout pass reports a scroll of zero; only real movement is the user's.
+    private sealed class ScrollRecorder(Action record) : RecyclerView.OnScrollListener
+    {
+        public override void OnScrolled(RecyclerView recyclerView, int dx, int dy)
+        {
+            if (dy != 0)
+                record();
+        }
     }
 
     private sealed class ScrollCheck(RecyclerView recycler) : Java.Lang.Object, SwipeRefreshLayout.IOnChildScrollUpCallback
@@ -228,13 +298,17 @@ internal sealed class PosterWallPage : LinearLayout, IBrowserPage
         private (int Columns, int Width, int Gap, int RowGap) layout = (3, 1, 0, 0);
         public override int ItemCount => (items.Count + layout.Columns - 1) / layout.Columns;
 
-        public void SetLayout(int columns, int width, int gap, int rowGap)
+        public int Columns => layout.Columns;
+        public int CardWidth => layout.Width;
+
+        public bool SetLayout(int columns, int width, int gap, int rowGap)
         {
             var next = (columns, width, gap, rowGap);
             if (layout == next)
-                return;
+                return false;
             layout = next;
             NotifyDataSetChanged();
+            return true;
         }
 
         public void SetItems(IReadOnlyList<PosterCardItem> value)

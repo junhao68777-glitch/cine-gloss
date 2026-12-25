@@ -384,6 +384,25 @@ public sealed class TitleDetailViewModelTests
         Assert.NotEqual("服务器离线", source.Specification);
     }
 
+    [Fact]
+    public void Server_titles_name_the_rating_and_the_source_without_tmdb()
+    {
+        var repo = new FakeLibraryRepository();
+        var summary = new LibraryTitleSummary(1, MediaKind.Movie, "Sample", 2026, T0, 1, []) { Rating = 7.8 };
+        repo.AddTitle(new(summary, [new LibraryFileEntry("m1", "server://test/movie", null, null, T0) { ServerId = 42 }])
+        {
+            IsServerSource = true,
+            ServerName = "Test"
+        });
+        var vm = new TitleDetailViewModel(1, repo, new MemoryHistory(), new LibraryImages(@"E:\p", @"E:\f", _ => true),
+            _ => Untranslated, new TestMediaAvailability(_ => true), new MediaServerStates(), _ => true);
+
+        vm.Reload();
+
+        Assert.Equal("Test", vm.MetadataServerName);
+        Assert.Equal("评分", Assert.Single(vm.Facts).Label);
+    }
+
     private sealed class FixedAvailability(AvailabilityKind kind) : IMediaAvailability
     {
         public MediaAvailability Check(string path) => new(kind);

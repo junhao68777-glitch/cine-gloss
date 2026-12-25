@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Content;
 using Android.Views;
 using Android.Widget;
@@ -8,6 +9,7 @@ using CineGloss.App.Android.Ui.Images;
 using CineGloss.App.Android.Ui.Theme;
 using CineGloss.Core.MediaServers;
 using CineGloss.Presentation.Library;
+using CineGloss.Presentation.Navigation;
 using CineGloss.Presentation.Threading;
 using ITimer = CineGloss.Presentation.Threading.ITimer;
 
@@ -27,6 +29,8 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
     private readonly ScrollView scroll;
     private readonly LinearLayout column;
     private readonly ITimer heroTimer;
+    private readonly ScrollTracker tracker = new();
+    private readonly Dictionary<string, ScrollTracker> shelves = [];
     private CancellationTokenSource? imageRequests;
     private CancellationTokenSource? heroImageRequest;
     private FrameLayout? heroFrame;
@@ -65,6 +69,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         column = new LinearLayout(context) { Orientation = Orientation.Vertical };
         scroll.AddView(column);
         AddView(scroll);
+        tracker.Attach(scroll);
         SetColorSchemeColors(Palette.Accent.ToArgb());
         SetProgressBackgroundColorSchemeColor(Palette.PanelBackground.ToArgb());
         SetDistanceToTriggerSync(Dimens.Dp(context, Dimens.RefreshDistance));
@@ -84,6 +89,27 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         safeTop = topInset;
         if (IsAttachedToWindow)
             Render();
+    }
+
+    public PageState Capture() => new()
+    {
+        Position = tracker.Position,
+        Shelves = shelves.Where(shelf => shelf.Value.Position is not null)
+            .ToDictionary(shelf => shelf.Key, shelf => shelf.Value.Position!)
+    };
+
+    public void Restore(PageState state)
+    {
+        tracker.Position = state.Position;
+        foreach (var (name, position) in state.Shelves)
+            Shelf(name).Position = position;
+    }
+
+    private ScrollTracker Shelf(string name)
+    {
+        if (!shelves.TryGetValue(name, out var shelf))
+            shelves[name] = shelf = new ScrollTracker(horizontal: true);
+        return shelf;
     }
 
     public void Reload()
@@ -156,7 +182,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
 
     private void StartHeroTimer()
     {
-        if (model.Hero.Count > 1 && !selectedHeroManually && WindowVisibility == ViewStates.Visible)
+        if (Motion.Enabled && model.Hero.Count > 1 && !selectedHeroManually && WindowVisibility == ViewStates.Visible)
             heroTimer.Start();
     }
 
@@ -183,6 +209,9 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         posterBindings.Clear();
         activeHeroBanner = null;
         imageRequests = new CancellationTokenSource();
+        tracker.Clear();
+        foreach (var shelf in shelves.Values)
+            shelf.Clear();
         column.RemoveAllViews();
         column.SetPadding(0, 0, 0, Dimens.Dp(Context!, Dimens.Space28));
         if (!sync.Status.IsScanning)
@@ -208,12 +237,14 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         AddHero();
         if (model.ContinueWatching.Count > 0)
         {
-            var row = AddShelf("继续观看");
+            var (row, shelf) = AddShelf("继续观看");
             foreach (var item in model.ContinueWatching)
-                AddContinueCard(row, item, item != model.ContinueWatching[^1]);
+                shelf.Add(item.MediaId, AddContinueCard(row, item, item != model.ContinueWatching[^1]));
+            shelf.Restore();
         }
         AddPosters("最近添加的电视剧", model.RecentShows);
         AddPosters("最近添加的电影", model.RecentMovies);
+        tracker.Restore();
     }
 
     private void AddHero()
@@ -222,6 +253,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         var height = Dimens.Dp(context, tablet ? Dimens.TabletHomeHeroHeight : Dimens.PhoneHomeHeroHeight);
         heroFrame = new FrameLayout(context);
         column.AddView(heroFrame, new LinearLayout.LayoutParams(LayoutParams.MatchParent, height));
+        tracker.Add("hero", heroFrame);
         heroSlides = new FrameLayout(context);
         heroFrame.AddView(heroSlides, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
         heroChoices = new LinearLayout(context);
@@ -337,7 +369,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         }
     }
 
-    private void AddContinueCard(LinearLayout row, WideCardItem item, bool hasNext)
+    private View AddContinueCard(LinearLayout row, WideCardItem item, bool hasNext)
     {
         var context = Context!;
         var width = Dimens.Dp(context, tablet ? Dimens.TabletContinueCardWidth : Dimens.ContinueCardWidth);
@@ -356,6 +388,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         });
         _ = images.BindAsync(item.ImagePath, width, height,
             drawable => card.SetContent(drawable, item.Title, subtitle, (float)item.Progress), imageRequests!.Token);
+        return card;
     }
 
     private void AddPosters(string title, IReadOnlyList<PosterCardItem> posters)
@@ -363,7 +396,7 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         if (posters.Count == 0)
             return;
 
-        var row = AddShelf(title);
+        var (row, shelf) = AddShelf(title);
         var context = Context!;
         var width = Dimens.Dp(context, tablet ? Dimens.TabletPosterWidth : Dimens.PhonePosterWidth);
         var height = BrowseViews.PosterHeight(width);
@@ -374,15 +407,17 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
             BrowseViews.BindPoster(card, item);
             card.Click += (_, _) => detail(item.TitleId);
             posterBindings.Add((item.TitleId, card));
+            shelf.Add(item.TitleId.ToString(CultureInfo.InvariantCulture), card);
             row.AddView(card, new LinearLayout.LayoutParams(width, LayoutParams.WrapContent)
             {
                 RightMargin = item != posters[^1] ? Dimens.Dp(context, tablet ? Dimens.Space18 : Dimens.Space12) : 0
             });
             _ = images.BindAsync(item.ImagePath, width, height, card.SetPoster, imageRequests!.Token);
         }
+        shelf.Restore();
     }
 
-    private LinearLayout AddShelf(string title)
+    private (LinearLayout Row, ScrollTracker Shelf) AddShelf(string title)
     {
         var context = Context!;
         var margin = Dimens.Dp(context, tablet ? Dimens.TabletPageMargin : Dimens.PhonePageMargin);
@@ -390,12 +425,15 @@ internal sealed class HomePage : SwipeRefreshLayout, IBrowserPage
         section.SetContent(title);
         section.SetPadding(margin, Dimens.Dp(context, Dimens.Space20), margin, Dimens.Dp(context, Dimens.Space10));
         column.AddView(section);
+        tracker.Add(title, section);
         var horizontal = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false };
         var row = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         row.SetPadding(margin, 0, margin, 0);
         horizontal.AddView(row);
         column.AddView(horizontal);
-        return row;
+        var shelf = Shelf(title);
+        shelf.Attach(horizontal);
+        return (row, shelf);
     }
 
     private void Play(string path) => play(path, false);

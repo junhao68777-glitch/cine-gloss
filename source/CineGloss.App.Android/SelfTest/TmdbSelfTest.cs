@@ -120,7 +120,7 @@ internal static class TmdbSelfTest
                     UPDATE library_title
                     SET tmdb_id = NULL,
                         metadata_state = 'pending',
-                        metadata_version = NULL,
+                        metadata_version = 1,
                         metadata_utc = NULL,
                         is_manual = 0,
                         display_title = NULL,

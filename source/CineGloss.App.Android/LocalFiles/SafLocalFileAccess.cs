@@ -133,8 +133,24 @@ internal sealed class SafLocalFileAccess(Context context, ILocalGrantStore grant
             var grant = grants.Find(grantId);
             if (grant is { Kind: LocalGrantKind.Folder })
                 return IsFolderAccessible(grant);
+            // A file manager's provider still answers queries after the file was moved or deleted.
+            if (grant is { Kind: LocalGrantKind.File })
+                return Find(path) is not null && CanOpen(path);
         }
         return Find(path) is not null;
+    }
+
+    private bool CanOpen(string path)
+    {
+        try
+        {
+            using var stream = OpenRead(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is Java.Lang.Exception or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public MediaFileInfo? Find(string path)
@@ -149,13 +165,14 @@ internal sealed class SafLocalFileAccess(Context context, ILocalGrantStore grant
             if (cursor is null || !cursor.MoveToFirst())
                 return null;
 
-            var docId = ReadString(cursor, 0);
-            var mimeType = ReadString(cursor, 2);
+            // Providers outside the storage framework may return only some of the requested columns.
+            var docId = ReadString(cursor, DocumentsContract.Document.ColumnDocumentId);
+            var mimeType = ReadString(cursor, DocumentsContract.Document.ColumnMimeType);
             if (string.Equals(mimeType, DocumentsContract.Document.MimeTypeDir, StringComparison.Ordinal))
                 return null;
 
-            var size = ReadLong(cursor, 3);
-            var lastModMs = ReadLong(cursor, 4);
+            var size = ReadLong(cursor, DocumentsContract.Document.ColumnSize) ?? ReadOpenedSize(uri);
+            var lastModMs = ReadLong(cursor, DocumentsContract.Document.ColumnLastModified) ?? 0L;
             var lastWrite = lastModMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(lastModMs) : DateTimeOffset.UnixEpoch;
             var docKey = !string.IsNullOrEmpty(uri.Authority) && !string.IsNullOrEmpty(docId)
                 ? LocalDocument.Key(uri.Authority, docId)
@@ -380,6 +397,24 @@ internal sealed class SafLocalFileAccess(Context context, ILocalGrantStore grant
         rootDocId.EndsWith(':') || rootDocId.EndsWith('/')
             ? rootDocId + relPath
             : $"{rootDocId}/{relPath}";
+
+    private long ReadOpenedSize(Uri uri)
+    {
+        using var pfd = context.ContentResolver?.OpenFileDescriptor(uri, "r");
+        return pfd is { StatSize: > 0 } ? pfd.StatSize : 0L;
+    }
+
+    private static string? ReadString(ICursor cursor, string column)
+    {
+        var index = cursor.GetColumnIndex(column);
+        return index < 0 ? null : ReadString(cursor, index);
+    }
+
+    private static long? ReadLong(ICursor cursor, string column)
+    {
+        var index = cursor.GetColumnIndex(column);
+        return index < 0 || cursor.IsNull(index) ? null : cursor.GetLong(index);
+    }
 
     private static string? ReadString(ICursor cursor, int index) =>
         cursor.IsNull(index) ? null : cursor.GetString(index);
