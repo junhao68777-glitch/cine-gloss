@@ -1,0 +1,14 @@
+NOTICES.txt
+CineGloss-LICENSE.txt
+Apache-2.0.txt
+LGPL-2.1.txt
+FTL.txt
+libass.txt
+Fontconfig.txt
+Expat.txt
+HarfBuzz.txt
+libunibreak.txt
+libass-android.txt
+Inter-OFL.txt
+dotnet-runtime-notices.txt
+android-runtime-notices.txt

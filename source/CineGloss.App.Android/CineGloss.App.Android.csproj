@@ -6,7 +6,6 @@
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <ApplicationId>com.cinegloss.app</ApplicationId>
     <ApplicationTitle>CineGloss</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
@@ -35,6 +34,10 @@
     <AndroidAsset Include="$(DepsDir)inter\extracted\InterVariable.ttf" Link="Assets\fonts\InterVariable.ttf" />
     <AndroidAsset Include="$(DepsDir)dict\android\dict.bin" Link="Assets\dict\dict.bin" />
     <AndroidAsset Include="$(DepsDir)dict\android\dict.info" Link="Assets\dict\dict.info" />
+    <AndroidAsset Include="..\..\licenses\android\*.txt" Link="Assets\licenses\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\licenses\Apache-2.0.txt" Link="Assets\licenses\Apache-2.0.txt" />
+    <AndroidAsset Include="..\..\LICENSE" Link="Assets\licenses\CineGloss-LICENSE.txt" />
+    <AndroidAsset Include="$(DepsDir)inter\extracted\LICENSE.txt" Link="Assets\licenses\Inter-OFL.txt" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="SelfTest\**" Condition="'$(CineGlossSelfTest)' != 'true'" />
@@ -55,6 +58,7 @@
     <ProjectReference Include="..\CineGloss.Infrastructure\CineGloss.Infrastructure.csproj" />
     <ProjectReference Include="..\CineGloss.Presentation\CineGloss.Presentation.csproj" />
   </ItemGroup>
+  <Import Project="AndroidVersion.targets" />
   <Target Name="CheckAndroidMedia3Ffmpeg" BeforeTargets="PrepareForBuild"
           Condition="!Exists('$(DepsDir)media3-ffmpeg/media3-decoder-ffmpeg-1.11.1.aar')">
     <Error Text="Media3 FFmpeg extension missing; run scripts/Get-Deps.ps1 -Purpose android." />

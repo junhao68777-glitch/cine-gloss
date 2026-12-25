@@ -1,7 +1,7 @@
 # 第三方组件许可说明（Third-Party Notices）
 
 用途：随安装包、更新包和便携 ZIP 分发的第三方组件许可声明；组件清单与 [architecture.md](docs/architecture/architecture.md) 第 8 节一致。
-更新：2026-12-01。
+更新：2026-12-25。
 
 CineGloss 自有代码按 [MIT 许可证](LICENSE) 发布。安装包和便携 ZIP 中还包含下列第三方软件和数据，它们各自按原许可证授权，CineGloss 的 MIT 许可证不改变这些条款。
 
@@ -137,16 +137,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## 6. 安卓版
 
-- Media3 1.11.1、Media3 FFmpeg 解码模块和其他 AndroidX 程序库采用 Apache License 2.0。许可证见 [AndroidX Media3 源码](https://github.com/androidx/media/blob/8c6678b657ede1e7883fc164ef73ed483c7796c3/LICENSE)。
-- Media3 FFmpeg 解码模块中的 FFmpeg 固定在提交 [573f2b81ebd97da81def2ba762e81b0328547004](https://github.com/FFmpeg/FFmpeg/tree/573f2b81ebd97da81def2ba762e81b0328547004)，启用 DTS 和 TrueHD 解码，采用 LGPL 2.1 或更高版本。构建配置、许可全文和对应源码见 [安卓音频扩展预发布版本](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/deps-media3-ffmpeg-1.11.1-r1)。
-- libass-android（`io.github.peerless2012:ass-media`、`io.github.peerless2012:ass-kt` 0.6.0-rc01）：<https://github.com/peerless2012/libass-android>，采用 MIT 许可证（全文见第 7 节）。其随附的原生库 `libass.so`（动态链接形式）包含以下组件：
-  - libass：ISC 许可证
-  - FreeType：FreeType License（FTL）
-  - FriBidi：LGPL 2.1 或更高版本
-  - HarfBuzz：MIT 许可证
-  - Fontconfig：MIT / X11 式许可证
-  - Expat：MIT 许可证
-  - Android NDK `libc++_shared.so`：Apache-2.0（含 LLVM 例外）
+安卓安装包的组件清单、版权和许可证单独写在 [licenses/android/NOTICES.txt](licenses/android/NOTICES.txt)，许可全文随包放在应用内的“设置 → 关于 → 开源许可”，离线可看。概要：
+
+- .NET 与安卓运行时、.NET 程序库：MIT、Apache-2.0、公有领域。
+- AndroidX、Media3、Kotlin 及协程、Guava 等：Apache-2.0。
+- FFmpeg（DTS、TrueHD 解码）和 FriBidi：LGPL 2.1 或更高版本。对应源码见 [android-native-source-r1](https://github.com/junhao68777-glitch/cine-gloss/releases/tag/android-native-source-r1)。
+- libass-android 及 `libass.so` 内的 libass、FreeType、HarfBuzz、Fontconfig、Expat、libunibreak：各自的 MIT、ISC、FTL、zlib 许可证。
+- 词典数据和 Inter 字体：与 Windows 版相同。
 
 ## 7. MIT 许可证全文
 

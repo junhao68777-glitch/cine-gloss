@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "name": "ffmpeg",
+      "repo": "https://github.com/FFmpeg/FFmpeg",
+      "ref": "573f2b81ebd97da81def2ba762e81b0328547004",
+      "url": "https://github.com/FFmpeg/FFmpeg/archive/573f2b81ebd97da81def2ba762e81b0328547004.tar.gz",
+      "file": "ffmpeg-573f2b81ebd9.tar.gz",
+      "size": 14771659,
+      "sha256": "b2e888da05e52ac7c23fef4955bc28d6da948b6e2843d4f6cd421ac13fea804d",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "build-script",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "media3",
+      "repo": "https://github.com/androidx/media",
+      "ref": "8c6678b657ede1e7883fc164ef73ed483c7796c3",
+      "url": "https://github.com/androidx/media/archive/8c6678b657ede1e7883fc164ef73ed483c7796c3.tar.gz",
+      "file": "media3-8c6678b657ed.tar.gz",
+      "size": 480733179,
+      "sha256": "bbe2157458f2eb365f9eebf4a8d4f903d8da7ab1e275aa0ad680cd253811b724",
+      "license": "Apache-2.0",
+      "evidence": "build-script",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libass-android",
+      "repo": "https://github.com/peerless2012/libass-android",
+      "ref": "8b69f3cb7a645757a32b114e089262c528953edd",
+      "url": "https://github.com/peerless2012/libass-android/archive/8b69f3cb7a645757a32b114e089262c528953edd.tar.gz",
+      "file": "libass-android-8b69f3cb7a64.tar.gz",
+      "size": 207072,
+      "sha256": "708bd659ea7caceb867dacd008a909537a19225d0bde6c32cdd31f6fbb94aaa3",
+      "license": "MIT",
+      "evidence": "tag v0.6.0-rc01",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "libass-cmake",
+      "repo": "https://github.com/peerless2012/libass-cmake",
+      "ref": "bb90da1a1b13ed455d13a3d9d72c7ea9c177b34d",
+      "url": "https://github.com/peerless2012/libass-cmake/archive/bb90da1a1b13ed455d13a3d9d72c7ea9c177b34d.tar.gz",
+      "file": "libass-cmake-bb90da1a1b13.tar.gz",
+      "size": 5825,
+      "sha256": "142dcb6eb245c6335c0804c0fae19f8ca330cb3dfe84bd4aa05a3dc769422e59",
+      "license": "MIT",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "ass",
+      "repo": "https://github.com/libass/libass",
+      "ref": "4a05d8127f525943ebf45fdc6497c9e665947f0d",
+      "url": "https://github.com/libass/libass/archive/4a05d8127f525943ebf45fdc6497c9e665947f0d.tar.gz",
+      "file": "libass-4a05d8127f52.tar.gz",
+      "size": 351823,
+      "sha256": "3546ecc8748c62e100a9dd18e52ea2d17d7facedf89cfcad97000ad60b1bce2b",
+      "license": "ISC",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "expat",
+      "repo": "https://github.com/libexpat/libexpat",
+      "ref": "12cf0b1f25f026a022fe728ad8f7e3d017285b80",
+      "url": "https://github.com/libexpat/libexpat/archive/12cf0b1f25f026a022fe728ad8f7e3d017285b80.tar.gz",
+      "file": "expat-12cf0b1f25f0.tar.gz",
+      "size": 8469593,
+      "sha256": "0b53c69a66f94a3e6865f81ec353e6f4715554383848e5482d737c212d8dfccb",
+      "license": "MIT",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "fontconfig",
+      "repo": "https://gitlab.freedesktop.org/fontconfig/fontconfig",
+      "ref": "0f236723a3c26bd9745e32ba2b3ee21e5f809295",
+      "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/0f236723a3c26bd9745e32ba2b3ee21e5f809295/fontconfig-0f236723a3c26bd9745e32ba2b3ee21e5f809295.tar.gz",
+      "file": "fontconfig-0f236723a3c2.tar.gz",
+      "size": 666753,
+      "sha256": "9ae01e1d53acdef56010c5451cd34aa41d325b2faccd8606448d8fa01b2496b3",
+      "license": "HPND",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "freetype",
+      "repo": "https://github.com/freetype/freetype",
+      "ref": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
+      "url": "https://github.com/freetype/freetype/archive/0a0221a1347e2f1e07c395263540026e9a0aa7c7.tar.gz",
+      "file": "freetype-0a0221a1347e.tar.gz",
+      "size": 2517889,
+      "sha256": "11cd478953fc1d382f20a233b8e2aed6c31b47cbf0568c4bdb3334bcc1550698",
+      "license": "FTL",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "fribidi",
+      "repo": "https://github.com/fribidi/fribidi",
+      "ref": "68162babff4f39c4e2dc164a5e825af93bda9983",
+      "url": "https://github.com/fribidi/fribidi/archive/68162babff4f39c4e2dc164a5e825af93bda9983.tar.gz",
+      "file": "fribidi-68162babff4f.tar.gz",
+      "size": 2144204,
+      "sha256": "fa34a057a414c85f7e1f3c0fd717bc93d74d370ed474ef2feca90868b4938f72",
+      "license": "LGPL-2.1-or-later",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "harfbuzz",
+      "repo": "https://github.com/harfbuzz/harfbuzz",
+      "ref": "36cb489cb02ce4b92099669ba9f9bea348eff93f",
+      "url": "https://github.com/harfbuzz/harfbuzz/archive/36cb489cb02ce4b92099669ba9f9bea348eff93f.tar.gz",
+      "file": "harfbuzz-36cb489cb02c.tar.gz",
+      "size": 38408938,
+      "sha256": "0afa12c8ef4bc4ffebd99e5d2a4a2c56dfe329c661feda08a9bc878b7352be89",
+      "license": "MIT-old",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    },
+    {
+      "name": "unibreak",
+      "repo": "https://github.com/adah1972/libunibreak",
+      "ref": "3ce4bfa3129ff3738046a44a6db533d2ce25af2b",
+      "url": "https://github.com/adah1972/libunibreak/archive/3ce4bfa3129ff3738046a44a6db533d2ce25af2b.tar.gz",
+      "file": "libunibreak-3ce4bfa3129f.tar.gz",
+      "size": 175581,
+      "sha256": "829dd89358b2096121af166b0f23a0236c4cc17456f5b6c5e68060838ae2cd50",
+      "license": "Zlib",
+      "evidence": "submodule",
+      "ffmpegFlags": []
+    }
+  ]
+}

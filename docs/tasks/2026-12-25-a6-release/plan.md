@@ -229,7 +229,7 @@
 
 **失败与回滚：** 纯本地代码任务，修复后重跑本任务检查。
 
-**结果：** 未完成
+**结果：** 完成（`ef4f3ba`）。新横幅样式单独做成 `NoticeBanner`：原 `Banner` 连接页和播放页仍在用圆点样式，保持不变。
 
 ### 实施步骤
 
@@ -292,7 +292,7 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
 
 ### 实施步骤
 
-- [ ] **步骤 1：版本号**。`AndroidVersion.targets` 按“规格依据 A”的公式设置 `ApplicationVersion`，替换写死的 1；版本号不合规时编译报错。用 `dotnet msbuild source/CineGloss.App.Android -getProperty:ApplicationVersion -p:Version=<版本>` 核对：
+- [x] **步骤 1：版本号**。`AndroidVersion.targets` 按“规格依据 A”的公式设置 `ApplicationVersion`，替换写死的 1；版本号不合规时编译报错。用 `dotnet msbuild source/CineGloss.App.Android -getProperty:ApplicationVersion -p:Version=<版本>` 核对：
 
   | 版本 | 结果 |
   | --- | --- |
@@ -302,29 +302,29 @@ public void Chooses_one_banner(PageKey page, bool expired, bool update, BannerKi
   | `1.0.0-test.2` | 1000002 |
   | `1.0.0` | 1000099 |
 
-- [ ] **步骤 2：许可文件**。
+- [x] **步骤 2：许可文件**。
   - `licenses/android/NOTICES.txt`：纯文本，列出安装包里的全部组件、来源、版权和许可证，包括 .NET 与安卓运行时、AndroidX、Media3、Kotlin 及协程、Guava 等绑定包、SQLite、CommunityToolkit.Mvvm、libass-android、`libass.so` 的八个部分（七个组件和 `libc++_shared.so`，写明提交号，补上 libunibreak 的 zlib 许可）、FFmpeg、词典数据、Inter。写明 FFmpeg 和 FriBidi 按 LGPL 2.1 或更高版本分发、源码在 `android-native-source-r1`。组件的版权声明从各自的许可文件取，不凭记忆写。
   - 许可全文：LGPL 2.1、FreeType License、libass、Fontconfig、Expat、HarfBuzz、libunibreak、libass-android 的许可原文，两份运行时声明，放在 `licenses/android/`。Apache 2.0 用仓库已有的，Inter 的 OFL 用依赖目录里的。
   - 工程文件把它们和根目录 `LICENSE` 作为资源放进 `assets/licenses/`。
   - `THIRD-PARTY-NOTICES.md` 第 6 节改为概述，链接到 `licenses/android/NOTICES.txt`。
-- [ ] **步骤 3：组件核对**。`Test-Components.ps1` 照 Windows 版的写法，任一项不符就列出并以非 0 退出：
+- [x] **步骤 3：组件核对**。`Test-Components.ps1` 照 Windows 版的写法，任一项不符就列出并以非 0 退出：
   - `project.assets.json` 的 `net10.0-android/android-arm64` 目标里，每个 `package` 都被清单覆盖，清单的每个模式至少匹配一个包；只在构建时使用的（如 `Microsoft.NET.ILLink.Tasks`）在清单里注明。
   - 工程里的每个 `AndroidMavenLibrary` 和 `AndroidLibrary` 都在清单里。
   - APK 的 `lib/arm64-v8a/` 里，除 `libaot-*.so` 外的每个 `.so` 都在清单里。
   - 清单每个组件的名称出现在 `NOTICES.txt`，列出的许可文件在 APK 里。
   - 仓库里的两份运行时声明与当前 SDK `packs/` 中 10.0 和 36 的最高版本一致（忽略换行符差别）。
-- [ ] **步骤 4：打包脚本**。`Build-Package.ps1` 构建后核对，任何一项不符就停止：包名 `com.cinegloss.app`、`versionName`、`versionCode`、只有 `arm64-v8a`、证书指纹等于“规格依据 B”的值、组件核对通过。`apksigner` 和 `aapt2` 取 SDK 里最新的 build-tools。`-AllowDebugKey` 只跳过密钥和指纹的要求。检查：
+- [x] **步骤 4：打包脚本**。`Build-Package.ps1` 构建后核对，任何一项不符就停止：包名 `com.cinegloss.app`、`versionName`、`versionCode`、只有 `arm64-v8a`、证书指纹等于“规格依据 B”的值、组件核对通过。`apksigner` 和 `aapt2` 取 SDK 里最新的 build-tools。`-AllowDebugKey` 只跳过密钥和指纹的要求。检查：
   - 本机打出 `0.9.0` 的包，全部通过。
   - 清空两个签名变量后运行，以非 0 退出，并说明缺少正式密钥，输出目录里没有 APK。
   - 不带签名变量、加 `-AllowDebugKey` 打一个包，再用 `-VerifyOnly` 核对它，以非 0 退出，并说明指纹不符。
-- [ ] **步骤 5：发布前检查**。`Test-ReleaseWindow.ps1` 读取 `releases?per_page=9` 和 `releases/latest`：Latest 的标签符合 `^v\d+\.\d+\.\d+$`，并且在这 9 条里，才通过。用两份自造的 JSON 各跑一次：Windows 版在第 9 条时通过，在第 10 条时不通过。再对真实仓库运行一次，应通过。
-- [ ] **步骤 6：Windows 更新模拟**。`scripts/Test-WindowsUpdateFeed.cs` 是单文件 C# 程序，引用 `Velopack` 1.2.161，用 `UpdateManager(GithubSource(仓库, null, false), null, TestVelopackLocator("CineGloss.App", <版本>, <临时目录>, null))` 检查更新，只打印找到的版本。对当前仓库运行 `--version 1.4.0`，应输出 `1.5.0`。`TestVelopackLocator` 用不了时，改用 `GithubSource.GetReleaseFeed` 取列表并输出最高版本。
-- [ ] **步骤 7：工作流**。
+- [x] **步骤 5：发布前检查**。`Test-ReleaseWindow.ps1` 读取 `releases?per_page=9` 和 `releases/latest`：Latest 的标签符合 `^v\d+\.\d+\.\d+$`，并且在这 9 条里，才通过。用两份自造的 JSON 各跑一次：Windows 版在第 9 条时通过，在第 10 条时不通过。再对真实仓库运行一次，应通过。
+- [x] **步骤 6：Windows 更新模拟**。`scripts/Test-WindowsUpdateFeed.cs` 是单文件 C# 程序，引用 `Velopack` 1.2.161，用 `UpdateManager(GithubSource(仓库, null, false), null, TestVelopackLocator("CineGloss.App", <版本>, <临时目录>, null))` 检查更新，只打印找到的版本。对当前仓库运行 `--version 1.4.0`，应输出 `1.5.0`。`TestVelopackLocator` 用不了时，改用 `GithubSource.GetReleaseFeed` 取列表并输出最高版本。
+- [x] **步骤 7：工作流**。
   - 把 `ci.yml` 里安装工作负载、取依赖、生成词典的步骤移进 `prepare-android`，两个工作流共用。`ci.yml` 改用 `Build-Package.ps1 -AllowDebugKey`，工件名不变。
   - `android-release.yml`：推送 `android-v*` 时在 `ubuntu-latest` 运行，权限 `contents: write`。标签必须符合 `^android-v(\d+)\.(\d+)\.(\d+)(-test\.\d+)?$`。顺序：缺 Secrets 就停止 → 步骤 5 的检查 → 还原密钥 → 打包（不带 `-AllowDebugKey`）→ 无论成败都删除密钥 → 生成说明 → `gh release create <标签> <APK> SHA256SUMS.txt --verify-tag --latest=false`，标题 `CineGloss 安卓版 <版本>`，带后缀时加 `--prerelease` → 确认 Latest 仍是原来的 Windows 标签，不是就改回并让流程失败。
   - 发布说明：正文取 `docs/releases/<标签>.md`，去掉“用途”“更新”两行；没有时写“测试版本，仅用于验证发布流程。”后面固定附：需要 Android 13 或更高版本、64 位 ARM 手机或平板；用浏览器下载后点开安装，系统可能要求允许浏览器安装应用；SHA-256 表；许可和源码链接。
-- [ ] **步骤 8：源码归档**。`native-source.lock.json` 列出“规格依据 B”的各提交：FFmpeg、Media3、libass-android、libass-cmake 和七个组件，字段与 `libmpv-source.lock.json` 的 `components` 相同。`Get-NativeSource.ps1` 下载、校验，并生成 `README.md`（各组件的提交、许可和编译方法：FFmpeg 用 `build-media3-ffmpeg.sh`，`libass.so` 用 libass-android 的 Gradle 工程，把源码放回子模块位置）和 `SHA256SUMS.txt`。创建预发布 `android-native-source-r1`（`--prerelease --latest=false`），上传后重新下载一遍核对校验值，并确认 Latest 仍是 `v1.5.0`。
-- [ ] **步骤 9：检查并提交**：解决方案和安卓正式包编译 0 警告；步骤 1、4、5、6 的结果符合预期。
+- [x] **步骤 8：源码归档**。`native-source.lock.json` 列出“规格依据 B”的各提交：FFmpeg、Media3、libass-android、libass-cmake 和七个组件，字段与 `libmpv-source.lock.json` 的 `components` 相同。`Get-NativeSource.ps1` 下载、校验，并生成 `README.md`（各组件的提交、许可和编译方法：FFmpeg 用 `build-media3-ffmpeg.sh`，`libass.so` 用 libass-android 的 Gradle 工程，把源码放回子模块位置）和 `SHA256SUMS.txt`。创建预发布 `android-native-source-r1`（`--prerelease --latest=false`），上传后重新下载一遍核对校验值，并确认 Latest 仍是 `v1.5.0`。
+- [x] **步骤 9：检查并提交**：解决方案和安卓正式包编译 0 警告；步骤 1、4、5、6 的结果符合预期。
 
 ## T03：开源许可页
 
